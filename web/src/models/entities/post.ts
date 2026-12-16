@@ -30,6 +30,8 @@ export interface Post {
   id: string;
   /** "reel" or "replay" for a video post; absent or "image" for a photo look. */
   kind?: "image" | "reel" | "replay";
+  /** A replay its host hid; only the host reads it then. */
+  host_hidden?: boolean;
   designer: PostDesigner;
   caption: string;
   style_tags: string[];
