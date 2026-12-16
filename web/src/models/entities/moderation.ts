@@ -187,7 +187,7 @@ export type DisputeOutcome = "delivered" | "refunded" | "partial_refund";
 export interface StaffMoneyOutcome {
   id: string;
   kind: string;
-  /** refund_needed or not_applied when the outcome says what is owed. */
+  /** refund_needed, not_applied or transfer_pending when the outcome says what is owed. */
   attention: string | null;
   reason: string | null;
   order_id: string | null;

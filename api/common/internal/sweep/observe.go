@@ -13,7 +13,7 @@ import (
 
 // moneyAttentions are the kinds of unresolved payment outcome; each reports 0
 // when none is open, so a monitor sees the gauge fall instead of going stale.
-var moneyAttentions = []string{"refund_needed", "not_applied"}
+var moneyAttentions = []string{"refund_needed", "not_applied", "transfer_pending"}
 
 // Observe emits the gauges that only the database can answer (system-design.md
 // §9.3): the age of the oldest unpublished outbox row, the unresolved money

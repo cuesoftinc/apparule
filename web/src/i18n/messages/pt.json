@@ -5703,5 +5703,7 @@
   "webReturnAdCancelledLine": "Você não foi cobrado. Seu anúncio está salvo, então você pode pagar quando quiser.",
   "webReturnOrderCancelledLine": "Você não foi cobrado. Seu pedido ainda aguarda o pagamento.",
   "webReturnViewAds": "Ver seus anúncios",
-  "webReturnViewOrders": "Ver seus pedidos"
+  "webReturnViewOrders": "Ver seus pedidos",
+  "webText1743": "Pagamento enviado",
+  "webText1744": "Transferência não concluída"
 }

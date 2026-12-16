@@ -435,3 +435,157 @@ func TestTheReleaseClockStartsAtATrackedDeliveryElseAtShipping(t *testing.T) {
 		t.Fatal("a later report must not move the clock back")
 	}
 }
+
+// A transfer Paystack accepted but has not finished (pending, received, or otp: the account asks for a code no one
+// enters) is not a paid payout. The ledger moves once, when the transfer is accepted; the payout is paid only when
+// transfer.success confirms it, and a transfer waiting for an OTP is raised for a human at once.
+
+func (r heldRig) payoutRow(t *testing.T) (state string) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		var err error
+		state, err = repository.PayoutState(ctx, tx, r.id)
+		return err
+	})
+	return state
+}
+
+func (r heldRig) ledgerLines(t *testing.T) (n int) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM ledger_entry WHERE request_id = $1`, r.id).Scan(&n)
+	})
+	return n
+}
+
+func (r heldRig) sendPayout(t *testing.T, status string) string {
+	t.Helper()
+	id := uuid.NewString()
+	o := map[string]any{"outcome_id": id, "request_id": r.id, "kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_1",
+		"amount": money(90_000), "fee": money(10_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}}
+	if status != "" {
+		o["transfer_status"] = status
+	}
+	r.e.deliver(t, kafka.EventPaymentsOutcome, o, r.e.s.OnPaymentOutcome)
+	return id
+}
+
+func (r heldRig) confirm(t *testing.T) {
+	t.Helper()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_confirmed",
+		"provider_event_id": uuid.NewString(), "reference": "po_x", "provider_ref": "TRF_1"}, r.e.s.OnPaymentOutcome)
+}
+
+func (r heldRig) transferFlags(t *testing.T) (reasons []string) {
+	t.Helper()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		list, err := repository.UnresolvedMoney(ctx, tx, 0, 50)
+		for _, m := range list {
+			if m.OrderID != nil && *m.OrderID == r.id && m.Attention != nil {
+				reasons = append(reasons, *m.Attention+":"+deref(m.Reason))
+			}
+		}
+		return err
+	})
+	return reasons
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func TestATransferWaitingForAnOTPIsPendingAndRaisedAtOnce(t *testing.T) {
+	r := heldOrder(t, "otp1", "delivered")
+	r.sendPayout(t, "otp")
+	if st := r.payoutRow(t); st != "pending" {
+		t.Fatalf("a transfer at otp is not paid: payout is %q", st)
+	}
+	if bal, pend, _ := r.earnings(t); bal != 0 || pend != 90_000 {
+		t.Fatalf("a payout in transit is pending, not balance: balance %d pending %d", bal, pend)
+	}
+	if got := r.transferFlags(t); len(got) != 1 || got[0] != "transfer_pending:transfer_otp_required" {
+		t.Fatalf("the otp transfer is raised for a human with its reason: %v", got)
+	}
+	lines := r.ledgerLines(t)
+	r.confirm(t)
+	if st := r.payoutRow(t); st != "paid" {
+		t.Fatalf("transfer.success pays it: %q", st)
+	}
+	if bal, pend, _ := r.earnings(t); bal != 90_000 || pend != 0 {
+		t.Fatalf("paid joins the balance: balance %d pending %d", bal, pend)
+	}
+	if r.ledgerLines(t) != lines || r.escrowBalance(t) != -100_000 {
+		t.Fatalf("confirming appends nothing to the ledger")
+	}
+	if got := r.transferFlags(t); len(got) != 0 {
+		t.Fatalf("the item closes when the transfer finishes: %v", got)
+	}
+	r.confirm(t) // a redelivery or a second event is harmless
+	if r.ledgerLines(t) != lines || r.payoutRow(t) != "paid" {
+		t.Fatalf("a second confirmation changes nothing")
+	}
+}
+
+func TestAPendingTransferIsFlaggedOnlyAfterTheWaitAndASuccessStaysPaid(t *testing.T) {
+	r := heldOrder(t, "pend1", "delivered")
+	r.sendPayout(t, "pending")
+	if r.payoutRow(t) != "pending" || len(r.transferFlags(t)) != 0 {
+		t.Fatalf("a pending transfer is pending and quiet at first: %q %v", r.payoutRow(t), r.transferFlags(t))
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		n, err := r.e.s.FlagStalePayouts(ctx, tx)
+		if n != 0 {
+			t.Fatalf("not stale yet: %d", n)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payout SET updated_at = now() - interval '7 hours' WHERE request_id = $1`, r.id); err != nil {
+			return err
+		}
+		if n, err = r.e.s.FlagStalePayouts(ctx, tx); n != 1 {
+			t.Fatalf("a payout pending past the wait is flagged once: %d", n)
+		}
+		if n, _ = r.e.s.FlagStalePayouts(ctx, tx); n != 0 {
+			t.Fatalf("and only once: %d", n)
+		}
+		return err
+	})
+	if got := r.transferFlags(t); len(got) != 1 || got[0] != "transfer_pending:transfer_pending_timeout" {
+		t.Fatalf("flagged with its reason: %v", got)
+	}
+}
+
+func TestATransferThatSucceedsBeforeTheSendOutcomeLandsIsNotLost(t *testing.T) {
+	r := heldOrder(t, "race1", "delivered")
+	raw, _ := json.Marshal(map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_confirmed",
+		"provider_event_id": uuid.NewString(), "reference": "po_x", "provider_ref": "TRF_1"})
+	if err := r.e.s.OnPaymentOutcome(context.Background(), raw); err == nil {
+		t.Fatalf("a confirmation with no payout yet is retried, not dropped")
+	}
+	r.sendPayout(t, "pending")
+	r.confirm(t)
+	if r.payoutRow(t) != "paid" {
+		t.Fatalf("paid once both have landed")
+	}
+	// The other order: success first, then a late send outcome that says pending must not undo it.
+	late := heldOrder(t, "race2", "delivered")
+	late.sendPayout(t, "success")
+	late.confirm(t)
+	if late.payoutRow(t) != "paid" {
+		t.Fatalf("a transfer that finished at once is paid")
+	}
+}
+
+func TestAPayoutWithNoTransferStatusIsStillPaid(t *testing.T) {
+	// A Stripe transfer is final when made, and a commerce older than transfer_status sends none.
+	r := heldOrder(t, "stripe1", "delivered")
+	r.sendPayout(t, "")
+	if r.payoutRow(t) != "paid" {
+		t.Fatalf("no transfer status means final")
+	}
+	if bal, _, _ := r.earnings(t); bal != 90_000 {
+		t.Fatalf("balance %d", bal)
+	}
+}

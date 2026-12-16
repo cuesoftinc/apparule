@@ -17127,5 +17127,19 @@
     "pt": "Ver seus pedidos",
     "sw": "Tazama oda zako",
     "ar": "عرض طلباتك"
+  },
+  "webText1743": {
+    "en": "Payout sent",
+    "fr": "Versement envoyé",
+    "pt": "Pagamento enviado",
+    "sw": "Malipo yametumwa",
+    "ar": "تم إرسال الدفعة"
+  },
+  "webText1744": {
+    "en": "Transfer not finished",
+    "fr": "Virement non terminé",
+    "pt": "Transferência não concluída",
+    "sw": "Uhamisho haujakamilika",
+    "ar": "التحويل لم يكتمل"
   }
 }

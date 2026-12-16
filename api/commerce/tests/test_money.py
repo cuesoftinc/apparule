@@ -1,4 +1,5 @@
 import copy
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -200,6 +201,100 @@ async def test_delivery_releases_quote_minus_fee(contract):
     assert body["amount"] == 4_050_000 and body["reference"] == payout_reference(_delivered()["request_id"])
 
 
+@pytest.mark.parametrize("status", ["pending", "received", "otp", "queued", None])
+async def test_a_transfer_that_is_not_final_is_not_booked_as_paid(contract, status):
+    transfer = {"transfer_code": "TRF_1"} | ({"status": status} if status else {})
+    fake = FakePaystack({("POST", "/transfer"): ok(transfer)})
+    out = await Movements(fake.client(), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    # The ledger moves once, when Paystack accepts the transfer; what is not final is the transfer.
+    assert out["kind"] == "payout_released" and out["transfer_status"] == (status or "pending")
+    assert sum(line["amount"] for line in out["ledger"]) == 0
+
+
+async def test_a_transfer_that_succeeded_is_final(contract):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "success"})})
+    out = await Movements(fake.client(), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["transfer_status"] == "success" and "reason" not in out
+
+
+async def test_a_transfer_waiting_for_an_otp_raises_the_alarm_at_once(contract, caplog):
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "otp"})})
+    with caplog.at_level("ERROR"):
+        out = await Movements(fake.client(), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["reason"] == "transfer_otp_required"
+    assert any(r.message == "money needs attention" and r.reason == "transfer_otp_required" for r in caplog.records)
+
+
+async def test_a_duplicate_reference_takes_the_status_paystack_gives_for_it(contract):
+    ref = payout_reference(_delivered()["request_id"])
+    routes = {("POST", "/transfer"): (400, {"status": False, "message": "Duplicate Transfer Reference"})}
+    done = await Movements(FakePaystack(routes | {("GET", f"/transfer/verify/{ref}"): ok({"transfer_code": "TRF_9", "status": "success"})}).client(), FEE).on_transition(
+        _delivered()
+    )
+    assert done["transfer_status"] == "success" and done["provider_ref"] == "TRF_9"
+    unknown = await Movements(FakePaystack(routes).client(), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, unknown)
+    assert unknown["transfer_status"] == "pending" and unknown["provider_ref"] == ref
+
+
+def _transfer_event(event: str, **changes) -> dict:
+    ref = payout_reference(_delivered()["request_id"])
+    msg = _event()
+    msg["event"], msg["order"] = event, None
+    msg["payload"] = {"id": 1, "reference": ref, "transfer_code": "TRF_1", "status": "success"} | changes
+    return msg
+
+
+def test_transfer_success_confirms_the_payout(contract):
+    out = settle.decide(_transfer_event("transfer.success"), FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_confirmed" and out["request_id"] == _delivered()["request_id"] and "ledger" not in out
+    assert out["provider_ref"] == "TRF_1"
+    assert settle.decide(_transfer_event("transfer.success"), FEE)["outcome_id"] == out["outcome_id"]
+    # Not ours, or not reported as success: no decision.
+    assert settle.decide(_transfer_event("transfer.success", reference="other_1"), FEE) is None
+    assert settle.decide(_transfer_event("transfer.success", status="pending"), FEE) is None
+
+
+@pytest.mark.parametrize("event", ["transfer.failed", "transfer.reversed"])
+def test_a_failed_or_reversed_transfer_still_fails_the_payout(contract, event):
+    out = settle.decide(_transfer_event(event, status="failed"), FEE)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_failed" and out["request_id"] == _delivered()["request_id"]
+
+
+async def _reconcile(status: str, at: str, contract):
+    msg = example("ledger.reconcile_requested")["data"]
+    msg["movements"] = [
+        {"request_id": msg["movements"][0]["request_id"], "kind": "payout", "reference": "po_x", "provider_ref": "TRF_1", "at": at, "amount": {"amount": 1000, "currency": "NGN"}}
+    ]
+    msg["window"] = {"from": "2020-01-01T00:00:00Z", "to": "2099-01-01T00:00:00Z"}
+    msg["lookup"] = msg["window"]
+    fake = FakePaystack(
+        {
+            ("GET", "/transaction"): ok([]),
+            ("GET", "/transfer"): ok([{"transfer_code": "TRF_1", "reference": "po_x", "amount": 1000, "currency": "NGN", "status": status}]),
+            ("GET", "/refund"): ok([]),
+        }
+    )
+    out = await reconcile.compare(fake.client(), msg)
+    for o in out:
+        contract.validate_data(topics.PAYMENTS_OUTCOME, o)
+    return [o["reason"] for o in out]
+
+
+async def test_reconcile_flags_a_transfer_that_never_finalised(contract):
+    old = "2026-01-01T00:00:00+00:00"
+    assert await _reconcile("success", old, contract) == []
+    assert await _reconcile("otp", datetime.now(UTC).isoformat(), contract) == ["transfer_otp_required"]
+    assert await _reconcile("pending", old, contract) == ["transfer_not_final"]
+    assert await _reconcile("pending", datetime.now(UTC).isoformat(), contract) == []
+    assert await _reconcile("reversed", old, contract) == ["transfer_failed"]
+
+
 async def test_a_payout_to_an_account_paystack_rejects_names_the_account(contract):
     for message in ("Recipient specified is invalid", "Could not find the transfer recipient"):
         fake = FakePaystack({("POST", "/transfer"): (400, {"status": False, "message": message})})
@@ -337,6 +432,8 @@ async def test_delivery_pays_a_connect_account_by_stripe_transfer(contract):
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
     ref = payout_reference(msg["request_id"])
     assert out["kind"] == "payout_released" and out["provider_ref"] == "tr_test_1" and out["reference"] == ref
+    # A Stripe transfer is final when created: no transfer_status, so common books it paid.
+    assert "transfer_status" not in out
     assert out["amount"]["amount"] == 4_050_000 and out["fee"]["amount"] == 450_000 and sum(line["amount"] for line in out["ledger"]) == 0
     assert calls == [("/v1/transfers", {"amount": "4050000", "currency": "ngn", "destination": "acct_test1", "transfer_group": ref, "metadata[reference]": ref}, f"transfer-{ref}")]
     assert paystack.calls == []

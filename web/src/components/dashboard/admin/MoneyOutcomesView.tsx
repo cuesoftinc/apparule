@@ -34,6 +34,7 @@ const KINDS: Record<string, string> = {
   mismatch: N_("Payment mismatch"),
   charge_rejected: N_("Charge rejected"),
   payout_failed: N_("Payout failed"),
+  payout_released: N_("Payout sent"),
   refund_failed: N_("Refund failed"),
   ad_charge_rejected: N_("Ad charge rejected"),
   ad_refund_failed: N_("Ad refund failed"),
@@ -42,6 +43,7 @@ const KINDS: Record<string, string> = {
 const ATTENTION: Record<string, string> = {
   refund_needed: N_("Refund owed"),
   not_applied: N_("Not applied"),
+  transfer_pending: N_("Transfer not finished"),
 };
 
 function ResolveSheet({

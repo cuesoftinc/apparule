@@ -1337,6 +1337,9 @@ type outcomeMsg struct {
 		Last4         string `json:"last4"`
 	} `json:"recipient"`
 	Reason *string `json:"reason"`
+	// TransferStatus is on payout_released: Paystack's status for the transfer. Only success (or none, from a
+	// provider whose transfer is final when made, or a commerce older than this field) is paid.
+	TransferStatus *string `json:"transfer_status"`
 	// The ad_* kinds name a campaign and carry the amount in its currency.
 	CampaignID *string `json:"campaign_id"`
 	AdAmount   *money  `json:"ad_amount"`
@@ -1410,6 +1413,9 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			}
 			return nil
 		}
+		if m.Kind == "payout_confirmed" {
+			return s.confirmPayout(ctx, tx, m)
+		}
 		if m.RequestID == nil || m.Amount == nil {
 			return nil
 		}
@@ -1431,6 +1437,10 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "released", fee, nil); err != nil {
 				return err
+			}
+			if status := deref(m.TransferStatus); status != "" && status != "success" {
+				// Paystack took the transfer but has not finished it: the ledger has moved, the payout is not paid yet.
+				return s.payoutInFlight(ctx, tx, o, m, status)
 			}
 			if err := repository.UpsertPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, "paid", m.Amount.Amount, m.ProviderRef); err != nil {
 				return err
@@ -1575,6 +1585,57 @@ func (s *Services) storeRecipient(ctx context.Context, tx pgx.Tx, m outcomeMsg) 
 		return err
 	}
 	return s.releaseQueuedPayouts(ctx, tx, *m.DesignerID)
+}
+
+// reasonTransferNeedsCode is commerce's reason (transfer_otp_required) for a transfer that waits for a code no one enters.
+const reasonTransferNeedsCode = "transfer_otp_required"
+
+// payoutInFlight records a payout whose transfer is not final: pending, not paid. A transfer waiting for an OTP
+// never finishes without a person, so it is raised at once as money that needs attention.
+func (s *Services) payoutInFlight(ctx context.Context, tx pgx.Tx, o *repository.OrderRow, m outcomeMsg, status string) error {
+	if err := repository.UpsertPendingPayout(ctx, tx, o.ID, o.Designer.ID, m.Amount.Currency, m.Amount.Amount, m.ProviderRef); err != nil {
+		return err
+	}
+	if status != "otp" {
+		return nil // the transfer.success event pays it; a sweep flags one that never finishes
+	}
+	slog.Error("money needs attention", "step", "payments.outcome", "kind", m.Kind, "outcome_id", m.OutcomeID,
+		"request_id", o.ID, "reason", reasonTransferNeedsCode, "transfer_status", status)
+	return repository.FlagOutcomeAs(ctx, tx, m.OutcomeID, "transfer_pending", reasonTransferNeedsCode)
+}
+
+// confirmPayout is Paystack's transfer.success: the pending payout is paid, and the designer hears of it now.
+func (s *Services) confirmPayout(ctx context.Context, tx pgx.Tx, m outcomeMsg) error {
+	if m.RequestID == nil {
+		return nil
+	}
+	o, err := repository.LockOrder(ctx, tx, *m.RequestID)
+	if err != nil {
+		return err
+	}
+	amount, currency, ok, err := repository.ConfirmPayout(ctx, tx, o.ID, m.ProviderRef)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		state, err := repository.PayoutState(ctx, tx, o.ID)
+		if err != nil {
+			return err
+		}
+		if state == "" {
+			// The send outcome has not landed yet: fail so the message comes back after it.
+			return errors.New("transfer confirmed before the payout was recorded")
+		}
+		if state != "paid" {
+			slog.Warn("transfer.success for a payout that is not pending", "step", "payments.outcome", "request_id", o.ID, "state", state)
+		}
+		return nil
+	}
+	if err := repository.CloseTransferFlag(ctx, tx, o.ID); err != nil {
+		return err
+	}
+	return notify(ctx, tx, note{To: o.DesignerAccountID, Kind: "payout", PayloadRef: o.ID, RefKind: "request",
+		Msg: say("n.payout_released", "order", o.OrderNumber), Money: &money{Amount: amount, Currency: currency}, Email: true})
 }
 
 // reasonAccountInvalid is commerce's reason for a payout the provider refused

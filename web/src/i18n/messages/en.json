@@ -5703,5 +5703,7 @@
   "webReturnAdCancelledLine": "You were not charged. Your ad is saved, so you can pay when you are ready.",
   "webReturnOrderCancelledLine": "You were not charged. Your order is still waiting for payment.",
   "webReturnViewAds": "View your ads",
-  "webReturnViewOrders": "View your orders"
+  "webReturnViewOrders": "View your orders",
+  "webText1743": "Payout sent",
+  "webText1744": "Transfer not finished"
 }

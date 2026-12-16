@@ -10,7 +10,7 @@ import (
 )
 
 // MoneyNeedsAHuman are the outcome kinds commerce never fixes itself (§6.4);
-// an outcome flagged refund_needed or not_applied needs one too.
+// an outcome flagged refund_needed, not_applied or transfer_pending needs one too.
 var MoneyNeedsAHuman = []string{"mismatch", "charge_rejected", "payout_failed", "refund_failed", "ad_charge_rejected", "ad_refund_failed"}
 
 const moneyOutcomeCols = `o.outcome_id, o.kind, o.attention, o.reason, o.request_id, r.order_number, o.campaign_id,

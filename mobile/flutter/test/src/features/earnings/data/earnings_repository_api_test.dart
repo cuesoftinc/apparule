@@ -91,6 +91,14 @@ void main() {
                 'created_at': '2026-12-02T10:00:00Z',
               },
               {
+                'id': 't-4',
+                'kind': 'payout',
+                'state': 'pending',
+                'amount_cents': 100000,
+                'currency': 'NGN',
+                'created_at': '2026-12-02T11:00:00Z',
+              },
+              {
                 'id': 't-3',
                 'kind': 'fee_line',
                 'amount_cents': -30000,
@@ -390,9 +398,13 @@ void main() {
     expect(earnings.transactions.map((t) => t.kind), [
       EarningsEntryKind.payout,
       EarningsEntryKind.escrowHeld,
+      EarningsEntryKind.payout,
       EarningsEntryKind.feeLine,
     ]);
     expect(earnings.transactions[1].held, isTrue);
+    // A payout the provider has not finished is on its way, not paid.
+    expect(earnings.transactions[2].held, isTrue);
+    expect(earnings.transactions[0].held, isFalse);
     expect(earnings.transactions[0].orderNumber, 'APR-1');
   });
 
@@ -400,7 +412,12 @@ void main() {
     final earnings = await build().earnings();
     expect(earnings.currency, 'NGN');
     // Each entry keeps the currency the server names for it.
-    expect(earnings.transactions.map((t) => t.currency), ['NGN', 'NGN', 'NGN']);
+    expect(earnings.transactions.map((t) => t.currency), [
+      'NGN',
+      'NGN',
+      'NGN',
+      'NGN',
+    ]);
 
     dio.httpClientAdapter = StubAdapter(
       (options, body) => stubJson(200, {

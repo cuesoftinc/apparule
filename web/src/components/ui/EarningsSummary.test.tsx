@@ -19,6 +19,18 @@ describe("EarningsSummary + TransactionRow (§8.2b)", () => {
     expect(screen.getByText("−₦6,200")).toBeInTheDocument();
   });
 
+  it("a payout the provider has not finished reads Processing, not a date", () => {
+    const entry = {
+      ...fixtureEarnings.transactions[0],
+      state: "pending" as const,
+    };
+    render(<TransactionRow entry={entry} />);
+    expect(screen.getByTestId("payout-processing")).toHaveTextContent(
+      "Processing",
+    );
+    expect(document.querySelector("time")).toBeNull();
+  });
+
   it("old payout dates read the UTC calendar day — SSR/client-stable (review P2)", () => {
     // 23:30Z on Jan 15: a host in Lagos (+01:00) would locally render
     // "16 Jan" while a UTC server said "15 Jan" — a hydration mismatch

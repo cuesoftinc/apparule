@@ -25,6 +25,17 @@ def payout_reference(request_id: str) -> str:
 _ACCOUNT_REFUSED = ("invalid", "not found", "could not", "cannot find", "closed", "inactive", "deactivated", "does not exist")
 
 
+# Paystack's transfer `status`: only `success` is final. `otp` waits for a human to
+# enter a code that never comes (transfer OTP is on for the account); `pending` and
+# `received` are in flight. Anything else, or nothing, is not final.
+TRANSFER_FINAL = "success"
+TRANSFER_OTP = "otp"
+
+
+def _transfer_status(transfer: dict) -> str:
+    return str(transfer.get("status") or "pending").lower()
+
+
 def _account_refused(message: str) -> bool:
     """Paystack refused the transfer because it no longer accepts the payout account."""
     text = message.lower()
@@ -173,13 +184,14 @@ class Movements:
         try:
             transfer = await self._paystack.transfer(payout, recipient["recipient_code"], payout_reference(request_id), "Apparule payout")
         except PaystackError as exc:
-            # A duplicate reference means this payout already went out.
+            # A duplicate reference means this payout already went out; ask Paystack where it stands.
             if "duplicate" not in str(exc).lower():
                 return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
-            transfer = {"transfer_code": payout_reference(request_id)}
+            transfer = await self._known_transfer(payout_reference(request_id))
         except PaystackUnavailable:
             return failed("provider_error")
-        return {
+        status = _transfer_status(transfer)
+        out = {
             "outcome_id": outcome_id("payout_released", source),
             "kind": "payout_released",
             "request_id": request_id,
@@ -188,8 +200,22 @@ class Movements:
             "provider_ref": str(transfer.get("transfer_code", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
+            "transfer_status": status,
             "ledger": _payout_ledger(amount, payout, fee, shipping, insurance),
         }
+        if status == TRANSFER_OTP:
+            # The transfer never finalises without a human: say so now, not when a designer asks.
+            out["reason"] = "transfer_otp_required"
+            log.error("money needs attention", extra={"request_id": request_id, "reason": "transfer_otp_required", "reference": out["reference"]})
+        return out
+
+    async def _known_transfer(self, reference: str) -> dict:
+        """The transfer a duplicate reference names. When Paystack cannot say, it is not final."""
+        try:
+            transfer = await self._paystack.verify_transfer(reference)
+        except (PaystackError, PaystackUnavailable):
+            transfer = {}
+        return {**transfer, "transfer_code": transfer.get("transfer_code") or reference}
 
     async def _stripe_payout(self, msg: dict, payout: int, fee: int, currency: str, account_id: str, failed, shipping: int = 0, insurance: int = 0) -> dict | None:
         """A designer in a Stripe Connect country is paid by a transfer to the
@@ -214,6 +240,8 @@ class Movements:
             "provider_ref": str(transfer.get("id", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
+            # A Stripe transfer is final when it is created (it has no pending status and no transfer.success
+            # event; only transfer.reversed follows), so it carries no transfer_status and common books it paid.
             "ledger": _payout_ledger(amount, payout, fee, shipping, insurance),
         }
 

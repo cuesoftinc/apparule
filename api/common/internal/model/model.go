@@ -674,14 +674,17 @@ type EarningsEntry struct {
 	Currency    string  `json:"currency"`
 	OrderNumber string  `json:"order_number"`
 	ProviderRef *string `json:"provider_ref"`
+	// State is "pending" on a payout whose transfer the provider has not finished: it is not in the balance yet.
+	// Empty (omitted) on every other entry.
+	State string `json:"state,omitempty"`
 	// ReleaseAt is when a held payment on a shipped order releases itself if the shopper does nothing.
 	ReleaseAt *time.Time `json:"release_at"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 
 // Earnings is what a designer can take out and what is on its way: balance is
-// released and paid out, pending is held until the shopper receives the order,
-// and frozen is held on an order under dispute until staff decide.
+// released and paid out, pending is held until the shopper receives the order
+// (or sent to the bank and not finished there), and frozen is held on an order under dispute until staff decide.
 type Earnings struct {
 	BalanceCents int64           `json:"balance_cents"`
 	PendingCents int64           `json:"pending_cents"`

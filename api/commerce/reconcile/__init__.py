@@ -9,10 +9,28 @@ disagreement becomes a payments.outcome of kind mismatch; commerce never
 "fixes" the ledger itself.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from payments import money, outcome_id, settled_amount
 from paystack import Paystack
+
+# A transfer that is not `success` this long after the ledger booked it is stuck (Paystack's pending and
+# received finish within minutes); one waiting for an OTP is stuck at once.
+TRANSFER_GRACE = timedelta(hours=1)
+
+
+def _transfer_problem(status: object, at: datetime | None) -> str | None:
+    """Why a payout the ledger booked is not final at Paystack; None when it is, or when Paystack names no status."""
+    if not status or str(status).lower() == "success":
+        return None
+    status = str(status).lower()
+    if status == "otp":
+        return "transfer_otp_required"
+    if status in ("failed", "reversed"):
+        return "transfer_failed"
+    if at is None or datetime.now(UTC) - at >= TRANSFER_GRACE:
+        return "transfer_not_final"
+    return None
 
 
 async def compare(paystack: Paystack, msg: dict) -> list[dict]:
@@ -23,6 +41,7 @@ async def compare(paystack: Paystack, msg: dict) -> list[dict]:
     provider: dict[str, tuple[str, int, str, datetime | None]] = {}
     aliases: dict[str, str] = {}
     provider_references: dict[str, str] = {}
+    transfer_status: dict[str, object] = {}
     for t in await paystack.transactions(lookup["from"], lookup["to"]):
         # Paystack credentials are shared across products. Only Apparule's
         # checkout namespace belongs in Apparule's missing-ledger report.
@@ -39,6 +58,7 @@ async def compare(paystack: Paystack, msg: dict) -> list[dict]:
         provider[key] = ("payout", int(t.get("amount", 0)), str(t.get("currency", "NGN")), _created(t))
         aliases[str(t.get("reference"))] = key
         provider_references[key] = str(t.get("reference", ""))
+        transfer_status[key] = t.get("status")
     for r in await paystack.refunds(lookup["from"], lookup["to"]):
         key = str(r.get("id"))
         provider[key] = ("refund", int(r.get("amount", 0)), str(r.get("currency", "NGN")), _created(r))
@@ -71,6 +91,8 @@ async def compare(paystack: Paystack, msg: dict) -> list[dict]:
             out.append(_mismatch(label, m, "reference_mismatch"))
         elif provider[key][1] != amount["amount"] or provider[key][2] != amount["currency"]:
             out.append(_mismatch(label, m, "amount_mismatch"))
+        elif m["kind"] == "payout" and (problem := _transfer_problem(transfer_status.get(key), _parse(m["at"]) if "at" in m else None)):
+            out.append(_mismatch(label, m, problem))
     # Paystack money the ledger never recorded.
     for key in sorted(provider.keys() - seen):
         kind, amount, currency, created = provider[key]

@@ -5703,5 +5703,7 @@
   "webReturnAdCancelledLine": "Vous n’avez pas été débité. Votre publicité est enregistrée, vous pouvez payer quand vous voulez.",
   "webReturnOrderCancelledLine": "Vous n’avez pas été débité. Votre commande attend toujours son paiement.",
   "webReturnViewAds": "Voir vos publicités",
-  "webReturnViewOrders": "Voir vos commandes"
+  "webReturnViewOrders": "Voir vos commandes",
+  "webText1743": "Versement envoyé",
+  "webText1744": "Virement non terminé"
 }
