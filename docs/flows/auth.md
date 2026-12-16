@@ -449,10 +449,12 @@ screen with a fixed code.
 - The code request for that address passes the same proof check (no
   exemption: review devices run the store builds, which carry App Attest and
   Play Integrity), the same address lock and limits (with the resend gap and the
-  same answers), except that the address takes its own, higher request caps in
-  place of the per-address and per-requester ones, `EMAIL_CODE_REVIEW_HOURLY_LIMIT`
-  (10) and `EMAIL_CODE_REVIEW_DAILY_LIMIT` (30), so a reviewer who tries a few
-  times is not told "too many tries", and writes the same row,
+  same answers), except that the per-address and per-requester caps do not apply
+  to it (nor to the review sign-up and test designer addresses): those caps stop
+  mail-bombing, and nothing is sent here, so they would only let a day of test
+  sign-ins, or anyone, lock a reviewer or the release smoke test out. The resend
+  gap and the per-source and global caps still bind it, and the lockout below is
+  the guard on the fixed code, and the request writes the same row,
   but the code it stores is 32 random bytes nobody holds, nothing is sent, and
   the answer waits as long as a send takes on that instance (one of its last 32
   sends, picked at random; 300 to 500 ms before its first). The answer and its
@@ -504,10 +506,9 @@ screen with a fixed code.
   (with the account) and `auth.review_signin.refused` (the right code, but the account at
   the address cannot sign in this way; `reason` is `no_account`, `not_marked`
   or `suspended`). Suspending the account stops it at once.
-- Its strength is the request limits and a lockout, since the code is six digits
-  and does not change by itself: the address takes at most
-  `EMAIL_CODE_REVIEW_DAILY_LIMIT` requests a day, each tried at most
-  `EMAIL_CODE_MAX_ATTEMPTS` times, and once `REVIEW_SIGNIN_FAILURE_LIMIT` wrong
+- Its strength is a lockout, since the code is six digits and does not change
+  by itself: each request is tried at most `EMAIL_CODE_MAX_ATTEMPTS` times
+  (the source and global request caps still bound how many are made), and once `REVIEW_SIGNIN_FAILURE_LIMIT` wrong
   guesses (10 by default; each is one append-only `review_signin_failure` row
   written when a guess spends an attempt on a live code of the caller's own
   binding, so asking for fresh codes never resets the count and verifies with

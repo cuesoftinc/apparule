@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -622,19 +623,6 @@ func TestReviewSignInRefusedRequestsEachWriteOneLine(t *testing.T) {
 			e.requestCode(t, reviewEmail)
 			return e.request(reviewEmail, owner, "src1")
 		}},
-		{service.ReviewRefusalRequesterLimit, service.EventReviewRequestRefused, func(t *testing.T, e *signinEnv) error {
-			e.s.Config.Auth.EmailCodeReviewHour = 3
-			for i := 0; i < 3; i++ {
-				e.requestCode(t, reviewEmail)
-				e.clock.advance(time.Minute)
-			}
-			return e.request(reviewEmail, owner, "src1")
-		}},
-		{service.ReviewRefusalAddressLimit, service.EventReviewRequestRefused, func(t *testing.T, e *signinEnv) error {
-			e.s.Config.Auth.EmailCodeReviewHour = 1
-			e.requestCode(t, reviewEmail)
-			return e.request(reviewEmail, owner, "src2")
-		}},
 		{service.ReviewRefusalSourceLimit, service.EventReviewRequestRefused, func(t *testing.T, e *signinEnv) error {
 			e.s.Config.Auth.EmailCodePerSourceHour = 1
 			e.requestCode(t, "ada@example.com")
@@ -719,16 +707,16 @@ func TestCheckReviewAddressRefusesAnAddressAnotherAccountHolds(t *testing.T) {
 	}
 }
 
-// The review address takes its own, higher request caps in place of the ordinary
-// ones, so a reviewer who tries a few times is not told "too many tries"; past
-// them the refusal is the one every address gets.
-func TestReviewSignInTakesItsOwnHigherRequestCaps(t *testing.T) {
+// A fixed-code address sends no email, so the per-address and per-requester caps (anti mail-bombing) do not apply to it: a
+// day of test sign-ins at the review address, from one source or many, never locks the release smoke test or a store reviewer
+// out. An ordinary address still stops at its caps. The source and global caps and the resend gap still bind the review address.
+func TestFixedCodeAddressesAreNotHeldToTheMailBombingCaps(t *testing.T) {
 	e := reviewSetup(t)
 	e.seedReviewAccount(t)
-	e.s.Config.Auth.EmailCodeReviewHour, e.s.Config.Auth.EmailCodeReviewDay = 5, 8
+	e.s.Config.Auth.ReviewSignUpEmail, e.s.Config.Auth.ReviewSignUpCode = "signup@example.com", "135790"
+	e.s.Config.Auth.TestDesignerEmail, e.s.Config.Auth.TestDesignerCode = "designer@example.com", "246801"
 	var apiErr *service.Error
-	// An ordinary address, asked every 15 minutes from one source, stops at its per-requester hour cap of 3.
-	var ordinaryRefusal *service.Error
+	// An ordinary address asked every 15 minutes from one source stops at its per-requester hour cap of 3.
 	for i := 0; i < 4; i++ {
 		err := e.request("ada@example.com", owner, "src-ada")
 		if i < 3 && err != nil {
@@ -737,24 +725,55 @@ func TestReviewSignInTakesItsOwnHigherRequestCaps(t *testing.T) {
 		if i == 3 && (!errors.As(err, &apiErr) || apiErr.Status != 429) {
 			t.Fatalf("ordinary fourth request = %v, want 429", err)
 		}
-		if i == 3 {
-			ordinaryRefusal = apiErr
-		}
 		e.clock.advance(15 * time.Minute)
 	}
-	// The review address takes 8 the same way, then is refused as an ordinary address is.
-	for i := 0; i < 8; i++ {
-		if err := e.request(reviewEmail, owner, "src-review"); err != nil {
-			t.Fatalf("review request %d: %v", i+1, err)
+	// Each fixed-code address takes far past the per-address (10 an hour, 30 a day) and per-requester (3, 6) caps, from one
+	// source and from several, 100 requests over 25 hours.
+	for _, addr := range []string{reviewEmail, "signup@example.com", "designer@example.com"} {
+		for i := 0; i < 100; i++ {
+			if err := e.request(addr, owner, fmt.Sprintf("src-%d", i%3)); err != nil {
+				t.Fatalf("%s request %d: %v", addr, i+1, err)
+			}
+			e.clock.advance(15 * time.Minute)
 		}
-		e.clock.advance(15 * time.Minute)
 	}
-	err := e.request(reviewEmail, owner, "src-review")
-	if !errors.As(err, &apiErr) || apiErr.Status != 429 {
-		t.Fatalf("review request past its day cap = %v, want 429", err)
+	// The resend gap, the source cap and the global cap still bind it.
+	if err := e.request(reviewEmail, owner, "src-gap"); err != nil {
+		t.Fatal(err)
 	}
-	if apiErr.Code != ordinaryRefusal.Code || apiErr.Message != ordinaryRefusal.Message || apiErr.RetryAfter != ordinaryRefusal.RetryAfter {
-		t.Fatalf("the refusal at the review address (%+v) differs from an ordinary address's (%+v)", apiErr, ordinaryRefusal)
+	if err := e.request(reviewEmail, owner, "src-gap"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		t.Fatalf("a second request inside the resend gap = %v, want 429", err)
+	}
+	e.clock.advance(time.Minute)
+	e.s.Config.Auth.EmailCodePerSourceHour = 1
+	if err := e.request(reviewEmail, owner, "src-gap"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		t.Fatalf("a request past the source cap = %v, want 429", err)
+	}
+	e.s.Config.Auth.EmailCodePerSourceHour = 1000
+	e.s.Config.Auth.EmailCodeGlobalHour = 1
+	if err := e.request(reviewEmail, owner, "src-other"); !errors.As(err, &apiErr) || apiErr.Status != 429 {
+		t.Fatalf("a request past the global cap = %v, want 429", err)
+	}
+}
+
+// Lifting the request caps leaves the guard on the fixed code whole: wrong guesses at the review address, over every binding,
+// still switch it off for the day however many requests were made.
+func TestReviewLockoutHoldsWithoutRequestCaps(t *testing.T) {
+	e := reviewSetup(t)
+	e.seedReviewAccount(t)
+	for i := 0; i < 12; i++ {
+		binding := bind(fmt.Sprintf("guesser-%d", i))
+		if err := e.request(reviewEmail, binding, fmt.Sprintf("src-%d", i)); err != nil {
+			t.Fatalf("request %d: %v", i+1, err)
+		}
+		_, _ = e.verify(reviewEmail, "000001", binding)
+	}
+	binding := bind("last")
+	if err := e.request(reviewEmail, binding, "src-last"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.verify(reviewEmail, reviewCode, binding); err == nil {
+		t.Fatal("the fixed code opened the account after the wrong-guess limit")
 	}
 }
 
