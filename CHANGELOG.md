@@ -7,13 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.22] - 2026-12-16
+
 ### Changed
 
 - Every order is charged in the currency its designer is paid out in, through the provider that pays them: a designer paid through Paystack (Nigeria) is in naira and charged through Paystack (a buyer abroad pays in naira and their bank converts), and every other designer is in their payout country's currency and charged through Stripe, so a payout always matches its charge. The server sets the order's currency; a post price or quote in another currency is refused (`price_currency_mismatch`), and an order is never moved to the other provider. `payout_account` now names the designer's `currency`. Stripe Global Payouts was declined by Stripe, so a non-naira order is no longer paid to a Nigerian account.
+- A designer's payout counts as paid only when Paystack says the transfer is final. A transfer Paystack accepts but holds (for example, waiting for an OTP) stays pending, alerts staff in the money queue, and turns paid when `transfer.success` arrives; the designer is told once. Accepted transfers read "Sent, arrives next working day" in earnings on the web and the app, a held one reads Processing, and a dead one reads "Payout failed" (#853, #855).
+- Pending payouts are flagged to staff after 72 hours, not 6, because live Paystack payouts land the next working day; a transfer that ends abandoned, failed, reversed, rejected or blocked fails the payout at once and keeps its amount for staff to resend (#855).
 
 ### Fixed
 
 - Try On draws one person's garment from a photo of several people: a bridal party in five cuts of one lace, or a couple in a matching set, is no longer mixed into one garment. The garment reader counts the people and marks the one it read, that person is cut out onto a plain white ground, and the cut-out is read again, gives the 3D colour and is the picture the realistic preview dresses the shopper in. Before, the preview was handed the whole group photo and drew a bodysuit under an open robe with skin-coloured patches, and the 3D colour came from shadow and skin. A photo of one person keeps the reading it had.
+- Release checks no longer fail on sign-in limits: the review and test sign-in addresses, which send no mail, skip the per-address and per-requester code limits, while the resend gap, the per-source and global limits and the wrong-guess lockout still apply (#852).
+- Country, currency, bank and dial-code pickers never start on the first item in the list: the web picker no longer chooses an option you never reached when you press Enter or Space, a ticket tier keeps its own currency, and the server refuses a profile location with no country or an unknown one. A build check fails any first-item default (#856).
+- A Try On garment that is never drawn no longer waits forever: a garment request still open after 24 hours, or after 3 hours when the drawing worker has answered nothing for an hour, is marked failed so it can be asked for again (#857).
 
 ## [1.2.21] - 2026-12-16
 
