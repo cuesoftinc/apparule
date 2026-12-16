@@ -80,7 +80,7 @@ class _Guard:
             return fn(*args)
         except OutOfCredits as exc:
             # The one provider failure that needs a person: the balance has to be topped up. The message is stable so a log monitor can match it.
-            log.error(OUT_OF_CREDITS_LOG, extra={"job_id": self._job_id, "provider": self.name, "reason": str(exc), "source": "render"})
+            log.error(OUT_OF_CREDITS_LOG, extra={"job_id": self._job_id, "provider": self.name, "reason": str(exc), "trigger": "render"})
             self.messages.add(str(exc))
             raise
         except RenderError as exc:

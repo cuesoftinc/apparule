@@ -10,8 +10,7 @@ import pytest
 
 from tryon import render
 from worker import health
-from worker.credits import LOW_LOG, check_balance
-from worker.render_handler import OUT_OF_CREDITS_LOG
+from worker.credits import EMPTY_LOG, LOW_LOG, check_balance
 
 
 def provider(total):
@@ -20,14 +19,14 @@ def provider(total):
 
 @pytest.mark.parametrize(
     ("total", "level", "message"),
-    [(0, logging.ERROR, OUT_OF_CREDITS_LOG), (49, logging.WARNING, LOW_LOG), (50, logging.INFO, "render provider credits checked")],
+    [(0, logging.ERROR, EMPTY_LOG), (49, logging.WARNING, LOW_LOG), (50, logging.INFO, "render provider credits checked")],
 )
 def test_the_balance_is_logged_by_how_much_is_left(total, level, message, caplog):
     with caplog.at_level(logging.DEBUG):
         answer = check_balance(provider(total))
     assert answer == {"checked": True, "credits": total}
     [record] = [r for r in caplog.records if r.getMessage() == message]
-    assert record.levelno == level and record.credits == total and record.source == "balance_check"
+    assert record.levelno == level and record.credits == total and record.trigger == "balance_check"
 
 
 def test_a_balance_that_cannot_be_read_is_a_warning_not_a_silent_ok(caplog):

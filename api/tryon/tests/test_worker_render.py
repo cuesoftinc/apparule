@@ -521,7 +521,7 @@ def test_an_empty_fashn_balance_is_told_apart_from_a_rate_limit_and_not_retried(
     assert result["status"] == "failed" and result["reason"] == render.OUT_OF_CREDITS == "render_provider_out_of_credits"
     assert len(asked) == 1  # one POST /run: no backoff retry, the balance does not mend itself
     errors = [r for r in caplog.records if r.levelno == logging.ERROR and r.getMessage() == OUT_OF_CREDITS_LOG]
-    assert len(errors) == 1 and errors[0].job_id and errors[0].source == "render"
+    assert len(errors) == 1 and errors[0].job_id and errors[0].trigger == "render"
     assert not looks_transient(result["reason"]) and "sk-fashn" not in caplog.text and "sk-fashn" not in rig.everything_sent()
 
 
