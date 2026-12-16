@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -34,6 +35,8 @@ type OrderRow struct {
 	DesignerKYC string
 	// PostThumbKey is the frozen post image; the service signs it into Post.ThumbURL.
 	PostThumbKey string
+	// shipment is what GetOrderWithShipment read with the order.
+	shipment *model.Shipment
 }
 
 const orderCols = `r.id, r.order_number, r.post_id, r.post_caption, r.post_thumb_key,
@@ -101,21 +104,62 @@ func scanOrder(r pgx.Row) (*OrderRow, error) {
 	return &o, nil
 }
 
-// GetOrder reads one order (party only, by RLS) with its timeline.
+// GetOrder reads one order (party only, by RLS) with its timeline: both in one round trip.
 func GetOrder(ctx context.Context, tx pgx.Tx, id string) (*OrderRow, error) {
-	o, err := scanOrder(tx.QueryRow(ctx, `SELECT `+orderCols+orderFrom+` WHERE r.id = $1`, id))
+	return readOrder(ctx, tx, id, false, false)
+}
+
+// LockOrder reads an order FOR UPDATE (of the request row). The lock, the order and its timeline go out as one batch,
+// the lock first, so the reads see what the lock waited for.
+func LockOrder(ctx context.Context, tx pgx.Tx, id string) (*OrderRow, error) {
+	return readOrder(ctx, tx, id, true, false)
+}
+
+// GetOrderWithShipment is GetOrder and the order's shipment (nil when none was quoted) in one round trip.
+func GetOrderWithShipment(ctx context.Context, tx pgx.Tx, id string) (*OrderRow, *model.Shipment, error) {
+	o, err := readOrder(ctx, tx, id, false, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	return o, o.shipment, nil
+}
+
+const eventsOfSQL = `SELECT id, request_id, kind, actor, created_at FROM order_event WHERE request_id::text = ANY($1) ORDER BY created_at, id`
+
+func readOrder(ctx context.Context, tx pgx.Tx, id string, lock, withShipment bool) (*OrderRow, error) {
+	b := &pgx.Batch{}
+	if lock {
+		b.Queue(`SELECT 1 FROM request WHERE id = $1 FOR UPDATE`, id)
+	}
+	b.Queue(`SELECT `+orderCols+orderFrom+` WHERE r.id = $1`, id)
+	b.Queue(eventsOfSQL, []string{id})
+	if withShipment {
+		queueShipment(b, id)
+	}
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+	if lock {
+		if _, err := br.Exec(); err != nil {
+			return nil, err
+		}
+	}
+	o, err := scanOrder(br.QueryRow())
 	if err != nil {
 		return nil, err
 	}
-	return o, loadEvents(ctx, tx, []*OrderRow{o})
-}
-
-// LockOrder reads an order FOR UPDATE (of the request row).
-func LockOrder(ctx context.Context, tx pgx.Tx, id string) (*OrderRow, error) {
-	if _, err := tx.Exec(ctx, `SELECT 1 FROM request WHERE id = $1 FOR UPDATE`, id); err != nil {
+	rows, err := br.Query()
+	if err != nil {
 		return nil, err
 	}
-	return GetOrder(ctx, tx, id)
+	if err := attachEvents(rows, []*OrderRow{o}); err != nil {
+		return nil, err
+	}
+	if withShipment {
+		if o.shipment, err = readShipment(br); err != nil {
+			return nil, err
+		}
+	}
+	return o, br.Close()
 }
 
 // OrderByReference finds the order any of its checkout references belongs to.
@@ -154,15 +198,20 @@ func loadEvents(ctx context.Context, tx pgx.Tx, orders []*OrderRow) error {
 		return nil
 	}
 	ids := make([]string, len(orders))
-	byID := map[string]*OrderRow{}
 	for i, o := range orders {
 		ids[i] = o.ID
-		byID[o.ID] = o
 	}
-	rows, err := tx.Query(ctx, `SELECT id, request_id, kind, actor, created_at FROM order_event
-		WHERE request_id::text = ANY($1) ORDER BY created_at, id`, ids)
+	rows, err := tx.Query(ctx, eventsOfSQL, ids)
 	if err != nil {
 		return err
+	}
+	return attachEvents(rows, orders)
+}
+
+func attachEvents(rows pgx.Rows, orders []*OrderRow) error {
+	byID := map[string]*OrderRow{}
+	for _, o := range orders {
+		byID[o.ID] = o
 	}
 	events, err := collect(rows, func(r pgx.Row) (*model.OrderEvent, error) {
 		var e model.OrderEvent
@@ -192,23 +241,32 @@ type NewOrder struct {
 	Currency string
 }
 
+const postPricingSQL = `SELECT coalesce(p.currency, ''), coalesce(a.profile_location->>'country', '')
+		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+		WHERE p.id = $1 AND d.kind = 'designer'`
+
 // PostPricing is a post's own currency ("" when it has no price) and its
 // designer's profile country ("" when none is named).
 func PostPricing(ctx context.Context, tx pgx.Tx, postID string) (postCurrency, designerCountry string, err error) {
-	err = tx.QueryRow(ctx, `SELECT coalesce(p.currency, ''), coalesce(a.profile_location->>'country', '')
-		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
-		WHERE p.id = $1 AND d.kind = 'designer'`, postID).Scan(&postCurrency, &designerCountry)
+	err = tx.QueryRow(ctx, postPricingSQL, postID).Scan(&postCurrency, &designerCountry)
 	return strings.TrimSpace(postCurrency), designerCountry, translate(err)
 }
 
 func InsertOrder(ctx context.Context, tx pgx.Tx, o NewOrder) (string, error) {
 	var id string
-	err := tx.QueryRow(ctx, `INSERT INTO request (post_id, post_caption, post_thumb_key, customer_account_id, designer_id,
-			designer_account_id, notes, budget_cents, target_date, delivery, snapshot, currency, fabric, colour)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13, $14) RETURNING id`,
-		o.PostID, o.PostCaption, o.PostThumbKey, o.CustomerAccountID, o.DesignerID, o.DesignerAccountID,
-		o.Notes, o.BudgetCents, o.TargetDate, mustJSON(o.Delivery), mustJSON(o.Snapshot), o.Currency, o.Fabric, o.Colour).Scan(&id)
+	err := tx.QueryRow(ctx, `INSERT INTO request (`+insertOrderCols+`) VALUES (`+insertOrderVals+`) RETURNING id`, o.args()...).Scan(&id)
 	return id, err
+}
+
+const (
+	insertOrderCols = `post_id, post_caption, post_thumb_key, customer_account_id, designer_id,
+				designer_account_id, notes, budget_cents, target_date, delivery, snapshot, currency, fabric, colour`
+	insertOrderVals = `$1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11, $12, $13, $14`
+)
+
+func (o NewOrder) args() []any {
+	return []any{o.PostID, o.PostCaption, o.PostThumbKey, o.CustomerAccountID, o.DesignerID, o.DesignerAccountID,
+		o.Notes, o.BudgetCents, o.TargetDate, mustJSON(o.Delivery), mustJSON(o.Snapshot), o.Currency, o.Fabric, o.Colour}
 }
 
 // OpenOrders counts the customer's non-terminal orders, and whether one is
@@ -243,21 +301,25 @@ type OrderChange struct {
 // edge (order-lifecycle.md §1). It returns the event id, which commerce
 // uses as its idempotency reference.
 func Transition(ctx context.Context, tx pgx.Tx, id, from, to, actor string, c OrderChange) (string, time.Time, error) {
-	tag, err := tx.Exec(ctx, `UPDATE request SET status = $3,
-			quote_cents = coalesce($4, quote_cents), due_at = coalesce($5, due_at), tracking = coalesce($6, tracking),
-			decline_reason = coalesce($7, decline_reason), dispute_reason = coalesce($8, dispute_reason),
-			dispute_detail = coalesce($9, dispute_detail), refund_cents = coalesce($10, refund_cents),
-			quoted_at = CASE WHEN $3 = 'quoted' THEN now() ELSE quoted_at END,
-			shipped_at = CASE WHEN $3 = 'shipped' THEN now() ELSE shipped_at END,
-			terminal_at = CASE WHEN $3 IN ('delivered', 'refunded', 'declined', 'cancelled') THEN now() ELSE terminal_at END
-		WHERE id = $1 AND status = $2`, id, from, to, c.QuoteCents, c.DueAt, c.Tracking, c.DeclineReason, c.DisputeReason, c.DisputeDetail, c.RefundCents)
-	if err != nil {
-		return "", time.Time{}, err
-	}
-	if tag.RowsAffected() == 0 {
+	// The move and its event are one statement: an order that is no longer in from moves nothing and adds no event.
+	var eventID string
+	var at time.Time
+	err := tx.QueryRow(ctx, `WITH moved AS (
+			UPDATE request SET status = $3,
+				quote_cents = coalesce($4, quote_cents), due_at = coalesce($5, due_at), tracking = coalesce($6, tracking),
+				decline_reason = coalesce($7, decline_reason), dispute_reason = coalesce($8, dispute_reason),
+				dispute_detail = coalesce($9, dispute_detail), refund_cents = coalesce($10, refund_cents),
+				quoted_at = CASE WHEN $3 = 'quoted' THEN now() ELSE quoted_at END,
+				shipped_at = CASE WHEN $3 = 'shipped' THEN now() ELSE shipped_at END,
+				terminal_at = CASE WHEN $3 IN ('delivered', 'refunded', 'declined', 'cancelled') THEN now() ELSE terminal_at END
+			WHERE id = $1 AND status = $2 RETURNING id
+		)
+		INSERT INTO order_event (request_id, kind, actor) SELECT id, $3, $11 FROM moved RETURNING id, created_at`,
+		id, from, to, c.QuoteCents, c.DueAt, c.Tracking, c.DeclineReason, c.DisputeReason, c.DisputeDetail, c.RefundCents, actor).Scan(&eventID, &at)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return "", time.Time{}, ErrConflict
 	}
-	return AddOrderEvent(ctx, tx, id, to, actor)
+	return eventID, at, err
 }
 
 // Requote replaces a quote without a transition (flows/designer.md §2). It leaves quoted_at alone: a requote does not restart the 7-day window.
@@ -583,4 +645,91 @@ func PausedDesigners(ctx context.Context, tx pgx.Tx, offset, limit int) ([]model
 		var d model.PausedDesigner
 		return &d, r.Scan(&d.Username, &d.DisplayName, &d.PausedAt, &d.Strikes)
 	})
+}
+
+// RequestFacts is what a request for a look is checked against, read in one round trip. A piece that failed to read
+// carries its error beside it, and the pieces after it are not read: the caller checks them in the order they were
+// read, so it meets the same refusal the reads would have given one by one.
+type RequestFacts struct {
+	Designer    *DesignerRow
+	DesignerErr error
+	Paused      *time.Time
+	PausedErr   error
+	Session     *SessionRow
+	SessionErr  error
+	// Open is the customer's open orders, ForPost whether one is for this post, and Today the orders made in the last day.
+	Open, Today     int
+	ForPost         bool
+	CountErr        error
+	Currency, Place string
+	CurrencyErr     error
+	Garment         *model.TryOnGarment
+	GarmentErr      error
+}
+
+// ReadRequestFacts reads, in the order a request checks them, the designer of the post, whether they are paused, the
+// measurement session, the customer's open and recent orders, the post's pricing and the options of its garment.
+func ReadRequestFacts(ctx context.Context, tx pgx.Tx, customerID, designerID, sessionID, postID string) *RequestFacts {
+	var f RequestFacts
+	b := &pgx.Batch{}
+	b.Queue(`SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
+		WHERE d.id = $1 AND d.kind = 'designer'`, designerID)
+	b.Queue(`SELECT (SELECT paused_at FROM designer_pause WHERE designer_id = $1 AND cleared_at IS NULL)`, designerID)
+	b.Queue(`SELECT `+sessionCols+` FROM measurement_session s WHERE s.id = $1`, sessionID)
+	b.Queue(sessionMeasurementsSQL, []string{sessionID})
+	b.Queue(sessionPosesSQL, []string{sessionID})
+	b.Queue(`SELECT count(*), coalesce(bool_or(post_id = $2), false) FROM request
+		WHERE customer_account_id = $1 AND status IN ('requested', 'quoted', 'paid', 'in_progress', 'shipped', 'disputed')`, customerID, postID)
+	b.Queue(`SELECT count(*) FROM request WHERE customer_account_id = $1 AND created_at > now() - interval '1 day'`, customerID)
+	b.Queue(postPricingSQL, postID)
+	b.Queue(`SELECT title, fabrics, colours, fit_points, size_label, size_note FROM post_garment WHERE post_id = $1`, postID)
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+
+	if f.Designer, f.DesignerErr = scanDesigner(br.QueryRow()); f.DesignerErr != nil {
+		return &f
+	}
+	if f.PausedErr = br.QueryRow().Scan(&f.Paused); f.PausedErr != nil {
+		return &f
+	}
+	if f.Session, f.SessionErr = scanSession(br.QueryRow()); f.SessionErr != nil {
+		return &f
+	}
+	byID := map[string]*SessionRow{f.Session.ID: f.Session}
+	f.Session.Measurements = []model.Measurement{}
+	rows, err := br.Query()
+	if err == nil {
+		err = attachMeasurements(rows, byID)
+	}
+	if err == nil {
+		if rows, err = br.Query(); err == nil {
+			err = attachPoses(rows, byID)
+		}
+	}
+	if f.SessionErr = err; err != nil {
+		return &f
+	}
+	if f.CountErr = br.QueryRow().Scan(&f.Open, &f.ForPost); f.CountErr != nil {
+		return &f
+	}
+	if f.CountErr = br.QueryRow().Scan(&f.Today); f.CountErr != nil {
+		return &f
+	}
+	var own string
+	if f.CurrencyErr = translate(br.QueryRow().Scan(&own, &f.Place)); f.CurrencyErr != nil {
+		return &f
+	}
+	f.Currency = strings.TrimSpace(own)
+	var g model.TryOnGarment
+	var fabrics, colours, points []byte
+	switch err := br.QueryRow().Scan(&g.Title, &fabrics, &colours, &points, &g.SizeLabel, &g.SizeNote); {
+	case err == pgx.ErrNoRows:
+	case err != nil:
+		f.GarmentErr = err
+	default:
+		if f.GarmentErr = unmarshalAll(fabrics, &g.Fabrics, colours, &g.Colours, points, &g.FitPoints); f.GarmentErr == nil {
+			f.Garment = &g
+		}
+	}
+	return &f
 }

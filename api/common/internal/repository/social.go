@@ -576,6 +576,25 @@ func readableFor(viewer string) string {
 	return postReadable + ` AND (p.press_until IS NULL OR p.press_until <= now() OR a.id = ` + viewer + ` OR app_press_verified(` + viewer + `)) AND ` + replayAccess(viewer)
 }
 
+// GetVisiblePostAuthor is GetPostAuthor, and ErrNotFound when the viewer and the author have blocked each other, in one
+// statement.
+func GetVisiblePostAuthor(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*PostAuthor, error) {
+	var p PostAuthor
+	var blocked bool
+	err := tx.QueryRow(ctx, `SELECT d.id, d.account_id, a.username, p.caption,
+			(SELECT object_key FROM post_media m WHERE m.post_id = p.id ORDER BY position LIMIT 1),
+			EXISTS (SELECT 1 FROM block WHERE (blocker_id = $3 AND blocked_id = a.id) OR (blocker_id = a.id AND blocked_id = $3))
+		FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id
+		WHERE p.id = $1 AND `+readableFor("$2"), postID, liveViewerArg(viewerID), viewerID).Scan(&p.DesignerID, &p.AccountID, &p.Username, &p.Caption, &p.ThumbKey, &blocked)
+	if err = translate(err); err != nil {
+		return nil, err
+	}
+	if blocked {
+		return nil, ErrNotFound
+	}
+	return &p, nil
+}
+
 func GetPostAuthor(ctx context.Context, tx pgx.Tx, viewerID, postID string) (*PostAuthor, error) {
 	var p PostAuthor
 	err := tx.QueryRow(ctx, `SELECT d.id, d.account_id, a.username, p.caption,

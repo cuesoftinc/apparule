@@ -41,9 +41,21 @@ func Enqueue(ctx context.Context, tx pgx.Tx, event, key string, data any) error 
 // means a new one.
 func EnqueueRequest(ctx context.Context, tx pgx.Tx, event, key, requestID string, data any) error {
 	NoteQueued(ctx)
-	_, err := tx.Exec(ctx, `INSERT INTO outbox (event, message_key, payload, request_id)
-		VALUES ($1, $2, $3, coalesce(nullif($4, ''), gen_random_uuid()::text))`, event, key, mustJSON(data), requestID)
+	_, err := tx.Exec(ctx, enqueueSQL, event, key, mustJSON(data), requestID)
 	return err
+}
+
+const enqueueSQL = `INSERT INTO outbox (event, message_key, payload, request_id)
+		VALUES ($1, $2, $3, coalesce(nullif($4, ''), gen_random_uuid()::text))`
+
+// QueueEnqueue is EnqueueRequest as a statement of a batch, so the row travels with the statements around it.
+func QueueEnqueue(ctx context.Context, b *pgx.Batch, event, key string, data any) {
+	queueEnqueue(ctx, b, event, key, "", data)
+}
+
+func queueEnqueue(ctx context.Context, b *pgx.Batch, event, key, requestID string, data any) {
+	NoteQueued(ctx)
+	b.Queue(enqueueSQL, event, key, mustJSON(data), requestID)
 }
 
 type OutboxRow struct {
@@ -58,13 +70,19 @@ type OutboxRow struct {
 // leases them to owner for `lease`; concurrent publishers skip each other's
 // rows (SKIP LOCKED) and the statement holds no lock after it returns.
 func LeaseOutbox(ctx context.Context, tx pgx.Tx, limit int, lease time.Duration, owner string) ([]OutboxRow, error) {
-	rows, err := tx.Query(ctx, `UPDATE outbox SET lease_until = now() + make_interval(secs => $2), lease_owner = $3
-		WHERE id IN (SELECT id FROM outbox WHERE published_at IS NULL AND dead_at IS NULL AND (lease_until IS NULL OR lease_until < now())
-			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
-		RETURNING id, event, message_key, request_id, payload`, limit, lease.Seconds(), owner)
+	rows, err := tx.Query(ctx, leaseOutboxSQL, limit, lease.Seconds(), owner)
 	if err != nil {
 		return nil, err
 	}
+	return leased(rows)
+}
+
+const leaseOutboxSQL = `UPDATE outbox SET lease_until = now() + make_interval(secs => $2), lease_owner = $3
+		WHERE id IN (SELECT id FROM outbox WHERE published_at IS NULL AND dead_at IS NULL AND (lease_until IS NULL OR lease_until < now())
+			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
+		RETURNING id, event, message_key, request_id, payload`
+
+func leased(rows pgx.Rows) ([]OutboxRow, error) {
 	out, err := collect(rows, func(r pgx.Row) (*OutboxRow, error) {
 		var o OutboxRow
 		return &o, r.Scan(&o.ID, &o.Event, &o.Key, &o.RequestID, &o.Payload)
@@ -73,12 +91,34 @@ func LeaseOutbox(ctx context.Context, tx pgx.Tx, limit int, lease time.Duration,
 	return out, err
 }
 
+// LeaseOutboxOnce is LeaseOutbox as its own system transaction in one round trip instead of three.
+func (db *DB) LeaseOutboxOnce(ctx context.Context, limit int, lease time.Duration, owner string) (out []OutboxRow, err error) {
+	err = db.AsSystemPipelined(ctx, func(b *pgx.Batch) { b.Queue(leaseOutboxSQL, limit, lease.Seconds(), owner) },
+		func(br pgx.BatchResults) error {
+			rows, err := br.Query()
+			if err != nil {
+				return err
+			}
+			out, err = leased(rows)
+			return err
+		})
+	return out, err
+}
+
 // ReleaseOutbox frees owner's lease on rows that were not sent, so the next
 // pass retries them in order. Rows another pass has leased since are left alone.
 func ReleaseOutbox(ctx context.Context, tx pgx.Tx, ids []int64, owner string) error {
-	_, err := tx.Exec(ctx, `UPDATE outbox SET lease_until = NULL, lease_owner = NULL
-		WHERE id = ANY($1) AND published_at IS NULL AND lease_owner = $2`, ids, owner)
+	_, err := tx.Exec(ctx, releaseOutboxSQL, ids, owner)
 	return err
+}
+
+const releaseOutboxSQL = `UPDATE outbox SET lease_until = NULL, lease_owner = NULL
+		WHERE id = ANY($1) AND published_at IS NULL AND lease_owner = $2`
+
+// ReleaseOutboxOnce is ReleaseOutbox as its own system transaction in one round trip instead of three.
+func (db *DB) ReleaseOutboxOnce(ctx context.Context, ids []int64, owner string) error {
+	return db.AsSystemPipelined(ctx, func(b *pgx.Batch) { b.Queue(releaseOutboxSQL, ids, owner) },
+		func(br pgx.BatchResults) error { _, err := br.Exec(); return err })
 }
 
 // ParkOutboxRow takes a row that can never be sent out of the queue and keeps
@@ -96,10 +136,18 @@ func ParkOutboxRow(ctx context.Context, tx pgx.Tx, id int64, cause, owner string
 // unsettled until a settle of their consumer is confirmed (MarkSettled);
 // without it (consumers that run all the time) they are settled at once.
 func MarkPublished(ctx context.Context, tx pgx.Tx, ids []int64, owner string, awaitSettle bool) error {
-	_, err := tx.Exec(ctx, `UPDATE outbox SET published_at = now(), lease_until = NULL, lease_owner = NULL,
-			settled_at = CASE WHEN $3 THEN NULL ELSE now() END
-		WHERE id = ANY($1) AND lease_owner = $2`, ids, owner, awaitSettle)
+	_, err := tx.Exec(ctx, markPublishedSQL, ids, owner, awaitSettle)
 	return err
+}
+
+const markPublishedSQL = `UPDATE outbox SET published_at = now(), lease_until = NULL, lease_owner = NULL,
+			settled_at = CASE WHEN $3 THEN NULL ELSE now() END
+		WHERE id = ANY($1) AND lease_owner = $2`
+
+// MarkPublishedOnce is MarkPublished as its own system transaction in one round trip instead of three.
+func (db *DB) MarkPublishedOnce(ctx context.Context, ids []int64, owner string, awaitSettle bool) error {
+	return db.AsSystemPipelined(ctx, func(b *pgx.Batch) { b.Queue(markPublishedSQL, ids, owner, awaitSettle) },
+		func(br pgx.BatchResults) error { _, err := br.Exec(); return err })
 }
 
 // Unsettled is a published row whose consumer has not yet confirmed a settle.
@@ -112,13 +160,19 @@ type Unsettled struct {
 // UnsettledRows lists up to limit published rows no confirmed settle has
 // covered yet, at least minAge after they were published, oldest first.
 func UnsettledRows(ctx context.Context, tx pgx.Tx, minAge time.Duration, limit int) ([]Unsettled, error) {
-	rows, err := tx.Query(ctx, `SELECT id, event, extract(epoch FROM now() - published_at)::float8
-		FROM outbox WHERE published_at IS NOT NULL AND settled_at IS NULL
-			AND published_at <= now() - make_interval(secs => $1)
-		ORDER BY id LIMIT $2`, minAge.Seconds(), limit)
+	rows, err := tx.Query(ctx, unsettledSQL, minAge.Seconds(), limit)
 	if err != nil {
 		return nil, err
 	}
+	return scanUnsettled(rows)
+}
+
+const unsettledSQL = `SELECT id, event, extract(epoch FROM now() - published_at)::float8
+		FROM outbox WHERE published_at IS NOT NULL AND settled_at IS NULL
+			AND published_at <= now() - make_interval(secs => $1)
+		ORDER BY id LIMIT $2`
+
+func scanUnsettled(rows pgx.Rows) ([]Unsettled, error) {
 	return collect(rows, func(r pgx.Row) (*Unsettled, error) {
 		var u Unsettled
 		var secs float64
@@ -130,10 +184,32 @@ func UnsettledRows(ctx context.Context, tx pgx.Tx, minAge time.Duration, limit i
 	})
 }
 
+// UnsettledRowsOnce is UnsettledRows as its own system transaction in one round trip instead of three.
+func (db *DB) UnsettledRowsOnce(ctx context.Context, minAge time.Duration, limit int) (out []Unsettled, err error) {
+	err = db.AsSystemPipelined(ctx, func(b *pgx.Batch) { b.Queue(unsettledSQL, minAge.Seconds(), limit) },
+		func(br pgx.BatchResults) error {
+			rows, err := br.Query()
+			if err != nil {
+				return err
+			}
+			out, err = scanUnsettled(rows)
+			return err
+		})
+	return out, err
+}
+
 // MarkSettled records that a settle answered after these rows were published.
 func MarkSettled(ctx context.Context, tx pgx.Tx, ids []int64) error {
-	_, err := tx.Exec(ctx, `UPDATE outbox SET settled_at = now() WHERE id = ANY($1) AND settled_at IS NULL`, ids)
+	_, err := tx.Exec(ctx, markSettledSQL, ids)
 	return err
+}
+
+const markSettledSQL = `UPDATE outbox SET settled_at = now() WHERE id = ANY($1) AND settled_at IS NULL`
+
+// MarkSettledOnce is MarkSettled as its own system transaction in one round trip instead of three.
+func (db *DB) MarkSettledOnce(ctx context.Context, ids []int64) error {
+	return db.AsSystemPipelined(ctx, func(b *pgx.Batch) { b.Queue(markSettledSQL, ids) },
+		func(br pgx.BatchResults) error { _, err := br.Exec(); return err })
 }
 
 // PruneOutbox deletes rows published longer ago than olderThan and parked rows

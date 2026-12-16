@@ -124,6 +124,28 @@ func loadSessionDetails(ctx context.Context, tx pgx.Tx, sessions []*SessionRow) 
 	if len(sessions) == 0 {
 		return nil
 	}
+	ids, byID := sessionIndex(sessions)
+	rows, err := tx.Query(ctx, sessionMeasurementsSQL, ids)
+	if err != nil {
+		return err
+	}
+	if err := attachMeasurements(rows, byID); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, sessionPosesSQL, ids)
+	if err != nil {
+		return err
+	}
+	return attachPoses(rows, byID)
+}
+
+const (
+	sessionMeasurementsSQL = `SELECT id, session_id, name, value_cm::float8, source, confidence::float8
+		FROM measurement WHERE session_id::text = ANY($1) ORDER BY session_id, position`
+	sessionPosesSQL = `SELECT session_id, pose, accepted FROM capture_asset WHERE session_id::text = ANY($1)`
+)
+
+func sessionIndex(sessions []*SessionRow) ([]string, map[string]*SessionRow) {
 	ids := make([]string, len(sessions))
 	byID := map[string]*SessionRow{}
 	for i, s := range sessions {
@@ -131,11 +153,10 @@ func loadSessionDetails(ctx context.Context, tx pgx.Tx, sessions []*SessionRow) 
 		s.Measurements = []model.Measurement{}
 		byID[s.ID] = s
 	}
-	rows, err := tx.Query(ctx, `SELECT id, session_id, name, value_cm::float8, source, confidence::float8
-		FROM measurement WHERE session_id::text = ANY($1) ORDER BY session_id, position`, ids)
-	if err != nil {
-		return err
-	}
+	return ids, byID
+}
+
+func attachMeasurements(rows pgx.Rows, byID map[string]*SessionRow) error {
 	ms, err := collect(rows, func(r pgx.Row) (*model.Measurement, error) {
 		var m model.Measurement
 		return &m, r.Scan(&m.ID, &m.SessionID, &m.Name, &m.ValueCM, &m.Source, &m.Confidence)
@@ -146,10 +167,10 @@ func loadSessionDetails(ctx context.Context, tx pgx.Tx, sessions []*SessionRow) 
 	for _, m := range ms {
 		byID[m.SessionID].Measurements = append(byID[m.SessionID].Measurements, m)
 	}
-	rows, err = tx.Query(ctx, `SELECT session_id, pose, accepted FROM capture_asset WHERE session_id::text = ANY($1)`, ids)
-	if err != nil {
-		return err
-	}
+	return nil
+}
+
+func attachPoses(rows pgx.Rows, byID map[string]*SessionRow) error {
 	defer rows.Close()
 	for rows.Next() {
 		var sid, pose string

@@ -488,18 +488,8 @@ func (s *Services) SetNotInterested(ctx context.Context, p *Principal, postID st
 // visiblePost returns a post's author, or not_found when the post is gone
 // or a block stands between the caller and its author.
 func (s *Services) visiblePost(ctx context.Context, tx pgx.Tx, p *Principal, postID string) (*repository.PostAuthor, error) {
-	author, err := repository.GetPostAuthor(ctx, tx, p.AccountID, postID)
-	if err != nil {
-		return nil, err
-	}
-	blocked, err := repository.Blocked(ctx, tx, p.AccountID, author.AccountID)
-	if err != nil {
-		return nil, err
-	}
-	if blocked {
-		return nil, repository.ErrNotFound
-	}
-	return author, nil
+	// The post and whether the viewer and its author have blocked each other are one round trip.
+	return repository.GetVisiblePostAuthor(ctx, tx, p.AccountID, postID)
 }
 
 func (s *Services) Comments(ctx context.Context, p *Principal, postID string, pg Paging) (any, error) {
@@ -632,28 +622,35 @@ func readProfile(ctx context.Context, tx pgx.Tx, viewer, username string) (*mode
 	anonymous := viewer == repository.AnonymousViewer
 	d, err := repository.DesignerByUsername(ctx, tx, username)
 	if err == nil {
-		if err := hiddenFrom(ctx, tx, viewer, d.AccountID); err != nil {
-			return nil, err
-		}
 		var follows *bool
-		if !anonymous {
-			on, err := repository.Follows(ctx, tx, viewer, d.ID)
+		var rating model.RatingSummary
+		adult := false
+		if anonymous {
+			if err := hiddenFrom(ctx, tx, viewer, d.AccountID); err != nil {
+				return nil, err
+			}
+			if rating, err = repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID}); err != nil {
+				return nil, err
+			}
+			if d.AccountID != viewer {
+				if adult, err = isAdult(ctx, tx, d.AccountID); err != nil {
+					return nil, err
+				}
+			}
+		} else {
+			// The block, the follow, the rating and the age band are one round trip.
+			facts, err := repository.ReadProfileFacts(ctx, tx, viewer, d.ID, d.AccountID)
 			if err != nil {
 				return nil, err
 			}
-			follows = &on
+			if facts.Blocked {
+				return nil, repository.ErrNotFound
+			}
+			follows, rating, adult = &facts.Follows, facts.Rating, facts.Adult
 		}
 		profile := publicDesigner(d)
-		rating, err := repository.RatingOf(ctx, tx, repository.ReviewScope{DesignerID: d.ID})
-		if err != nil {
-			return nil, err
-		}
 		profile.Rating = &rating
 		if d.AccountID != viewer {
-			adult, err := isAdult(ctx, tx, d.AccountID)
-			if err != nil {
-				return nil, err
-			}
 			profile.Location = publicCity(profile.Location, adult)
 		}
 		return &model.PublicProfile{Kind: "designer", Designer: &profile, ViewerFollows: follows, ViewerIsSelf: d.AccountID == viewer}, nil

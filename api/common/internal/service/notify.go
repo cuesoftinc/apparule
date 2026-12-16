@@ -97,46 +97,43 @@ type money struct {
 // §6.4) in the caller's transaction, and queues its delivery for commerce.
 // A disabled preference drops the event for that recipient, as in the mock.
 func notify(ctx context.Context, tx pgx.Tx, n note) error {
-	return repository.Bypass(ctx, tx, func() error {
-		to, err := repository.LoadAccountNotify(ctx, tx, n.To)
-		if err != nil {
-			return err
-		}
-		if !delivers(n, to.Prefs) {
-			return nil
-		}
-		text := n.textFor(to.Language)
-		id, at, err := repository.InsertNotification(ctx, tx, repository.NewNotification{
-			AccountID: n.To, Kind: n.Kind, PayloadRef: n.PayloadRef, Text: text, Params: n.Params, Actor: n.Actor, ThumbKey: n.ThumbKey,
-		})
-		if err != nil {
-			return err
-		}
-		tokens, err := repository.DeviceTokens(ctx, tx, n.To)
-		if err != nil {
-			return err
-		}
-		if tokens == nil {
-			tokens = []string{}
-		}
-		recipient := map[string]any{"push_tokens": tokens, "display_name": to.DisplayName, "language": i18n.Of(to.Language)}
-		if n.Email && to.Email != "" {
-			recipient["email"] = to.Email
-		}
-		msg := map[string]any{
-			"notification_id": id, "account_id": n.To, "kind": n.Kind, "created_at": at.UTC().Format(time.RFC3339Nano),
-			"ref": map[string]string{"kind": n.RefKind, "id": n.PayloadRef}, "text": text, "recipient": recipient,
-		}
-		if n.Money != nil {
-			msg["money"] = n.Money
-		}
-		// A push lands on the store builds too: never a prompt to pay for
-		// promotion or an ad amount there; the email keeps the full line.
-		if push := ads.StoreText(n.Kind, text); push != text {
-			msg["push_text"] = push
-		}
-		return repository.Enqueue(ctx, tx, kafka.EventNotificationsCreated, n.To, msg)
+	// Row-level security is lifted, and the recipient and their device tokens are read, in one round trip; the note
+	// and the restore that closes it are one more each.
+	to, err := repository.BeginNotify(ctx, tx, n.To)
+	if err != nil {
+		return err
+	}
+	if !delivers(n, to.Account.Prefs) {
+		return to.Skip(ctx, tx)
+	}
+	text := n.textFor(to.Account.Language)
+	id, at, err := repository.InsertNotification(ctx, tx, repository.NewNotification{
+		AccountID: n.To, Kind: n.Kind, PayloadRef: n.PayloadRef, Text: text, Params: n.Params, Actor: n.Actor, ThumbKey: n.ThumbKey,
 	})
+	if err != nil {
+		return err
+	}
+	tokens := to.Tokens
+	if tokens == nil {
+		tokens = []string{}
+	}
+	recipient := map[string]any{"push_tokens": tokens, "display_name": to.Account.DisplayName, "language": i18n.Of(to.Account.Language)}
+	if n.Email && to.Account.Email != "" {
+		recipient["email"] = to.Account.Email
+	}
+	msg := map[string]any{
+		"notification_id": id, "account_id": n.To, "kind": n.Kind, "created_at": at.UTC().Format(time.RFC3339Nano),
+		"ref": map[string]string{"kind": n.RefKind, "id": n.PayloadRef}, "text": text, "recipient": recipient,
+	}
+	if n.Money != nil {
+		msg["money"] = n.Money
+	}
+	// A push lands on the store builds too: never a prompt to pay for
+	// promotion or an ad amount there; the email keeps the full line.
+	if push := ads.StoreText(n.Kind, text); push != text {
+		msg["push_text"] = push
+	}
+	return to.Finish(ctx, tx, kafka.EventNotificationsCreated, n.To, msg)
 }
 
 // Notifications is the activity sheet (C10/B-activity) as the client asking
