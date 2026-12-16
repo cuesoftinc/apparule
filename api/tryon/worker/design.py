@@ -104,7 +104,6 @@ BOTTOM_WORDS = (
     "pantalon",
     "pantalons",
     "jupe",
-    "short",
     "pantaloni",
     "gonna",
     "calça",
@@ -138,6 +137,29 @@ TOP_WORDS = (
 )
 
 
+# a dress, gown, set or pair names more than one piece (or one that is both): the words decide nothing, the picture does
+WHOLE_WORDS = (
+    "dress",
+    "gown",
+    "robe",
+    "robes",
+    "vestido",
+    "abito",
+    "kaftan",
+    "caftan",
+    "jumpsuit",
+    "romper",
+    "ensemble",
+    "set",
+    "suit",
+    "outfit",
+    "couple",
+    "twinset",
+    "boubou",
+    "agbada",
+    "iro",
+    "buba",
+)
 BOTTOM_SCRIPT = ("바지", "팬츠", "치마", "스커트", "سروال", "تنورة", "ズボン", "パンツ", "スカート", "裤", "裙")  # written without spaces, so found inside the words
 TOP_SCRIPT = ("재킷", "자켓", "셔츠", "코트", "후드", "قميص", "جاكيت", "ジャケット", "シャツ", "コート", "外套", "衬衫")
 
@@ -150,6 +172,8 @@ def category_in(text: str | None) -> str | None:
     words = set(re.findall(r"[^\W\d_]+", low))
     top = bool(words & set(TOP_WORDS)) or any(w in low for w in TOP_SCRIPT)  # scripts written without spaces are found inside the words
     bottom = bool(words & set(BOTTOM_WORDS)) or any(w in low for w in BOTTOM_SCRIPT)
+    if words & set(WHOLE_WORDS):
+        return None
     return "top" if top and not bottom else "bottom" if bottom and not top else None
 
 

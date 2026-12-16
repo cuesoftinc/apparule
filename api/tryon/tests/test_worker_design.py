@@ -521,6 +521,18 @@ def test_what_the_post_names_decides_its_category_and_a_workbench_decides_nothin
     assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "The caption says it is" not in build_prompt(SCHEMA, None, "A workbench")
 
 
+def test_a_dress_a_set_or_an_adjective_does_not_name_a_category():
+    for words in (
+        "Short kente dress, for brunch and the beach",
+        "Reception dress, full skirt",
+        "Ensemble couple en wax : chemise et robe assortis",
+        "Street set: cropped bomber and cargo trousers",
+        "A bridal suit: ivory jacket, wide-leg trouser",
+    ):
+        assert category_in(words) is None, words
+    assert category_in("Linen shorts, high waist") == "bottom"
+
+
 def test_trousers_named_by_the_post_can_never_come_out_as_a_top():
     both = {"meta.upper": "Shirt", "meta.bottom": "PencilSkirt", "shirt.length": 1.0}
     top_read = answer(settings=both, sells="top", floor_param="pencil-skirt.length")
