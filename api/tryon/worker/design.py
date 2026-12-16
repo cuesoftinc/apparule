@@ -113,14 +113,14 @@ def length_note(length_cm: object) -> str:
     )
 
 
-def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | None = None, garment_length_cm: float | None = None) -> str:
+def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | None = None, named: str | None = None, garment_length_cm: float | None = None) -> str:
     rows = "\n".join(f"{name}: {node['type']} {json.dumps(node['range'])} (default {json.dumps(node['default'])})" for name, node in schema.items())
     hint = f"The garment is cut for a {wearer_hint}." if wearer_hint else "Say whom the garment is cut for."
     caption = " ".join((title or "").split())[:300]
     sold = f"The post's caption, in any language, names what is sold: {caption!r}.\n" if caption else ""
-    named = category_in(caption)
+    named = named or category_in(caption)
     if named:
-        sold += f'The caption says it is {"trousers or a skirt" if named == "bottom" else "a top, jacket or coat"}: `sells` is "{named}", whatever else the picture shows.\n'
+        sold += f'The post says it is {"trousers or a skirt" if named == "bottom" else "a top, jacket or coat"}: `sells` is "{named}", whatever else the picture shows.\n'
     sold += length_note(garment_length_cm)
     return (
         "You read the garment worn or drawn in the attached picture(s) into GarmentCode design settings, so a pattern can be drafted and draped.\n"
@@ -389,13 +389,15 @@ class DesignReader:
         self._schema = schema
         self._max_images = max_images
 
-    def __call__(self, images: list[Path], wearer_hint: str | None, title: str | None = None, garment_length_cm: float | None = None) -> dict:
+    def __call__(
+        self, images: list[Path], wearer_hint: str | None, title: str | None = None, context: str | None = None, category: str | None = None, garment_length_cm: float | None = None
+    ) -> dict:
         pictures = []
         for path in images[: self._max_images]:
             data = path.read_bytes()
             pictures.append((_media_type(path, data), data))
-        named = category_in(title)
-        prompt = build_prompt(self._schema, wearer_hint, title, garment_length_cm)
+        named = category_in(f"{title or ''} {context or ''}") or (category if category in ROLE_OF_SALE else None)  # the post's words, else what it was last read as
+        prompt = build_prompt(self._schema, wearer_hint, title, named, garment_length_cm)
         if isinstance(self._vision, GeminiThenClaude):
             reading = parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint, named)), self._schema, wearer_hint, named)
         else:

@@ -15,6 +15,7 @@
     "wearer": "female",
     "base_colour": "#3b4f7a",
     "hem_cut": false,
+    "category": "outfit",
     "reason": null
   }
 }

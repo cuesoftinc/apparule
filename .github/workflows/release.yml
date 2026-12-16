@@ -329,9 +329,13 @@ jobs:
           WEB_DIGEST: ${{ needs.images.outputs.web }}
         run: .github/scripts/copy-to-docker-hub.sh "$SHA12" "apparule-api-common@$COMMON_DIGEST" "apparule-api-moderation@$MODERATION_DIGEST" "apparule-api-uploads@$UPLOADS_DIGEST" "apparule-api-segmentation@$SEGMENTATION_DIGEST" "apparule-api-commerce@$COMMERCE_DIGEST" "apparule-api-media@$MEDIA_DIGEST" "apparule-api-realtime@$REALTIME_DIGEST" "apparule-api-tryon@$TRYON_DIGEST" "apparule-web@$WEB_DIGEST"
 
+  # Runs on every run whose images job succeeded, including a run that built nothing. Without this if:, the skipped build job
+  # (no image changed) would skip this job too, because a skipped ancestor skips every job without a status check, and the run
+  # would pass having recorded no staging-digests for production to promote.
   deploy:
     name: deploy · Cloud Run (Sandbox)
     needs: images
+    if: ${{ !cancelled() && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     environment: Sandbox
     permissions:
@@ -553,3 +557,18 @@ jobs:
       - name: Release the Cloud Run write lock
         if: ${{ always() }}
         run: .github/scripts/deploy-lock.sh release
+
+  # A run whose images job succeeded is only green when the deploy job ran and recorded staging-digests. Anything else (a skip
+  # included) fails here, so a green staging run is always one production can promote.
+  recorded:
+    name: staging · digests recorded
+    needs: [images, deploy]
+    if: ${{ always() && needs.images.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the deploy job to have recorded the digests
+        env:
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+        run: |
+          [ "$DEPLOY_RESULT" = success ] || { echo "::error::the deploy job ended '$DEPLOY_RESULT', so this run recorded no staging-digests"; exit 1; }

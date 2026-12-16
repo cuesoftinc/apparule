@@ -48,6 +48,37 @@ func garmentRequest(jobID string, postID, sketchID *string, source string, image
 	}
 }
 
+// garmentContext is what a post says about what it sells besides its caption (its style tags and its pictures' descriptions), for the
+// worker to read the category from; garmentInputHash identifies the inputs a garment was read from (pictures, caption, tags, descriptions),
+// so a redraw of an unchanged post keeps its category and a changed one starts over.
+func garmentContext(tags, alts []string) string {
+	words := strings.TrimSpace(strings.Join(tags, ", ") + ". " + strings.Join(alts, ". "))
+	if utf8.RuneCountInString(words) > 600 {
+		words = string([]rune(words)[:600])
+	}
+	return words
+}
+
+func garmentInputHash(caption string, keys, tags, alts []string) string {
+	h := sha256.New()
+	for _, part := range [][]string{{caption}, keys, tags, alts} {
+		for _, p := range part {
+			h.Write([]byte(p))
+			h.Write([]byte{0})
+		}
+		h.Write([]byte{1})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// garmentRequestFor is the request of a post: its caption's title, the words around it and, when a redraw's inputs are unchanged, the category it already has.
+func garmentRequestFor(jobID, postID, caption string, keys []string, category *string, tags, alts []string) map[string]any {
+	req := garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption))
+	req["context"] = garmentContext(tags, alts)
+	req["category"] = category
+	return req
+}
+
 // queueGarment3D queues a published photo post for conversion to 3D, once:
 // a post that already has a garment row is left alone. It runs inside the
 // transaction that publishes (or backfills) the post.
@@ -61,28 +92,31 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 	if len(keys) > garmentImages {
 		keys = keys[:garmentImages]
 	}
+	tags, alts, err := repository.PostGarmentContext(ctx, tx, postID)
+	if err != nil {
+		return err
+	}
 	jobID := uuid.NewString()
-	first, err := repository.QueueGarment3D(ctx, tx, postID, jobID)
+	first, err := repository.QueueGarment3D(ctx, tx, postID, jobID, garmentInputHash(caption, keys, tags, alts))
 	if err != nil || !first {
 		return err
 	}
-	req, err := postGarmentRequest(ctx, tx, jobID, postID, caption, keys)
-	if err != nil {
+	req := garmentRequestFor(jobID, postID, caption, keys, nil, tags, alts)
+	if err := withGarmentLength(ctx, tx, postID, req); err != nil {
 		return err
 	}
 	return repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
 }
 
-// postGarmentRequest is a post's request with the length its seller gave (null when none), so every job for the post, first, redraw or
-// backfill, tells the reader the same length.
-func postGarmentRequest(ctx context.Context, tx pgx.Tx, jobID, postID, caption string, keys []string) (map[string]any, error) {
+// withGarmentLength adds the length the post's seller gave (null when none) to a post's request, so every job for the post, first, redraw
+// or backfill, tells the reader the same length.
+func withGarmentLength(ctx context.Context, tx pgx.Tx, postID string, req map[string]any) error {
 	length, err := repository.PostGarmentLength(ctx, tx, postID)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	req := garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption))
 	req["garment_length_cm"] = length
-	return req, nil
+	return nil
 }
 
 // requeueGarment3D gives a post whose garment request was never answered a new job and sends the request again.
@@ -96,13 +130,17 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 	if len(keys) > garmentImages {
 		keys = keys[:garmentImages]
 	}
+	tags, alts, err := repository.PostGarmentContext(ctx, tx, postID)
+	if err != nil {
+		return false, err
+	}
 	jobID := uuid.NewString()
-	again, err := repository.RequeueGarment3D(ctx, tx, postID, jobID, statuses)
+	again, kept, err := repository.RequeueGarment3D(ctx, tx, postID, jobID, statuses, garmentInputHash(caption, keys, tags, alts))
 	if err != nil || !again {
 		return false, err
 	}
-	req, err := postGarmentRequest(ctx, tx, jobID, postID, caption, keys)
-	if err != nil {
+	req := garmentRequestFor(jobID, postID, caption, keys, kept, tags, alts)
+	if err := withGarmentLength(ctx, tx, postID, req); err != nil {
 		return false, err
 	}
 	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
@@ -245,8 +283,9 @@ type garmentResultMsg struct {
 	Wearer     *string `json:"wearer"`
 	BaseColour *string `json:"base_colour"`
 	// HemCut is true when the reader saw the photo cut off the hem (absent on older results).
-	HemCut bool    `json:"hem_cut"`
-	Reason *string `json:"reason"`
+	HemCut   bool    `json:"hem_cut"`
+	Category *string `json:"category"`
+	Reason   *string `json:"reason"`
 }
 
 // OnGarmentResult applies the worker's verdict (tryon.garment_result): the
@@ -269,14 +308,14 @@ func (s *Services) OnGarmentResult(ctx context.Context, raw json.RawMessage) err
 			ready, reason = false, strRef("result_rejected")
 		}
 		if !ready {
-			msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour = nil, nil, nil, nil
+			msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, msg.Category = nil, nil, nil, nil, nil
 			if reason == nil {
 				reason = strRef("conversion_failed")
 			}
 		}
 		switch {
 		case msg.PostID != nil:
-			if _, err := repository.FinishGarment3D(ctx, tx, msg.JobID, *msg.PostID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason); err != nil {
+			if _, err := repository.FinishGarment3D(ctx, tx, msg.JobID, *msg.PostID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason, validCategory(msg.Category)); err != nil {
 				return err
 			}
 			return repository.SetGarment3DHemCut(ctx, tx, msg.JobID, *msg.PostID, ready && msg.HemCut)
@@ -302,6 +341,14 @@ func (s *Services) OnGarmentResultFailed(ctx context.Context, raw json.RawMessag
 }
 
 func strRef(v string) *string { return &v }
+
+// validCategory is a worker's category when it is one the column holds, else nil.
+func validCategory(c *string) *string {
+	if c != nil && (*c == "top" || *c == "bottom" || *c == "outfit") {
+		return c
+	}
+	return nil
+}
 
 // garment3DView is a garment row as the caller reads it: the model and its
 // preview are signed for an hour once the garment is ready, never before.

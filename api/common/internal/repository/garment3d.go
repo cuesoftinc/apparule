@@ -43,22 +43,23 @@ func GetGarment3D(ctx context.Context, tx pgx.Tx, postID string) (*Garment3DRow,
 
 // QueueGarment3D writes the queued row of a post once; it reports whether
 // this call wrote it (a post already queued, ready or failed is left alone).
-func QueueGarment3D(ctx context.Context, tx pgx.Tx, postID, jobID string) (bool, error) {
-	tag, err := tx.Exec(ctx, `INSERT INTO post_garment3d (post_id, source, status, job_id) VALUES ($1, 'post', 'queued', $2)
-		ON CONFLICT (post_id) DO NOTHING`, postID, jobID)
+func QueueGarment3D(ctx context.Context, tx pgx.Tx, postID, jobID, inputHash string) (bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO post_garment3d (post_id, source, status, job_id, input_hash) VALUES ($1, 'post', 'queued', $2, $3)
+		ON CONFLICT (post_id) DO NOTHING`, postID, jobID, inputHash)
 	return tag.RowsAffected() == 1, err
 }
 
 // FinishGarment3D applies a worker result to the row whose current job is
 // jobID and is still open; a stale or repeated result changes nothing.
-func FinishGarment3D(ctx context.Context, tx pgx.Tx, jobID, postID string, ready bool, glb, preview, wearer, colour, reason *string) (bool, error) {
+func FinishGarment3D(ctx context.Context, tx pgx.Tx, jobID, postID string, ready bool, glb, preview, wearer, colour, reason, category *string) (bool, error) {
 	status := "failed"
 	if ready {
 		status = "ready"
 	}
 	tag, err := tx.Exec(ctx, `UPDATE post_garment3d SET status = $3, glb_key = $4, preview_key = $5, wearer = $6, base_colour = $7, reason = $8,
+			category = CASE WHEN $3 = 'ready' THEN COALESCE($9, category) ELSE category END,
 			ready_at = CASE WHEN $3 = 'ready' THEN now() END, updated_at = now()
-		WHERE post_id = $2 AND job_id = $1 AND status IN ('queued', 'processing')`, jobID, postID, status, glb, preview, wearer, colour, reason)
+		WHERE post_id = $2 AND job_id = $1 AND status IN ('queued', 'processing')`, jobID, postID, status, glb, preview, wearer, colour, reason, category)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -156,11 +157,21 @@ func PostsWithOpenGarment3D(ctx context.Context, tx pgx.Tx, statuses []string, c
 	})
 }
 
-// RequeueGarment3D gives a garment row of one of statuses a new job; the old job's result then changes nothing.
-func RequeueGarment3D(ctx context.Context, tx pgx.Tx, postID, jobID string, statuses []string) (bool, error) {
-	tag, err := tx.Exec(ctx, `UPDATE post_garment3d SET job_id = $2, status = 'queued', reason = NULL, updated_at = now()
-		WHERE post_id = $1 AND source = 'post' AND status = ANY($3)`, postID, jobID, statuses)
-	return tag.RowsAffected() == 1, err
+// RequeueGarment3D gives a garment row of one of statuses a new job; the old job's result then changes nothing. It returns the
+// category the garment already has when the post's inputs (inputHash) are the ones it was read from, else nil: a post whose
+// photos, caption or tags changed starts its reading over, and the stored category is cleared.
+func RequeueGarment3D(ctx context.Context, tx pgx.Tx, postID, jobID string, statuses []string, inputHash string) (bool, *string, error) {
+	var kept *string
+	err := tx.QueryRow(ctx, `WITH old AS (SELECT category, input_hash IS NOT DISTINCT FROM $4 AS same FROM post_garment3d
+			WHERE post_id = $1 AND source = 'post' AND status = ANY($3) FOR UPDATE),
+		upd AS (UPDATE post_garment3d g SET job_id = $2, status = 'queued', reason = NULL, updated_at = now(),
+			category = CASE WHEN old.same THEN old.category END, input_hash = $4
+			FROM old WHERE g.post_id = $1 RETURNING 1)
+		SELECT CASE WHEN old.same THEN old.category END FROM old, upd`, postID, jobID, statuses, inputHash).Scan(&kept)
+	if err == pgx.ErrNoRows {
+		return false, nil, nil
+	}
+	return err == nil, kept, err
 }
 
 // GarmentObjects lists the stored files a post's garment holds.
@@ -266,4 +277,13 @@ func Garment3DView(g *Garment3DRow) *model.Garment3D {
 		return nil
 	}
 	return &model.Garment3D{Status: g.Status, Kind: g.Source, Wearer: g.Wearer, BaseColour: g.BaseColour}
+}
+
+// PostGarmentContext is the words of a post besides its caption that name what it sells: its style tags and its pictures' descriptions.
+func PostGarmentContext(ctx context.Context, tx pgx.Tx, postID string) (tags, alts []string, err error) {
+	if err = tx.QueryRow(ctx, `SELECT style_tags FROM post WHERE id = $1`, postID).Scan(&tags); err != nil {
+		return nil, nil, err
+	}
+	alts, err = ids(ctx, tx, `SELECT alt_text FROM post_media WHERE post_id = $1 AND kind = 'image' ORDER BY position`, postID)
+	return tags, alts, err
 }

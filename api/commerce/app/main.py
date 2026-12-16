@@ -25,7 +25,7 @@ from health import router as health_router
 from kafka import topics
 from kafka.consumer import Consumer
 from kafka.producer import Producer
-from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
+from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_all
 from notify import Notifier, composer
 from notify.brevo import Brevo
 from notify.fcm import FCM
@@ -150,8 +150,7 @@ async def lifespan(app: FastAPI):
 
     try:
         deadline = time.monotonic() + BUDGET_SECONDS
-        await connect_with_retry("producer", producer.start, deadline, ready=brokers_ready)
-        await connect_with_retry("consumer", consumer.start, deadline, ready=brokers_ready)
+        await connect_all([("producer", producer.start), ("consumer", consumer.start)], deadline, ready=brokers_ready)
         app.state.consumers = [consumer]
         try:
             yield

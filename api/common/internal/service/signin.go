@@ -230,6 +230,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 	a := s.Config.Auth
 	review := a.IsReviewSignInEmail(email)
 	signUp := a.IsReviewSignUpEmail(email) // a fixed code stands in for the email here too
+	testDesigner := a.IsTestDesignerEmail(email)
 	if !auth.ValidEmailBinding(binding) {
 		if review {
 			AuditReviewRequestRefused(ctx, ReviewRefusalMalformedBinding, sourceHash)
@@ -243,7 +244,7 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		return newErr(http.StatusServiceUnavailable, "email_unavailable", "Email sign-in is not available right now")
 	}
 	code, err := auth.NewEmailCode()
-	if (review || signUp) && err == nil {
+	if (review || signUp || testDesigner) && err == nil {
 		code, err = reviewPlaceholder()
 	}
 	if err != nil {
@@ -302,6 +303,11 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		s.pace.wait(ctx)
 		return nil
 	}
+	if testDesigner {
+		auditReview(ctx, slog.LevelInfo, EventTestDesignerRequested, "test designer code requested; nothing sent", "source", sourceHash)
+		s.pace.wait(ctx)
+		return nil
+	}
 	minutes := int(a.EmailCodeTTL / time.Minute)
 	started := time.Now()
 	sendErr := s.Mailer.Send(ctx, mail.SignInCode(email, i18n.FromContext(ctx), code, minutes))
@@ -351,6 +357,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	a := s.Config.Auth
 	review := a.IsReviewSignInEmail(email)
 	signUp := a.IsReviewSignUpEmail(email)
+	testDesigner := a.IsTestDesignerEmail(email)
 	if !auth.ValidEmail(email) || !auth.ValidEmailBinding(binding) {
 		if review {
 			AuditReviewFailed(ctx, ReviewRefusalMalformedBinding)
@@ -359,8 +366,9 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	}
 	fixed := a.ReviewSignInCodeMatches(code)
 	fixedSignUp := signUp && a.ReviewSignUpCodeMatches(code)
+	fixedTestDesigner := testDesigner && a.TestDesignerCodeMatches(code)
 	bindingHash := auth.HashEmailBinding(a.SessionSecret, email, binding)
-	good, viaReview, viaSignUp, locked := false, false, false, false
+	good, viaReview, viaSignUp, viaTestDesigner, locked := false, false, false, false, false
 	var reviewID, refusal string
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		now := s.Now()
@@ -371,7 +379,7 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		if err != nil {
 			return err
 		}
-		if review || signUp {
+		if review || signUp || testDesigner {
 			// Failed verifies at the address over every binding in a day switch the fixed code off, so a guesser who opens
 			// bindings one after another still has only so many tries; a right guess is then answered as a wrong one.
 			wrong, err := repository.CountReviewFailures(ctx, tx, email, now.Add(-24*time.Hour))
@@ -409,8 +417,17 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 					return repository.ConsumeEmailCodes(ctx, tx, email, now)
 				}
 			}
+			if fixedTestDesigner && len(live) > 0 && !locked {
+				if reviewID, refusal, err = repository.TestDesignerAccountAt(ctx, tx, email); err != nil {
+					return err
+				}
+				if refusal == "" {
+					good, viaTestDesigner = true, true
+					return repository.ConsumeEmailCodes(ctx, tx, email, now)
+				}
+			}
 		}
-		if (review || signUp) && len(live) > 0 && auth.IsCodeShape(code) {
+		if (review || signUp || testDesigner) && len(live) > 0 && auth.IsCodeShape(code) {
 			// One append-only row per guess that spent an attempt on a live code of the caller's own binding (the bound
 			// RecordEmailCodeFailure uses), so asking for fresh codes never resets the count and verifies with no live
 			// code, which anyone can post, never count.
@@ -452,6 +469,20 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 		}
 		auditReview(ctx, slog.LevelWarn, EventReviewSignUpFailed, "review sign-up: the code did not sign in", "reason", why)
 		return "", auth.ErrEmailCodeInvalid
+	case testDesigner && refusal != "":
+		auditReview(ctx, slog.LevelError, EventTestDesignerRefused, "test designer sign-in refused: the account at that address is staff, the review account or linked",
+			"reason", refusal, "account", reviewID)
+		return "", auth.ErrEmailCodeInvalid
+	case testDesigner && !good:
+		why := ReviewFailedWrongCode
+		switch {
+		case locked && fixedTestDesigner:
+			why = ReviewFailedVerifyLimit
+		case fixedTestDesigner:
+			why = ReviewFailedNoLiveRequest
+		}
+		auditReview(ctx, slog.LevelWarn, EventTestDesignerFailed, "test designer sign-in: the code did not sign in", "reason", why)
+		return "", auth.ErrEmailCodeInvalid
 	case !good:
 		return "", auth.ErrEmailCodeInvalid
 	}
@@ -477,6 +508,9 @@ func (s *Services) VerifyEmailCode(ctx context.Context, rawEmail, code, binding 
 	}
 	if err != nil {
 		return "", err
+	}
+	if viaTestDesigner {
+		auditReview(ctx, slog.LevelInfo, EventTestDesignerSignedIn, "test designer sign-in: signed in with the test designer code", "account", accountID)
 	}
 	if viaSignUp {
 		auditReview(ctx, slog.LevelInfo, EventReviewSignUpSignedIn, "review sign-up: signed in with the sign-up code", "account", accountID)

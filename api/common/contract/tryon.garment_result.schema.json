@@ -17,6 +17,7 @@
     "wearer": { "oneOf": [{ "enum": ["female", "male"] }, { "type": "null" }] },
     "base_colour": { "oneOf": [{ "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, { "type": "null" }] },
     "hem_cut": { "type": "boolean", "description": "True when the reader saw the photo cut off the garment's hem. common then asks the seller for the garment's length. Absent on older results." },
+    "category": { "oneOf": [{ "enum": ["top", "bottom", "outfit"] }, { "type": "null" }], "description": "What the reading says the post sells: one top, one bottom or the whole outfit. common stores it to give a redraw of an unchanged post. Absent on older results." },
     "reason": { "type": ["string", "null"], "maxLength": 200 }
   },
   "allOf": [

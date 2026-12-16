@@ -120,7 +120,10 @@ class GarmentHandler:
                 if not self._path(job_id, "cloth.npz").exists():
                     log.warning("garment is stored but its drape is not on this host", extra={"job_id": job_id})
                 log.info("garment already built; result sent again", extra={"job_id": job_id, "request_id": request_id})
-                await self._answer(ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"], reading.get("hem_cut") is True), request_id)
+                await self._answer(
+                    ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"], reading.get("sells"), reading.get("hem_cut") is True),
+                    request_id,
+                )
                 return
         marker = self._path(job_id, "failed.json")
         if marker.exists():
@@ -248,7 +251,9 @@ class GarmentHandler:
         for key, path, content_type in files:
             if not await self._store.exists(key):  # the runtime account only creates: a part kept by an earlier try is not written again
                 await self._store.put(key, await asyncio.to_thread(path.read_bytes), content_type)
-        await self._answer(ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"], reading.get("hem_cut") is True), request_id)
+        await self._answer(
+            ready_result(data, keys.glb, keys.preview, keys.design, reading["wearer"], reading["base_colour"], reading.get("sells"), reading.get("hem_cut") is True), request_id
+        )
         log.info("garment ready", extra={"job_id": job_id, "request_id": request_id})
 
 

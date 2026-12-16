@@ -241,7 +241,9 @@ def run_job(job: dict, images: list[Path], out_dir: Path, ad: Adapters) -> dict:
     """One garment_requested job to a garment_result payload; failures answer `failed` with a plain reason."""
     base = {"job_id": job["job_id"], "post_id": job.get("post_id"), "sketch_id": job.get("sketch_id")}
     try:
-        reading = ad.read_design(images, job.get("wearer_hint"), title=job.get("title"), garment_length_cm=job.get("garment_length_cm"))
+        reading = ad.read_design(
+            images, job.get("wearer_hint"), title=job.get("title"), context=job.get("context"), category=job.get("category"), garment_length_cm=job.get("garment_length_cm")
+        )
         cloth_v, cloth_f, ref_v = ad.drape(reading, job["job_id"])
         _, body_f = ad.body(reading["wearer"])
         cloth_v = rest_on_floor(lift_off_skin(cloth_v, cloth_f, ref_v, body_f), ref_v)

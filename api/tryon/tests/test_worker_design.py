@@ -515,11 +515,11 @@ def test_the_caption_reaches_the_reader_and_the_prompt(tmp_path):
 
 
 def test_the_sellers_garment_length_reaches_the_reader_prompt():
-    prompt = build_prompt(SCHEMA, None, "Maxi dress", 142.5)
+    prompt = build_prompt(SCHEMA, None, "Maxi dress", garment_length_cm=142.5)
     assert "142.5 cm" in prompt and "cut the hem off" in prompt
     assert "142.5" not in build_prompt(SCHEMA, None, "Maxi dress")  # none given: nothing to say
     for unusable in (None, 0, 5, 301, True, "140"):
-        assert "The seller measured" not in build_prompt(SCHEMA, None, "Maxi dress", unusable)
+        assert "The seller measured" not in build_prompt(SCHEMA, None, "Maxi dress", garment_length_cm=unusable)
 
 
 def test_the_reader_is_given_the_length_and_reports_a_cut_hem():
@@ -551,7 +551,7 @@ def test_what_the_post_names_decides_its_category_and_a_workbench_decides_nothin
     assert category_in("Il banco di lavoro. Forbici, gesso, un metro di stoffa.") is None
     assert category_in("나일론 카고 팬츠, 와이드핏") == "bottom" and category_in("오버사이즈 코치 재킷, 3레이어 나일론") == "top"
     assert category_in("Oversized coach jacket") == "top" and category_in("Kente dress") is None
-    assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "The caption says it is" not in build_prompt(SCHEMA, None, "A workbench")
+    assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "The post says it is" not in build_prompt(SCHEMA, None, "A workbench")
 
 
 def test_a_dress_a_set_or_an_adjective_does_not_name_a_category():
@@ -574,3 +574,30 @@ def test_trousers_named_by_the_post_can_never_come_out_as_a_top():
     assert named["sells"] == "bottom" and "meta.upper" not in named["design"]["settings"] and "shirt.length" not in named["design"]["settings"]
     with pytest.raises(DesignError):  # no trousers in the answer: it fails, it does not turn into a top
         parse_reading(answer(settings={"meta.upper": "Shirt", "shirt.length": 1.0}, sells="top", floor_param=None), SCHEMA, None, "bottom")
+
+
+def test_a_redraw_of_an_unchanged_post_keeps_its_category_and_a_changed_one_reads_afresh():
+    both = {"meta.upper": "Shirt", "meta.bottom": "PencilSkirt", "shirt.length": 1.0}
+    seen = []
+
+    def vision(prompt, pictures):
+        seen.append(prompt)
+        return answer(settings=both, sells="top", floor_param="pencil-skirt.length")
+
+    jpeg = b"\xff\xd8\xff" + b"0" * 20
+    reader = DesignReader(vision, SCHEMA)
+    kept = reader([_write(jpeg)], None, title="A workbench", context="bottega, sartoria", category="bottom")
+    assert kept["sells"] == "bottom" and 'sells` is "bottom"' in seen[-1]  # the stored category, though the picture reads as a top
+    fresh = reader([_write(jpeg)], None, title="A workbench", context="bottega, sartoria", category=None)
+    assert fresh["sells"] == "top"  # nothing stored (the inputs changed): the picture decides
+    named = reader([_write(jpeg)], None, title="A workbench", context="wide-leg trousers, wool", category="top")
+    assert named["sells"] == "bottom"  # the post's own words outrank what was stored
+
+
+def _write(data: bytes):
+    import tempfile
+    from pathlib import Path
+
+    f = Path(tempfile.mkdtemp()) / "a.jpg"
+    f.write_bytes(data)
+    return f

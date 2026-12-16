@@ -611,6 +611,12 @@ nothing else starts it: no push, no pull request, no dispatch. Cut one:
 
 1. Let the change reach staging first: its merge to `main` runs `release.yml`, which must succeed. That run records the
    digest each Cloud Run service runs, read back from the service, as the run artifact `staging-digests` (kept 90 days).
+   Every green staging run records it, including one that built nothing new (a scripts-only or docs-adjacent change): the
+   `deploy` job runs whenever the `images` job succeeded, redeploys the unchanged digests under the lock with the new commit
+   and records them, and the final job `staging · digests recorded` fails the run if `deploy` did not succeed. A skipped
+   `build` job must never skip `deploy` (a skipped ancestor skips a job with no status check), which left runs 49772901646
+   and 49778745940 green with no artifact and blocked the v1.2.20 production deploy. `make check-production-release`
+   fails the build if either guard is removed. Production still refuses to fall back to an older run.
 2. Move the `[Unreleased]` entries of `CHANGELOG.md` under `## [X.Y.Z]` in a release commit on `main`.
 3. `git tag vX.Y.Z <commit on main> && git push origin vX.Y.Z`, then `gh release create vX.Y.Z --title vX.Y.Z` with
    that version's changelog entries as the notes. Publishing the release starts the workflow.

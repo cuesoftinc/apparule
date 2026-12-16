@@ -184,3 +184,19 @@ func TestRequireAuthHoldsTheReviewSignUpToTheSameRules(t *testing.T) {
 		t.Fatal("the sign-up address or code does not match exactly")
 	}
 }
+
+// The test designer sign-in is refused in production and never shares the review addresses.
+func TestTestDesignerIsRefusedInProductionAndNeedsItsOwnAddress(t *testing.T) {
+	a := Auth{TestDesignerEmail: "td@cuesoft.io", TestDesignerCode: "161803"}
+	if !a.TestDesignerEnabled() || len(a.validateTestDesigner()) != 0 {
+		t.Fatal("a good pair is not on")
+	}
+	a.Production = true
+	if a.TestDesignerEnabled() || a.IsTestDesignerEmail("td@cuesoft.io") || a.TestDesignerCodeMatches("161803") || len(a.validateTestDesigner()) == 0 {
+		t.Fatal("production took the test designer")
+	}
+	a = Auth{TestDesignerEmail: "td@cuesoft.io", TestDesignerCode: "161803", ReviewSignInEmail: "td@cuesoft.io"}
+	if len(a.validateTestDesigner()) == 0 {
+		t.Fatal("the review address was taken as the test designer's")
+	}
+}
