@@ -16,6 +16,8 @@ from .runner import StageError
 API = "https://run.googleapis.com/v2"
 SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 POLL_SECONDS = 5.0
+LIST_PAGE = 50  # executions read per page when looking for a running one; the newest come first
+MAX_LIST_PAGES = 4
 
 
 class Session(Protocol):
@@ -34,6 +36,7 @@ def is_quota(status: int, text: str) -> bool:
 @dataclass(frozen=True)
 class Execution:
     name: str  # projects/<p>/locations/<r>/jobs/<job>/executions/<id>
+    adopted: bool = False  # found already running for the same request instead of started now (its owner may still cancel it)
 
     @property
     def short(self) -> str:
@@ -56,6 +59,8 @@ class RunJobs:
         self._session = session
         self._poll = poll
         self._sleep = sleep
+        self._start_lock = threading.Lock()  # one start at a time: the look-up and the launch are one step
+        self._launched: dict[tuple, Execution] = {}  # what this process started, for a list that lags behind
 
     @property
     def session(self) -> Session:
@@ -81,6 +86,43 @@ class RunJobs:
     # -- calls
 
     def start(self, job: str, env: dict[str, str], timeout: float) -> Execution:
+        """Starts the job for this environment once: a running execution with the same environment (redelivery, restart, second worker) is returned, not doubled."""
+        key = (job, tuple(sorted(env.items())))
+        with self._start_lock:
+            known = self._launched.get(key)
+            if known is not None and self.state(known) == "running":
+                return Execution(known.name, adopted=True)
+            self._launched.pop(key, None)
+            running = self._find_running(job, env)
+            if running is not None:
+                self._launched[key] = running
+                return running
+            execution = self._launch(job, env, timeout)
+            self._launched[key] = execution
+            return execution
+
+    def _find_running(self, job: str, env: dict[str, str]) -> Execution | None:
+        """An execution of `job` that has not ended and carries every variable of `env`; a list that cannot be read is an error, never a reason to start blind."""
+        wanted = dict(env)
+        token = ""
+        for _ in range(MAX_LIST_PAGES):
+            resp = self.session.request("GET", f"{API}/{self._parent}/jobs/{job}/executions?pageSize={LIST_PAGE}" + (f"&pageToken={token}" if token else ""), timeout=30)
+            if resp.status_code >= 300:
+                raise StageError(f"Listing the {job} job executions failed (HTTP {resp.status_code})", resp.text[-300:])
+            body = resp.json()
+            for item in body.get("executions") or []:
+                if item.get("completionTime") or item.get("deleteTime"):
+                    continue
+                containers = ((item.get("template") or {}).get("containers")) or [{}]
+                have = {e.get("name"): e.get("value") for e in containers[0].get("env") or []}
+                if all(have.get(k) == v for k, v in wanted.items()):
+                    return Execution(item["name"], adopted=True)
+            token = body.get("nextPageToken") or ""
+            if not token:
+                break
+        return None
+
+    def _launch(self, job: str, env: dict[str, str], timeout: float) -> Execution:
         resp = self.session.request("POST", self.run_url(job), json=self.run_body(env, timeout), timeout=30)
         if resp.status_code >= 300:
             if is_quota(resp.status_code, resp.text):

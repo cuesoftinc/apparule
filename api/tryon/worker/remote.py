@@ -48,6 +48,35 @@ def _json(blobs: Blobs, key: str) -> dict | None:
     return value if isinstance(value, dict) else None
 
 
+def run_to_end(
+    jobs: RunJobs,
+    job: str,
+    env: dict[str, str],
+    timeout: float,
+    limit: float,
+    cancelled: threading.Event | None = None,
+    started: Callable[[object], None] | None = None,
+) -> None:
+    """Starts the job (or joins the execution already running for this request) and waits for it.
+
+    A joined execution belongs to another worker, which may be leaving and cancel it (a deploy): when it ends without success it is started once more."""
+    execution = jobs.start(job, env, timeout)
+    if started is not None:
+        started(execution)
+    try:
+        jobs.wait(execution, limit, cancelled)
+    except QuotaBusy:
+        raise
+    except StageError:
+        if not getattr(execution, "adopted", False) or (cancelled is not None and cancelled.is_set()):
+            raise
+        log.warning("a joined job execution ended without success; starting it again", extra={"execution": execution.short})
+        execution = jobs.start(job, env, timeout)
+        if started is not None:
+            started(execution)
+        jobs.wait(execution, limit, cancelled)
+
+
 class RemoteGarments:
     """The `Processor` of the garment handler when a job drapes: the design is read here from the pictures already fetched; the job does GarmentCode and the drape."""
 
@@ -138,9 +167,15 @@ class RemoteGarments:
             put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")
             try:
                 self._wait_for_start(cancelled)
-                execution = self._jobs.start(self._job, {**self._job_env, "TRYON_JOB_REQUEST": f"{base}/request.json"}, self._limit)
-                log.info("drape job started", extra={"job_id": job_id, "execution": execution.short})
-                self._jobs.wait(execution, self._limit + 60, cancelled)
+                run_to_end(
+                    self._jobs,
+                    self._job,
+                    {**self._job_env, "TRYON_JOB_REQUEST": f"{base}/request.json"},
+                    self._limit,
+                    self._limit + 60,
+                    cancelled,
+                    lambda execution: log.info("drape job started", extra={"job_id": job_id, "execution": execution.short, "joined": execution.adopted}),
+                )
             except QuotaBusy as exc:
                 return {"job_id": job_id, "status": "busy", "reason": str(exc)}  # not a failure: the handler asks again later
             except StageError as exc:
@@ -168,8 +203,7 @@ class RemoteBody:
         if not self._blobs.exists(f"{base}/body.jpg"):
             request = {"job_id": job["job_id"], "measures": job["measures"], "look": job["look"]}
             put_new(self._blobs, f"{base}/body-request.json", json.dumps(request).encode(), "application/json")
-            execution = self._jobs.start(self._job, {"TRYON_JOB_KIND": "body", "TRYON_JOB_REQUEST": f"{base}/body-request.json"}, self._limit)
-            self._jobs.wait(execution, self._limit)
+            run_to_end(self._jobs, self._job, {"TRYON_JOB_KIND": "body", "TRYON_JOB_REQUEST": f"{base}/body-request.json"}, self._limit, self._limit)
         if not self._blobs.exists(f"{base}/body.jpg"):
             answer = _json(self._blobs, f"{base}/body-result.json") or {}
             raise StageError(str(answer.get("reason") or "The body picture could not be made"))
