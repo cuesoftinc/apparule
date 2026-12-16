@@ -389,6 +389,13 @@ func (s *Services) UpdatePost(ctx context.Context, p *Principal, id string, in P
 		return nil, err
 	}
 	edit.GarmentLengthCM, edit.ClearGarmentLength = roundLength(in.GarmentLengthCM), in.ClearGarmentLength
+	if edit.GarmentLengthCM != nil || edit.ClearGarmentLength {
+		// Each length edit can start a new garment job: a post takes a few an hour, so looping edits cannot flood the worker.
+		rule := ratelimit.Rule{Name: "garment_redraw", Max: garmentRedrawsPerHour, Window: time.Hour}
+		if ok, wait := s.Limiter.Take(ctx, "garment_redraw:"+p.AccountID+":"+id, 1, rule); !ok {
+			return nil, rateLimited(wait, "This garment was changed too often; try again later")
+		}
+	}
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
 		designerID, _, err := repository.PostOwner(ctx, tx, id)
 		if err != nil {

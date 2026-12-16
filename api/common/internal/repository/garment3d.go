@@ -62,6 +62,18 @@ func FinishGarment3D(ctx context.Context, tx pgx.Tx, jobID, postID string, ready
 	return tag.RowsAffected() == 1, err
 }
 
+// GarmentEligiblePost is the one rule for a post that may have a 3D garment made: a published photo post, not hidden, its pictures ready.
+// It returns the caption the request carries; ok is false for any other post. Every path that queues a garment job asks it, and
+// PostsWithoutGarment3D and PostsWithOpenGarment3D select by the same rule.
+func GarmentEligiblePost(ctx context.Context, tx pgx.Tx, postID string) (caption string, ok bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT p.caption FROM post p WHERE p.id = $1 AND p.kind = 'image' AND p.hidden_at IS NULL AND p.playback_state = 'ready'`,
+		postID).Scan(&caption)
+	if err == pgx.ErrNoRows {
+		return "", false, nil
+	}
+	return caption, err == nil, err
+}
+
 // PostGarmentLength is the garment length (cm) the post's seller gave, nil when none.
 func PostGarmentLength(ctx context.Context, tx pgx.Tx, postID string) (*float64, error) {
 	var cm *float64

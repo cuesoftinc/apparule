@@ -55,6 +55,9 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 	if len(keys) == 0 {
 		return nil
 	}
+	if _, ok, err := repository.GarmentEligiblePost(ctx, tx, postID); err != nil || !ok {
+		return err
+	}
 	if len(keys) > garmentImages {
 		keys = keys[:garmentImages]
 	}
@@ -87,6 +90,9 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 	if len(keys) == 0 {
 		return false, nil
 	}
+	if _, ok, err := repository.GarmentEligiblePost(ctx, tx, postID); err != nil || !ok {
+		return false, err
+	}
 	if len(keys) > garmentImages {
 		keys = keys[:garmentImages]
 	}
@@ -102,6 +108,9 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
 }
 
+// garmentRedrawsPerHour is how many length edits a post takes an hour.
+const garmentRedrawsPerHour = 3
+
 // redrawForLength gives a post's 3D garment a new reading when its seller's length changed from before: a post with no garment row is
 // queued, one with a row (ready, failed or still open) gets a new job that carries the length.
 func (s *Services) redrawForLength(ctx context.Context, tx pgx.Tx, postID string, before *float64) error {
@@ -112,12 +121,9 @@ func (s *Services) redrawForLength(ctx context.Context, tx pgx.Tx, postID string
 	if (before == nil) == (after == nil) && (before == nil || *before == *after) {
 		return nil
 	}
-	var caption, kind string
-	if err := tx.QueryRow(ctx, `SELECT caption, kind FROM post WHERE id = $1`, postID).Scan(&caption, &kind); err != nil {
+	caption, ok, err := repository.GarmentEligiblePost(ctx, tx, postID)
+	if err != nil || !ok {
 		return err
-	}
-	if kind != "image" {
-		return nil
 	}
 	keys, err := repository.PostImageKeys(ctx, tx, postID, garmentImages)
 	if err != nil {
@@ -129,7 +135,8 @@ func (s *Services) redrawForLength(ctx context.Context, tx pgx.Tx, postID string
 		}
 		return queueGarment3D(ctx, tx, postID, caption, keys)
 	}
-	_, err = requeueGarment3D(ctx, tx, postID, caption, keys, []string{"queued", "processing", "ready", "failed"})
+	// A garment whose job is still queued or processing is left alone: the seller's length is stored, and the next redraw carries it.
+	_, err = requeueGarment3D(ctx, tx, postID, caption, keys, []string{"ready", "failed"})
 	return err
 }
 

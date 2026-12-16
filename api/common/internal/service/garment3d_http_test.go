@@ -3,6 +3,9 @@ package service_test
 import (
 	"context"
 	"errors"
+	"github.com/alicebob/miniredis/v2"
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
+	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"strings"
 	"testing"
 
@@ -647,5 +650,75 @@ func TestTheReaderFlagsACutHemAndAddingTheLengthRedrawsWithIt(t *testing.T) {
 	e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"caption": "New caption"})
 	if left := e.outbox(t, kafka.EventTryOnGarmentRequested); len(left) != 0 {
 		t.Fatalf("an edit that leaves the length alone must not redraw: %v", left)
+	}
+}
+
+func TestASecondRapidLengthEditDoesNotQueueAnotherGarmentJob(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	id := e.garmentPostWithLength(t, ada, "A gown", nil).json(t)["id"].(string)
+	first := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	job := first[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(id, job), e.s.OnGarmentResult)
+
+	if r := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"garment_length_cm": 130}); r.Status != 200 {
+		t.Fatalf("first edit: %d %s", r.Status, r.Raw)
+	}
+	if got := e.outbox(t, kafka.EventTryOnGarmentRequested); len(got) != 1 {
+		t.Fatalf("the first edit redraws once: %v", got)
+	}
+	// the redraw is still queued: a second edit stores its length and queues nothing
+	if r := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"garment_length_cm": 131}); r.Status != 200 {
+		t.Fatalf("second edit: %d %s", r.Status, r.Raw)
+	}
+	if got := e.outbox(t, kafka.EventTryOnGarmentRequested); len(got) != 0 {
+		t.Fatalf("a job is already queued: a second edit must not enqueue another: %v", got)
+	}
+	if got := e.scalar(t, `SELECT count(*) FROM post WHERE id = $1 AND garment_length_cm = 131`, id); got != 1 {
+		t.Fatalf("the second length must still be stored: %d", got)
+	}
+}
+
+func TestLengthEditsOnOnePostAreLimitedPerHour(t *testing.T) {
+	e := srSetup(t)
+	mr := miniredis.RunT(t)
+	e.s.Limiter = ratelimit.New(config.Redis{Host: mr.Host(), Port: mr.Port()})
+	ada := e.designer(t, "ada")
+	id := e.garmentPostWithLength(t, ada, "A gown", nil).json(t)["id"].(string)
+	e.outbox(t, kafka.EventTryOnGarmentRequested)
+	limited := 0
+	for i := 0; i < 6; i++ {
+		r := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"garment_length_cm": 100 + i})
+		if r.Status == 429 {
+			limited++
+		}
+	}
+	if limited == 0 {
+		t.Fatal("looping length edits on one post must be rate limited")
+	}
+}
+
+func TestAHiddenOrNotReadyPostGetsNoGarmentJob(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	for name, setup := range map[string]string{
+		"hidden":    `UPDATE post SET hidden_at = now() WHERE id = $1`,
+		"not ready": `UPDATE post SET playback_state = 'processing' WHERE id = $1`,
+	} {
+		id := e.garmentPostWithLength(t, ada, "A gown "+name, nil).json(t)["id"].(string)
+		e.outbox(t, kafka.EventTryOnGarmentRequested)
+		e.exec(t, `DELETE FROM post_garment3d WHERE post_id = $1`, id) // a post with no garment row yet
+		e.exec(t, setup, id)
+		// the owner can still edit a hidden post; the edit stores the length and queues nothing
+		r := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"garment_length_cm": 120})
+		if r.Status != 200 && r.Status != 404 {
+			t.Fatalf("%s: edit: %d %s", name, r.Status, r.Raw)
+		}
+		if got := e.outbox(t, kafka.EventTryOnGarmentRequested); len(got) != 0 {
+			t.Fatalf("%s post must not be queued: %v", name, got)
+		}
+		if got := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1`, id); got != 0 {
+			t.Fatalf("%s post got a garment row: %d", name, got)
+		}
 	}
 }
