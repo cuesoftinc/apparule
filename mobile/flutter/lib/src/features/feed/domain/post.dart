@@ -76,6 +76,13 @@ abstract class Post with _$Post {
     /// `try_on_ready`).
     @Default(false) bool tryOnReady,
 
+    /// The garment length in cm the seller gave (`garment_length_cm`).
+    double? garmentLengthCm,
+
+    /// The 3D garment's reader saw the photo cut off the hem and no length is
+    /// given: the author is asked for it (`garment_length_wanted`).
+    @Default(false) bool garmentLengthWanted,
+
     /// The models tagged in this look.
     @Default(<ModelRef>[]) List<ModelRef> modelTags,
 

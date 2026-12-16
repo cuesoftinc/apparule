@@ -959,6 +959,22 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
   }
 
   @override
+  Future<Post> setGarmentLength(String id, double cm) async {
+    await _ensureLoaded();
+    maybeFailNext();
+    final post = _postById(id);
+    if (post.designer.username != _viewerUsername) {
+      throw NoAccessError('Only the author can edit');
+    }
+    final updated = post.copyWith(
+      garmentLengthCm: cm,
+      garmentLengthWanted: false,
+    );
+    _posts[_posts.indexOf(post)] = updated;
+    return updated;
+  }
+
+  @override
   Future<void> deletePost(String id) async {
     await _ensureLoaded();
     maybeFailNext();

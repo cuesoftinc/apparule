@@ -485,6 +485,17 @@ class PostRepositoryApi implements PostRepository {
   }
 
   @override
+  Future<Post> setGarmentLength(String id, double cm) async {
+    final response = await mapApiErrors(
+      () => _dio.patch<Map<String, dynamic>>(
+        '/api/v1/posts/$id',
+        data: <String, Object?>{'garment_length_cm': cm},
+      ),
+    );
+    return _post(response.data!);
+  }
+
+  @override
   Future<void> deletePost(String id) =>
       mapApiErrors(() => _dio.delete<void>('/api/v1/posts/$id'));
 
@@ -555,6 +566,8 @@ class PostRepositoryApi implements PostRepository {
       shareCount: json['share_count'] as int? ?? 0,
       reposted: json['reposted'] as bool? ?? false,
       tryOnReady: json['try_on_ready'] as bool? ?? false,
+      garmentLengthCm: (json['garment_length_cm'] as num?)?.toDouble(),
+      garmentLengthWanted: json['garment_length_wanted'] as bool? ?? false,
       modelTags: <ModelRef>[
         for (final tag in listOf(json['model_tags'])) modelRefFromJson(tag),
       ],

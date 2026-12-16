@@ -7297,5 +7297,9 @@
   "garmentLengthHelper": "Optional. From the highest point to the hem. It sets the 3D garment's length when a photo cuts off the hem.",
   "garmentLengthInvalid": "Garment length must be 20 to 300 cm.",
   "garmentLengthWanted": "Your photo cuts off the hem. Add the garment length so its 3D garment is the right length.",
-  "garmentLengthOptional": "Optional. From the highest point to the hem."
+  "garmentLengthOptional": "Optional. From the highest point to the hem.",
+  "garmentLengthAdd": "Add Garment Length",
+  "garmentLengthSave": "Save Length",
+  "garmentLengthSavedToast": "Garment length saved. The 3D garment is being redrawn.",
+  "garmentLengthSaveFailed": "Couldn't save the garment length. Try again."
 }

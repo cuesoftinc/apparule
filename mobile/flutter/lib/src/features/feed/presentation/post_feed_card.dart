@@ -23,6 +23,7 @@ import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
+import 'package:apparule/src/features/feed/presentation/garment_length_prompt.dart';
 import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/post_engagement_overlay.dart';
 import 'package:apparule/src/features/feed/presentation/post_labels.dart';
@@ -345,15 +346,16 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
     if (ad != null) {
       return AdImpressionTracker(serveId: ad.serveId, child: card);
     }
-    return widget.part == FeedPostPart.media || modelTagsOf(ref, post).isEmpty
-        ? card
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              card,
-              ModelTagChips(post: post),
-            ],
-          );
+    if (widget.part == FeedPostPart.media) return card;
+    final hasTags = modelTagsOf(ref, post).isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        card,
+        if (hasTags) ModelTagChips(post: post),
+        GarmentLengthPrompt(post: post),
+      ],
+    );
   }
 
   /// The call to action of a sponsored card: the look, the advertiser's

@@ -572,6 +572,27 @@ void main() {
     ]);
   });
 
+  test('setGarmentLength PATCHes the post with garment_length_cm and reads '
+      'the post back', () async {
+    arrange(
+      (options, _) => _json(200, {
+        ..._post(),
+        'id': 'post-new',
+        'garment_length_cm': 138.5,
+        'garment_length_wanted': false,
+      }),
+    );
+
+    final post = await repository.setGarmentLength('post-new', 138.5);
+
+    final sent = adapter.requests.last;
+    expect(sent.options.method, 'PATCH');
+    expect(sent.options.path, '/api/v1/posts/post-new');
+    expect(jsonDecode(sent.body), {'garment_length_cm': 138.5});
+    expect(post.garmentLengthCm, 138.5);
+    expect(post.garmentLengthWanted, isFalse);
+  });
+
   group('createPost (C15)', () {
     late List<PostMedia> media;
 

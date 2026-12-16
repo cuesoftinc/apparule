@@ -3344,5 +3344,9 @@
   "garmentLengthHelper": "اختياري. من أعلى نقطة إلى الحاشية. يحدد طول القطعة ثلاثية الأبعاد عندما تقطع الصورة الحاشية.",
   "garmentLengthInvalid": "يجب أن يكون طول القطعة بين 20 و300 سم.",
   "garmentLengthWanted": "صورتك تقطع الحاشية. أضف طول القطعة ليكون طول قطعتها ثلاثية الأبعاد صحيحًا.",
-  "garmentLengthOptional": "اختياري. من أعلى نقطة إلى الحاشية."
+  "garmentLengthOptional": "اختياري. من أعلى نقطة إلى الحاشية.",
+  "garmentLengthAdd": "أضف طول القطعة",
+  "garmentLengthSave": "احفظ الطول",
+  "garmentLengthSavedToast": "تم حفظ الطول. تُعاد رسم القطعة ثلاثية الأبعاد.",
+  "garmentLengthSaveFailed": "تعذّر حفظ الطول. حاول مرة أخرى."
 }

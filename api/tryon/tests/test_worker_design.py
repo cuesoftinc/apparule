@@ -60,6 +60,7 @@ def test_a_good_answer_becomes_a_reading_as_run_job_takes_it():
         "printed": None,
         "details": [],
         "sells": "outfit",
+        "hem_cut": False,
     }
 
 
@@ -530,7 +531,16 @@ def test_the_reader_is_given_the_length_and_reports_a_cut_hem():
 
     jpeg = b"\xff\xd8\xff" + b"0" * 20
     reader = DesignReader(vision, SCHEMA)
-    told = reader([_write(jpeg)], None, title="Gown", garment_length_cm=138)
+    told = reader([_garment_picture(jpeg)], None, title="Gown", garment_length_cm=138)
     assert "138 cm" in seen[-1] and told["hem_cut"] is True
-    plain = DesignReader(lambda prompt, pictures: answer(), SCHEMA)([_write(jpeg)], None)
+    plain = DesignReader(lambda prompt, pictures: answer(), SCHEMA)([_garment_picture(jpeg)], None)
     assert plain["hem_cut"] is False
+
+
+def _garment_picture(data: bytes):
+    import tempfile
+    from pathlib import Path
+
+    f = Path(tempfile.mkdtemp()) / "a.jpg"
+    f.write_bytes(data)
+    return f
