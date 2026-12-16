@@ -62,6 +62,12 @@ describe("stateForOutcome", () => {
       kind: "failed",
     });
   });
+
+  it("an empty provider balance is its own calm state, not a failure", () => {
+    expect(stateForOutcome({ kind: "unavailable" }, prev, false)).toEqual({
+      kind: "unavailable",
+    });
+  });
 });
 
 describe("pictureOf", () => {

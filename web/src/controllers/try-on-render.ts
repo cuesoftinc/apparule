@@ -6,6 +6,20 @@ import type { PersonKind, RenderAnswer } from "@/models";
 export const RENDER_POLL_MS = 3_000;
 export const RENDER_TIMEOUT_MS = 120_000;
 
+/** The reason code of a picture the provider could not make because its balance is empty: nothing the shopper does mends it. */
+export const PROVIDER_UNAVAILABLE = "render_provider_out_of_credits";
+
+/** How a failed picture failed: `unavailable` says Photo Try On is off for now, `error` is any other failure. */
+export type FailureKind = "error" | "unavailable";
+
+/** The failure a stored picture holds (a look's or the portrait's `render`), or null while it has none. */
+export function failureOf(
+  render: { status: string; reason?: string | null } | null | undefined,
+): FailureKind | null {
+  if (render?.status !== "failed") return null;
+  return render.reason === PROVIDER_UNAVAILABLE ? "unavailable" : "error";
+}
+
 /** What the API says is missing: a photo or measurements, or the body look. */
 export type NoPersonNext = "capture_photo" | "choose_look";
 
@@ -17,6 +31,8 @@ export type RenderOutcome =
   | { kind: "body_choice_required" }
   | { kind: "rate_limited" }
   | { kind: "capability_off" }
+  /** The provider is out of credits: Photo Try On is off until staff add some. */
+  | { kind: "unavailable" }
   | { kind: "not_found" }
   | { kind: "timeout" }
   | { kind: "error"; offline: boolean }
@@ -66,7 +82,7 @@ function refusal(error: unknown): RenderOutcome {
  */
 export async function runRender(
   render: () => Promise<RenderAnswer>,
-  failed: (() => Promise<boolean>) | undefined,
+  failed: (() => Promise<FailureKind | null>) | undefined,
   {
     intervalMs = RENDER_POLL_MS,
     timeoutMs = RENDER_TIMEOUT_MS,
@@ -79,8 +95,9 @@ export async function runRender(
   for (let asked = 0; ; asked++) {
     if (signal?.aborted) return { kind: "cancelled" };
     if (asked > 0 && failed) {
-      const gone = await failed().catch(() => false);
+      const gone = await failed().catch(() => null);
       if (signal?.aborted) return { kind: "cancelled" };
+      if (gone === "unavailable") return { kind: "unavailable" };
       if (gone) return { kind: "error", offline: false };
     }
     let answer: RenderAnswer;

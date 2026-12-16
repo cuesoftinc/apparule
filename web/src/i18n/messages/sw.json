@@ -2360,6 +2360,7 @@
   "tryOnNeedsLookCta": "Chagua Rangi ya Ngozi",
   "tryOnNeedsPersonLine": "Ongeza picha yako au vipimo vyako ili uone mwonekano huu ukiwa umevaa.",
   "tryOnPhotoRateLimitedLine": "Jaribu tena baada ya dakika chache",
+  "tryOnPhotoUnavailableLine": "Kujaribu kwa picha hakupatikani kwa sasa. Jaribu tena baadaye.",
   "tryOnConsentTitle": "Tumia picha yako",
   "tryOnConsentBody": "Picha yako hutumwa kwa mtoa huduma wetu wa kujaribu ili kutengeneza picha hii. Wewe pekee unaweza kuiona, na unaweza kuifuta wakati wowote.",
   "tryOnConsentAllow": "Ruhusu",
@@ -5713,5 +5714,7 @@
   "webText1747": "Inatuma uhamisho mpya wa malipo haya. Jaribio lililoshindwa linabatilishwa kwanza kwenye leja.",
   "webText1748": "Malipo yametumwa tena.",
   "webText1749": "Imeshindwa kutuma malipo tena — jaribu tena.",
-  "webText1750": "Angalia kwa mtoa huduma kwanza"
+  "webText1750": "Angalia kwa mtoa huduma kwanza",
+  "webText1751": "Kujaribu kwa Picha Hakupatikani kwa Sasa",
+  "webText1752": "Jaribu tena baadaye."
 }

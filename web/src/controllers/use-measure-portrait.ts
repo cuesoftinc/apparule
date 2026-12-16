@@ -13,7 +13,7 @@ import { portraitRepo } from "@/models/repositories/portrait-repo";
 import { tryOnRepo } from "@/models/repositories/try-on-repo";
 import type { PhotoConsent, TryOnRender } from "@/models";
 import type { Picture } from "./try-on-photo-state";
-import type { RenderOptions } from "./try-on-render";
+import { failureOf, type RenderOptions } from "./try-on-render";
 import { useRenderedPhoto } from "./use-rendered-photo";
 
 export function useMeasurePortrait(
@@ -59,8 +59,8 @@ export function useMeasurePortrait(
     active,
     render: (signal) => portraitRepo.render(signal),
     remove: () => portraitRepo.remove(),
-    failed: async () => (await portraitRepo.latest())?.status === "failed",
-    priorFailed: latest?.status === "failed",
+    failed: async () => failureOf(await portraitRepo.latest()),
+    priorFailed: failureOf(latest),
     consent: consent ?? null,
     options,
   });

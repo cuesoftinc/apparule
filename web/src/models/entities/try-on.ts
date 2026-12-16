@@ -51,6 +51,8 @@ export interface TryOnRender {
   status: "ready" | "rendering" | "failed";
   image_url: string | null;
   person_kind: PersonKind | null;
+  /** Why a failed picture failed, when the server says (a code such as `render_provider_out_of_credits`). */
+  reason?: string | null;
 }
 
 /** POST /posts/{id}/try-on/render: 200 ready, 202 still rendering. */

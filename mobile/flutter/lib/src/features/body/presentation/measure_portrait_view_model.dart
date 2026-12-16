@@ -14,7 +14,12 @@ import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
         RenderUnavailableError;
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
-    show TryOnPhotoPhase, TryOnPolling, TryOnTab, tryOnPollingProvider;
+    show
+        TryOnPhotoPhase,
+        TryOnPolling,
+        TryOnTab,
+        photoPhaseOfFailure,
+        tryOnPollingProvider;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -225,7 +230,7 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
           // new render, which Try Again does.
           state = state.copyWith(
             checking: false,
-            photo: TryOnPhotoPhase.failed,
+            photo: photoPhaseOfFailure(latest),
           );
           return;
         }
@@ -298,10 +303,10 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
       if (ask > 1) {
         final failed = await _failedOnServer(repository);
         if (_disposed || seq != _seq) return;
-        if (failed) {
+        if (failed != null) {
           state = state.copyWith(
             checking: false,
-            photo: TryOnPhotoPhase.failed,
+            photo: photoPhaseOfFailure(failed),
           );
           return;
         }
@@ -356,7 +361,10 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
       }
       if (_disposed || seq != _seq) return;
       if (result.failed) {
-        state = state.copyWith(checking: false, photo: TryOnPhotoPhase.failed);
+        state = state.copyWith(
+          checking: false,
+          photo: photoPhaseOfFailure(result),
+        );
         return;
       }
       if (result.ready) {
@@ -387,11 +395,13 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
 
   /// Whether the server holds the portrait as failed; a read that does not
   /// answer is not taken for a failure.
-  static Future<bool> _failedOnServer(PortraitRepository repository) async {
+  static Future<TryOnRender?> _failedOnServer(
+    PortraitRepository repository,
+  ) async {
     try {
-      return await repository.failed();
+      return await repository.failure();
     } on Object {
-      return false;
+      return null;
     }
   }
 }

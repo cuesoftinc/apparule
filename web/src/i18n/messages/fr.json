@@ -2360,6 +2360,7 @@
   "tryOnNeedsLookCta": "Choisir le teint",
   "tryOnNeedsPersonLine": "Ajoutez votre photo ou vos mensurations pour voir ce look sur vous.",
   "tryOnPhotoRateLimitedLine": "Réessayez dans quelques minutes",
+  "tryOnPhotoUnavailableLine": "L’essayage photo est indisponible pour le moment. Réessayez plus tard.",
   "tryOnConsentTitle": "Utiliser votre photo",
   "tryOnConsentBody": "Votre photo est envoyée à notre prestataire d’essayage pour créer cette image. Vous seul pouvez la voir, et vous pouvez la supprimer à tout moment.",
   "tryOnConsentAllow": "Autoriser",
@@ -5713,5 +5714,7 @@
   "webText1747": "Envoie un nouveau virement pour ce versement. La tentative échouée est d’abord annulée dans le grand livre.",
   "webText1748": "Versement renvoyé.",
   "webText1749": "Impossible de renvoyer le versement — réessayez.",
-  "webText1750": "Vérifier d’abord chez le prestataire"
+  "webText1750": "Vérifier d’abord chez le prestataire",
+  "webText1751": "L’essayage photo est indisponible pour le moment",
+  "webText1752": "Réessayez plus tard."
 }

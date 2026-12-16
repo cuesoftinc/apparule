@@ -29,7 +29,7 @@ from worker.config import Config, ConfigError  # noqa: E402
 from worker.contract import Contract  # noqa: E402
 from worker.dispatcher import Dispatcher  # noqa: E402
 from worker.envelope import EnvelopeProducer  # noqa: E402
-from worker.render_handler import CUT_OUT, GENERIC, MISSING, NETWORK, TOO_LONG, RenderHandler, make_provider  # noqa: E402
+from worker.render_handler import CUT_OUT, GENERIC, MISSING, NETWORK, OUT_OF_CREDITS_LOG, TOO_LONG, RenderHandler, make_provider  # noqa: E402
 from worker.results import looks_transient  # noqa: E402
 from worker.testing import MemoryStore, RecordingSender  # noqa: E402
 from worker.topics import RENDER_REQUESTED, RENDER_RESULT, TOPIC_REQUESTS, TOPIC_RESULTS  # noqa: E402
@@ -494,3 +494,49 @@ def test_a_portrait_without_its_stock_picture_or_with_a_foreign_photo_fails_plai
     foreign["data"]["person"]["key"] = "apparule/stg/captures/x/front.jpg"
     rig.deliver(foreign)
     assert [r[2]["reason"] for r in rig.results()] == [GENERIC, "The picture is outside this environment."] and rig.provider.calls == []
+
+
+# What FASHN really answers to POST /v1/run on an empty balance (captured 16 Dec 2026 from the staging key): HTTP 429, the status of a rate limit.
+OUT_OF_CREDITS_BODY = b'{"error":"OutOfCredits","message":"You are out of credits. Please visit your account to purchase more."}'
+
+
+def refuse_with(monkeypatch, status: int, body: bytes) -> list[str]:
+    """urlopen answers every FASHN call with an HTTP error carrying `body`; the list holds the urls asked."""
+    asked: list[str] = []
+
+    def urlopen(req, timeout=None):
+        asked.append(req.full_url)
+        raise urllib.error.HTTPError(req.full_url, status, "refused", {}, io.BytesIO(body))
+
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    return asked
+
+
+def test_an_empty_fashn_balance_is_told_apart_from_a_rate_limit_and_not_retried(tmp_path, monkeypatch, caplog):
+    asked = refuse_with(monkeypatch, 429, OUT_OF_CREDITS_BODY)
+    rig = Rig(tmp_path, render.FashnProvider("sk-fashn-9f3a", sleep=lambda s: None))
+    with caplog.at_level(logging.DEBUG):
+        rig.deliver(rig.request())
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "failed" and result["reason"] == render.OUT_OF_CREDITS == "render_provider_out_of_credits"
+    assert len(asked) == 1  # one POST /run: no backoff retry, the balance does not mend itself
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR and r.getMessage() == OUT_OF_CREDITS_LOG]
+    assert len(errors) == 1 and errors[0].job_id and errors[0].trigger == "render"
+    assert not looks_transient(result["reason"]) and "sk-fashn" not in caplog.text and "sk-fashn" not in rig.everything_sent()
+
+
+def test_a_real_rate_limit_is_still_the_retried_network_failure(tmp_path, monkeypatch, caplog):
+    asked = refuse_with(monkeypatch, 429, b'{"error":"RateLimitExceeded","message":"Too many requests"}')
+    rig = Rig(tmp_path, render.FashnProvider("k", sleep=lambda s: None))
+    with caplog.at_level(logging.DEBUG):
+        rig.deliver(rig.request())
+    [(_, _, result)] = rig.results()
+    assert result["reason"] == NETWORK and len(asked) == 2
+    assert not [r for r in caplog.records if r.getMessage() == OUT_OF_CREDITS_LOG]
+
+
+def test_an_out_of_credits_body_in_any_other_shape_is_not_taken_for_one(tmp_path, monkeypatch):
+    for body in (b"not json", b"[]", b'{"error":"BadRequest"}', b""):
+        refuse_with(monkeypatch, 429, body)
+        with pytest.raises(urllib.error.HTTPError):
+            render.FashnProvider("k")._call("POST", "/run", {})

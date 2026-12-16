@@ -111,6 +111,16 @@ describe("TryOnPhoto", () => {
     expect(props.onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("says Photo Try On is unavailable, calmly, with Try Again, when the provider is out of credits", async () => {
+    const { props } = setup({ kind: "unavailable" });
+    expect(
+      screen.getByText("Photo Try On Is Unavailable Right Now"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Try again later.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(props.onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("hands off to the vault with no photo and no body", () => {
     setup({ kind: "no_person", next: "capture_photo" });
     expect(

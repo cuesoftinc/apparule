@@ -105,6 +105,19 @@ func New(ctx context.Context, cfg *config.Config) (*App, error) {
 	if cfg.TryOn.URL != "" {
 		services.TryOnFitter = tryon.NewAuthenticated(cfg.TryOn.URL)
 	}
+	if tryOn := cfg.Wake.TryOn; tryOn != "" {
+		waker := wake.New()
+		services.TryOnCredits = func(ctx context.Context) error {
+			answer, err := waker.Forward(ctx, tryOn, "/internal/credits", nil, nil, tryOnCreditsWait)
+			if err != nil {
+				return err
+			}
+			if answer.Status != http.StatusOK {
+				return fmt.Errorf("the try on worker answered %d to the credit check", answer.Status)
+			}
+			return nil
+		}
+	}
 	if cfg.Wake.Live != "" {
 		live, waker := cfg.Wake.Live, wake.New()
 		services.LiveWebhook = func(ctx context.Context, body []byte, auth http.Header) (*wake.Answer, error) {
@@ -217,3 +230,6 @@ func (a *App) Close() {
 
 // liveSweepWait is how long a sampling sweep may take: a window (75 s) and its margin (15 s) and a moment to start.
 const liveSweepWait = 100 * time.Second
+
+// tryOnCreditsWait is how long the daily credit check waits for the try on worker: a cold start and one call to the provider.
+const tryOnCreditsWait = 20 * time.Second

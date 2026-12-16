@@ -17183,5 +17183,19 @@
     "pt": "Verificar primeiro no fornecedor",
     "sw": "Angalia kwa mtoa huduma kwanza",
     "ar": "تحقق لدى المزوّد أولاً"
+  },
+  "webText1751": {
+    "en": "Photo Try On Is Unavailable Right Now",
+    "fr": "L’essayage photo est indisponible pour le moment",
+    "pt": "A Prova por foto está indisponível neste momento",
+    "sw": "Kujaribu kwa Picha Hakupatikani kwa Sasa",
+    "ar": "التجربة بالصور غير متاحة حاليًا"
+  },
+  "webText1752": {
+    "en": "Try again later.",
+    "fr": "Réessayez plus tard.",
+    "pt": "Tenta novamente mais tarde.",
+    "sw": "Jaribu tena baadaye.",
+    "ar": "حاول مرة أخرى لاحقًا."
   }
 }

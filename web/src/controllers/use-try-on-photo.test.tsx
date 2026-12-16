@@ -222,6 +222,33 @@ describe("useTryOnPhoto", () => {
     await waitFor(() => expect(result.current.state.kind).toBe("ready"));
   });
 
+  it("a picture the provider could not make for want of credits reads as unavailable, held or just now", async () => {
+    const view = renderHook(() =>
+      useTryOnPhoto(
+        "p1",
+        look({ status: "failed", reason: "render_provider_out_of_credits" }),
+        none,
+        true,
+        FAST,
+      ),
+    );
+    await waitFor(() =>
+      expect(view.result.current.state.kind).toBe("unavailable"),
+    );
+    expect(repo.render).not.toHaveBeenCalled();
+    view.unmount();
+
+    repo.render.mockResolvedValue({ status: "rendering" });
+    repo.look.mockResolvedValue(
+      look({ status: "failed", reason: "render_provider_out_of_credits" }),
+    );
+    const { result } = renderHook(() =>
+      useTryOnPhoto("p1", look(), none, true, FAST),
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe("unavailable"));
+    expect(repo.render).toHaveBeenCalledTimes(1);
+  });
+
   it("stops asking when the worker's render fails, so no hourly limit is spent", async () => {
     repo.render.mockResolvedValue({ status: "rendering" });
     repo.look.mockResolvedValue(look({ status: "failed" }));

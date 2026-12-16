@@ -2200,6 +2200,10 @@
   "@tryOnPhotoRateLimitedLine": {
     "description": "Shown in place of the picture when the server asks the app to slow down."
   },
+  "tryOnPhotoUnavailableLine": "Photo Try On is unavailable right now. Try again later.",
+  "@tryOnPhotoUnavailableLine": {
+    "description": "Shown in place of the picture when the photo Try On provider is out of credits: a calm, honest line, with Try Again."
+  },
   "tryOnConsentTitle": "Use Your Photo",
   "tryOnConsentBody": "Your photo is sent to our try-on provider to make this picture. Only you can see it, and you can delete it any time.",
   "tryOnConsentAllow": "Allow",

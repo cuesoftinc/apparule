@@ -14,7 +14,11 @@ import {
   type PhotoState,
   type Picture,
 } from "./try-on-photo-state";
-import { runRender, type RenderOptions } from "./try-on-render";
+import {
+  runRender,
+  type FailureKind,
+  type RenderOptions,
+} from "./try-on-render";
 
 export const PICK_SETTLE_MS = 600;
 
@@ -29,10 +33,10 @@ export interface RenderedPhotoConfig {
   active: boolean;
   render: (signal: AbortSignal) => Promise<RenderAnswer>;
   remove: () => Promise<void>;
-  /** True once the server reads this picture as failed (a read, never a new ask). */
-  failed?: () => Promise<boolean>;
+  /** How the server reads this picture once it failed (a read, never a new ask); null while it has not. */
+  failed?: () => Promise<FailureKind | null>;
   /** The server holds a failed picture for this key: shown as failed, not asked again by itself. */
-  priorFailed?: boolean;
+  priorFailed?: FailureKind | null;
   /**
    * The stored photo consent, where a picture is only ever made from the
    * person's photo (the portrait): never asked shows the question and declined
@@ -84,7 +88,11 @@ export function useRenderedPhoto(config: RenderedPhotoConfig) {
     }
     if (!requested.current && configRef.current.priorFailed) {
       requested.current = { key, nonce };
-      commit({ kind: "failed", reason: "error", offline: false });
+      commit(
+        configRef.current.priorFailed === "unavailable"
+          ? { kind: "unavailable" }
+          : { kind: "failed", reason: "error", offline: false },
+      );
       return;
     }
     const done = requested.current;

@@ -2361,6 +2361,7 @@
   "tryOnNeedsLookCta": "Chagua Rangi ya Ngozi",
   "tryOnNeedsPersonLine": "Ongeza picha yako au vipimo vyako ili uone mwonekano huu ukiwa umevaa.",
   "tryOnPhotoRateLimitedLine": "Jaribu tena baada ya dakika chache",
+  "tryOnPhotoUnavailableLine": "Kujaribu kwa picha hakupatikani kwa sasa. Jaribu tena baadaye.",
   "tryOnConsentTitle": "Tumia picha yako",
   "tryOnConsentBody": "Picha yako hutumwa kwa mtoa huduma wetu wa kujaribu ili kutengeneza picha hii. Wewe pekee unaweza kuiona, na unaweza kuifuta wakati wowote.",
   "tryOnConsentAllow": "Ruhusu",
