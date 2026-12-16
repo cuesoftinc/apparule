@@ -1,12 +1,12 @@
-fastapi==0.165.2
+fastapi==0.168.0
 uvicorn[standard]==0.56.0
 pydantic-settings==2.16.4
-ddtrace==4.17.2
+ddtrace==4.17.3
 python-multipart==0.0.34
 jsonschema==4.26.0
 referencing==0.37.0
-google-auth==2.63.3
+google-auth==2.63.5
 requests==2.34.2
 opencv-python-headless==5.1.0.95
 numpy==2.5.5
-av==19.0.2
+av==19.1.0
