@@ -62,7 +62,8 @@ func TestNewListingGarmentGoesAheadOfBulkRedrawsAndBulkIsReleasedAsTheyFinish(t 
 	if again := e.lease(t); len(again) != 0 {
 		t.Fatalf("a second bulk request went out while the first was still with the worker: %+v", again)
 	}
-	// The worker answers the bulk garment: the next bulk request is released, and only one.
+	// The worker answers the bulk garment (it settles common right after, and a settle drains results then publishes in one pass): the
+	// slot is free as soon as the result is stored, so the next bulk request is claimable on the next publisher tick, and only one.
 	var post string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT post_id FROM post_garment3d WHERE job_id = $1`, first[1].Key).Scan(&post)
