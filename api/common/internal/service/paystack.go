@@ -283,11 +283,26 @@ func derefInt64(v *int64) int64 {
 
 // paystackInitialize makes a hosted Paystack checkout and answers its address.
 // paystackRefusedError is Paystack answering a request with a 4xx: it read the
-// request and refused it, unlike an outage, which retrying may cure.
-type paystackRefusedError struct{ Status int }
+// request and refused it, unlike an outage, which retrying may cure. Code is
+// Paystack's own error code ("unsupported_currency"), "" when it sent none.
+type paystackRefusedError struct {
+	Status int
+	Code   string
+}
 
 func (e *paystackRefusedError) Error() string {
-	return fmt.Sprintf("Paystack refused the request with HTTP %d", e.Status)
+	return fmt.Sprintf("Paystack refused the request with HTTP %d (%s)", e.Status, e.Code)
+}
+
+// paystackUnsupportedCurrency is the code Paystack answers when the merchant
+// account is not enabled for the currency of a charge.
+const paystackUnsupportedCurrency = "unsupported_currency"
+
+// refusedCurrency reports whether err is Paystack saying its account does not
+// take the charge's currency. It reads the error code, never the message text.
+func refusedCurrency(err error) bool {
+	var refused *paystackRefusedError
+	return errors.As(err, &refused) && refused.Code == paystackUnsupportedCurrency
 }
 
 func (s *Services) paystackInitialize(ctx context.Context, email string, amount int64, currency, reference, callback string) (string, error) {
@@ -321,7 +336,11 @@ func (s *Services) paystackInitialize(ctx context.Context, email string, amount 
 		} `json:"data"`
 	}
 	if resp.StatusCode >= 400 && resp.StatusCode < 500 {
-		return "", &paystackRefusedError{Status: resp.StatusCode}
+		var refusal struct {
+			Code string `json:"code"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&refusal)
+		return "", &paystackRefusedError{Status: resp.StatusCode, Code: refusal.Code}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || !out.Status || out.Data.URL == "" {
 		return "", fmt.Errorf("Paystack initialize returned HTTP %d", resp.StatusCode)

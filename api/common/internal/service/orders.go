@@ -559,12 +559,21 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 	if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
 		return nil, err
 	}
+	return s.payVia(ctx, p, id, "")
+}
+
+// payVia is Pay with the provider fixed when force names one: the retry on
+// Stripe after Paystack's account turned the order's currency down.
+func (s *Services) payVia(ctx context.Context, p *Principal, id, force string) (*model.Order, error) {
 	var orderNumber string
 	o, err := s.orderActionWith(ctx, p, id, func(tx pgx.Tx, o *repository.OrderRow, out *model.Order) error {
 		if o.Status != "quoted" || o.QuoteCents == nil {
 			return conflict("invalid_transition", "Only a quoted order can be paid")
 		}
 		provider := s.orderProvider(o.Currency)
+		if force != "" && s.Config.Ads.Stripe.Enabled() {
+			provider = force
+		}
 		if provider == "" {
 			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
@@ -620,6 +629,13 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 	page, err := s.paystackInitialize(ctx, p.Email, c.AmountCents, c.Currency, c.Reference, s.Config.Ads.PublicWebURL+"/orders/paid")
 	if err != nil {
 		slog.WarnContext(ctx, "Paystack hosted page not created", "step", "pay", "reference", c.Reference, "error", err)
+		if refusedCurrency(err) && force == "" && s.Config.Ads.Stripe.Enabled() {
+			// Paystack's account does not take this currency: let go of its attempt and
+			// start a fresh checkout on Stripe, which takes it.
+			slog.WarnContext(ctx, "Paystack refused the currency; paying through Stripe", "step", "pay", "reference", c.Reference, "currency", c.Currency)
+			s.releaseCheckout(ctx, c.Reference)
+			return s.payVia(ctx, p, id, "stripe")
+		}
 		var refused *paystackRefusedError
 		if errors.As(err, &refused) {
 			// Paystack said no (a currency it does not take, a bad amount): the popup will say no too.

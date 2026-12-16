@@ -147,6 +147,13 @@ func SetTicketCheckout(ctx context.Context, tx pgx.Tx, id, url, session string) 
 	return err
 }
 
+// SetTicketOrderProvider moves a pending order to another provider: Paystack's
+// account refused its currency before any transaction existed.
+func SetTicketOrderProvider(ctx context.Context, tx pgx.Tx, id, provider string) error {
+	_, err := tx.Exec(ctx, `UPDATE ticket_order SET provider = $2 WHERE id = $1 AND status = 'pending'`, id, provider)
+	return err
+}
+
 // TicketOrderSession is the provider's session of an order's hosted checkout ("" for none).
 func TicketOrderSession(ctx context.Context, tx pgx.Tx, id string) (string, error) {
 	var v *string
