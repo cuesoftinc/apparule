@@ -432,6 +432,8 @@ async def test_delivery_pays_a_connect_account_by_stripe_transfer(contract):
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
     ref = payout_reference(msg["request_id"])
     assert out["kind"] == "payout_released" and out["provider_ref"] == "tr_test_1" and out["reference"] == ref
+    # A Stripe transfer is final when created: no transfer_status, so common books it paid.
+    assert "transfer_status" not in out
     assert out["amount"]["amount"] == 4_050_000 and out["fee"]["amount"] == 450_000 and sum(line["amount"] for line in out["ledger"]) == 0
     assert calls == [("/v1/transfers", {"amount": "4050000", "currency": "ngn", "destination": "acct_test1", "transfer_group": ref, "metadata[reference]": ref}, f"transfer-{ref}")]
     assert paystack.calls == []
