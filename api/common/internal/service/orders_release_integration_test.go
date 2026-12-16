@@ -663,3 +663,64 @@ func TestATransferThatDiedAtTheProviderFailsThePayoutAndLeavesTheQueue(t *testin
 		t.Fatalf("staff see the transfer_failed mismatch: %d", open)
 	}
 }
+
+func (r heldRig) staleFailure(t *testing.T, reference string) {
+	t.Helper()
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "mismatch",
+		"reference": reference, "amount": money(90_000), "reason": "transfer_failed"}, r.e.s.OnPaymentOutcome)
+}
+
+func TestAStaleFailureNeverUndoesAConfirmedPayout(t *testing.T) {
+	// A payout paid by the transfer.success webhook, then a reconcile result that was computed before it said the
+	// transfer was dead: the payout stays paid and the staff flag is left as it was. With a resend button an undone
+	// payout would be paid twice.
+	r := heldOrder(t, "stale1", "delivered")
+	r.sendPayout(t, "otp")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE payout SET state = 'paid', transfer_status = 'success' WHERE request_id = $1`, r.id)
+		return err
+	})
+	r.staleFailure(t, "po_x")
+	if r.payoutRow(t) != "paid" {
+		t.Fatalf("a confirmed payout is final: %q", r.payoutRow(t))
+	}
+	if got := r.transferFlags(t); len(got) != 1 {
+		t.Fatalf("the flag is not closed by a result that changed nothing: %v", got)
+	}
+	// The transfer.failed webhook is held to the same rule, and keeps the amount.
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
+		"reference": "po_x", "reason": "provider_error"}, r.e.s.OnPaymentOutcome)
+	if bal, _, _ := r.earnings(t); r.payoutRow(t) != "paid" || bal != 90_000 {
+		t.Fatalf("a late transfer.failed does not undo a confirmed payout: %q %d", r.payoutRow(t), bal)
+	}
+}
+
+func TestAResultForAnotherAttemptTouchesNothing(t *testing.T) {
+	r := heldOrder(t, "attempt1", "delivered")
+	r.sendPayout(t, "pending") // reference po_x
+	r.staleFailure(t, "po_x_1")
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_confirmed",
+		"provider_event_id": uuid.NewString(), "reference": "po_x_1", "provider_ref": "TRF_9"}, r.e.s.OnPaymentOutcome)
+	if r.payoutRow(t) != "pending" {
+		t.Fatalf("a result naming another attempt changes nothing: %q", r.payoutRow(t))
+	}
+	r.staleFailure(t, "po_x")
+	if r.payoutRow(t) != "failed" {
+		t.Fatalf("a result naming this attempt does: %q", r.payoutRow(t))
+	}
+}
+
+func TestAPayoutBookedPaidBeforeConfirmationsExistCanStillBeFailedByReconcile(t *testing.T) {
+	// Rows written before payouts recorded their transfer status (APR-1597 on staging) are paid with no status and no
+	// reference: the first attempt, po_<request id hex>.
+	r := heldOrder(t, "legacy1", "delivered")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state)
+			SELECT id, designer_id, 90000, 'NGN', 'paid' FROM request WHERE id = $1`, r.id)
+		return err
+	})
+	r.staleFailure(t, "po_"+strings.ReplaceAll(r.id, "-", ""))
+	if r.payoutRow(t) != "failed" {
+		t.Fatalf("an unconfirmed legacy payout fails on a dead transfer: %q", r.payoutRow(t))
+	}
+}

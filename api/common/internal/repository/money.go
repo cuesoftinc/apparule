@@ -312,22 +312,43 @@ func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currenc
 	return err
 }
 
-// UpsertPendingPayout records a payout whose transfer the provider accepted but has not finished. It never
-// moves a paid payout back: a transfer.success that arrives before the send outcome stands.
-func UpsertPendingPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, transferStatus string, amount int64, transferRef *string) error {
-	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_status)
-		VALUES ($1, $2, $3, $4, 'pending', $5, $6)
-		ON CONFLICT (request_id) DO UPDATE SET state = 'pending', amount_cents = EXCLUDED.amount_cents, transfer_status = EXCLUDED.transfer_status,
-			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()
-		WHERE payout.state <> 'paid'`, requestID, designerID, amount, currency, transferRef, transferStatus)
+// UpsertPaidPayout records a payout whose transfer is final the moment it is made (a Stripe transfer, or a Paystack
+// one that answered success): paid, and confirmed, so no later result for it can fail it.
+func UpsertPaidPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency string, amount int64, transferRef, reference *string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_status, transfer_reference)
+		VALUES ($1, $2, $3, $4, 'paid', $5, 'success', $6)
+		ON CONFLICT (request_id) DO UPDATE SET state = 'paid', amount_cents = EXCLUDED.amount_cents, transfer_status = 'success',
+			transfer_reference = coalesce(EXCLUDED.transfer_reference, payout.transfer_reference),
+			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()`,
+		requestID, designerID, amount, currency, transferRef, reference)
 	return err
 }
 
-// ConfirmPayout moves a pending payout to paid when the provider finishes the transfer, and returns it. It
-// reports false when no payout was pending (already paid or failed, or not recorded yet).
-func ConfirmPayout(ctx context.Context, tx pgx.Tx, requestID string, transferRef *string) (amount int64, currency string, ok bool, err error) {
-	err = tx.QueryRow(ctx, `UPDATE payout SET state = 'paid', transfer_status = 'success', provider_transfer_ref = coalesce($2, provider_transfer_ref), updated_at = now()
-		WHERE request_id = $1 AND state = 'pending' RETURNING amount_cents, currency`, requestID, transferRef).Scan(&amount, &currency)
+// payoutAttempt is the guard on every change of a payout's state that comes from a provider result: the result must
+// name the attempt the row describes (a row with no recorded reference is the first attempt, po_<request id hex>), and
+// a payout the provider confirmed (transfer_status success) is final, so a stale or late result never undoes it.
+const payoutAttempt = ` AND (NULLIF($2::text, '') IS NULL OR coalesce(transfer_reference, 'po_' || replace(request_id::text, '-', '')) = $2)
+	AND (state <> 'paid' OR transfer_status IS DISTINCT FROM 'success')`
+
+// UpsertPendingPayout records a payout whose transfer the provider accepted but has not finished, under the
+// reference of the attempt. It never moves a paid payout back: a transfer.success that arrives before the send
+// outcome stands.
+func UpsertPendingPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, transferStatus string, amount int64, transferRef, reference *string) error {
+	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_status, transfer_reference)
+		VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)
+		ON CONFLICT (request_id) DO UPDATE SET state = 'pending', amount_cents = EXCLUDED.amount_cents, transfer_status = EXCLUDED.transfer_status,
+			transfer_reference = EXCLUDED.transfer_reference,
+			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()
+		WHERE payout.state <> 'paid'`, requestID, designerID, amount, currency, transferRef, transferStatus, reference)
+	return err
+}
+
+// ConfirmPayout moves a pending payout to paid when the provider finishes the transfer of that attempt, and returns
+// it. It reports false when no payout of that attempt was pending (already paid or failed, another attempt, or not
+// recorded yet).
+func ConfirmPayout(ctx context.Context, tx pgx.Tx, requestID string, reference, transferRef *string) (amount int64, currency string, ok bool, err error) {
+	err = tx.QueryRow(ctx, `UPDATE payout SET state = 'paid', transfer_status = 'success', provider_transfer_ref = coalesce($3, provider_transfer_ref), updated_at = now()
+		WHERE request_id = $1 AND state = 'pending'`+payoutAttempt+` RETURNING amount_cents, currency`, requestID, reference, transferRef).Scan(&amount, &currency)
 	if err == pgx.ErrNoRows {
 		return 0, "", false, nil
 	}
@@ -351,13 +372,29 @@ func CloseTransferFlag(ctx context.Context, tx pgx.Tx, requestID, note string) e
 	return err
 }
 
-// FailPayout marks a payout failed when the provider says its transfer is dead (failed, reversed, abandoned), as the
-// transfer.failed webhook leaves it, keeping its amount. A payout not recorded is left alone.
-func FailPayout(ctx context.Context, tx pgx.Tx, requestID string) error {
-	if _, err := tx.Exec(ctx, `UPDATE payout SET state = 'failed', updated_at = now() WHERE request_id = $1 AND state <> 'failed'`, requestID); err != nil {
-		return err
+// FailPayout marks a payout failed when the provider says the transfer of that attempt is dead (failed, reversed,
+// abandoned), as the transfer.failed webhook leaves it, keeping its amount. Only a payout of that attempt that the
+// provider has not confirmed can fail: a paid one stands. It reports whether a row changed; the staff item closes only
+// then.
+func FailPayout(ctx context.Context, tx pgx.Tx, requestID string, reference *string) (bool, error) {
+	tag, err := tx.Exec(ctx, `UPDATE payout SET state = 'failed', updated_at = now() WHERE request_id = $1 AND state <> 'failed'`+payoutAttempt, requestID, reference)
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
 	}
-	return CloseTransferFlag(ctx, tx, requestID, "transfer is final at the provider and sent no money")
+	return true, CloseTransferFlag(ctx, tx, requestID, "transfer is final at the provider and sent no money")
+}
+
+// FailPayoutFromEvent is FailPayout for the transfer.failed webhook and a refused send: it records the failure even when
+// no payout row exists yet. A payout the provider confirmed, or another attempt, is left alone.
+func FailPayoutFromEvent(ctx context.Context, tx pgx.Tx, requestID, designerID, currency string, reference, transferRef *string) (bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_reference)
+		VALUES ($1, $2, 0, $3, 'failed', $4, $5)
+		ON CONFLICT (request_id) DO UPDATE SET state = 'failed', provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref),
+			updated_at = now()
+		WHERE payout.state <> 'failed'
+			AND (NULLIF($5::text, '') IS NULL OR coalesce(payout.transfer_reference, 'po_' || replace(payout.request_id::text, '-', '')) = $5)
+			AND (payout.state <> 'paid' OR payout.transfer_status IS DISTINCT FROM 'success')`, requestID, designerID, currency, transferRef, reference)
+	return err == nil && tag.RowsAffected() > 0, err
 }
 
 // FlagStalePayouts flags, for a human, each payout still pending after the wait, once; it returns the orders.
