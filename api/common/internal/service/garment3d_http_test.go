@@ -566,3 +566,42 @@ func TestReelsCarryTryOnReadyToo(t *testing.T) {
 		t.Fatalf("a Reel with a ready garment: try_on_ready = %v", v)
 	}
 }
+
+func TestARedrawOfAnUnchangedPostKeepsItsCategoryAndAChangedPostStartsOver(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	post := e.garmentPost(t, ada, "The workbench")
+	first := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(first) != 1 || first[0]["category"] != nil || first[0]["context"] == nil {
+		t.Fatalf("a first request carries the post's words and no category: %v", first)
+	}
+	job := first[0]["job_id"].(string)
+	ready := garmentReady(post, job)
+	ready["category"] = "bottom"
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, ready, e.s.OnGarmentResult)
+	if got := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND category = 'bottom'`, post); got != 1 {
+		t.Fatalf("the worker's category was not stored: %d", got)
+	}
+
+	e.s.Config.TryOn.RequeueGarments = "ready"
+	defer func() { e.s.Config.TryOn.RequeueGarments = "" }()
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	again := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(again) != 1 || again[0]["category"] != "bottom" {
+		t.Fatalf("a redraw of an unchanged post must carry its category: %v", again)
+	}
+
+	e.exec(t, `UPDATE post SET caption = 'The workbench, now a jacket' WHERE id = $1`, post)
+	if err := e.s.Garment3DBackfill(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	changed := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(changed) != 1 || changed[0]["category"] != nil {
+		t.Fatalf("a post whose caption changed must be read afresh: %v", changed)
+	}
+	if got := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND category IS NULL`, post); got != 1 {
+		t.Fatalf("the stored category was not cleared by the change: %d", got)
+	}
+}
