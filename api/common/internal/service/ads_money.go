@@ -556,6 +556,20 @@ func (s *Services) startAdCheckout(ctx context.Context, p *Principal, c *reposit
 		return se.URL, se.ID, nil
 	}
 	page, err = s.paystackInitialize(ctx, p.Email, total, ch.Currency, ch.Reference, s.Config.Ads.PublicWebURL+"/ads/paid")
+	if refusedCurrency(err) && s.Config.Ads.Stripe.Enabled() {
+		// Paystack's account does not take this currency and created nothing: the charge
+		// moves to Stripe, which takes it, under the same reference.
+		slog.WarnContext(ctx, "Paystack refused the currency; ad charge moves to Stripe", "step", "ads.pay", "reference", ch.Reference, "currency", ch.Currency)
+		if err := s.as(ctx, p, func(tx pgx.Tx) error { return repository.SetAdChargeProvider(ctx, tx, ch.ID, "stripe") }); err != nil {
+			return "", "", err
+		}
+		ch.Provider = "stripe"
+		se, err := s.createStripeCheckout(ctx, ch.Reference, p.Email, title, ch.Currency, total)
+		if err != nil {
+			return "", "", err
+		}
+		return se.URL, se.ID, nil
+	}
 	return page, ch.Reference, err
 }
 

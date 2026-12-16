@@ -20,6 +20,9 @@ type providerStub struct {
 	// refuseStripe and refusePaystack make session and page creation fail:
 	// a 4xx is the provider saying no, paystackDown a 503 outage.
 	refuseStripe, refusePaystack, paystackDown bool
+	// refuseCurrency is Paystack's answer when its account lacks the currency: a 400 whose
+	// error code is unsupported_currency (the message text may be anything).
+	refuseCurrency bool
 }
 
 type stripeStubSession struct {
@@ -38,6 +41,8 @@ func respond(r *http.Request, status int, body string) (*http.Response, error) {
 func (p *providerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 	path := r.URL.EscapedPath()
 	switch {
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize") && p.refuseCurrency:
+		return respond(r, 400, `{"status":false,"message":"This merchant cannot take that one","type":"validation_error","code":"unsupported_currency"}`)
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize") && p.refusePaystack:
 		return respond(r, 400, `{"status":false,"message":"Currency not supported by merchant"}`)
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize") && p.paystackDown:

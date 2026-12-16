@@ -417,6 +417,15 @@ func SetAdChargeCheckout(ctx context.Context, tx pgx.Tx, id, url, session string
 	})
 }
 
+// SetAdChargeProvider moves a pending charge to another provider: Paystack's
+// account refused its currency before any transaction existed.
+func SetAdChargeProvider(ctx context.Context, tx pgx.Tx, id, provider string) error {
+	return adWrite(ctx, tx, func() error {
+		_, err := tx.Exec(ctx, `UPDATE ad_charge SET provider = $2, updated_at = now() WHERE id = $1 AND state = 'pending'`, id, provider)
+		return err
+	})
+}
+
 func AdChargeByKey(ctx context.Context, tx pgx.Tx, campaignID, key string) (*AdChargeRow, error) {
 	return scanAdCharge(tx.QueryRow(ctx, `SELECT `+adChargeCols+` FROM ad_charge WHERE campaign_id = $1 AND idempotency_key = $2`, campaignID, key))
 }

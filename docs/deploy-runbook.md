@@ -466,7 +466,9 @@ the money flow has run end to end on the sandbox.
 Paystack currencies on staging: the Paystack test account takes NGN only (a USD charge answers `unsupported_currency`), so
 a dollar order only works there when it goes through Stripe. `PAYSTACK_CURRENCIES` decides which currencies go to
 Paystack (default `NGN,GHS,KES,ZAR,XOF,USD`); excluding `USD` sends dollars to Stripe, but Doppler Sync refuses a key
-that stg holds and prd does not, so set it in both configs or leave it unset. When a checkout cannot be created the
+that stg holds and prd does not, so set it in both configs or leave it unset. When Paystack answers a checkout with the error code `unsupported_currency` (its account is not enabled for that
+currency) the checkout moves to Stripe by itself, for orders, ads and tickets, and the log says so; no setting is
+needed, so a live Paystack account without USD still sells dollars. When a checkout cannot be created the
 order is freed at once and the shopper sees `provider_unavailable`; a Paystack outage (not a refusal) keeps the inline
 popup and the 30 minute hold.
 

@@ -321,6 +321,7 @@ func (s *Services) checkoutTickets(ctx context.Context, p *Principal, eventID st
 		return nil, err
 	}
 	out.Checkout.URL = &page
+	out.Checkout.Provider = order.Provider // Stripe, when Paystack turned the currency down
 	return out, nil
 }
 
@@ -335,6 +336,20 @@ func (s *Services) startTicketCheckout(ctx context.Context, p *Principal, o *rep
 		return se.URL, se.ID, nil
 	}
 	page, err = s.paystackInitialize(ctx, p.Email, o.AmountMinor, o.Currency, o.Reference, back)
+	if refusedCurrency(err) && s.Config.Ads.Stripe.Enabled() {
+		// Paystack's account does not take this currency and created nothing: the order
+		// moves to Stripe, which takes it, under the same reference.
+		slog.WarnContext(ctx, "Paystack refused the currency; ticket order moves to Stripe", "step", "tickets.checkout", "reference", o.Reference, "currency", o.Currency)
+		if err := s.as(ctx, p, func(tx pgx.Tx) error { return repository.SetTicketOrderProvider(ctx, tx, o.ID, "stripe") }); err != nil {
+			return "", "", err
+		}
+		o.Provider = "stripe"
+		se, err := s.createStripeCheckoutTo(ctx, o.Reference, p.Email, "Apparule tickets: "+tier, o.Currency, o.AmountMinor, back+"?order="+o.ID, back)
+		if err != nil {
+			return "", "", err
+		}
+		return se.URL, se.ID, nil
+	}
 	return page, o.Reference, err
 }
 
