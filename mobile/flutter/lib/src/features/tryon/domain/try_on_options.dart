@@ -17,8 +17,24 @@ class TryOnFabricOption {
   /// The designer's fabric id when [offeredByDesigner], else the preset's.
   final String id;
   final String name;
-  final FabricPreset preset;
+
+  /// Null for As Pictured: the glb's own material (read from the seller's
+  /// photo and listing) is left as it is.
+  final FabricPreset? preset;
   final bool offeredByDesigner;
+
+  static const String asPicturedId = 'as-pictured';
+
+  /// The first fabric and the default: the real item, as pictured. Its name
+  /// is shown from the catalogue (`tryOnFabricAsPictured`), not from here.
+  static const TryOnFabricOption asPictured = TryOnFabricOption(
+    id: asPicturedId,
+    name: 'As Pictured',
+    preset: null,
+    offeredByDesigner: false,
+  );
+
+  bool get isAsPictured => id == asPicturedId;
 }
 
 /// One colour of the picker; the first is the garment's own, Original.
@@ -51,6 +67,7 @@ class TryOnOptions {
     return TryOnOptions(
       fabrics: look.fabrics.isEmpty
           ? <TryOnFabricOption>[
+              TryOnFabricOption.asPictured,
               for (final preset in FabricPreset.all)
                 TryOnFabricOption(
                   id: preset.id,
@@ -60,6 +77,7 @@ class TryOnOptions {
                 ),
             ]
           : <TryOnFabricOption>[
+              TryOnFabricOption.asPictured,
               for (final fabric in look.fabrics)
                 TryOnFabricOption(
                   id: fabric.id,

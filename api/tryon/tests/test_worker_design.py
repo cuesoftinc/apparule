@@ -56,6 +56,9 @@ def test_a_good_answer_becomes_a_reading_as_run_job_takes_it():
         "wearer": "female",
         "base_colour": "#f0ebde",
         "summary": "Ivory gown",
+        "fabric": "cotton",
+        "printed": None,
+        "sells": "outfit",
     }
 
 

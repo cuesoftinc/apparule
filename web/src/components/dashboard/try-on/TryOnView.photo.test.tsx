@@ -116,7 +116,7 @@ describe("TryOnView, Photo and 3D (R59)", () => {
     await screen.findByTestId("try-on-photo-picture");
     expect(repo.render).toHaveBeenCalledTimes(1);
     expect(repo.render.mock.calls[0]![1]).toEqual({
-      fabric_id: "ank",
+      fabric_id: null,
       colour_id: null,
     });
     repo.render.mockImplementation(() => new Promise(() => undefined));
@@ -126,7 +126,7 @@ describe("TryOnView, Photo and 3D (R59)", () => {
       timeout: 2_000,
     });
     expect(repo.render.mock.calls[1]![1]).toEqual({
-      fabric_id: "ank",
+      fabric_id: null,
       colour_id: "rose",
     });
     expect(await screen.findByText("Rendering…")).toBeInTheDocument();

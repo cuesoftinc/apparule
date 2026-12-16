@@ -157,7 +157,7 @@ describe("TryOnView", () => {
     expect(stage.mock.calls.at(-1)![0].garment.colour).toMatch(/^#/);
     await waitFor(() =>
       expect(repo.saveChoice).toHaveBeenCalledWith("p1", {
-        fabric_id: "ank",
+        fabric_id: null, // As Pictured is the default: the item itself, not a designer's fabric
         colour_id: "rose",
       }),
     );
@@ -174,7 +174,7 @@ describe("TryOnView", () => {
     expect(sheet.mock.calls.at(-1)![0]).toMatchObject({
       post: expect.objectContaining({ id: fixturePost.id }),
       choice: {
-        fabric: { id: null, name: "Plain Cotton" },
+        fabric: null, // As Pictured is the item itself: an order does not record it as a fabric
         colour: { id: null, name: "Original", hex: "#C9A14A" },
       },
     });

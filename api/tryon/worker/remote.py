@@ -183,7 +183,7 @@ def fit_look(raw: object) -> dict | None:
     return {"hair": raw["hair"], "hair_colour": raw["hair_colour"], **({"skin_tone": tone} if tone else {})}
 
 
-FIT_VERSION = "own-body-1"  # bumped when the body a fit is composed of changes: 1 is the Measure body (its head, skin and hair), before it the flat one
+FIT_VERSION = "own-body-2"  # bumped when the body a fit is composed of changes: 2 wears the base tee and shorts the garment leaves bare; 1 was the Measure body
 
 
 def fit_hash(measures: dict, wearer: str, look: dict | None = None) -> str:

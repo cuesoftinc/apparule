@@ -218,8 +218,19 @@ def _hollow_fill(vertices: np.ndarray, faces: np.ndarray, normals: np.ndarray, c
     return np.clip(np.einsum("ij,ij->i", smooth - vertices, normals), 0.0, cap)
 
 
-def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[Garment]:
-    """A fitted short-sleeve t-shirt and mid-thigh shorts for every body; head, hands, forearms, shins and feet stay bare."""
+def build_garments(
+    geom: BodyGeometry,
+    rings: dict,
+    params: BodyParams,
+    only: frozenset[str] | None = None,
+    snug: bool = False,
+    tee_to_waist: bool = False,
+) -> list[Garment]:
+    """A fitted short-sleeve t-shirt and mid-thigh shorts for every body; head, hands, forearms, shins and feet stay bare.
+
+    `only` keeps just the named pieces (Try On wears a base piece only where the sold garment does not cover). `snug` is the base layer under another garment:
+    it lies 1.5 to 3 mm off the skin, with no hollow fill, so the cloth drawn over it (about 5 mm off the skin) always stays outside it. `tee_to_waist` ends the tee
+    at the waist, for trousers or a skirt worn over it, so its hem never shows through them."""
     from .rings import _crotch_height
 
     faces = geom.faces[geom.part != 1]
@@ -249,6 +260,8 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
     neck_r = float(np.hypot(neck_loop[:, 0] - neck_c[0], neck_loop[:, 2] - neck_c[2]).max()) + 0.03  # the crew neck clears the throat
     neck_rim = float(heads["neck01"][1]) - 0.01
     tee_hem = crotch_y + 0.04 * height
+    if tee_to_waist:
+        tee_hem = max(tee_hem, float(rings["waist"].loop[:, 1].mean()) - 0.02 * height)
     shorts_top = crotch_y + 0.085 * height
 
     def tee_field(v: np.ndarray) -> np.ndarray:
@@ -280,8 +293,12 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
         return c[:, 1] < crotch_y, hip_joint, leg_axis, 0.08
 
     pieces = [("shorts", shorts_field, 0.0045, 0.5, 0.78, leg_uv), ("tee", tee_field, 0.0075, 1.0, 1.0, sleeve_uv)]
+    if snug:  # the tee rides 1.5 mm above the shorts where they overlap
+        pieces = [("shorts", shorts_field, 0.0015, 0.0, 0.78, leg_uv), ("tee", tee_field, 0.0030, 0.0, 1.0, sleeve_uv)]
     garments: list[Garment] = []
     for name, field, base_lift, fill_scale, shade, limb in pieces:
+        if only is not None and name not in only:
+            continue
         # only the faces near the clip line are refined; edge midpoints lie on the old edges, so no cracks open
         f0 = field(verts)[faces]
         near = (f0.min(axis=1) < band) & (f0.max(axis=1) > -band)
@@ -297,7 +314,7 @@ def build_garments(geom: BodyGeometry, rings: dict, params: BodyParams) -> list[
         flip = np.einsum("ij,ij->i", fn, n[cf].mean(axis=1)) < 0
         cf[flip] = cf[flip][:, ::-1]
         edge = 1.0 - smoothstep(0.0, 0.012, ff)
-        lift = base_lift + stretch + 0.0008 * edge
+        lift = base_lift + stretch + (0.0 if snug else 0.0008) * edge
         cv = cv + n * lift[:, None]
         centroid = cv[cf].mean(axis=1)
         g = _corner_mesh(cv, n, cf, centre_z, ff, [limb(centroid)])

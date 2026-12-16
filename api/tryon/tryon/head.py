@@ -75,8 +75,10 @@ def params_for(phenotype: dict[str, float], wearer: str, look: tuple[str, str] |
     return params
 
 
-def write_body_glb(path: Path, params, body_v: np.ndarray, extra: Callable[[object], list[int]]) -> dict:
-    """The Measure body of `params` written to `path` with `extra`'s nodes (the garment) in the same scene; no underwear, the shopper's garment is the clothing.
+def write_body_glb(path: Path, params, body_v: np.ndarray, extra: Callable[[object], list[int]], base=None) -> dict:
+    """The Measure body of `params` written to `path` with `extra`'s nodes (the garment) in the same scene.
+
+    `base` (a `modesty.BasePieces`) is the Measure body's grey tee and shorts that the garment leaves bare, worn close to the skin under the garment; None wears none.
 
     `body_v` (cm, GarmentCode frame, floor at 0) is the body the cloth was draped on. It is Anny's mesh in the pose the drape used, about 2 cm off the rest pose
     body3d builds, so body3d's body is conformed to it and held there from the neck's base down (`hold_body`): the garment then sits on the skin it was
@@ -86,4 +88,15 @@ def write_body_glb(path: Path, params, body_v: np.ndarray, extra: Callable[[obje
     from body3d.export import build_glb
 
     geometry = conform_to(build_geometry(params), body_v / 100.0)
-    return build_glb(params, path, geometry=geometry, texture_size=TEXTURE_SIZE, clothes=False, hold_body=True, extra=extra)
+    worn = base.names if base is not None else frozenset()
+    return build_glb(
+        params,
+        path,
+        geometry=geometry,
+        texture_size=TEXTURE_SIZE,
+        clothes=worn,
+        snug_clothes=True,
+        tee_to_waist=bool(base and base.tee_to_waist),
+        hold_body=True,
+        extra=extra,
+    )

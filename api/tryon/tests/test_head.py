@@ -47,8 +47,8 @@ def _compose(tmp_path, monkeypatch, req, body_for):
     """The fit with body3d's writer replaced by a recorder: what the Measure body would be composed from."""
     seen = {}
 
-    def write_body_glb(path, params, body_v, extra):
-        seen["params"], seen["body_v"], seen["extra"] = params, body_v, extra
+    def write_body_glb(path, params, body_v, extra, base=None):
+        seen["params"], seen["body_v"], seen["extra"], seen["base"] = params, body_v, extra, base
         path.write_bytes(b"glb")
         return {}
 
@@ -64,6 +64,7 @@ def test_the_try_on_body_is_the_measure_body_of_the_baseline_character(tmp_path,
     assert seen["params"].height == PH["height"] and seen["params"].gender == PH["gender"]
     r, seen = _compose(tmp_path, monkeypatch, {"wearer": "male", "measures_hash": "man"}, lambda m, w: (tube(19)[0], f, {**PH, "gender": 0.0}))
     assert seen["params"].character == "M1"
+    assert seen["base"] is not None and seen["base"].names <= {"tee", "shorts"}  # the base layer the garment leaves bare is decided at the fit
 
 
 def test_the_look_reaches_the_composed_body(tmp_path, monkeypatch):

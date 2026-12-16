@@ -12,9 +12,10 @@ import {
 const garment = { base_colour: "#C9A14A" };
 
 describe("try-on options", () => {
-  it("offers the six preset fabrics when the look lists none", () => {
+  it("offers As Pictured first, then the six presets, when the look lists none", () => {
     const fabrics = fabricOptions(parseLook({ post_id: "p" }));
     expect(fabrics.map((f) => f.name)).toEqual([
+      "As Pictured",
       "Plain Cotton",
       "Satin",
       "Velvet",
@@ -35,11 +36,29 @@ describe("try-on options", () => {
         ],
       }),
     );
-    expect(fabrics.map((f) => f.fromLook)).toEqual([true, true]);
-    expect(fabrics[0]!.surface).toEqual(
+    expect(fabrics.map((f) => f.fromLook)).toEqual([false, true, true]);
+    expect(fabrics[0]!.id).toBe("as-pictured");
+    expect(fabrics[1]!.surface).toEqual(
       FABRIC_PRESETS.find((p) => p.name === "Satin")!.surface,
     );
-    expect(fabrics[1]!.surface).toEqual(FABRIC_PRESETS[0]!.surface);
+    expect(fabrics[2]!.surface).toEqual(FABRIC_PRESETS[0]!.surface);
+  });
+
+  it("As Pictured leaves the glb's own material alone", () => {
+    const [asPictured] = fabricOptions(parseLook({ post_id: "p" }));
+    const look = garmentLookFor(asPictured!, {
+      id: ORIGINAL_COLOUR_ID,
+      name: "Original",
+      hex: "#000000",
+      fromLook: false,
+    });
+    expect(look).toEqual({
+      colour: null,
+      roughness: null,
+      sheen: null,
+      sheenRoughness: null,
+      normalScale: null,
+    });
   });
 
   it("gives the garment's own colour first, then eight soft colours", () => {

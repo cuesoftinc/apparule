@@ -13,7 +13,7 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import head, post3d
+from . import head, modesty, post3d
 from .fitstore import FitStore, LocalFitStore, open_store, under
 
 SAFE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
@@ -73,7 +73,13 @@ def fit(store: Path | FitStore, req: dict, body_for: BodyFor = default_fitted_bo
             except ValueError as exc:
                 return {"status": "failed", "reason": str(exc)}
             cloth_v, cloth_f = post3d.refit_cloth(cloth, v, f)
-            head.write_body_glb(out, params, v, post3d.garment_nodes(cloth_v, cloth_f, float(v[:, 1].min()), colour, {"refit": True}))
+            head.write_body_glb(
+                out,
+                params,
+                v,
+                post3d.garment_nodes(cloth_v, cloth_f, float(v[:, 1].min()), colour, {"refit": True}, meta.get("material")),
+                base=modesty.base_pieces(cloth_v, v),
+            )
         return {"status": "ready", "glb_key": store.put_fit(post, h, key, out)}
 
 

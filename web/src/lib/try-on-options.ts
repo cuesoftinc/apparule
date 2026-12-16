@@ -2,17 +2,29 @@
 // the look has them, the app's presets when it has none (R11).
 import type { GarmentLook } from "@/components/body-viewer/garmentLook";
 import type { Garment3d, TryOnColour, TryOnFabric, TryOnLook } from "@/models";
+import { N_ } from "@/i18n/marker";
 
 export interface FabricOption {
   id: string;
   name: string;
   /** True when the designer listed it: only these are saved with PUT /try-on/choice. */
   fromLook: boolean;
+  /** Null for "As Pictured": the glb's own material, read from the seller's photo and listing, is left as it is. */
   surface: Pick<
     GarmentLook,
     "roughness" | "sheen" | "sheenRoughness" | "normalScale"
-  >;
+  > | null;
 }
+
+export const AS_PICTURED_ID = "as-pictured";
+
+/** The first fabric, selected by default: the real item, as the seller's photo and listing show it. */
+export const AS_PICTURED: FabricOption = {
+  id: AS_PICTURED_ID,
+  name: N_("As Pictured", "tryOnFabricAsPictured"),
+  fromLook: false,
+  surface: null,
+};
 
 export interface ColourOption {
   id: string;
@@ -119,17 +131,20 @@ function surfaceFor(fabric: TryOnFabric): FabricOption["surface"] {
   const match = FABRIC_PRESETS.find(
     (p) => p.name.toLowerCase() === key || key.includes(p.name.toLowerCase()),
   );
-  return (match ?? PLAIN).surface;
+  return (match ?? PLAIN).surface!;
 }
 
 export function fabricOptions(look: TryOnLook): FabricOption[] {
-  if (look.fabrics.length === 0) return FABRIC_PRESETS;
-  return look.fabrics.map((f) => ({
-    id: f.id,
-    name: f.name,
-    fromLook: true,
-    surface: surfaceFor(f),
-  }));
+  if (look.fabrics.length === 0) return [AS_PICTURED, ...FABRIC_PRESETS];
+  return [
+    AS_PICTURED,
+    ...look.fabrics.map((f) => ({
+      id: f.id,
+      name: f.name,
+      fromLook: true,
+      surface: surfaceFor(f),
+    })),
+  ];
 }
 
 export const ORIGINAL_COLOUR_ID = "original";
@@ -165,6 +180,9 @@ export function garmentLookFor(
 ): GarmentLook {
   return {
     colour: colour.id === ORIGINAL_COLOUR_ID ? null : colour.hex,
-    ...fabric.surface,
+    roughness: fabric.surface?.roughness ?? null,
+    sheen: fabric.surface?.sheen ?? null,
+    sheenRoughness: fabric.surface?.sheenRoughness ?? null,
+    normalScale: fabric.surface?.normalScale ?? null,
   };
 }

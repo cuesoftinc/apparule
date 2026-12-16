@@ -327,7 +327,8 @@ class TryOnViewModel extends _$TryOnViewModel {
     );
   }
 
-  String? get _fabricForRender => state.fabric?.id;
+  String? get _fabricForRender =>
+      (state.fabric?.isAsPictured ?? true) ? null : state.fabric?.id;
 
   String? get _colourForRender =>
       (state.colour?.isOriginal ?? true) ? null : state.colour?.id;
@@ -358,7 +359,9 @@ class TryOnViewModel extends _$TryOnViewModel {
         tab: state.tab,
         look: look,
         options: options,
-        fabricId: options.fabric(look.savedFabricId)?.id,
+        fabricId:
+            options.fabric(look.savedFabricId)?.id ??
+            TryOnFabricOption.asPicturedId,
         colourId:
             options.colour(look.savedColourId)?.id ?? options.colours.first.id,
         photo: (previous?.ready ?? false)
