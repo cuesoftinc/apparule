@@ -12,7 +12,7 @@ pytest.importorskip("numpy")
 pytest.importorskip("scipy")
 pytest.importorskip("pygltflib")
 
-from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, flat_schema, parse_reading  # noqa: E402
+from worker.design import NO_GARMENT, UNREADABLE, DesignError, DesignReader, build_prompt, category_in, flat_schema, parse_reading  # noqa: E402
 
 TREE = {
     "meta": {
@@ -511,3 +511,20 @@ def test_the_caption_reaches_the_reader_and_the_prompt(tmp_path):
 
     reading = DesignReader(vision, SCHEMA)([jpeg], None, title=caption)
     assert caption in seen[0] and "meta.bottom" not in reading["design"]["settings"]
+
+
+def test_what_the_post_names_decides_its_category_and_a_workbench_decides_nothing():
+    assert category_in("Wide-leg trousers in dark wool") == "bottom" and category_in("Jacket and trousers, sold as a set") is None
+    assert category_in("Il banco di lavoro. Forbici, gesso, un metro di stoffa.") is None
+    assert category_in("Oversized coach jacket") == "top" and category_in("Kente dress") is None
+    assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "`sells`" not in build_prompt(SCHEMA, None, "A workbench")
+
+
+def test_trousers_named_by_the_post_can_never_come_out_as_a_top():
+    both = {"meta.upper": "Shirt", "meta.bottom": "PencilSkirt", "shirt.length": 1.0}
+    top_read = answer(settings=both, sells="top", floor_param="pencil-skirt.length")
+    assert parse_reading(top_read, SCHEMA)["sells"] == "top"  # the picture alone may say top
+    named = parse_reading(top_read, SCHEMA, None, "bottom")
+    assert named["sells"] == "bottom" and "meta.upper" not in named["design"]["settings"] and "shirt.length" not in named["design"]["settings"]
+    with pytest.raises(DesignError):  # no trousers in the answer: it fails, it does not turn into a top
+        parse_reading(answer(settings={"meta.upper": "Shirt", "shirt.length": 1.0}, sells="top", floor_param=None), SCHEMA, None, "bottom")

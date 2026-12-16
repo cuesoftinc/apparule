@@ -91,11 +91,70 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
 - A wrap or draped bodice has no GarmentCode part: use the nearest neckline (VNeckHalf with a deep fc_depth) and say so in the summary."""  # noqa: E501
 
 
+BOTTOM_WORDS = (
+    "trouser",
+    "trousers",
+    "pants",
+    "jeans",
+    "chino",
+    "chinos",
+    "skirt",
+    "shorts",
+    "leggings",
+    "pantalon",
+    "pantalons",
+    "jupe",
+    "short",
+    "pantaloni",
+    "gonna",
+    "calça",
+    "calças",
+    "saia",
+    "suruali",
+    "sketi",
+    "سروال",
+    "تنورة",
+)
+TOP_WORDS = (
+    "jacket",
+    "blazer",
+    "shirt",
+    "blouse",
+    "coat",
+    "hoodie",
+    "sweater",
+    "cardigan",
+    "veste",
+    "chemise",
+    "manteau",
+    "camicia",
+    "giacca",
+    "camisa",
+    "jaqueta",
+    "koti",
+    "shati",
+    "قميص",
+    "جاكيت",
+)
+
+
+def category_in(text: str | None) -> str | None:
+    """ "top" or "bottom" when the post's words name exactly one of the two (a jacket, trousers); None when they name neither or both (a dress, a set, a workbench).
+
+    This is the post's own say and the vision reading may not overrule it: the same photo must not be a top on one draw and trousers on the next."""
+    words = set(re.findall(r"[^\W\d_]+", (text or "").lower()))
+    top, bottom = bool(words & set(TOP_WORDS)), bool(words & set(BOTTOM_WORDS))
+    return "top" if top and not bottom else "bottom" if bottom and not top else None
+
+
 def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | None = None) -> str:
     rows = "\n".join(f"{name}: {node['type']} {json.dumps(node['range'])} (default {json.dumps(node['default'])})" for name, node in schema.items())
     hint = f"The garment is cut for a {wearer_hint}." if wearer_hint else "Say whom the garment is cut for."
     caption = " ".join((title or "").split())[:300]
     sold = f"The post's caption, in any language, names what is sold: {caption!r}.\n" if caption else ""
+    named = category_in(caption)
+    if named:
+        sold += f'The caption says it is {"trousers or a skirt" if named == "bottom" else "a top, jacket or coat"}: `sells` is "{named}", whatever else the picture shows.\n'
     return (
         "You read the garment worn or drawn in the attached picture(s) into GarmentCode design settings, so a pattern can be drafted and draped.\n"
         f"{hint}\n{sold}\n"
@@ -291,7 +350,7 @@ def _one_item(answer: dict, role: str, schema: dict[str, dict]) -> dict:
     }
 
 
-def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = None) -> dict:
+def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = None, named: str | None = None) -> dict:
     """The model's answer to {design, wearer, base_colour, summary} as `post3d.run_job` takes it; raises DesignError with plain words.
 
     A design is `{settings, floor_param, hem_gap}` (one garment) or `{pieces: [...]}`: separate garments, the inner one (the bottom) first, each its own
@@ -303,7 +362,7 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
     settings = answer.get("settings")
     if answer.get("garment") is False or not (isinstance(settings, dict) and settings) and not (isinstance(pieces, list) and pieces):
         raise DesignError(NO_GARMENT)
-    sells = answer.get("sells")
+    sells = named or answer.get("sells")  # the post's own words (category_in) outrank the picture's reading; an answer with no such piece fails, it does not flip
     if sells in ROLE_OF_SALE:  # the post sells one item, however much else the model wears: the design is that item alone
         answer, pieces = _one_item(answer, ROLE_OF_SALE[sells], schema), None
         settings = answer["settings"]
@@ -339,7 +398,7 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
         "fabric": fabric_word(answer.get("fabric")),
         "printed": printed if isinstance(printed, bool) else None,
         "details": [d for d in answer.get("details", []) if d in DETAILS] if isinstance(answer.get("details"), list) else [],
-        "sells": answer.get("sells") if answer.get("sells") in ("top", "bottom") else "outfit",
+        "sells": sells if sells in ("top", "bottom") else "outfit",
     }
 
 
@@ -366,21 +425,22 @@ class DesignReader:
         for path in images[: self._max_images]:
             data = path.read_bytes()
             pictures.append((_media_type(path, data), data))
+        named = category_in(title)
         prompt = build_prompt(self._schema, wearer_hint, title)
         if isinstance(self._vision, GeminiThenClaude):
-            reading = parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint)), self._schema, wearer_hint)
+            reading = parse_reading(self._vision(prompt, pictures, accept=self._usable(wearer_hint, named)), self._schema, wearer_hint, named)
         else:
-            reading = parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint)
+            reading = parse_reading(self._vision(prompt, pictures), self._schema, wearer_hint, named)
         role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
         material = material_from_files(images, reading.get("fabric"), reading.get("printed"), role, reading["base_colour"])
         return {**reading, "material": material} if material else reading
 
-    def _usable(self, wearer_hint: str | None):
+    def _usable(self, wearer_hint: str | None, named: str | None = None):
         """What decides Gemini's text is good enough to keep: it reads into a design (or says there is no garment); anything else goes to Claude."""
 
         def accept(text: str) -> None:
             try:
-                parse_reading(text, self._schema, wearer_hint)
+                parse_reading(text, self._schema, wearer_hint, named)
             except DesignError as exc:
                 if str(exc) != NO_GARMENT:
                     raise RejectedAnswer(str(exc)) from None
