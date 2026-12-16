@@ -7,6 +7,12 @@ import re
 from payments import outcome_id
 from paystack import Paystack, PaystackError, PaystackUnavailable
 
+# Paystack's test bank takes any ten-digit account at /bank/resolve but no transfer recipient; the recipient is made
+# on Paystack's documented test account, Zenith 057 / 1000000001. Only under a test key: common lists 001 on a test key
+# alone, and this refuses it under any other key as well.
+TEST_BANK = "001"
+TEST_RECIPIENT = ("057", "1000000001")
+
 BANK_NAMES = {"058": "GTBank", "044": "Access Bank", "057": "Zenith Bank", "011": "First Bank", "033": "UBA", "001": "Paystack Test Bank"}
 
 
@@ -29,6 +35,8 @@ async def verify(paystack: Paystack, msg: dict) -> dict:
     def failed(reason: str) -> dict:
         return {**base, "outcome_id": outcome_id("recipient_failed", attempt), "kind": "recipient_failed", "reason": reason}
 
+    if msg["bank_code"] == TEST_BANK and not paystack.test_key:
+        return failed("account_invalid")
     try:
         resolved = await paystack.resolve_account(msg["account_number"], msg["bank_code"], msg["account_holder"])
     except PaystackError:
@@ -38,8 +46,9 @@ async def verify(paystack: Paystack, msg: dict) -> dict:
     name = str(resolved.get("account_name", ""))
     if not names_match(name, msg["account_holder"]):
         return failed("name_mismatch")
+    bank_code, account_number = TEST_RECIPIENT if msg["bank_code"] == TEST_BANK else (msg["bank_code"], msg["account_number"])
     try:
-        recipient = await paystack.create_recipient(name, msg["account_number"], msg["bank_code"])
+        recipient = await paystack.create_recipient(name, account_number, bank_code)
     except PaystackError:
         return failed("account_invalid")
     except PaystackUnavailable:

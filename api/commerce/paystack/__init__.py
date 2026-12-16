@@ -28,6 +28,8 @@ class Paystack:
         self._base = base_url.rstrip("/")
         # Only the local emulator is told whose account it is resolving.
         self._emulated = self._base != "https://api.paystack.co"
+        # A test key (sk_test_) is what makes Paystack's test bank usable (payouts.verify); any other key never is.
+        self.test_key = secret_key.strip().startswith("sk_test_")
         self._headers = {"Authorization": f"Bearer {secret_key}", "Content-Type": "application/json"}
         self._retries = retries
         self._backoff = backoff
