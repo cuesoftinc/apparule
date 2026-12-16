@@ -17,6 +17,9 @@ type providerStub struct {
 	sessions map[string]*stripeStubSession
 	verify   func(*http.Request) (*http.Response, error)
 	refunds  []url.Values
+	// refuseStripe and refusePaystack make session and page creation fail:
+	// a 4xx is the provider saying no, paystackDown a 503 outage.
+	refuseStripe, refusePaystack, paystackDown bool
 }
 
 type stripeStubSession struct {
@@ -35,6 +38,24 @@ func respond(r *http.Request, status int, body string) (*http.Response, error) {
 func (p *providerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 	path := r.URL.EscapedPath()
 	switch {
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize") && p.refusePaystack:
+		return respond(r, 400, `{"status":false,"message":"Currency not supported by merchant"}`)
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize") && p.paystackDown:
+		return respond(r, 503, `{}`)
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/v1/checkout/sessions") && p.refuseStripe:
+		return respond(r, 400, `{"error":{"message":"Invalid currency"}}`)
+	case r.Method == http.MethodPost && strings.HasSuffix(path, "/expire"):
+		id, _ := url.PathUnescape(strings.TrimSuffix(path, "/expire")[strings.LastIndex(strings.TrimSuffix(path, "/expire"), "/")+1:])
+		p.mu.Lock()
+		s := p.sessions[id]
+		if s != nil && !s.Paid {
+			s.Expired = true
+		}
+		p.mu.Unlock()
+		if s == nil || s.Paid {
+			return respond(r, 400, `{"error":{"message":"cannot expire"}}`)
+		}
+		return respond(r, 200, fmt.Sprintf(`{"id":%q,"status":"expired","payment_status":"unpaid","client_reference_id":%q}`, s.ID, s.Reference))
 	case r.Method == http.MethodPost && strings.HasSuffix(path, "/transaction/initialize"):
 		var in struct {
 			Reference string `json:"reference"`
@@ -61,9 +82,9 @@ func (p *providerStub) RoundTrip(r *http.Request) (*http.Response, error) {
 		if s == nil {
 			return respond(r, 404, `{"error":{"message":"no such session"}}`)
 		}
-		status, state := "unpaid", "complete"
+		status, state := "unpaid", "open"
 		if s.Paid {
-			status = "paid"
+			status, state = "paid", "complete"
 		}
 		if s.Expired {
 			state = "expired"

@@ -151,7 +151,7 @@ func TestAQuoteExpiresAfterSevenDaysAndARequoteDoesNotRestartTheClock(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.Quote(ctx, r.designer, order.ID, 4_500_000, "2026-11-30"); err != nil {
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 4_500_000, "2026-11-30", ""); err != nil {
 		t.Fatal(err)
 	}
 	age := func(days int) {
@@ -175,7 +175,7 @@ func TestAQuoteExpiresAfterSevenDaysAndARequoteDoesNotRestartTheClock(t *testing
 	}
 
 	age(6)
-	if _, err := e.s.Quote(ctx, r.designer, order.ID, 4_000_000, "2026-11-30"); err != nil {
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 4_000_000, "2026-11-30", ""); err != nil {
 		t.Fatal(err) // a requote while quoted
 	}
 	sweep()

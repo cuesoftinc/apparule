@@ -884,7 +884,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("a failed message left %d object(s) behind", len(e.store.objects)-before)
 	}
 
-	if _, err := e.s.Quote(ctx, designer, order.ID, 4_500_000, "2026-11-30"); err != nil {
+	if _, err := e.s.Quote(ctx, designer, order.ID, 4_500_000, "2026-11-30", ""); err != nil {
 		t.Fatal(err)
 	}
 	paid, err := e.s.Pay(ctx, customer, order.ID)
@@ -892,7 +892,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("pay starts a checkout, not a transition: %v %+v", err, paid)
 	}
 	// Once a checkout started, the quote it was started for can't change.
-	if _, err := e.s.Quote(ctx, designer, order.ID, 4_000_000, "2026-11-30"); code(err) != "payment_in_progress" {
+	if _, err := e.s.Quote(ctx, designer, order.ID, 4_000_000, "2026-11-30", ""); code(err) != "payment_in_progress" {
 		t.Fatalf("want payment_in_progress, got %v", err)
 	}
 	// Every checkout gets its own reference.

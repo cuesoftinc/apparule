@@ -352,13 +352,15 @@ func ShippingVariances(ctx context.Context, tx pgx.Tx, from, to time.Time, limit
 // RotatePaymentReference gives a pending payment a fresh reference no checkout
 // uses, so a checkout opened under the old one can no longer settle the order:
 // its late charge reads as a stale reference and goes to a human to refund.
+// The payment is marked abandoned, not refreshed: no checkout is open under
+// the new reference, so it must not hold the order for another hold period.
 func RotatePaymentReference(ctx context.Context, tx pgx.Tx, requestID string) error {
 	buf := make([]byte, 6)
 	if _, err := rand.Read(buf); err != nil {
 		return err
 	}
 	ref := "apr_" + strings.ReplaceAll(requestID, "-", "") + "_r" + hex.EncodeToString(buf)
-	_, err := tx.Exec(ctx, `UPDATE payment SET reference = $2, last_verification_at = NULL, updated_at = now()
+	_, err := tx.Exec(ctx, `UPDATE payment SET reference = $2, last_verification_at = NULL, abandoned_at = now()
 		WHERE request_id = $1 AND state = 'pending'`, requestID, ref)
 	return err
 }

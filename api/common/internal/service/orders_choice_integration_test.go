@@ -143,7 +143,7 @@ func TestOrderRunsFromRequestToDelivered(t *testing.T) {
 	if order.Status != "requested" {
 		t.Fatalf("status %q", order.Status)
 	}
-	if _, err := e.s.Quote(ctx, r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02")); err != nil {
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02"), ""); err != nil {
 		t.Fatal(err)
 	}
 	paid, err := e.s.Pay(ctx, r.customer, order.ID)
@@ -156,7 +156,7 @@ func TestOrderRunsFromRequestToDelivered(t *testing.T) {
 		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, ref)
 		return err
 	})
-	if got, err := e.s.VerifyPayment(ctx, r.customer, order.ID, ref); err != nil || got != "verification_started" {
+	if got, err := e.s.VerifyPayment(ctx, r.customer, order.ID, ref, false); err != nil || got != "verification_started" {
 		t.Fatalf("verify: %q %v", got, err)
 	}
 	events := e.outbox(t, kafka.EventPaymentsProviderEvent)
@@ -211,7 +211,7 @@ func TestOrderRunsThroughPaystackToDelivered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.Quote(ctx, r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02")); err != nil {
+	if _, err := e.s.Quote(ctx, r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02"), ""); err != nil {
 		t.Fatal(err)
 	}
 	got, err := e.s.Pay(ctx, r.customer, order.ID)
@@ -222,7 +222,7 @@ func TestOrderRunsThroughPaystackToDelivered(t *testing.T) {
 	if c.Provider != "paystack" || c.Currency != "NGN" || c.AmountCents != 70_000 || c.PublicKey == "" || !strings.HasPrefix(c.URL, "https://checkout.paystack.test/") {
 		t.Fatalf("the checkout: %+v", c)
 	}
-	if st, err := e.s.VerifyPayment(ctx, r.customer, order.ID, c.Reference); err != nil || st != "pending" {
+	if st, err := e.s.VerifyPayment(ctx, r.customer, order.ID, c.Reference, false); err != nil || st != "pending" {
 		t.Fatalf("verify before the card is used: %q %v", st, err)
 	}
 	mu.Lock()
@@ -232,7 +232,7 @@ func TestOrderRunsThroughPaystackToDelivered(t *testing.T) {
 		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, c.Reference)
 		return err
 	})
-	if st, err := e.s.VerifyPayment(ctx, r.customer, order.ID, c.Reference); err != nil || st != "verification_started" {
+	if st, err := e.s.VerifyPayment(ctx, r.customer, order.ID, c.Reference, false); err != nil || st != "verification_started" {
 		t.Fatalf("verify after: %q %v", st, err)
 	}
 	events := e.outbox(t, kafka.EventPaymentsProviderEvent)

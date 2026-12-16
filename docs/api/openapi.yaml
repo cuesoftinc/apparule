@@ -512,7 +512,7 @@ paths:
   /api/v1/requests/{id}:
     get: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Order detail (party-only; others get 404), responses: { "200": { description: Request }, "404": { $ref: "#/components/responses/NotFound" } } }
   /api/v1/requests/{id}/quote:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer quote (7d expiry), requestBody: { content: { application/json: { schema: { type: object, required: [quote_cents, due_at], properties: { quote_cents: { type: integer }, currency: { type: string, default: NGN }, due_at: { type: string, format: date } } } } } }, responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer quote (7d expiry), requestBody: { content: { application/json: { schema: { type: object, required: [quote_cents, due_at], properties: { quote_cents: { type: integer }, currency: { type: string, description: "Optional. An order is always quoted in its own currency (the post's); a different one is refused with 422 validation_failed, never ignored" }, due_at: { type: string, format: date } }, additionalProperties: false } } } }, responses: { "200": { description: Request }, "422": { description: "validation_failed: a missing or unknown field, or a currency other than the order's" } } }
   /api/v1/requests/{id}/decline:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer decline (reason required), responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/status:
@@ -535,6 +535,7 @@ paths:
               additionalProperties: false
               properties:
                 reference: { type: string, minLength: 5, maxLength: 100, pattern: "^apr_" }
+                cancelled: { type: boolean, description: "The customer came back from the hosted page without paying. A Stripe session still open is expired and the order freed; a paid one settles instead. Paystack pages cannot be expired, so the hold there ends on its own." }
       responses:
         "200":
           description: Verification completed or handed to settlement

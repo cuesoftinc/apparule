@@ -59,7 +59,7 @@ func shipRigTo(t *testing.T, e *env, stub *providerStub, tag string, delivery mo
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.Quote(context.Background(), r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02")); err != nil {
+	if _, err := e.s.Quote(context.Background(), r.designer, order.ID, 70_000, time.Now().AddDate(0, 0, 14).Format("2006-01-02"), ""); err != nil {
 		t.Fatal(err)
 	}
 	return &shipRig{orderRig: r, fake: fake, order: order, stub: stub}
@@ -151,7 +151,7 @@ func (r *shipRig) stubPay(t *testing.T, e *env, ref string) {
 		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, ref)
 		return err
 	})
-	if got, err := e.s.VerifyPayment(context.Background(), r.customer, r.order.ID, ref); err != nil || got != "verification_started" {
+	if got, err := e.s.VerifyPayment(context.Background(), r.customer, r.order.ID, ref, false); err != nil || got != "verification_started" {
 		t.Fatalf("verify: %q %v", got, err)
 	}
 }
@@ -419,7 +419,7 @@ func TestAbandonedCheckoutReleasesTheRateAndAddress(t *testing.T) {
 		_, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, paid.Checkout.Reference)
 		return err
 	})
-	if got, err := e.s.VerifyPayment(ctx, r.customer, id, paid.Checkout.Reference); err != nil || got != "pending" {
+	if got, err := e.s.VerifyPayment(ctx, r.customer, id, paid.Checkout.Reference, false); err != nil || got != "pending" {
 		t.Fatalf("verify an expired session: %q %v", got, err)
 	}
 	if err := pick(0); err != nil {

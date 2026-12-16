@@ -463,6 +463,13 @@ for self-host).
 `https://staging-api.apparule.com/webhooks/payments` (production: `https://api.apparule.com/webhooks/payments`), and use test keys until
 the money flow has run end to end on the sandbox.
 
+Paystack currencies on staging: the Paystack test account takes NGN only (a USD charge answers `unsupported_currency`), so
+a dollar order only works there when it goes through Stripe. `PAYSTACK_CURRENCIES` decides which currencies go to
+Paystack (default `NGN,GHS,KES,ZAR,XOF,USD`); excluding `USD` sends dollars to Stripe, but Doppler Sync refuses a key
+that stg holds and prd does not, so set it in both configs or leave it unset. When a checkout cannot be created the
+order is freed at once and the shopper sees `provider_unavailable`; a Paystack outage (not a refusal) keeps the inline
+popup and the 30 minute hold.
+
 Paystack test-mode payout values (Paystack's published test data, checked on staging 16 Dec 2026): a designer's payout
 account in test mode is Zenith Bank (`057`) with account number `1000000001`. Paystack resolves it as "QA TEST" and
 creates a transfer recipient for it, so the designer's display name must share a name with that ("Test" or "QA Test")

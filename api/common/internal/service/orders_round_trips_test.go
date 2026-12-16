@@ -67,8 +67,8 @@ func TestOrderStepsHoldTheirRoundTripBudgets(t *testing.T) {
 			}
 			return err
 		})
-		step("quote", 9, func() error { _, err := e.s.Quote(ctx, rig.designer, id, 70_000, due); return err })
-		step("requote", 8, func() error { _, err := e.s.Quote(ctx, rig.designer, id, 71_000, due); return err })
+		step("quote", 9, func() error { _, err := e.s.Quote(ctx, rig.designer, id, 70_000, due, ""); return err })
+		step("requote", 8, func() error { _, err := e.s.Quote(ctx, rig.designer, id, 71_000, due, ""); return err })
 		step("pay", 8, func() error {
 			o, err := e.s.Pay(ctx, rig.customer, id)
 			if o != nil && o.Checkout != nil {
@@ -76,7 +76,7 @@ func TestOrderStepsHoldTheirRoundTripBudgets(t *testing.T) {
 			}
 			return err
 		})
-		step("verify payment", 3, func() error { _, err := e.s.VerifyPayment(ctx, rig.customer, id, ref); return err })
+		step("verify payment", 3, func() error { _, err := e.s.VerifyPayment(ctx, rig.customer, id, ref, false); return err })
 		step("read the order", 3, func() error { _, err := e.s.Order(ctx, rig.customer, id); return err })
 	}
 }

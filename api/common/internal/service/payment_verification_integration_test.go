@@ -141,12 +141,12 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 		mu.Lock()
 		statusByReference[reference] = status
 		mu.Unlock()
-		if result, err := e.s.VerifyPayment(ctx, customer, requestID, reference); err != nil || result != "pending" {
+		if result, err := e.s.VerifyPayment(ctx, customer, requestID, reference, false); err != nil || result != "pending" {
 			t.Fatalf("transaction status %q should remain pending, got status=%q err=%v", status, result, err)
 		}
 	}
 	mismatchOrder := insertPaymentOrder(t, e, customer, designer, "apr_mismatch_response", "pending", "quoted")
-	if _, err := e.s.VerifyPayment(ctx, customer, mismatchOrder, "apr_mismatch_response"); code(err) != "payment_reference_mismatch" {
+	if _, err := e.s.VerifyPayment(ctx, customer, mismatchOrder, "apr_mismatch_response", false); code(err) != "payment_reference_mismatch" {
 		t.Fatalf("mismatched Paystack reference should be rejected, got %v", err)
 	}
 
@@ -154,7 +154,7 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	// accepted. Both eventual decisions identify the same provider transaction.
 	verifyResult := make(chan error, 1)
 	go func() {
-		_, err := e.s.VerifyPayment(ctx, customer, raceOrder, raceReference)
+		_, err := e.s.VerifyPayment(ctx, customer, raceOrder, raceReference, false)
 		verifyResult <- err
 	}()
 	select {
@@ -172,7 +172,7 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	if err := <-verifyResult; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.VerifyPayment(ctx, customer, raceOrder, raceReference); code(err) != "rate_limited" {
+	if _, err := e.s.VerifyPayment(ctx, customer, raceOrder, raceReference, false); code(err) != "rate_limited" {
 		t.Fatalf("repeated verification should be throttled, got %v", err)
 	}
 
@@ -235,7 +235,7 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	if !foundMovement {
 		t.Fatalf("reconciliation movement for request %s was not returned", raceOrder)
 	}
-	if _, err := e.s.VerifyPayment(ctx, customer, raceOrder, raceReference); code(err) != "payment_not_pending" {
+	if _, err := e.s.VerifyPayment(ctx, customer, raceOrder, raceReference, false); code(err) != "payment_not_pending" {
 		t.Fatalf("verification after settlement should not replay payment, got %v", err)
 	}
 
@@ -499,7 +499,7 @@ func TestLateDuplicateWebhookIsAcknowledgedWithoutAnotherOutcome(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 	})}
 	e.s.PaystackBaseURL = "https://api.paystack.test"
-	if status, err := e.s.VerifyPayment(ctx, customer, requestID, reference); err != nil || status != "verification_started" {
+	if status, err := e.s.VerifyPayment(ctx, customer, requestID, reference, false); err != nil || status != "verification_started" {
 		t.Fatalf("verification status=%q err=%v", status, err)
 	}
 	verifiedEvents := e.outbox(t, kafka.EventPaymentsProviderEvent)

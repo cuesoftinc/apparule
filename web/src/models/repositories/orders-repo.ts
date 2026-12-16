@@ -17,6 +17,29 @@ import type {
 } from "../entities/order";
 import { pollUntil } from "./upload";
 
+/**
+ * The customer came back from the hosted page without paying. Tell the API,
+ * which expires a Stripe session nobody can pay any more and frees the order;
+ * a session that was paid is settled instead. Quiet on failure: the hold also
+ * ends on its own.
+ */
+export async function releaseCancelledCheckout(
+  reference: string,
+): Promise<void> {
+  // apr_<32 hex of the request id>_<n>: the reference names its order.
+  const hex = /^apr_([0-9a-f]{32})_/.exec(reference)?.[1];
+  if (!hex) return;
+  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  try {
+    await apiFetch(`/v1/requests/${id}/verify-payment`, {
+      method: "POST",
+      json: { reference, cancelled: true },
+    });
+  } catch {
+    // The hold ends by itself.
+  }
+}
+
 /** POST /pay on the real backend: the order (still quoted) + its checkout. */
 type PayStarted = CommissionRequest & { checkout?: Checkout };
 

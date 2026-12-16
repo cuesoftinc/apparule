@@ -131,7 +131,7 @@ func requestPaystackVerification(ctx context.Context, client *http.Client, baseU
 
 // VerifyPayment verifies a customer return reference and hands a successful
 // charge to the same provider-event decision path as a webhook.
-func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, reference string) (string, error) {
+func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, reference string, cancelled bool) (string, error) {
 	if len(reference) < 5 || len(reference) > 100 || !strings.HasPrefix(reference, "apr_") {
 		return "", invalid("Invalid payment reference")
 	}
@@ -158,7 +158,7 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 		return "", err
 	}
 	if provider == "stripe" {
-		return s.verifyStripeOrder(ctx, reference, session)
+		return s.verifyStripeOrder(ctx, reference, session, cancelled)
 	}
 	data, err := s.verifyReference(ctx, reference)
 	if err != nil {
@@ -282,6 +282,14 @@ func derefInt64(v *int64) int64 {
 }
 
 // paystackInitialize makes a hosted Paystack checkout and answers its address.
+// paystackRefusedError is Paystack answering a request with a 4xx: it read the
+// request and refused it, unlike an outage, which retrying may cure.
+type paystackRefusedError struct{ Status int }
+
+func (e *paystackRefusedError) Error() string {
+	return fmt.Sprintf("Paystack refused the request with HTTP %d", e.Status)
+}
+
 func (s *Services) paystackInitialize(ctx context.Context, email string, amount int64, currency, reference, callback string) (string, error) {
 	if s.Config.Paystack.SecretKey == "" {
 		return "", errors.New("Paystack is not configured")
@@ -311,6 +319,9 @@ func (s *Services) paystackInitialize(ctx context.Context, email string, amount 
 		Data   struct {
 			URL string `json:"authorization_url"`
 		} `json:"data"`
+	}
+	if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+		return "", &paystackRefusedError{Status: resp.StatusCode}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) != nil || !out.Status || out.Data.URL == "" {
 		return "", fmt.Errorf("Paystack initialize returned HTTP %d", resp.StatusCode)

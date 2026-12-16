@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -646,7 +647,7 @@ func orderLookup(ctx context.Context, tx pgx.Tx, reference string) (any, error) 
 
 // verifyStripeOrder asks Stripe about the session behind an order's checkout
 // and hands a paid one to commerce, as a webhook would.
-func (s *Services) verifyStripeOrder(ctx context.Context, reference, session string) (string, error) {
+func (s *Services) verifyStripeOrder(ctx context.Context, reference, session string, cancelled bool) (string, error) {
 	if session == "" {
 		return "", conflict("payment_not_pending", "This payment is not pending")
 	}
@@ -660,6 +661,19 @@ func (s *Services) verifyStripeOrder(ctx context.Context, reference, session str
 	}
 	if se.Status == "expired" && se.PaymentStatus != "paid" {
 		s.releaseCheckout(ctx, reference)
+		return "pending", nil
+	}
+	if se.PaymentStatus != "paid" && cancelled && se.Status == "open" {
+		// The customer left the hosted page. Release the order only once the session
+		// can no longer be paid: expire it first, and keep the hold if Stripe will not.
+		var done stripeSession
+		if err := s.stripeDo(ctx, http.MethodPost, "/v1/checkout/sessions/"+url.PathEscape(session)+"/expire", url.Values{}, &done); err != nil {
+			slog.WarnContext(ctx, "Stripe order session not expired", "reference", reference, "error", err)
+			return "pending", nil
+		}
+		if done.Status == "expired" {
+			s.releaseCheckout(ctx, reference)
+		}
 		return "pending", nil
 	}
 	if se.PaymentStatus != "paid" {
