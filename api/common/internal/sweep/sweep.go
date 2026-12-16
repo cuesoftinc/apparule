@@ -127,6 +127,7 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 //   - awaiting_upload past its ticket's life -> deleted;
 //   - processing past ProcessingResend -> capture.ready queued again, once;
 //   - processing past ProcessingFail -> failed with pipeline_busy;
+//   - a garment 3D request open past GarmentLostAfter, or past GarmentIdleAfter on an idle queue -> failed;
 //
 // then settles: common publishes its outbox, drains its consumers and
 // settles segmentation and commerce.
@@ -171,9 +172,35 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 	} else if tagged > 0 {
 		slog.InfoContext(ctx, "post tags queued", "step", "sweep", "queued", tagged)
 	}
+	s.expireGarments(ctx)
 	s.Observe(ctx)
 	s.settle(ctx)
 	return nil
+}
+
+// A garment 3D request is lost, and failed by the sweep, when it has been open GarmentLostAfter (a bulk redraw of every staging garment is a
+// backlog of about 9 hours, so only a day is certain), or GarmentIdleAfter while nothing was answered in GarmentActiveWithin (the queue is idle).
+const (
+	GarmentLostAfter    = 24 * time.Hour
+	GarmentIdleAfter    = 3 * time.Hour
+	GarmentActiveWithin = time.Hour
+)
+
+// expireGarments fails the garment requests whose result never came back (see repository.ExpireOpenGarment3D). A failure waits for the next pass.
+func (s *Sweeper) expireGarments(ctx context.Context) {
+	var posts, sketches int64
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		now := time.Now()
+		posts, sketches, err = repository.ExpireOpenGarment3D(ctx, tx, now.Add(-GarmentLostAfter), now.Add(-GarmentIdleAfter), now.Add(-GarmentActiveWithin))
+		return err
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "garment requests not expired; the next pass retries", "step", "sweep", "error", err)
+		return
+	}
+	if posts+sketches > 0 {
+		slog.WarnContext(ctx, "garment 3D requests unanswered past the limit were failed", "step", "sweep", "posts", posts, "sketches", sketches, "after_s", int(GarmentIdleAfter.Seconds()))
+	}
 }
 
 // idleLevel is debug for a per-minute pass that changed nothing and info once it changed a row.

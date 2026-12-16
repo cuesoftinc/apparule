@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -359,5 +360,29 @@ func TestOrphanPassKeepsALadderCopyWhileItsMasterIsHeld(t *testing.T) {
 	}
 	if store.holds("p/attachments/r/gone.w640.webp") {
 		t.Fatal("the orphan pass kept a copy whose master is gone")
+	}
+}
+
+// The garment gauge reads post_garment3d and designer_garment_sketch (repository.OpenGarment3D); a request left open in either must be
+// expired, or one lost sketch holds the garment3d.open_age_seconds monitor in Alert for ever (staging, 12-16 Dec 2026).
+func TestGarmentExpiryCoversEveryTableTheGaugeReads(t *testing.T) {
+	gauge, err := os.ReadFile("../repository/observe.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	expire, err := os.ReadFile("../repository/garment3d.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"post_garment3d", "designer_garment_sketch"} {
+		if !strings.Contains(string(gauge), "FROM "+table+" WHERE status IN ('queued', 'processing')") {
+			t.Fatalf("the gauge no longer reads %s; update this check and the expiry together", table)
+		}
+		if !strings.Contains(string(expire), "UPDATE "+table+" SET status = 'failed', reason = $4, updated_at = now()") {
+			t.Fatalf("ExpireOpenGarment3D does not fail open rows of %s", table)
+		}
+	}
+	if GarmentIdleAfter <= 2*time.Hour || GarmentLostAfter < 24*time.Hour {
+		t.Fatal("the expiry must outlast the 2 hour garment3d.open_age_seconds monitor and a day-long bulk redraw backlog")
 	}
 }
