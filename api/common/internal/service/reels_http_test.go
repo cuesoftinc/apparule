@@ -22,7 +22,7 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	// A ticket for a Reel, the gate's event, then the post: 202 and processing.
 	mediaID := e.upload(t, ada, "reel", 18_000)
 	r := e.call(t, ada, "POST", "/api/v1/posts", map[string]any{"kind": "reel", "caption": "Aso oke runway", "style_tags": []string{"Aso Oke"},
-		"price": map[string]any{"amount_minor": 85_00, "currency": "GBP"}, "media": []any{map[string]any{"media_id": mediaID, "alt_text": "Runway"}}})
+		"price": map[string]any{"amount_minor": 85_00, "currency": "NGN"}, "media": []any{map[string]any{"media_id": mediaID, "alt_text": "Runway"}}})
 	if r.Status != http.StatusAccepted {
 		t.Fatalf("post: %d %s", r.Status, r.Raw)
 	}
@@ -31,7 +31,7 @@ func TestReelLifecycleOverHTTP(t *testing.T) {
 	pb := reel["playback"].(map[string]any)
 	price := reel["price"].(map[string]any)
 	if reel["kind"] != "reel" || reel["duration_ms"].(float64) != 18000 || pb["state"] != "processing" || pb["manifest_url"] != nil ||
-		price["amount_minor"].(float64) != 8500 || price["currency"] != "GBP" || reel["designer"].(map[string]any)["username"] != ada.Username {
+		price["amount_minor"].(float64) != 8500 || price["currency"] != "NGN" || reel["designer"].(map[string]any)["username"] != ada.Username {
 		t.Fatalf("reel: %v", reel)
 	}
 	if !strings.HasPrefix(pb["poster_url"].(string), "https://signed.test/apparule/test/media/video/"+id+"/") {
@@ -228,18 +228,33 @@ func TestReelRules(t *testing.T) {
 	}
 }
 
-func TestImagePostsAcceptAPriceInAnyCurrency(t *testing.T) {
+// A designer's prices are in the currency their payouts are in (naira for ada, paid through Paystack): a price in
+// another currency is refused naming the right one, and one that names none is filled in.
+func TestImagePostPriceIsInTheDesignersPayoutCurrency(t *testing.T) {
 	e := srSetup(t)
 	ada := e.designer(t, "ada")
 	kiki := e.user(t, "kiki")
-	m := e.upload2(t, ada)
-	r := e.call(t, ada, "POST", "/api/v1/posts", map[string]any{"caption": "Linen set", "price": map[string]any{"amount_minor": 120_00, "currency": "EUR"},
-		"media": []any{map[string]any{"media_id": m, "alt_text": "Linen"}}})
-	if r.Status != 201 || r.json(t)["currency"] != "EUR" || r.json(t)["base_price_cents"].(float64) != 12000 {
-		t.Fatalf("post: %d %s", r.Status, r.Raw)
+	post := func(price map[string]any) srReply {
+		return e.call(t, ada, "POST", "/api/v1/posts", map[string]any{"caption": "Linen set", "price": price,
+			"media": []any{map[string]any{"media_id": e.upload2(t, ada), "alt_text": "Linen"}}})
+	}
+	for _, other := range []string{"EUR", "USD", "GBP"} {
+		r := post(map[string]any{"amount_minor": 120_00, "currency": other})
+		if r.Status != 422 || !strings.Contains(string(r.Raw), "price_currency_mismatch") || !strings.Contains(string(r.Raw), "NGN") {
+			t.Fatalf("a price in %s: %d %s", other, r.Status, r.Raw)
+		}
+	}
+	r := post(map[string]any{"amount_minor": 120_00})
+	if r.Status != 201 || r.json(t)["currency"] != "NGN" || r.json(t)["base_price_cents"].(float64) != 12000 {
+		t.Fatalf("a price with no currency: %d %s", r.Status, r.Raw)
 	}
 	if got := e.call(t, kiki, "GET", "/api/v1/posts/"+r.json(t)["id"].(string), nil); got.Status != 200 || got.json(t)["caption"] != "Linen set" {
 		t.Fatalf("an image post keeps its shape: %d %s", got.Status, got.Raw)
+	}
+	// Editing the price is held to the same currency.
+	id := r.json(t)["id"].(string)
+	if got := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"price": map[string]any{"amount_minor": 99_00, "currency": "USD"}}); got.Status != 422 || !strings.Contains(string(got.Raw), "price_currency_mismatch") {
+		t.Fatalf("editing to dollars: %d %s", got.Status, got.Raw)
 	}
 }
 

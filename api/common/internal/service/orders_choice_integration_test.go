@@ -46,7 +46,7 @@ func newOrderRig(t *testing.T, e *env, tag string) orderRig {
 			return err
 		}
 		return tx.QueryRow(ctx, `INSERT INTO post (designer_id, caption, turnaround_days, base_price_cents, currency)
-			VALUES ($1, 'Agbada set', 14, 65000, 'NGN') RETURNING id`, *designer.DesignerID).Scan(&post)
+			VALUES ($1, 'Agbada set', 14, 65000, $2) RETURNING id`, *designer.DesignerID, testPayoutCurrency()).Scan(&post)
 	})
 	if _, err := e.s.SetTryOnGarment(ctx, designer, post, model.TryOnGarment{
 		Title:   "Agbada set",
@@ -147,7 +147,7 @@ func TestOrderRunsFromRequestToDelivered(t *testing.T) {
 		t.Fatal(err)
 	}
 	paid, err := e.s.Pay(ctx, r.customer, order.ID)
-	if err != nil || paid.Checkout == nil || paid.Checkout.AmountCents != 70_000 || paid.Checkout.Currency != "NGN" {
+	if err != nil || paid.Checkout == nil || paid.Checkout.AmountCents != 70_000 || paid.Checkout.Currency != "USD" {
 		t.Fatalf("pay: %v %+v", err, paid)
 	}
 	ref := paid.Checkout.Reference
@@ -165,7 +165,7 @@ func TestOrderRunsFromRequestToDelivered(t *testing.T) {
 	}
 	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": order.ID,
 		"provider_event_id": events[0]["provider_event_id"], "reference": ref, "provider_ref": "pi_" + ref,
-		"amount": map[string]any{"amount": 70_000, "currency": "NGN"}, "fee": map[string]any{"amount": 7_000, "currency": "NGN"},
+		"amount": map[string]any{"amount": 70_000, "currency": "USD"}, "fee": map[string]any{"amount": 7_000, "currency": "USD"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": 70_000}, {"account": "customer_funds", "amount": -70_000}}}, e.s.OnPaymentOutcome)
 	for _, step := range []string{"in_progress", "shipped"} {
 		if _, err := e.s.SetStatus(ctx, r.designer, order.ID, step, nil, nil); err != nil {

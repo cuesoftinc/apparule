@@ -11,57 +11,69 @@ import (
 
 // Paystack's merchant account may not take a currency the app sells in. It
 // answers with the code unsupported_currency, and the checkout moves to Stripe
-// instead of failing: orders, ads and tickets share that rule.
+// instead of failing: ads and tickets share that rule. Designer orders do not: see below.
 
-func TestAnOrderPaystackRefusesTheCurrencyOfPaysThroughStripe(t *testing.T) {
+// An order is charged by the provider that pays its designer out, so Paystack refusing a currency never moves an
+// order to Stripe: a naira order that Paystack refuses is a failed checkout, and Stripe is not asked.
+func TestANairaOrderPaystackRefusesIsNeverMovedToStripe(t *testing.T) {
 	m := newMoneyRig(t, true)
-	m.s.Config.Ads.PaystackCurrencies = []string{"NGN", "USD"} // routed to Paystack first
-	id := m.order(t, "apr_fallback_1", "quoted", "USD")
+	id := m.order(t, "apr_fallback_1", "quoted", "NGN")
 	m.stub.refuseCurrency = true
 
-	r := m.must(t, m.call(t, m.buyer, "POST", "/requests/"+id+"/pay", nil, "Idempotency-Key", "k-fb-1"), 200)
-	if r.str("checkout", "provider") != "stripe" || r.str("checkout", "currency") != "USD" ||
-		!strings.HasPrefix(r.str("checkout", "url"), "https://checkout.stripe.test/") || m.stub.sessionCount() != 1 {
-		t.Fatalf("a USD order Paystack refuses must end on Stripe: %s", r.Raw)
+	r := m.call(t, m.buyer, "POST", "/requests/"+id+"/pay", nil, "Idempotency-Key", "k-fb-1")
+	if r.Status != 502 || r.errCode() != "provider_unavailable" || m.stub.sessionCount() != 0 {
+		t.Fatalf("a naira order Paystack refuses must fail, never reach Stripe: %d %s", r.Status, r.Raw)
 	}
-	// The Paystack attempt was let go and Stripe got a new reference; the order is held by the live one.
-	if got := m.text(t, `SELECT provider FROM payment WHERE request_id = $1`, id); got != "stripe" {
-		t.Fatalf("the payment names %q", got)
-	}
-	if n := m.count(t, `SELECT count(*) FROM payment_attempt WHERE request_id = $1`, id); n != 3 {
-		t.Fatalf("%d attempts: the seed, the Paystack one and the Stripe one", n)
-	}
-	if ref := r.str("checkout", "reference"); !strings.HasSuffix(ref, "_3") {
-		t.Fatalf("Stripe must get a fresh reference, got %s", ref)
-	}
-	if rq := m.requote(t, id); rq.Status != 409 {
-		t.Fatalf("the Stripe checkout holds the order: %d %s", rq.Status, rq.Raw)
-	}
+	m.must(t, m.requote(t, id), 200) // freed at once
 }
 
-func TestOnlyPaystacksErrorCodeMovesACheckoutToStripe(t *testing.T) {
+// The mirror: a dollar order of a designer paid through Stripe goes to Stripe at once and Paystack is not asked, so a
+// Paystack account that takes dollars cannot take the money of a designer who is paid by Stripe.
+func TestADollarOrderOfAStripePaidDesignerNeverGoesToPaystack(t *testing.T) {
 	m := newMoneyRig(t, true)
 	m.s.Config.Ads.PaystackCurrencies = []string{"NGN", "USD"}
 	id := m.order(t, "apr_fallback_2", "quoted", "USD")
-	// A 400 without the code, even one whose text talks about the currency, is a plain refusal.
-	m.stub.refusePaystack = true
-	r := m.call(t, m.buyer, "POST", "/requests/"+id+"/pay", nil, "Idempotency-Key", "k-fb-2")
-	if r.Status != 502 || m.stub.sessionCount() != 0 {
-		t.Fatalf("a refusal without the code: %d %s", r.Status, r.Raw)
+	m.stub.refuseCurrency = true // would send it to Stripe if Paystack were asked first: it must not be asked
+
+	r := m.must(t, m.call(t, m.buyer, "POST", "/requests/"+id+"/pay", nil, "Idempotency-Key", "k-fb-2"), 200)
+	if r.str("checkout", "provider") != "stripe" || r.str("checkout", "currency") != "USD" || m.stub.sessionCount() != 1 {
+		t.Fatalf("a dollar order must be charged on Stripe: %s", r.Raw)
 	}
-	m.must(t, m.requote(t, id), 200)
+	if n := m.count(t, `SELECT count(*) FROM payment_attempt WHERE request_id = $1`, id); n != 2 {
+		t.Fatalf("%d attempts: the seed and the Stripe one, with no Paystack attempt between", n)
+	}
+	if got := m.text(t, `SELECT provider FROM payment WHERE request_id = $1`, id); got != "stripe" {
+		t.Fatalf("the payment names %q", got)
+	}
 }
 
-func TestWithoutStripeAnUnsupportedCurrencyStillFreesTheOrder(t *testing.T) {
+// Without the designer's provider the order cannot be paid: it is never charged on the other one.
+func TestAnOrderWithoutItsDesignersProviderIsNotChargedOnTheOtherOne(t *testing.T) {
 	m := newMoneyRig(t, true)
-	m.s.Config.Ads.PaystackCurrencies = []string{"NGN", "USD"}
 	m.s.Config.Ads.Stripe.SecretKey = ""
-	id := m.order(t, "apr_fallback_3", "quoted", "USD")
-	m.stub.refuseCurrency = true
-	if r := m.call(t, m.buyer, "POST", "/requests/"+id+"/pay", nil, "Idempotency-Key", "k-fb-3"); r.Status != 502 {
-		t.Fatalf("no Stripe to fall back to: %d %s", r.Status, r.Raw)
+	usd := m.order(t, "apr_fallback_3", "quoted", "USD")
+	if r := m.call(t, m.buyer, "POST", "/requests/"+usd+"/pay", nil, "Idempotency-Key", "k-fb-3"); r.Status != 503 || r.errCode() != "provider_unavailable" {
+		t.Fatalf("a dollar order with no Stripe: %d %s", r.Status, r.Raw)
 	}
-	m.must(t, m.requote(t, id), 200)
+	m.s.Config.Ads.Stripe.SecretKey = "sk_test_orders"
+	m.s.Config.Paystack.PublicKey = ""
+	ngn := m.order(t, "apr_fallback_4", "quoted", "NGN")
+	if r := m.call(t, m.buyer, "POST", "/requests/"+ngn+"/pay", nil, "Idempotency-Key", "k-fb-4"); r.Status != 503 || r.errCode() != "provider_unavailable" || m.stub.sessionCount() != 0 {
+		t.Fatalf("a naira order with no Paystack key must not reach Stripe: %d %s", r.Status, r.Raw)
+	}
+}
+
+// A designer whose payout currency changed after an order was made is not charged in the old one.
+func TestAnOrderIsNotChargedInACurrencyItsDesignerIsNoLongerPaidIn(t *testing.T) {
+	m := newMoneyRig(t, true)
+	id := m.order(t, "apr_fallback_5", "quoted", "NGN")
+	m.paidIn(t, "USD")
+	if r := m.call(t, m.buyer, "POST", "/requests/"+id+"/pay", nil, "Idempotency-Key", "k-fb-5"); r.Status != 409 || r.errCode() != "payout_currency_changed" {
+		t.Fatalf("pay: %d %s", r.Status, r.Raw)
+	}
+	if r := m.requote(t, id); r.Status != 409 || r.errCode() != "payout_currency_changed" {
+		t.Fatalf("quote: %d %s", r.Status, r.Raw)
+	}
 }
 
 func TestAnAdChargePaystackRefusesTheCurrencyOfMovesToStripe(t *testing.T) {

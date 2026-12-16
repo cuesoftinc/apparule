@@ -463,12 +463,21 @@ for self-host).
 `https://staging-api.apparule.com/webhooks/payments` (production: `https://api.apparule.com/webhooks/payments`), and use test keys until
 the money flow has run end to end on the sandbox.
 
-Paystack currencies on staging: the Paystack test account takes NGN only (a USD charge answers `unsupported_currency`), so
-a dollar order only works there when it goes through Stripe. `PAYSTACK_CURRENCIES` decides which currencies go to
+Currency and provider of a designer's order: the order is in the currency its designer is paid out in and is charged through
+the provider that pays them. A designer paid through Paystack (Nigeria) is in NGN and charged through Paystack, whatever
+the buyer's country, so a buyer abroad pays in naira by card and their bank converts (this needs Paystack's
+"Accept international payments" preference on the live account: dashboard, Settings, Preferences). Every other designer is
+in their payout country's currency and charged through Stripe, so the Connect transfer is in the charge's currency.
+`PAYSTACK_CURRENCIES` therefore no longer decides where an order goes; it still routes ads and tickets, which pay nobody
+out. An order is never moved to the other provider: if the designer's provider has no key the shopper sees
+`provider_unavailable`. A Paystack payout of a non-NGN order and a Paystack outage are the only holds left
+(`currency_mismatch` is a guard that normal flows no longer reach).
+
+Paystack currencies on staging: the Paystack test account takes NGN only (a USD charge answers `unsupported_currency`).
+For ads and tickets, `PAYSTACK_CURRENCIES` decides which currencies go to
 Paystack (default `NGN,GHS,KES,ZAR,XOF,USD`); excluding `USD` sends dollars to Stripe, but Doppler Sync refuses a key
-that stg holds and prd does not, so set it in both configs or leave it unset. When Paystack answers a checkout with the error code `unsupported_currency` (its account is not enabled for that
-currency) the checkout moves to Stripe by itself, for orders, ads and tickets, and the log says so; no setting is
-needed, so a live Paystack account without USD still sells dollars. When a checkout cannot be created the
+that stg holds and prd does not, so set it in both configs or leave it unset. When Paystack answers an ad or ticket checkout with the error code `unsupported_currency` (its account is not enabled for that
+currency) the checkout moves to Stripe by itself and the log says so. When an order checkout cannot be created the
 order is freed at once and the shopper sees `provider_unavailable`; a Paystack outage (not a refusal) keeps the inline
 popup and the 30 minute hold.
 

@@ -363,6 +363,9 @@ func withRoute(d *repository.DesignerRow, code string) model.PayoutAccount {
 	if code != "" {
 		out.Country = &code
 	}
+	if setup, err := payoutSetupOf(code); err == nil {
+		out.Currency = setup.Currency
+	}
 	if payroute.For(code) == payroute.Stripe {
 		due := d.StripeDue
 		if due == nil {

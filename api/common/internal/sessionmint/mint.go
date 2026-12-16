@@ -61,11 +61,14 @@ func FromEnv(getenv func(string) string) (*Config, error) {
 
 // Account is who to sign in as. An account that does not exist is created as a
 // grown-up who accepted the terms, so a session needs no further steps; a
-// Designer also has verified payout details, which requests need.
+// Designer also has verified payout details, which requests need, and lives in
+// Country (default NG, paid through Paystack in naira): the country decides the
+// currency of the designer's prices and orders and the provider that charges them.
 type Account struct {
 	Email    string
 	Username string
 	Designer bool
+	Country  string
 }
 
 // Minted is a session: the token a client sends as a bearer, or as the
@@ -151,7 +154,14 @@ func create(ctx context.Context, tx pgx.Tx, email string, a Account) (string, er
 	if _, err := repository.FinishPayoutAttempt(ctx, tx, designer, attempt, true, &recipient, &name, &bank, &last4, nil); err != nil {
 		return "", err
 	}
-	_, err = tx.Exec(ctx, `UPDATE designer_profile SET verified = true WHERE id = $1`, designer)
+	if _, err = tx.Exec(ctx, `UPDATE designer_profile SET verified = true WHERE id = $1`, designer); err != nil {
+		return "", err
+	}
+	country := strings.ToUpper(strings.TrimSpace(a.Country))
+	if country == "" {
+		country = "NG"
+	}
+	_, err = tx.Exec(ctx, `UPDATE account SET profile_location = jsonb_build_object('city', '', 'state', '', 'country', $2::text) WHERE id = $1`, id, country)
 	return id, err
 }
 

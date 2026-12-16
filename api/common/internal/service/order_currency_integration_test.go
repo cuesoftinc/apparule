@@ -10,9 +10,11 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
-// A request is quoted in its post's own currency, else its designer's own
-// country's; a naira default never stands in for either.
-func TestRequestCurrencyIsThePostsOrItsDesignersNeverAssumed(t *testing.T) {
+// A request is quoted in the currency its designer is paid out in, set by the
+// server from the designer's profile country: naira for a designer paid
+// through Paystack, else the country's. A look priced in another currency is
+// never relabelled, and a naira default never stands in for a missing country.
+func TestRequestCurrencyIsTheDesignersPayoutCurrencyNeverAssumed(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	customer := e.signIn(t, "uid-cur-customer", "cur-customer@example.com")
@@ -49,18 +51,19 @@ func TestRequestCurrencyIsThePostsOrItsDesignersNeverAssumed(t *testing.T) {
 		})
 		return id
 	}
-	price, ghs, gbp := int64(65_000), "GHS", "GBP"
+	price, ghs, gbp, usd, ngn := int64(65_000), "GHS", "GBP", "USD", "NGN"
 	accra := designer("uid-cur-accra", `{"city":"Accra","state":"","country":"GH"}`)
 	leeds := designer("uid-cur-leeds", `{"city":"Leeds","state":"","country":"United Kingdom"}`)
+	lagos := designer("uid-cur-lagos", `{"city":"Lagos","state":"","country":"Nigeria"}`)
 	nowhere := designer("uid-cur-nowhere", `null`)
 
 	for _, c := range []struct {
 		name, post, want string
 	}{
 		{"a look priced in cedi", post(accra, &price, &ghs), "GHS"},
-		{"a look priced in pounds by a designer in Ghana", post(accra, &price, &gbp), "GBP"},
 		{"an unpriced look of a designer in the United Kingdom", post(leeds, nil, nil), "GBP"},
-		{"a priced look of a designer with no country", post(nowhere, &price, &gbp), "GBP"},
+		{"a look priced in naira in Nigeria", post(lagos, &price, &ngn), "NGN"},
+		{"an unpriced look in Nigeria", post(lagos, nil, nil), "NGN"},
 	} {
 		order, err := e.s.CreateRequest(ctx, customer, c.post, in)
 		if err != nil {
@@ -70,8 +73,19 @@ func TestRequestCurrencyIsThePostsOrItsDesignersNeverAssumed(t *testing.T) {
 			t.Fatalf("%s: request in %q, want %s", c.name, order.Currency, c.want)
 		}
 	}
-	// Neither the look nor its designer names a currency: no request, never naira.
-	if _, err := e.s.CreateRequest(ctx, customer, post(nowhere, nil, nil), in); code(err) != "post_unavailable" {
-		t.Fatalf("an unpriced look of a designer with no country: %v", err)
+	// A look priced in a currency its designer is no longer paid in is refused, never relabelled.
+	for name, id := range map[string]string{
+		"pounds by a designer in Ghana":    post(accra, &price, &gbp),
+		"dollars by a designer in Nigeria": post(lagos, &price, &usd),
+	} {
+		if _, err := e.s.CreateRequest(ctx, customer, id, in); code(err) != "price_currency_changed" {
+			t.Fatalf("a look priced in %s: %v", name, err)
+		}
+	}
+	// The designer names no country: no request, never naira.
+	for name, id := range map[string]string{"priced": post(nowhere, &price, &gbp), "unpriced": post(nowhere, nil, nil)} {
+		if _, err := e.s.CreateRequest(ctx, customer, id, in); code(err) != "post_unavailable" {
+			t.Fatalf("a %s look of a designer with no country: %v", name, err)
+		}
 	}
 }

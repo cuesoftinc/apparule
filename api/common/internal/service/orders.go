@@ -294,23 +294,23 @@ func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
 // names the currency the quote would be in.
 var errOrderCurrency = conflict("post_unavailable", "This designer can't take requests until they add their country")
 
-// requestCurrency is the currency a request is quoted and paid in: the post's own, else that of its designer's profile
-// country, never an assumed one; ReadRequestFacts read the two.
+// requestCurrency is the currency a request is quoted and paid in: the
+// designer's payout currency, never the client's and never an assumed one
+// (ReadRequestFacts read the designer's country). A look priced in another
+// currency (its designer's country changed since) is not requestable until it
+// is priced again: its amount is never relabelled.
 func requestCurrency(f *repository.RequestFacts) (string, error) {
 	if f.CurrencyErr != nil {
 		return "", f.CurrencyErr
 	}
-	return currencyOf(f.Currency, f.Place)
-}
-
-func currencyOf(own, place string) (string, error) {
-	if currency.Known(own) {
-		return own, nil
+	setup, err := payoutSetupOf(f.Place)
+	if err != nil {
+		return "", err
 	}
-	if c, ok := country(place); ok && currency.Known(c.Currency) {
-		return c.Currency, nil
+	if own := strings.ToUpper(f.Currency); own != "" && own != setup.Currency {
+		return "", conflict("price_currency_changed", "This look is priced in "+own+" but its designer is now paid in "+setup.Currency+"; ask them to price it again")
 	}
-	return "", errOrderCurrency
+	return setup.Currency, nil
 }
 
 // latestValues collapses corrections onto their measure: the snapshot
@@ -452,8 +452,9 @@ func (s *Services) Cancel(ctx context.Context, p *Principal, id string) (*model.
 
 // Quote quotes (requested -> quoted) or requotes while quoted (flows/
 // designer.md §2).
-// Quote prices a request in the order's own currency. A currency the caller
-// names must be that one; it never changes what the order is quoted in.
+// Quote prices a request in the order's own currency, which is the designer's
+// payout currency. A currency the caller names must be that one; it never
+// changes what the order is quoted in.
 func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCents int64, dueAt, currency string) (*model.Order, error) {
 	if quoteCents <= 0 {
 		return nil, invalid("quote_cents must be a positive integer")
@@ -469,6 +470,14 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
 		if c := strings.ToUpper(strings.TrimSpace(currency)); c != "" && c != strings.ToUpper(o.Currency) {
 			return invalid("This order is quoted in " + o.Currency + "; send quote_cents in " + o.Currency + " or leave currency out")
+		}
+		// The quote is in the order's currency, which must still be the one the designer is paid in.
+		setup, err := payoutSetupOf(o.DesignerCountry)
+		if err != nil {
+			return err
+		}
+		if setup.Currency != o.Currency {
+			return conflict("payout_currency_changed", "This order is in "+o.Currency+" but you are now paid in "+setup.Currency+"; decline it and ask for a new request")
 		}
 		if o.Status == "quoted" {
 			// A checkout in progress settles against the amount it started with.
@@ -534,9 +543,11 @@ func (s *Services) SetStatus(ctx context.Context, p *Principal, id, status strin
 	})
 }
 
-// orderProvider is the provider an order's currency settles through: Paystack
-// for the currencies it takes, Stripe for the rest, and whichever is
-// configured when only one is. Empty means payments are not configured.
+// orderProvider is the provider a currency settles through for money that is
+// not a designer payout (event tickets): Paystack for the currencies it takes,
+// Stripe for the rest, and whichever is configured when only one is. Empty
+// means payments are not configured. A designer's order never uses it: see
+// designerOrderProvider.
 func (s *Services) orderProvider(cur string) string {
 	paystack := s.Config.Paystack.PublicKey != ""
 	stripe := s.Config.Ads.Stripe.Enabled()
@@ -551,6 +562,25 @@ func (s *Services) orderProvider(cur string) string {
 	return ""
 }
 
+// designerOrderProvider is the provider that charges a designer's order: the
+// one that pays the designer out. Paystack pays naira only and a Stripe
+// Connect transfer needs Stripe's own balance, so a charge on the other
+// provider would leave the payout unfunded. When that provider is not
+// configured the answer is empty (payments unavailable), never the other one.
+func (s *Services) designerOrderProvider(setup payoutSetup) string {
+	switch setup.Provider {
+	case "paystack":
+		if s.Config.Paystack.PublicKey != "" {
+			return "paystack"
+		}
+	case "stripe":
+		if s.Config.Ads.Stripe.Enabled() {
+			return "stripe"
+		}
+	}
+	return ""
+}
+
 // Pay starts the hosted checkout of a quoted order, through Paystack or
 // Stripe by currency. The order becomes paid only when commerce settles the
 // charge from the provider's webhook or a verified return (§6.3), never on
@@ -559,21 +589,29 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 	if err := s.refuseReviewSignUp(p, reviewSignUpBuy); err != nil {
 		return nil, err
 	}
-	return s.payVia(ctx, p, id, "")
+	return s.pay(ctx, p, id)
 }
 
-// payVia is Pay with the provider fixed when force names one: the retry on
-// Stripe after Paystack's account turned the order's currency down.
-func (s *Services) payVia(ctx context.Context, p *Principal, id, force string) (*model.Order, error) {
+// pay opens the checkout. The currency and the provider come from the
+// designer's payout setup, read here at the moment of charging, so what is
+// charged is what is paid out: an order whose currency is no longer its
+// designer's payout currency is refused, and an order is never moved to the
+// other provider (Paystack refusing a currency is a failed checkout, not a
+// reason to charge on Stripe).
+func (s *Services) pay(ctx context.Context, p *Principal, id string) (*model.Order, error) {
 	var orderNumber string
 	o, err := s.orderActionWith(ctx, p, id, func(tx pgx.Tx, o *repository.OrderRow, out *model.Order) error {
 		if o.Status != "quoted" || o.QuoteCents == nil {
 			return conflict("invalid_transition", "Only a quoted order can be paid")
 		}
-		provider := s.orderProvider(o.Currency)
-		if force != "" && s.Config.Ads.Stripe.Enabled() {
-			provider = force
+		setup, err := payoutSetupOf(o.DesignerCountry)
+		if err != nil {
+			return err
 		}
+		if setup.Currency != o.Currency {
+			return conflict("payout_currency_changed", "This order is in "+o.Currency+" but its designer is now paid in "+setup.Currency+"; ask for a new request")
+		}
+		provider := s.designerOrderProvider(setup)
 		if provider == "" {
 			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
@@ -629,13 +667,6 @@ func (s *Services) payVia(ctx context.Context, p *Principal, id, force string) (
 	page, err := s.paystackInitialize(ctx, p.Email, c.AmountCents, c.Currency, c.Reference, s.Config.Ads.PublicWebURL+"/orders/paid")
 	if err != nil {
 		slog.WarnContext(ctx, "Paystack hosted page not created", "step", "pay", "reference", c.Reference, "error", err)
-		if refusedCurrency(err) && force == "" && s.Config.Ads.Stripe.Enabled() {
-			// Paystack's account does not take this currency: let go of its attempt and
-			// start a fresh checkout on Stripe, which takes it.
-			slog.WarnContext(ctx, "Paystack refused the currency; paying through Stripe", "step", "pay", "reference", c.Reference, "currency", c.Currency)
-			s.releaseCheckout(ctx, c.Reference)
-			return s.payVia(ctx, p, id, "stripe")
-		}
 		var refused *paystackRefusedError
 		if errors.As(err, &refused) {
 			// Paystack said no (a currency it does not take, a bad amount): the popup will say no too.

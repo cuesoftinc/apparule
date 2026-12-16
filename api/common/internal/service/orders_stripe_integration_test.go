@@ -15,11 +15,14 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 )
 
-// stripeOrders is the order flow with Stripe taking naira: Paystack has no
-// currency, so every order settles through hosted Checkout.
+// stripeOrders is the order flow with only Stripe configured: designers are in
+// the United States and every order settles in dollars through hosted Checkout.
 func stripeOrders(t *testing.T) (*env, *providerStub) {
 	t.Helper()
 	e := setup(t)
+	// Only Stripe is configured, so the designers are in the United States: charged and paid in dollars.
+	testPayoutCountry = "US"
+	t.Cleanup(func() { testPayoutCountry = "NG" })
 	stub := newProviderStub()
 	e.s.StripeHTTPClient = &http.Client{Transport: stub}
 	e.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_orders", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
@@ -43,7 +46,7 @@ func TestOrderPaysThroughStripeCheckoutAndSettlesOnce(t *testing.T) {
 		t.Fatalf("pay: %v %+v", err, paid)
 	}
 	c := paid.Checkout
-	if c.Provider != "stripe" || c.AmountCents != 1000 || c.Currency != "NGN" || !strings.HasPrefix(c.URL, "https://checkout.stripe.test/cs_test_apr_") || c.PublicKey != "" {
+	if c.Provider != "stripe" || c.AmountCents != 1000 || c.Currency != "USD" || !strings.HasPrefix(c.URL, "https://checkout.stripe.test/cs_test_apr_") || c.PublicKey != "" {
 		t.Fatalf("the checkout: %+v", c)
 	}
 	if n := stub.sessionCount(); n != 1 {
@@ -68,7 +71,7 @@ func TestOrderPaysThroughStripeCheckoutAndSettlesOnce(t *testing.T) {
 	}
 	// The webhook for the same session arrives after the verify: stored once.
 	session := "cs_test_" + c.Reference
-	event := fmt.Sprintf(`{"id":"evt_1","type":"checkout.session.completed","data":{"object":{"id":%q,"status":"complete","payment_status":"paid","amount_total":1000,"currency":"ngn","client_reference_id":%q,"payment_intent":"pi_%s","livemode":false}}}`, session, c.Reference, session)
+	event := fmt.Sprintf(`{"id":"evt_1","type":"checkout.session.completed","data":{"object":{"id":%q,"status":"complete","payment_status":"paid","amount_total":1000,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_%s","livemode":false}}}`, session, c.Reference, session)
 	if err := e.s.ReceiveStripeWebhook(ctx, []byte(event), stripeSignature([]byte(event), stripeWebhookSecret, time.Now())); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +91,7 @@ func TestOrderPaysThroughStripeCheckoutAndSettlesOnce(t *testing.T) {
 	// as the provider, so a refund goes back the same way.
 	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": orderID,
 		"provider_event_id": events[0]["provider_event_id"], "reference": c.Reference, "provider_ref": "pi_" + session,
-		"amount": map[string]any{"amount": 1000, "currency": "NGN"}, "fee": map[string]any{"amount": 100, "currency": "NGN"},
+		"amount": map[string]any{"amount": 1000, "currency": "USD"}, "fee": map[string]any{"amount": 100, "currency": "USD"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}}}, e.s.OnPaymentOutcome)
 	if _, err := e.s.SetStatus(ctx, designer, orderID, "in_progress", nil, nil); err != nil {
 		t.Fatal(err)
@@ -200,7 +203,7 @@ func TestOrderStripeWebhookSettlesWithoutAVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	ref := paid.Checkout.Reference
-	event := fmt.Sprintf(`{"id":"evt_2","type":"checkout.session.completed","data":{"object":{"id":"cs_test_%s","status":"complete","payment_status":"paid","amount_total":1000,"currency":"ngn","client_reference_id":%q,"payment_intent":"pi_2","livemode":false}}}`, ref, ref)
+	event := fmt.Sprintf(`{"id":"evt_2","type":"checkout.session.completed","data":{"object":{"id":"cs_test_%s","status":"complete","payment_status":"paid","amount_total":1000,"currency":"usd","client_reference_id":%q,"payment_intent":"pi_2","livemode":false}}}`, ref, ref)
 	if err := e.s.ReceiveStripeWebhook(ctx, []byte(event), stripeSignature([]byte(event), "whsec_wrong", time.Now())); err == nil {
 		t.Fatal("a wrong signature was accepted")
 	}
@@ -217,7 +220,7 @@ func TestOrderStripeWebhookSettlesWithoutAVerify(t *testing.T) {
 		t.Fatalf("a signed webhook, redelivered, reached commerce %d times: %v", len(events), events)
 	}
 	// A session that names no order is stored and goes no further.
-	stranger := `{"id":"evt_3","type":"checkout.session.completed","data":{"object":{"id":"cs_x","payment_status":"paid","amount_total":1000,"currency":"ngn","client_reference_id":"apr_unknown_1","payment_intent":"pi_3"}}}`
+	stranger := `{"id":"evt_3","type":"checkout.session.completed","data":{"object":{"id":"cs_x","payment_status":"paid","amount_total":1000,"currency":"usd","client_reference_id":"apr_unknown_1","payment_intent":"pi_3"}}}`
 	if err := e.s.ReceiveStripeWebhook(ctx, []byte(stranger), stripeSignature([]byte(stranger), stripeWebhookSecret, time.Now())); err != nil {
 		t.Fatal(err)
 	}

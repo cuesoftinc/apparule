@@ -38,9 +38,26 @@ func newMoneyRig(t *testing.T, paystack bool) *moneyRig {
 		due: time.Now().AddDate(0, 0, 14).Format("2006-01-02")}
 }
 
+// payoutCountries is where a designer paid in a currency lives: an order is in its designer's payout currency.
+var payoutCountries = map[string]string{"NGN": "NG", "USD": "US", "EUR": "DE", "GBP": "GB", "GHS": "GH", "KES": "KE", "ZAR": "ZA"}
+
+// paidIn moves the rig's designer to the country whose payout currency is currency.
+func (m *moneyRig) paidIn(t *testing.T, currency string) {
+	t.Helper()
+	country, ok := payoutCountries[currency]
+	if !ok {
+		t.Fatalf("no country is paid in %s", currency)
+	}
+	m.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET profile_location = jsonb_build_object('city', 'X', 'state', '', 'country', $2::text) WHERE id = $1`, m.designer.AccountID, country)
+		return err
+	})
+}
+
+// order inserts an order in currency, which is the currency its designer is paid in, so it moves the rig's designer there.
 func (m *moneyRig) order(t *testing.T, ref, status, currency string) string {
 	t.Helper()
-	t.Helper()
+	m.paidIn(t, currency)
 	ctx := context.Background()
 	var id string
 	err := m.db.AsSystem(ctx, func(tx pgx.Tx) error {
@@ -146,7 +163,7 @@ func TestAFailedCheckoutFreesTheOrderAtOnce(t *testing.T) {
 
 func TestAnOldCheckoutIsAbandonedNotRelocked(t *testing.T) {
 	m := newMoneyRig(t, false)
-	id := m.order(t, "apr_rotate_1", "quoted", "NGN")
+	id := m.order(t, "apr_rotate_1", "quoted", "USD")
 	// A checkout older than the hold: the first change rotates its reference.
 	m.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE payment SET updated_at = now() - interval '2 hours' WHERE request_id = $1`, id)

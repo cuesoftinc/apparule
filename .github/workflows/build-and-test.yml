@@ -1091,7 +1091,7 @@ jobs:
           JWT_SECRET="$(grep '^JWT_SECRET=' .env | tail -1 | cut -d= -f2-)"
           export JWT_SECRET
           echo "CUSTOMER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-customer@apparule.test | jq -r .access_token)" >> "$GITHUB_ENV"
-          echo "DESIGNER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 | jq -r .access_token)" >> "$GITHUB_ENV"
+          echo "DESIGNER_TOKEN=$(make -s --no-print-directory mint-session EMAIL=journey-designer@apparule.test DESIGNER=1 COUNTRY=US | jq -r .access_token)" >> "$GITHUB_ENV"
 
       - name: Install web dependencies
         working-directory: web

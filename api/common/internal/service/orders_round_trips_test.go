@@ -194,8 +194,9 @@ func TestNoOrderStepWaitsOnAProviderWhileHoldingAConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 	designer = e.refresh(t, designer)
+	livesIn(t, e, designer, "US") // Stripe pays a designer in the United States, in dollars
 	customer := e.signIn(t, "uid-probe-s-customer", "probe-s-customer@example.com")
-	id := insertPaymentOrder(t, e, customer, designer, "apr_probe_1", "pending", "quoted")
+	id := insertPaymentOrderIn(t, e, customer, designer, "apr_probe_1", "pending", "quoted", "USD")
 	sp, err := e.s.Pay(ctx, customer, id)
 	if err != nil || sp.Checkout == nil || sp.Checkout.Provider != "stripe" {
 		t.Fatalf("pay with Stripe: %v", err)

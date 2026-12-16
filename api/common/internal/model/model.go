@@ -402,6 +402,10 @@ type PayoutAccount struct {
 	Route string `json:"route,omitempty"`
 	// Country is the profile's country (ISO 3166 alpha-2), null when it names none.
 	Country *string `json:"country,omitempty"`
+	// Currency is the currency of this designer's listings, quotes, orders
+	// and payouts: NGN for the paystack route, else the country's currency.
+	// Absent while the profile names no country.
+	Currency string `json:"currency,omitempty"`
 	// Connect is the Stripe Connect status; null unless the route is stripe.
 	Connect *ConnectStatus `json:"connect,omitempty"`
 }

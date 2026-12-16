@@ -342,6 +342,48 @@ async def test_delivery_pays_a_connect_account_by_stripe_transfer(contract):
     assert paystack.calls == []
 
 
+def _in(currency: str, msg: dict) -> dict:
+    for part in ("quote", "shipping", "insurance"):
+        if part in msg:
+            msg[part]["currency"] = currency
+    msg["payment"]["amount"]["currency"] = currency
+    return msg
+
+
+async def test_a_naira_charge_is_paid_out_as_a_naira_transfer(contract):
+    """The rule behind charging in the designer's payout currency: a designer
+    paid through Paystack is charged in naira, and the payout, its fee and every
+    ledger line are in that same naira."""
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "pending"})})
+    msg = _delivered()
+    assert msg["payment"]["amount"]["currency"] == "NGN" and msg["payout_recipient"].get("recipient_code")
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_released"
+    assert out["amount"]["currency"] == out["fee"]["currency"] == msg["payment"]["amount"]["currency"] == "NGN"
+    assert len(fake.calls) == 1 and fake.calls[0][1] == "/transfer"
+
+
+async def test_a_charge_in_a_stripe_designers_currency_is_paid_out_in_that_currency(contract):
+    for currency in ("USD", "EUR", "GBP", "CAD", "CHF"):
+        calls: list = []
+        msg = _in(currency, _stripe_delivered())
+        out = await Movements(FakePaystack({}).client(), FEE, _transfer_client(calls)).on_transition(msg)
+        contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+        assert out["kind"] == "payout_released" and out["amount"]["currency"] == currency
+        assert calls[0][1]["currency"] == currency.lower()
+
+
+async def test_the_currency_mismatch_hold_is_only_a_guard_for_every_non_naira_currency(contract):
+    """Unreachable in normal flows (a Paystack designer's order is in naira); if it is ever reached,
+    no money moves and a person is told."""
+    for currency in ("USD", "EUR", "GBP", "GHS", "KES", "ZAR", "XOF"):
+        fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1"})})
+        out = await Movements(fake.client(), FEE).on_transition(_in(currency, _delivered()))
+        contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+        assert out["kind"] == "payout_failed" and out["reason"] == "currency_mismatch" and fake.calls == []
+
+
 async def test_a_stripe_payout_is_refused_or_waits_for_a_human(contract):
     msg = _stripe_delivered()
     refused = await Movements(None, FEE, _transfer_client([], 400)).on_transition(msg)

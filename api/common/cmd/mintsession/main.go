@@ -4,7 +4,7 @@
 // built into any image (the Dockerfile lists the commands it ships), it needs
 // MINT_SESSION_CONFIRM=local-test, and it refuses any database but the local one.
 //
-//	MINT_SESSION_CONFIRM=local-test DATABASE_URL=... JWT_SECRET=... go run ./cmd/mintsession -email ada@example.test [-username ada] [-designer]
+//	MINT_SESSION_CONFIRM=local-test DATABASE_URL=... JWT_SECRET=... go run ./cmd/mintsession -email ada@example.test [-username ada] [-designer [-country US]]
 //
 // It prints {"account_id","username","access_token","created"}; send the token
 // as `Authorization: Bearer <token>` or as the session cookie's value.
@@ -26,6 +26,7 @@ func main() {
 	email := flag.String("email", "", "the account's email address (created when new)")
 	username := flag.String("username", "", "username for a new account (default: the address before the @)")
 	designer := flag.Bool("designer", false, "a new account is a designer with verified payout details")
+	country := flag.String("country", "", "a new designer's country, ISO 3166 alpha-2 (default NG: Paystack, naira)")
 	flag.Parse()
 
 	cfg, err := sessionmint.FromEnv(os.Getenv)
@@ -40,7 +41,7 @@ func main() {
 		os.Exit(1)
 	}
 	defer db.Close()
-	minted, err := sessionmint.Mint(ctx, db, cfg, sessionmint.Account{Email: *email, Username: *username, Designer: *designer}, time.Now())
+	minted, err := sessionmint.Mint(ctx, db, cfg, sessionmint.Account{Email: *email, Username: *username, Designer: *designer, Country: *country}, time.Now())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mintsession failed:", err)
 		os.Exit(1)

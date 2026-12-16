@@ -8,6 +8,7 @@ import "testing"
 func TestPostAndReelPricesNeverAssumeNaira(t *testing.T) {
 	e := srSetup(t)
 	ada := e.designer(t, "ada")
+	e.exec(t, `UPDATE account SET profile_location = NULL WHERE id = $1`, ada.AccountID) // a designer who has named no country
 	errCode := func(r srReply) string {
 		m, _ := r.json(t)["error"].(map[string]any)
 		code, _ := m["code"].(string)
@@ -38,6 +39,11 @@ func TestPostAndReelPricesNeverAssumeNaira(t *testing.T) {
 	// The profile's country prices it: Ghana, so cedis.
 	e.exec(t, `UPDATE account SET profile_location = '{"city":"Accra","state":"","country":"GH"}' WHERE id = $1`, ada.AccountID)
 	m = e.upload2(t, ada)
+	// A price in another currency than the cedi is refused; one in cedi is taken.
+	if r = e.call(t, ada, "POST", "/api/v1/posts", map[string]any{"caption": "Kente set", "price": map[string]any{"amount_minor": 90_000, "currency": "USD"},
+		"media": []any{map[string]any{"media_id": m, "alt_text": "Kente"}}}); r.Status != 422 || errCode(r) != "price_currency_mismatch" {
+		t.Fatalf("dollars from a designer paid in cedi: %d %s", r.Status, r.Raw)
+	}
 	r = e.call(t, ada, "POST", "/api/v1/posts", map[string]any{"caption": "Kente set", "base_price_cents": 90_000,
 		"media": []any{map[string]any{"media_id": m, "alt_text": "Kente"}}})
 	if r.Status != 201 || r.json(t)["currency"] != "GHS" || r.json(t)["base_price_cents"].(float64) != 90_000 {
@@ -65,6 +71,7 @@ func TestPostAndReelPricesNeverAssumeNaira(t *testing.T) {
 func TestEmptyEarningsNeverAssumeNaira(t *testing.T) {
 	e := srSetup(t)
 	ada := e.designer(t, "ada")
+	e.exec(t, `UPDATE account SET profile_location = NULL WHERE id = $1`, ada.AccountID)
 	r := e.call(t, ada, "GET", "/api/v1/designer/earnings", nil)
 	if r.Status != 200 || r.json(t)["currency"] != "" {
 		t.Fatalf("earnings with no country: %d %s", r.Status, r.Raw)
