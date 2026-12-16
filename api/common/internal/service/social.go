@@ -288,7 +288,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 		}, items); err != nil {
 			return err
 		}
-		if err := queueGarment3D(ctx, tx, postID, in.Caption, keys); err != nil {
+		if err := queueGarment3D(ctx, tx, postID, in.Caption, keys, false); err != nil {
 			return err
 		}
 		if needTags {

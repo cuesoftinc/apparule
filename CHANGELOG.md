@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A new listing's 3D garment no longer waits behind a bulk redraw: a listing published or a length edited is sent to the drawing worker first, and a backfill or redraw of many posts goes out one garment at a time, so a shopper's listing starts within about a minute instead of after the whole batch.
+
 ## [1.2.22] - 2026-12-16
 
 ### Changed

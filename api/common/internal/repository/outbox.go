@@ -48,6 +48,24 @@ func EnqueueRequest(ctx context.Context, tx pgx.Tx, event, key, requestID string
 const enqueueSQL = `INSERT INTO outbox (event, message_key, payload, request_id)
 		VALUES ($1, $2, $3, coalesce(nullif($4, ''), gen_random_uuid()::text))`
 
+// EnqueueBulkRequest is EnqueueRequest for a request that is part of a bulk job (a backfill or a redraw of many posts): the publisher sends
+// it after every other row and holds all but BulkGarmentInFlight of them back, so it never waits a shopper's own request behind it.
+func EnqueueBulkRequest(ctx context.Context, tx pgx.Tx, event, key, requestID string, data any) error {
+	NoteQueued(ctx)
+	_, err := tx.Exec(ctx, `INSERT INTO outbox (event, message_key, payload, request_id, bulk)
+		VALUES ($1, $2, $3, coalesce(nullif($4, ''), gen_random_uuid()::text), true)`, event, key, mustJSON(data), requestID)
+	return err
+}
+
+// BulkGarmentInFlight is how many bulk garment requests may be out with the try on worker at once. The worker runs two drapes at a time, so one
+// bulk garment leaves the other slot free for a listing a shopper just made; a bulk request counts until its garment is no longer queued or processing.
+const BulkGarmentInFlight = 1
+
+// bulkInFlightWindow ends a bulk request's claim on its slot: a request no answer came for in this long (a lost one) stops holding the next one back.
+const bulkInFlightWindow = 3 * time.Hour
+
+const garmentRequestedEvent = "apparule.tryon.garment_requested"
+
 // QueueEnqueue is EnqueueRequest as a statement of a batch, so the row travels with the statements around it.
 func QueueEnqueue(ctx context.Context, b *pgx.Batch, event, key string, data any) {
 	queueEnqueue(ctx, b, event, key, "", data)
@@ -64,36 +82,52 @@ type OutboxRow struct {
 	Key       string
 	RequestID string
 	Payload   json.RawMessage
+	Bulk      bool
 }
 
 // LeaseOutbox takes up to limit unsent rows whose lease is free or lapsed and
 // leases them to owner for `lease`; concurrent publishers skip each other's
 // rows (SKIP LOCKED) and the statement holds no lock after it returns.
 func LeaseOutbox(ctx context.Context, tx pgx.Tx, limit int, lease time.Duration, owner string) ([]OutboxRow, error) {
-	rows, err := tx.Query(ctx, leaseOutboxSQL, limit, lease.Seconds(), owner)
+	rows, err := tx.Query(ctx, leaseOutboxSQL, limit, lease.Seconds(), owner, BulkGarmentInFlight, garmentRequestedEvent, bulkInFlightWindow.Seconds())
 	if err != nil {
 		return nil, err
 	}
 	return leased(rows)
 }
 
-const leaseOutboxSQL = `UPDATE outbox SET lease_until = now() + make_interval(secs => $2), lease_owner = $3
-		WHERE id IN (SELECT id FROM outbox WHERE published_at IS NULL AND dead_at IS NULL AND (lease_until IS NULL OR lease_until < now())
-			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED)
-		RETURNING id, event, message_key, request_id, payload`
+// Rows of a bulk job come last, and only as many as free the slots: a garment request of a post's backfill or redraw is leased only while fewer
+// than $4 of them are out with the worker (published and still queued or processing), so a new listing's request is never behind a backlog.
+const leaseOutboxSQL = `WITH open AS (
+			SELECT id, bulk FROM outbox WHERE published_at IS NULL AND dead_at IS NULL AND (lease_until IS NULL OR lease_until < now())),
+		out AS (
+			SELECT count(*)::int AS n FROM outbox o JOIN post_garment3d g ON g.job_id = o.message_key
+			WHERE o.bulk AND o.event = $5 AND g.status IN ('queued', 'processing') AND o.dead_at IS NULL
+				AND (o.lease_until > now() OR o.published_at > now() - make_interval(secs => $6))),
+		bulk AS (
+			SELECT id FROM (SELECT id, row_number() OVER (ORDER BY id) AS rn FROM open WHERE bulk) b
+			WHERE rn <= greatest(0, $4 - (SELECT n FROM out)))
+		UPDATE outbox SET lease_until = now() + make_interval(secs => $2), lease_owner = $3
+		WHERE id IN (SELECT id FROM outbox WHERE id IN (SELECT id FROM open WHERE NOT bulk UNION ALL SELECT id FROM bulk)
+			ORDER BY bulk, id LIMIT $1 FOR UPDATE SKIP LOCKED)
+		RETURNING id, event, message_key, request_id, payload, bulk`
 
 func leased(rows pgx.Rows) ([]OutboxRow, error) {
 	out, err := collect(rows, func(r pgx.Row) (*OutboxRow, error) {
 		var o OutboxRow
-		return &o, r.Scan(&o.ID, &o.Event, &o.Key, &o.RequestID, &o.Payload)
+		return &o, r.Scan(&o.ID, &o.Event, &o.Key, &o.RequestID, &o.Payload, &o.Bulk)
 	})
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		return !out[i].Bulk && out[j].Bulk || out[i].Bulk == out[j].Bulk && out[i].ID < out[j].ID
+	})
 	return out, err
 }
 
 // LeaseOutboxOnce is LeaseOutbox as its own system transaction in one round trip instead of three.
 func (db *DB) LeaseOutboxOnce(ctx context.Context, limit int, lease time.Duration, owner string) (out []OutboxRow, err error) {
-	err = db.AsSystemPipelined(ctx, func(b *pgx.Batch) { b.Queue(leaseOutboxSQL, limit, lease.Seconds(), owner) },
+	err = db.AsSystemPipelined(ctx, func(b *pgx.Batch) {
+		b.Queue(leaseOutboxSQL, limit, lease.Seconds(), owner, BulkGarmentInFlight, garmentRequestedEvent, bulkInFlightWindow.Seconds())
+	},
 		func(br pgx.BatchResults) error {
 			rows, err := br.Query()
 			if err != nil {
