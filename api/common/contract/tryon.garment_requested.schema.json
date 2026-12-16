@@ -19,7 +19,8 @@
       "description": "Storage keys of the pictures, in order: a post's first images, or the one sketch."
     },
     "wearer_hint": { "oneOf": [{ "enum": ["female", "male"] }, { "type": "null" }], "description": "Whom the garment is cut for, when the designer said; null lets the worker decide." },
-    "title": { "type": "string", "maxLength": 80 }
+    "title": { "type": "string", "maxLength": 80 },
+    "garment_length_cm": { "type": ["number", "null"], "minimum": 20, "maximum": 300, "description": "The garment's length in cm, hem to the highest point, as its seller gave it; null when not given. The reader uses it to set the hem when the photo cuts it off. Absent on older requests." }
   },
   "allOf": [
     { "if": { "properties": { "source": { "const": "post" } } },

@@ -856,6 +856,7 @@ void main() {
         caption: 'Fresh agbada drop',
         media: media,
         styleTags: const <String>['men', 'agbada'],
+        garmentLengthCm: 142.5,
       );
 
       // No second ticket, upload or poll: the publish used the same ids.
@@ -865,6 +866,7 @@ void main() {
       final body =
           jsonDecode(adapter.requests.last.body) as Map<String, dynamic>;
       expect(body['style_tags'], <String>['men', 'agbada']);
+      expect(body['garment_length_cm'], 142.5);
       expect(body['media'], [
         {'media_id': 'm-front', 'alt_text': 'Outfit by Maison Adaora'},
         {'media_id': 'm-back', 'alt_text': 'Outfit by Maison Adaora'},

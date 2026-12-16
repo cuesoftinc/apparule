@@ -125,7 +125,7 @@ class RemoteGarments:
         result = _json(self._blobs, f"{base}/result.json")
         if result is None:
             try:
-                reading = self._reader(image_paths, job.get("wearer_hint"), title=job.get("title"))
+                reading = self._reader(image_paths, job.get("wearer_hint"), title=job.get("title"), garment_length_cm=job.get("garment_length_cm"))
             except Exception as exc:  # noqa: BLE001  the reason is typed for results.safe_reason
                 return {"job_id": job_id, "status": "failed", "reason": f"{type(exc).__name__}: {exc}"}
             put_new(self._blobs, f"{base}/request.json", json.dumps({"job": job, "reading": reading}).encode(), "application/json")

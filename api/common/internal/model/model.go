@@ -357,6 +357,10 @@ type Post struct {
 	// TryOnReady is true once the post's 3D garment is ready: Try On is on.
 	TryOnReady bool      `json:"try_on_ready"`
 	CreatedAt  time.Time `json:"created_at"`
+	// GarmentLengthCM is the length the seller gave, hem to the highest point; null when not given.
+	GarmentLengthCM *float64 `json:"garment_length_cm"`
+	// GarmentLengthWanted is true when the garment reader saw the hem cut off by the photo and no length is given: the app asks for it.
+	GarmentLengthWanted bool `json:"garment_length_wanted"`
 	// ModelTags are the models the designer tagged as wearing the look.
 	ModelTags []PersonRef `json:"model_tags"`
 }

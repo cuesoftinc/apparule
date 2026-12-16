@@ -72,7 +72,7 @@ void main() {
   Future<void> addPhotosAndCaption(WidgetTester tester) async {
     await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), caption);
+    await tester.enterText(find.byType(TextField).first, caption);
     await tester.pump();
   }
 
@@ -105,12 +105,12 @@ void main() {
     expect(find.text('Photos (3/10)'), findsOneWidget);
     expect(topBarActionEnabled(tester, 'Post'), isFalse);
 
-    await tester.enterText(find.byType(TextField), caption);
+    await tester.enterText(find.byType(TextField).first, caption);
     await tester.pump();
     expect(topBarActionEnabled(tester, 'Post'), isTrue);
 
     // Caption cleared → Post disarms again (the gate re-evaluates).
-    await tester.enterText(find.byType(TextField), '   ');
+    await tester.enterText(find.byType(TextField).first, '   ');
     await tester.pump();
     expect(topBarActionEnabled(tester, 'Post'), isFalse);
   });
@@ -208,6 +208,29 @@ void main() {
     // Success → the author lands on the feed the post now leads.
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.textContaining('Agbada set', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('the garment length is optional, a wrong one holds Post, and a '
+      'good one is sent with the post', (tester) async {
+    final postRepository = PostRepositoryFake(uploadDelay: Duration.zero);
+    await bootToComposer(tester, postRepository: postRepository);
+    await addPhotosAndCaption(tester);
+    expect(find.text('Garment length (cm)'), findsOneWidget);
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
+
+    final length = find.byType(TextField).last;
+    await tester.ensureVisible(length);
+    await tester.enterText(length, '12');
+    await tester.pump();
+    expect(find.text('Garment length must be 20 to 300 cm.'), findsOneWidget);
+    expect(topBarActionEnabled(tester, 'Post'), isFalse);
+
+    await tester.enterText(length, '142,5');
+    await tester.pump();
+    expect(topBarActionEnabled(tester, 'Post'), isTrue);
+    await tester.tap(topBarAction('Post'));
+    await tester.pumpAndSettle();
+    expect(postRepository.publishedGarmentLengthCm, 142.5);
   });
 
   testWidgets('a failed publish toasts and KEEPS the draft — media, '
@@ -594,6 +617,7 @@ class _UnindexedRefusal extends PostRepositoryFake {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags = const <String>[],
+    double? garmentLengthCm,
   }) async => throw MediaRefusedException(index: null, refusal: refusal);
 }
 

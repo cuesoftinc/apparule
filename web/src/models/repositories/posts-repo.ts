@@ -45,6 +45,8 @@ export interface PostCreate {
   /** The price with its currency: the API never assumes one for a bare amount. */
   price: { amount_minor: number; currency: string } | null;
   turnaround_days: number;
+  /** Optional garment length in cm (20 to 300), given to the 3D garment reader. */
+  garment_length_cm?: number;
   /** `media_id` names an uploaded image on the real backend (§6.1). */
   media: { url: string; alt_text: string; media_id?: string }[];
 }
@@ -182,6 +184,8 @@ export const postsRepo = {
       price?: { amount_minor: number; currency: string };
       clear_price?: boolean;
       turnaround_days?: number;
+      garment_length_cm?: number;
+      clear_garment_length?: boolean;
     },
   ) => apiFetch<Post>(`/v1/posts/${id}`, { method: "PATCH", json: patch }),
 

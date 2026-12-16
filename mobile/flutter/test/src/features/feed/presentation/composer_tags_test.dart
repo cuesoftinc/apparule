@@ -55,6 +55,7 @@ class _Posts extends PostRepositoryFake {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags = const <String>[],
+    double? garmentLengthCm,
   }) {
     published = styleTags;
     return super.createPost(
@@ -62,6 +63,7 @@ class _Posts extends PostRepositoryFake {
       media: media,
       snapshotSessionId: snapshotSessionId,
       styleTags: styleTags,
+      garmentLengthCm: garmentLengthCm,
     );
   }
 }
@@ -95,7 +97,7 @@ void main() {
   }
 
   Future<void> typeCaption(WidgetTester tester) async {
-    await tester.enterText(find.byType(TextField), caption);
+    await tester.enterText(find.byType(TextField).first, caption);
     await tester.pump();
   }
 
@@ -233,7 +235,7 @@ void main() {
     expect(posts.suggestCalls, 1);
 
     await typeCaption(tester);
-    await tester.enterText(find.byType(TextField), '$caption More words');
+    await tester.enterText(find.byType(TextField).first, '$caption More words');
     await tester.pump();
     expect(posts.suggestCalls, 1);
 

@@ -172,6 +172,30 @@ describe("useComposer", () => {
     expect(create.mock.calls[0]![0].turnaround_days).toBe(14);
   });
 
+  it("the garment length is optional, kept in range, and sent to the API when given", async () => {
+    const { result } = setup();
+    act(() => result.current.addFiles([imageFile("look.jpg")]));
+    act(() => result.current.update({ caption: "Gown" }));
+    await waitFor(() => expect(result.current.canPublish).toBe(true));
+    act(() => result.current.update({ garmentLength: "12" }));
+    expect(result.current.blockers).toEqual([
+      "Garment length must be 20 to 300 cm.",
+    ]);
+    act(() => result.current.update({ garmentLength: "142,46" }));
+    expect(result.current.canPublish).toBe(true);
+    uploadMedia.mockResolvedValue({ id: "m1", url: "/m1" });
+    create.mockResolvedValue({ id: "p1" });
+    await act(async () => {
+      await result.current.publish();
+    });
+    expect(create.mock.calls[0]![0].garment_length_cm).toBe(142.5);
+    act(() => result.current.update({ garmentLength: "" }));
+    await act(async () => {
+      await result.current.publish();
+    });
+    expect(create.mock.calls[1]![0]).not.toHaveProperty("garment_length_cm");
+  });
+
   it("Save Draft keeps the details and a reload brings them back", async () => {
     const { result: firstResult, unmount } = setup();
     act(() => firstResult.current.update({ caption: "Draft caption" }));

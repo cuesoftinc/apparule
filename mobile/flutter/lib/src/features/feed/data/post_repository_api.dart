@@ -449,6 +449,7 @@ class PostRepositoryApi implements PostRepository {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags = const <String>[],
+    double? garmentLengthCm,
   }) async {
     if (media.isEmpty || media.length > 10) {
       throw ArgumentError.value(media.length, 'media', 'Posts carry 1-10');
@@ -463,6 +464,7 @@ class PostRepositoryApi implements PostRepository {
             'caption': caption,
             'snapshot_session_id': ?snapshotSessionId,
             if (styleTags.isNotEmpty) 'style_tags': styleTags,
+            'garment_length_cm': ?garmentLengthCm,
             'media': <Map<String, Object?>>[
               for (final (index, item) in media.indexed)
                 <String, Object?>{

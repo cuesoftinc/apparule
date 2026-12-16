@@ -511,3 +511,26 @@ def test_the_caption_reaches_the_reader_and_the_prompt(tmp_path):
 
     reading = DesignReader(vision, SCHEMA)([jpeg], None, title=caption)
     assert caption in seen[0] and "meta.bottom" not in reading["design"]["settings"]
+
+
+def test_the_sellers_garment_length_reaches_the_reader_prompt():
+    prompt = build_prompt(SCHEMA, None, "Maxi dress", 142.5)
+    assert "142.5 cm" in prompt and "cut the hem off" in prompt
+    assert "142.5" not in build_prompt(SCHEMA, None, "Maxi dress")  # none given: nothing to say
+    for unusable in (None, 0, 5, 301, True, "140"):
+        assert "The seller measured" not in build_prompt(SCHEMA, None, "Maxi dress", unusable)
+
+
+def test_the_reader_is_given_the_length_and_reports_a_cut_hem():
+    seen = []
+
+    def vision(prompt, pictures):
+        seen.append(prompt)
+        return answer(hem_cut=True)
+
+    jpeg = b"\xff\xd8\xff" + b"0" * 20
+    reader = DesignReader(vision, SCHEMA)
+    told = reader([_write(jpeg)], None, title="Gown", garment_length_cm=138)
+    assert "138 cm" in seen[-1] and told["hem_cut"] is True
+    plain = DesignReader(lambda prompt, pictures: answer(), SCHEMA)([_write(jpeg)], None)
+    assert plain["hem_cut"] is False

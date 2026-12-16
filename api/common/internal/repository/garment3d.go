@@ -62,6 +62,22 @@ func FinishGarment3D(ctx context.Context, tx pgx.Tx, jobID, postID string, ready
 	return tag.RowsAffected() == 1, err
 }
 
+// PostGarmentLength is the garment length (cm) the post's seller gave, nil when none.
+func PostGarmentLength(ctx context.Context, tx pgx.Tx, postID string) (*float64, error) {
+	var cm *float64
+	err := tx.QueryRow(ctx, `SELECT garment_length_cm FROM post WHERE id = $1`, postID).Scan(&cm)
+	if err == pgx.ErrNoRows {
+		return nil, nil
+	}
+	return cm, err
+}
+
+// SetGarment3DHemCut records whether the reader saw the hem cut off by the photo, for the job that is still open on the row.
+func SetGarment3DHemCut(ctx context.Context, tx pgx.Tx, jobID, postID string, hemCut bool) error {
+	_, err := tx.Exec(ctx, `UPDATE post_garment3d SET hem_cut = $3 WHERE post_id = $2 AND job_id = $1 AND source = 'post'`, jobID, postID, hemCut)
+	return err
+}
+
 // AttachSketchGarment makes a ready sketch the post's garment.
 func AttachSketchGarment(ctx context.Context, tx pgx.Tx, postID string, s *SketchRow) error {
 	_, err := tx.Exec(ctx, `INSERT INTO post_garment3d (post_id, source, status, job_id, glb_key, preview_key, wearer, base_colour, ready_at)

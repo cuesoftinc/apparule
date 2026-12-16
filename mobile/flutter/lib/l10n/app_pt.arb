@@ -3339,5 +3339,10 @@
   "measureSheetGrabber": "Folha de medidas",
   "measureRingLabel": "{name} {value}",
   "measureEmptyTitle": "Ainda sem medidas",
-  "measureEmptyBody": "Duas fotos dão as medidas do seu corpo para o seu alfaiate."
+  "measureEmptyBody": "Duas fotos dão as medidas do seu corpo para o seu alfaiate.",
+  "garmentLengthLabel": "Comprimento da peça (cm)",
+  "garmentLengthHelper": "Opcional. Do ponto mais alto até a bainha. Define o comprimento da peça 3D quando uma foto corta a bainha.",
+  "garmentLengthInvalid": "O comprimento da peça deve ser de 20 a 300 cm.",
+  "garmentLengthWanted": "Sua foto corta a bainha. Adicione o comprimento da peça para que a peça 3D tenha o comprimento certo.",
+  "garmentLengthOptional": "Opcional. Do ponto mais alto até a bainha."
 }

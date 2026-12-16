@@ -4,7 +4,7 @@
 import { useState } from "react";
 import type { Post } from "@/models";
 import { announcePostEdited } from "@/controllers/post-events";
-import { CAPTION_MAX } from "@/controllers/use-composer";
+import { CAPTION_MAX, parseGarmentLength } from "@/controllers/use-composer";
 import { postsRepo } from "@/models/repositories/posts-repo";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/ui/Sheet";
@@ -28,11 +28,17 @@ function Form({
     minorToInput(post.base_price_cents, post.currency),
   );
   const [days, setDays] = useState(String(post.turnaround_days));
+  const [length, setLength] = useState(
+    post.garment_length_cm == null ? "" : String(post.garment_length_cm),
+  );
   const [busy, setBusy] = useState(false);
   const priced = post.base_price_cents !== null && post.currency !== "";
   const minor = inputToMinor(price, post.currency);
   const turnaround = Number(days);
+  const lengthCm = parseGarmentLength(length);
+  const lengthChanged = lengthCm !== (post.garment_length_cm ?? null);
   const valid =
+    !Number.isNaN(lengthCm) &&
     caption.trim() !== "" &&
     turnaround >= 1 &&
     turnaround <= 365 &&
@@ -45,6 +51,11 @@ function Form({
       const saved = await postsRepo.update(post.id, {
         caption: caption.trim(),
         turnaround_days: turnaround,
+        ...(lengthChanged
+          ? lengthCm === null
+            ? { clear_garment_length: true }
+            : { garment_length_cm: lengthCm }
+          : {}),
         ...(priced && minor !== null
           ? { price: { amount_minor: minor, currency: post.currency } }
           : {}),
@@ -83,6 +94,23 @@ function Form({
         value={days}
         maxLength={3}
         onChange={(event) => setDays(event.target.value.replace(/\D/g, ""))}
+      />
+      <TextField
+        label={t("Garment length (cm)")}
+        suffix="cm"
+        inputMode="decimal"
+        value={length}
+        maxLength={5}
+        helper={
+          post.garment_length_wanted
+            ? t(
+                "Your photo cuts off the hem. Add the garment length so its 3D garment is the right length.",
+              )
+            : t("Optional. From the highest point to the hem.")
+        }
+        onChange={(event) =>
+          setLength(event.target.value.replace(/[^\d.,]/g, ""))
+        }
       />
       <footer className="flex gap-2">
         <Button

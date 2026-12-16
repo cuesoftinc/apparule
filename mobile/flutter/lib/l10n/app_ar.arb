@@ -3339,5 +3339,10 @@
   "measureSheetGrabber": "ورقة المقاسات",
   "measureRingLabel": "{name} {value}",
   "measureEmptyTitle": "لا قياسات بعد",
-  "measureEmptyBody": "صورتان تعطيان قياسات جسمك لخياطك."
+  "measureEmptyBody": "صورتان تعطيان قياسات جسمك لخياطك.",
+  "garmentLengthLabel": "طول القطعة (سم)",
+  "garmentLengthHelper": "اختياري. من أعلى نقطة إلى الحاشية. يحدد طول القطعة ثلاثية الأبعاد عندما تقطع الصورة الحاشية.",
+  "garmentLengthInvalid": "يجب أن يكون طول القطعة بين 20 و300 سم.",
+  "garmentLengthWanted": "صورتك تقطع الحاشية. أضف طول القطعة ليكون طول قطعتها ثلاثية الأبعاد صحيحًا.",
+  "garmentLengthOptional": "اختياري. من أعلى نقطة إلى الحاشية."
 }

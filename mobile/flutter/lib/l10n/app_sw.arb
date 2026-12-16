@@ -3339,5 +3339,10 @@
   "measureSheetGrabber": "Karatasi ya vipimo",
   "measureRingLabel": "{name} {value}",
   "measureEmptyTitle": "Bado hakuna vipimo",
-  "measureEmptyBody": "Picha mbili zinatoa vipimo vya mwili wako kwa fundi wako wa nguo."
+  "measureEmptyBody": "Picha mbili zinatoa vipimo vya mwili wako kwa fundi wako wa nguo.",
+  "garmentLengthLabel": "Urefu wa vazi (cm)",
+  "garmentLengthHelper": "Si lazima. Kuanzia sehemu ya juu hadi pindo. Huweka urefu wa vazi la 3D picha inapokata pindo.",
+  "garmentLengthInvalid": "Urefu wa vazi lazima uwe kati ya cm 20 na 300.",
+  "garmentLengthWanted": "Picha yako inakata pindo. Ongeza urefu wa vazi ili vazi lake la 3D liwe na urefu sahihi.",
+  "garmentLengthOptional": "Si lazima. Kuanzia sehemu ya juu hadi pindo."
 }

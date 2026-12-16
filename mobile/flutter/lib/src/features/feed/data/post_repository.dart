@@ -179,6 +179,7 @@ abstract class PostRepository {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags,
+    double? garmentLengthCm,
   });
 
   /// F3-2: deletes the viewer's own post (`DELETE /posts/{id}`); it leaves

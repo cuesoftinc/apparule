@@ -829,6 +829,9 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
 
   // -- C15 composer (web store `createPost` parity) --------------------------
 
+  /// The garment length the last [createPost] was given, for tests.
+  double? publishedGarmentLengthCm;
+
   /// What the next [uploadEarly] calls do, in order: an error to throw, or
   /// a [Future] to wait on before answering. Once spent, the photos are up
   /// at once.
@@ -904,7 +907,9 @@ class PostRepositoryFake with FailNextSeam implements PostRepository {
     required List<PostMedia> media,
     String? snapshotSessionId,
     List<String> styleTags = const <String>[],
+    double? garmentLengthCm,
   }) async {
+    publishedGarmentLengthCm = garmentLengthCm;
     await _ensureLoaded();
     maybeFailNext();
     // Web-store `validation_failed` parity — the composer gates the CTA

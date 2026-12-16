@@ -14,6 +14,7 @@
     "design_key": "apparule/local/tryon/garments/0d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6/design.json",
     "wearer": "female",
     "base_colour": "#3b4f7a",
+    "hem_cut": false,
     "reason": null
   }
 }

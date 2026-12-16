@@ -70,6 +70,8 @@ export interface ComposerDetails {
   quote: boolean;
   /** Days, as typed. */
   turnaround: string;
+  /** Garment length in cm, as typed; blank is none. */
+  garmentLength: string;
   fabricNotes: string;
   altText: string;
 }
@@ -91,6 +93,21 @@ export type EarlyUpload =
 /** What the API posts when no turnaround is sent (`turnaround_days`, 1 to 365). */
 export const DEFAULT_TURNAROUND_DAYS = 14;
 const MAX_TURNAROUND_DAYS = 365;
+/** The garment length the API accepts, in cm. */
+export const MIN_GARMENT_LENGTH_CM = 20;
+export const MAX_GARMENT_LENGTH_CM = 300;
+
+/** The garment length typed, in cm: null when blank, NaN when it is not a number in range. */
+export function parseGarmentLength(typed: string): number | null {
+  const text = typed.trim().replace(",", ".");
+  if (text === "") return null;
+  const cm = Number(text);
+  return Number.isFinite(cm) &&
+    cm >= MIN_GARMENT_LENGTH_CM &&
+    cm <= MAX_GARMENT_LENGTH_CM
+    ? Math.round(cm * 10) / 10
+    : Number.NaN;
+}
 
 /** The longest the tag suggestion is waited for once the pictures are up. */
 const SUGGEST_TIMEOUT_MS = 20_000;
@@ -103,7 +120,11 @@ export const FABRIC_MAX = 100;
 
 const draftKey = composerDraftKey;
 
-type SavedDraft = Omit<ComposerDetails, "altText" | "audience"> & {
+type SavedDraft = Omit<
+  ComposerDetails,
+  "altText" | "audience" | "garmentLength"
+> & {
+  garmentLength?: string;
   altText?: string;
   audience?: PostAudience | null;
 };
@@ -163,6 +184,7 @@ export function useComposer({
     price: "",
     quote: false,
     turnaround: "",
+    garmentLength: "",
     fabricNotes: "",
     altText: defaultAlt,
   });
@@ -445,6 +467,7 @@ export function useComposer({
     details.turnaround.trim() === ""
       ? DEFAULT_TURNAROUND_DAYS
       : Math.floor(Number(details.turnaround));
+  const garmentLengthCm = parseGarmentLength(details.garmentLength);
   // Everything that keeps Publish off, in the words the page shows.
   const pendingUploads = photos.flatMap((p) => {
     const at = earlyUploads[p.localId]?.state;
@@ -464,6 +487,9 @@ export function useComposer({
     turnaroundDays <= MAX_TURNAROUND_DAYS
       ? []
       : [N_("Turnaround must be 1 to 365 days.")]),
+    ...(Number.isNaN(garmentLengthCm)
+      ? [N_("Garment length must be 20 to 300 cm.")]
+      : []),
   ];
   const canPublish = blockers.length === 0 && phase !== "uploading";
 
@@ -583,6 +609,9 @@ export function useComposer({
             ? null
             : { amount_minor: priceMinor, currency: currency! },
         turnaround_days: turnaroundDays,
+        ...(garmentLengthCm !== null && !Number.isNaN(garmentLengthCm)
+          ? { garment_length_cm: garmentLengthCm }
+          : {}),
         media: photos.map((p) => ({
           url: uploaded.get(p.localId)!.url,
           media_id: uploaded.get(p.localId)!.id,
@@ -624,6 +653,7 @@ export function useComposer({
     details,
     defaultAlt,
     turnaroundDays,
+    garmentLengthCm,
     username,
     currency,
     modelTags,

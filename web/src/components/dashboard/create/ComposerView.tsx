@@ -504,6 +504,22 @@ export function ComposerView() {
               maxLength={3}
             />
             <TextField
+              label={t("Garment length (cm)")}
+              suffix="cm"
+              inputMode="decimal"
+              placeholder="140"
+              helper={t(
+                "Optional. From the highest point to the hem. It sets the 3D garment's length when a photo cuts off the hem.",
+              )}
+              value={details.garmentLength}
+              onChange={(event) =>
+                update({
+                  garmentLength: event.target.value.replace(/[^\d.,]/g, ""),
+                })
+              }
+              maxLength={5}
+            />
+            <TextField
               label={t("Fabric Notes")}
               value={details.fabricNotes}
               maxLength={FABRIC_MAX}

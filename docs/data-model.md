@@ -203,6 +203,7 @@ erDiagram
         int base_price_cents "nullable = quote on request"
         string currency "ISO 4217, the designer's own; null with no price, never assumed"
         int turnaround_days
+        numeric garment_length_cm "nullable, 20 to 300"
         datetime created_at }
     REQUEST { uuid id PK
         uuid post_id FK
@@ -532,7 +533,7 @@ Every published photo post is converted to a 3D garment by the tryon worker, wit
 | `DESIGNER_GARMENT_SKETCH` | `id`, `designer_id` (cascade), `title` (≤ 80), `image_key`, `wearer_hint` (`female \| male`, replaced by the worker's `wearer` when ready), `status`, `job_id`, `glb_key`, `preview_key`, `base_colour`, `reason`, `created_at`, `updated_at`; its designer only |
 | `GARMENT_FIT` | `post_id`, `account_id`, `measures_hash`, `glb_key`, `created_at`; primary key (`post_id`, `account_id`, `measures_hash`); the hash covers the measurements, the garment file, the wearer and the hairstyle and hair colour, so a changed body, garment or hairstyle is a new fit; its account only |
 
-`post_garment3d` is written `queued` in the transaction that publishes the post (`POST /posts`, photo posts only: a Reel, story or replay has none until a sketch is attached), together with `apparule.tryon.garment_requested`; the job `garment3d_backfill` queues every published photo post that has no row. `apparule.tryon.garment_result` finishes the row whose current `job_id` it names, once per request id; a result for any other job (a sketch attached since) changes nothing. Result keys must sit under the environment's storage prefix, else the row fails as `result_rejected`. A sketch is an upload of kind `sketch` (safety check only), copied to `media/sketch/<id>/source.jpg`; its result finishes `designer_garment_sketch` the same way. Deleting a post or an account deletes the files its rows name.
+`post_garment3d` is written `queued` in the transaction that publishes the post (`POST /posts`, photo posts only: a Reel, story or replay has none until a sketch is attached), together with `apparule.tryon.garment_requested`; the job `garment3d_backfill` queues every published photo post that has no row. `apparule.tryon.garment_result` finishes the row whose current `job_id` it names, once per request id; a result for any other job (a sketch attached since) changes nothing. Result keys must sit under the environment's storage prefix, else the row fails as `result_rejected`. A sketch is an upload of kind `sketch` (safety check only), copied to `media/sketch/<id>/source.jpg`; its result finishes `designer_garment_sketch` the same way. `post.garment_length_cm` (migration 0140) is the length its seller gave; every `garment_requested` for the post carries it, and `post_garment3d.hem_cut` records the reader's flag that the photo cuts off the hem (it turns `garment_length_wanted` on while no length is given). Changing the length requeues the garment. Deleting a post or an account deletes the files its rows name.
 
 
 ### 8.0 The 3D body build (migration 0123)

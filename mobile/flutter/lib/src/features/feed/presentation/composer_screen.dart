@@ -28,6 +28,7 @@ import 'package:apparule/src/core/ui/upload_slot.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/capabilities/data/capabilities.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
+import 'package:apparule/src/features/feed/domain/garment_length.dart';
 import 'package:apparule/src/features/feed/domain/media_refusal.dart';
 import 'package:apparule/src/features/feed/domain/post.dart';
 import 'package:apparule/src/features/feed/presentation/composer_tags_step.dart';
@@ -39,6 +40,7 @@ import 'package:apparule/src/features/models/domain/model_models.dart';
 import 'package:apparule/src/features/models/presentation/model_tag_step.dart';
 import 'package:apparule/src/features/models/presentation/models_providers.dart';
 import 'package:apparule/src/routing/routes.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -120,6 +122,7 @@ class _Refused {
 
 class _ComposerScreenState extends ConsumerState<ComposerScreen> {
   final TextEditingController _caption = TextEditingController();
+  final TextEditingController _garmentLength = TextEditingController();
   final List<PickedMedia> _media = <PickedMedia>[];
 
   /// Refused photos, by the picked item (a removed photo leaves with it).
@@ -144,11 +147,13 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     // the D54 idiom; nothing writes the controller during build, so
     // no deferral is needed).
     _caption.addListener(() => setState(() {}));
+    _garmentLength.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _caption.dispose();
+    _garmentLength.dispose();
     super.dispose();
   }
 
@@ -245,6 +250,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                   ? composerContext.latestSnapshotSessionId
                   : null,
               styleTags: ref.read(composerTagsProvider).styleTags,
+              garmentLengthCm: parseGarmentLengthCm(_garmentLength.text),
             );
         await _tagModels(created.id);
       } on MediaRefusedException catch (error) {
@@ -332,6 +338,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final canPost =
         _media.isNotEmpty &&
         _caption.text.trim().isNotEmpty &&
+        !garmentLengthInvalid(_garmentLength.text) &&
         !_posting &&
         !upload.pending &&
         !upload.failed &&
@@ -435,6 +442,22 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
       maxLength: 500,
       hintText: l10n.composerCaptionHint,
     );
+    final lengthField = AppTextField(
+      controller: _garmentLength,
+      label: l10n.garmentLengthLabel,
+      unit: 'cm',
+      readOnly: _posting,
+      maxLength: 5,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: <TextInputFormatter>[
+        FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
+      ],
+      helperText: l10n.garmentLengthHelper,
+      invalid: garmentLengthInvalid(_garmentLength.text),
+      errorText: garmentLengthInvalid(_garmentLength.text)
+          ? l10n.garmentLengthInvalid
+          : null,
+    );
     final tagsStep = _media.isEmpty
         ? null
         : ComposerTagsStep(enabled: !_posting);
@@ -529,6 +552,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
                 captionField(minLines: 6, maxLines: 10),
               ],
             ),
+          lengthField,
           ?tagsStep,
           modelTags,
         ],
@@ -575,6 +599,8 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
             captionLabel,
             const SizedBox(height: AppSpaceTokens.s8),
             captionField(),
+            const SizedBox(height: AppSpaceTokens.s16),
+            lengthField,
             if (snapshotOffered) ...<Widget>[
               const SizedBox(height: AppSpaceTokens.s24),
               snapshot,

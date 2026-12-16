@@ -63,8 +63,23 @@ func queueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, keys
 	if err != nil || !first {
 		return err
 	}
-	return repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID,
-		garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption)))
+	req, err := postGarmentRequest(ctx, tx, jobID, postID, caption, keys)
+	if err != nil {
+		return err
+	}
+	return repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
+}
+
+// postGarmentRequest is a post's request with the length its seller gave (null when none), so every job for the post, first, redraw or
+// backfill, tells the reader the same length.
+func postGarmentRequest(ctx context.Context, tx pgx.Tx, jobID, postID, caption string, keys []string) (map[string]any, error) {
+	length, err := repository.PostGarmentLength(ctx, tx, postID)
+	if err != nil {
+		return nil, err
+	}
+	req := garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption))
+	req["garment_length_cm"] = length
+	return req, nil
 }
 
 // requeueGarment3D gives a post whose garment request was never answered a new job and sends the request again.
@@ -80,8 +95,42 @@ func requeueGarment3D(ctx context.Context, tx pgx.Tx, postID, caption string, ke
 	if err != nil || !again {
 		return false, err
 	}
-	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID,
-		garmentRequest(jobID, &postID, nil, "post", keys, nil, captionTitle(caption)))
+	req, err := postGarmentRequest(ctx, tx, jobID, postID, caption, keys)
+	if err != nil {
+		return false, err
+	}
+	return true, repository.EnqueueRequest(ctx, tx, kafka.EventTryOnGarmentRequested, jobID, jobID, req)
+}
+
+// redrawForLength gives a post's 3D garment a new reading when its seller's length changed from before: a post with no garment row is
+// queued, one with a row (ready, failed or still open) gets a new job that carries the length.
+func (s *Services) redrawForLength(ctx context.Context, tx pgx.Tx, postID string, before *float64) error {
+	after, err := repository.PostGarmentLength(ctx, tx, postID)
+	if err != nil {
+		return err
+	}
+	if (before == nil) == (after == nil) && (before == nil || *before == *after) {
+		return nil
+	}
+	var caption, kind string
+	if err := tx.QueryRow(ctx, `SELECT caption, kind FROM post WHERE id = $1`, postID).Scan(&caption, &kind); err != nil {
+		return err
+	}
+	if kind != "image" {
+		return nil
+	}
+	keys, err := repository.PostImageKeys(ctx, tx, postID, garmentImages)
+	if err != nil {
+		return err
+	}
+	if row, err := repository.GetGarment3D(ctx, tx, postID); err != nil || row == nil {
+		if err != nil {
+			return err
+		}
+		return queueGarment3D(ctx, tx, postID, caption, keys)
+	}
+	_, err = requeueGarment3D(ctx, tx, postID, caption, keys, []string{"queued", "processing", "ready", "failed"})
+	return err
 }
 
 // Garment3DBackfill queues every published photo post that has no garment
@@ -188,7 +237,9 @@ type garmentResultMsg struct {
 	DesignKey  *string `json:"design_key"`
 	Wearer     *string `json:"wearer"`
 	BaseColour *string `json:"base_colour"`
-	Reason     *string `json:"reason"`
+	// HemCut is true when the reader saw the photo cut off the hem (absent on older results).
+	HemCut bool    `json:"hem_cut"`
+	Reason *string `json:"reason"`
 }
 
 // OnGarmentResult applies the worker's verdict (tryon.garment_result): the
@@ -218,8 +269,10 @@ func (s *Services) OnGarmentResult(ctx context.Context, raw json.RawMessage) err
 		}
 		switch {
 		case msg.PostID != nil:
-			_, err := repository.FinishGarment3D(ctx, tx, msg.JobID, *msg.PostID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason)
-			return err
+			if _, err := repository.FinishGarment3D(ctx, tx, msg.JobID, *msg.PostID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason); err != nil {
+				return err
+			}
+			return repository.SetGarment3DHemCut(ctx, tx, msg.JobID, *msg.PostID, ready && msg.HemCut)
 		case msg.SketchID != nil:
 			_, err := repository.FinishSketch(ctx, tx, msg.JobID, *msg.SketchID, ready, msg.GLBKey, msg.PreviewKey, msg.Wearer, msg.BaseColour, reason)
 			return err

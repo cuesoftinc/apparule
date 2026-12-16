@@ -566,3 +566,86 @@ func TestReelsCarryTryOnReadyToo(t *testing.T) {
 		t.Fatalf("a Reel with a ready garment: try_on_ready = %v", v)
 	}
 }
+
+func (e *srEnv) garmentPostWithLength(t *testing.T, who *service.Principal, caption string, length any) srReply {
+	t.Helper()
+	body := map[string]any{"caption": caption, "media": []any{map[string]any{"media_id": e.upload2(t, who), "alt_text": "front"}}}
+	if length != nil {
+		body["garment_length_cm"] = length
+	}
+	return e.call(t, who, "POST", "/api/v1/posts", body)
+}
+
+func TestTheSellersGarmentLengthIsStoredAndSentToTheReader(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	r := e.garmentPostWithLength(t, ada, "Floor-length ankara gown", 142.46)
+	if r.Status != 201 {
+		t.Fatalf("post: %d %s", r.Status, r.Raw)
+	}
+	post := r.json(t)
+	id := post["id"].(string)
+	if post["garment_length_cm"] != 142.5 || post["garment_length_wanted"] != false {
+		t.Fatalf("the length is stored to one decimal and returned: %v", post["garment_length_cm"])
+	}
+	if got := e.scalar(t, `SELECT count(*) FROM post WHERE id = $1 AND garment_length_cm = 142.5`, id); got != 1 {
+		t.Fatalf("the length was not stored: %d", got)
+	}
+	sent := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(sent) != 1 || sent[0]["garment_length_cm"] != 142.5 {
+		t.Fatalf("the reader's request must carry the length: %v", sent)
+	}
+
+	none := e.garmentPostWithLength(t, ada, "No length", nil)
+	if none.Status != 201 || none.json(t)["garment_length_cm"] != nil {
+		t.Fatalf("the length is optional: %d %s", none.Status, none.Raw)
+	}
+	for _, bad := range []any{5, 301, 0, -10} {
+		if r := e.garmentPostWithLength(t, ada, "Bad length", bad); r.Status != 422 && r.Status != 400 {
+			t.Fatalf("a length of %v must be refused: %d %s", bad, r.Status, r.Raw)
+		}
+	}
+}
+
+func TestTheReaderFlagsACutHemAndAddingTheLengthRedrawsWithIt(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	r := e.garmentPostWithLength(t, ada, "A gown cropped at the knee", nil)
+	id := r.json(t)["id"].(string)
+	first := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(first) != 1 || first[0]["garment_length_cm"] != nil {
+		t.Fatalf("no length given, none sent: %v", first)
+	}
+	job := first[0]["job_id"].(string)
+	ready := garmentReady(id, job)
+	ready["hem_cut"] = true
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, ready, e.s.OnGarmentResult)
+	got := e.call(t, ada, "GET", "/api/v1/posts/"+id, nil).json(t)
+	if got["garment_length_wanted"] != true {
+		t.Fatalf("a cut hem with no length asks the seller for it: %v", got["garment_length_wanted"])
+	}
+
+	patch := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"garment_length_cm": 138})
+	if patch.Status != 200 {
+		t.Fatalf("patch: %d %s", patch.Status, patch.Raw)
+	}
+	pj := patch.json(t)
+	if pj["garment_length_cm"] != 138.0 || pj["garment_length_wanted"] != false {
+		t.Fatalf("the length is saved and no longer asked for: %v", pj)
+	}
+	again := e.outbox(t, kafka.EventTryOnGarmentRequested)
+	if len(again) != 1 || again[0]["garment_length_cm"] != 138.0 || again[0]["job_id"] == job {
+		t.Fatalf("adding the length must redraw the garment with it: %v", again)
+	}
+	if got := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND status = 'queued'`, id); got != 1 {
+		t.Fatalf("the garment was not queued again: %d", got)
+	}
+
+	if bad := e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"garment_length_cm": 1000}); bad.Status == 200 {
+		t.Fatalf("a length out of range must be refused: %s", bad.Raw)
+	}
+	e.call(t, ada, "PATCH", "/api/v1/posts/"+id, map[string]any{"caption": "New caption"})
+	if left := e.outbox(t, kafka.EventTryOnGarmentRequested); len(left) != 0 {
+		t.Fatalf("an edit that leaves the length alone must not redraw: %v", left)
+	}
+}

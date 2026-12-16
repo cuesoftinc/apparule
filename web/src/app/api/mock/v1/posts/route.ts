@@ -18,6 +18,7 @@ interface PostBody {
   base_price_cents?: number | null;
   price?: { amount_minor: number; currency: string };
   turnaround_days?: number;
+  garment_length_cm?: number;
   media?: { url?: string; media_id?: string; alt_text: string }[];
   look_post_id?: string;
   duration_ms?: number;
@@ -99,6 +100,7 @@ export async function POST(request: Request) {
         : (body.base_price_cents ?? null),
       currency: body.price?.currency,
       turnaround_days: body.turnaround_days ?? 14,
+      garment_length_cm: body.garment_length_cm,
       media: (body.media ?? []).map((m) => ({
         url: m.url ?? `/api/mock/v1/media/${m.media_id}`,
         alt_text: m.alt_text,
