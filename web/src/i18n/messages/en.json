@@ -5709,7 +5709,7 @@
   "webText1743": "Payout sent",
   "webText1744": "Transfer not finished",
   "webText1745": "Sent, arrives next working day",
-  "webText1746": "Resend payout",
+  "webText1746": "Resend Payout",
   "webText1747": "Sends a new transfer for this payout. The failed attempt is reversed in the ledger first.",
   "webText1748": "Payout resent.",
   "webText1749": "Couldn’t resend the payout — try again.",

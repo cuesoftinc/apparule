@@ -179,7 +179,7 @@ describe("MoneyOutcomesView", () => {
     expect(screen.queryByTestId("money-row")).not.toBeInTheDocument();
   });
 
-  it("offers Resend payout only on a failed payout, and sends it once confirmed", async () => {
+  it("offers Resend Payout only on a failed payout, and sends it once confirmed", async () => {
     repo.moneyOutcomes.mockResolvedValue(
       page([
         outcome({ id: "mo-1", can_resend: true }),
@@ -188,12 +188,12 @@ describe("MoneyOutcomesView", () => {
     );
     render(<MoneyOutcomesView />);
     const rows = await screen.findAllByTestId("money-row");
-    expect(within(rows[1]).queryByText("Resend payout")).toBeNull();
-    await userEvent.click(within(rows[0]).getByText("Resend payout"));
+    expect(within(rows[1]).queryByText("Resend Payout")).toBeNull();
+    await userEvent.click(within(rows[0]).getByText("Resend Payout"));
     expect(repo.resendPayout).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Resend payout" }),
+      within(dialog).getByRole("button", { name: "Resend Payout" }),
     );
     await waitFor(() => expect(repo.resendPayout).toHaveBeenCalledWith("mo-1"));
     expect(repo.resendPayout).toHaveBeenCalledTimes(1);
@@ -209,6 +209,6 @@ describe("MoneyOutcomesView", () => {
     render(<MoneyOutcomesView />);
     const row = await screen.findByTestId("money-row");
     expect(within(row).getByText("Check at the provider first")).toBeTruthy();
-    expect(within(row).queryByText("Resend payout")).toBeNull();
+    expect(within(row).queryByText("Resend Payout")).toBeNull();
   });
 });

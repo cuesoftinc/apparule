@@ -136,7 +136,7 @@ function ResendSheet({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={t("Resend payout")}
+      title={t("Resend Payout")}
       centered
       size="narrow"
     >
@@ -171,7 +171,7 @@ function ResendSheet({
                 onResend(outcome).finally(() => setBusy(false));
               }}
             >
-              {t("Resend payout")}
+              {t("Resend Payout")}
             </Button>
           </footer>
         </div>
@@ -258,7 +258,7 @@ function MoneyRow({
         <div className="flex justify-end gap-2">
           {outcome.can_resend ? (
             <Button kind="primary" onClick={onResend}>
-              {t("Resend payout")}
+              {t("Resend Payout")}
             </Button>
           ) : null}
           <Button kind="secondary" onClick={onResolve}>
