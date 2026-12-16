@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/cuesoftinc/apparule/api/common/contract"
+	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 )
 
 func TestExamplesMatchSchemas(t *testing.T) {
@@ -108,4 +109,59 @@ func TestPayoutRecipientNamesOneRoute(t *testing.T) {
 			t.Errorf("%s: accepted=%v, want %v (%v)", recipient, err == nil, ok, err)
 		}
 	}
+}
+
+// A schema must never be narrower than checkout: every currency an order can
+// carry (currency.Codes, which Pay requires, through Paystack or Stripe) has
+// to pass each event that carries an order amount. A USD order paid through
+// Stripe was once rejected here ("value must be 'NGN'") and never settled.
+func TestEveryCheckoutCurrencyPassesTheOrderMoneyEvents(t *testing.T) {
+	c, err := LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, example := range []string{"orders.transition", "payments.provider_event", "payments.outcome", "ledger.reconcile_requested"} {
+		raw, err := contract.Schemas.ReadFile("examples/" + example + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var env struct {
+			Type string `json:"type"`
+			Data any    `json:"data"`
+		}
+		if err := json.Unmarshal(raw, &env); err != nil {
+			t.Fatal(err)
+		}
+		for _, code := range currency.Codes() {
+			if n := withCurrency(env.Data, code); n == 0 {
+				t.Fatalf("%s: example has no money to re-currency", example)
+			}
+			if _, err := c.ValidateValue(env.Type, env.Data); err != nil {
+				t.Errorf("%s in %s: %v", env.Type, code, err)
+			}
+		}
+	}
+}
+
+// withCurrency sets the currency of every {amount, currency} object in v and
+// returns how many it set.
+func withCurrency(v any, code string) int {
+	n := 0
+	switch x := v.(type) {
+	case map[string]any:
+		if _, ok := x["amount"]; ok {
+			if _, ok := x["currency"]; ok {
+				x["currency"] = code
+				n++
+			}
+		}
+		for _, e := range x {
+			n += withCurrency(e, code)
+		}
+	case []any:
+		for _, e := range x {
+			n += withCurrency(e, code)
+		}
+	}
+	return n
 }

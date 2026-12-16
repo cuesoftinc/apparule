@@ -166,6 +166,10 @@ class Movements:
             return None
         if not recipient:
             return failed("no_recipient")
+        if currency != "NGN":
+            # A Paystack recipient is a naira account and the transfer names no currency: sending a
+            # dollar order's cents through it would pay the wrong amount. A human pays it.
+            return failed("currency_mismatch")
         try:
             transfer = await self._paystack.transfer(payout, recipient["recipient_code"], payout_reference(request_id), "Apparule payout")
         except PaystackError as exc:

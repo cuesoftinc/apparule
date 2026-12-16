@@ -15,10 +15,10 @@
         "camera_tilt", "arms_position", "too_far", "not_measurable", "pipeline_busy"
       ]
     },
-    "currency": { "enum": ["NGN"], "description": "ISO 4217. NGN only in v1 (A-1)." },
+    "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code of any currency checkout accepts (Paystack or Stripe). Widened from NGN-only: a USD order paid through Stripe was rejected by this contract and never settled." },
     "money": {
       "type": "object",
-      "description": "An amount in minor units (kobo for NGN).",
+      "description": "An amount in minor units of the order's currency (kobo for NGN, cents for USD, none for JPY).",
       "required": ["amount", "currency"],
       "additionalProperties": false,
       "properties": {
@@ -26,10 +26,10 @@
         "currency": { "$ref": "#/$defs/currency" }
       }
     },
-    "currency_code": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code of any currency (C37). `currency` above stays NGN-only until L22 widens the order and payout events; the social set's money uses this." },
+    "currency_code": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "ISO 4217 code of any currency (C37). Same set as `currency`." },
     "money_any": {
       "type": "object",
-      "description": "An amount in minor units of any ISO 4217 currency (C37). Social-set events use this; order events keep `money`.",
+      "description": "An amount in minor units of any ISO 4217 currency (C37). Same shape as `money`, kept for the social set.",
       "required": ["amount", "currency"],
       "additionalProperties": false,
       "properties": {
