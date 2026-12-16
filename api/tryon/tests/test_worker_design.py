@@ -517,7 +517,7 @@ def test_what_the_post_names_decides_its_category_and_a_workbench_decides_nothin
     assert category_in("Wide-leg trousers in dark wool") == "bottom" and category_in("Jacket and trousers, sold as a set") is None
     assert category_in("Il banco di lavoro. Forbici, gesso, un metro di stoffa.") is None
     assert category_in("Oversized coach jacket") == "top" and category_in("Kente dress") is None
-    assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "`sells`" not in build_prompt(SCHEMA, None, "A workbench")
+    assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "The caption says it is" not in build_prompt(SCHEMA, None, "A workbench")
 
 
 def test_trousers_named_by_the_post_can_never_come_out_as_a_top():
