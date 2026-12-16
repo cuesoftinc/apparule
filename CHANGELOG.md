@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Under a Paystack test key the payout bank list includes Paystack's test bank (001), which takes any ten-digit test account without spending the test mode's three live bank resolves a day; a live key never lists it and refuses it.
+
 ### Added
 
 - A staging-only test designer sign-in (fixed code, its own settings) so the escrow release and Paystack payout can be proven with a real designer; production refuses it.
