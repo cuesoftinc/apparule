@@ -40,10 +40,10 @@ describe("KafkaProducerService startup connect", () => {
     expect(service.isConnected).toBe(false);
     expect(log).not.toHaveBeenCalled();
 
-    await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(2_000);
     expect(service.isConnected).toBe(false);
 
-    await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(2_000);
     expect(service.isConnected).toBe(true);
     expect(connect).toHaveBeenCalledTimes(3);
     expect(log).toHaveBeenCalledTimes(1);
@@ -63,5 +63,23 @@ describe("KafkaProducerService startup connect", () => {
     await jest.advanceTimersByTimeAsync(60_000);
 
     expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares one connect between the startup attempt and an upload that arrives meanwhile", async () => {
+    let release: () => void = () => undefined;
+    connect.mockImplementation(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const service = build();
+
+    await service.onModuleInit();
+    const upload = (
+      service as unknown as { connect(): Promise<void> }
+    ).connect();
+    release();
+    await upload;
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(service.isConnected).toBe(true);
   });
 });
