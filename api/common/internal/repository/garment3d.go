@@ -113,20 +113,25 @@ func FailGarment3DJob(ctx context.Context, tx pgx.Tx, jobID, reason string) erro
 	return err
 }
 
-// ExpireOpenGarment3D fails every garment request, a post's and a designer sketch's, that has been queued or processing since before cutoff:
-// its result was lost (a worker dead-lettered it, a bus fault dropped it), so the person is not left on "Making the 3D Dress" for ever and the
-// garment3d.open_age_seconds gauge returns to zero. A result that lands later changes nothing (a finish only takes an open row). Both tables the
-// gauge reads (OpenGarment3D) are covered here, and a post's garment comes back with a redraw or REQUEUE=failed.
-func ExpireOpenGarment3D(ctx context.Context, tx pgx.Tx, cutoff time.Time) (posts, sketches int64, err error) {
+// ExpireOpenGarment3D fails the garment requests, a post's and a designer sketch's, whose result was lost (a worker dead-lettered it, a bus fault
+// dropped it), so the person is not left on "Making the 3D Dress" for ever and the garment3d.open_age_seconds gauge returns to zero. A request is lost
+// when it has been queued or processing since before hardCutoff (a bulk redraw is a first-in, first-out backlog that can run for hours, so only a day
+// is certainly lost), or since before idleCutoff while no request has been answered, ready or failed by the worker (not by this expiry), since activeSince: a queue that is answering
+// requests is only busy, one that answers none for an hour is not working. A result that lands later changes nothing (a finish only takes an open
+// row). Both tables the gauge reads (OpenGarment3D) are covered, and a post's garment comes back with a redraw or REQUEUE=failed.
+func ExpireOpenGarment3D(ctx context.Context, tx pgx.Tx, hardCutoff, idleCutoff, activeSince time.Time) (posts, sketches int64, err error) {
 	const reason = "The 3D dress did not come back in time."
-	tag, err := tx.Exec(ctx, `UPDATE post_garment3d SET status = 'failed', reason = $2, updated_at = now()
-		WHERE status IN ('queued', 'processing') AND updated_at < $1`, cutoff, reason)
+	const lost = `status IN ('queued', 'processing') AND (updated_at < $1 OR (updated_at < $2 AND NOT EXISTS (
+			SELECT 1 FROM post_garment3d WHERE (status = 'ready' OR (status = 'failed' AND reason IS DISTINCT FROM $4)) AND updated_at > $3
+			UNION ALL SELECT 1 FROM designer_garment_sketch WHERE (status = 'ready' OR (status = 'failed' AND reason IS DISTINCT FROM $4)) AND updated_at > $3)))`
+	tag, err := tx.Exec(ctx, `UPDATE post_garment3d SET status = 'failed', reason = $4, updated_at = now()
+		WHERE `+lost, hardCutoff, idleCutoff, activeSince, reason)
 	if err != nil {
 		return 0, 0, err
 	}
 	posts = tag.RowsAffected()
-	tag, err = tx.Exec(ctx, `UPDATE designer_garment_sketch SET status = 'failed', reason = $2, updated_at = now()
-		WHERE status IN ('queued', 'processing') AND updated_at < $1`, cutoff, reason)
+	tag, err = tx.Exec(ctx, `UPDATE designer_garment_sketch SET status = 'failed', reason = $4, updated_at = now()
+		WHERE `+lost, hardCutoff, idleCutoff, activeSince, reason)
 	return posts, tag.RowsAffected(), err
 }
 

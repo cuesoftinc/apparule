@@ -8,11 +8,13 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 )
@@ -759,5 +761,51 @@ func TestARedrawOfAnUnchangedPostKeepsItsCategoryAndAChangedPostStartsOver(t *te
 	}
 	if got := e.scalar(t, `SELECT count(*) FROM post_garment3d WHERE post_id = $1 AND category IS NULL`, post); got != 1 {
 		t.Fatalf("the stored category was not cleared by the change: %d", got)
+	}
+}
+
+// A request queued behind a busy backlog (a bulk redraw answers one garment after another for hours) is not lost: only a day, or three hours with
+// nothing answered for an hour, fails it, and a sketch is treated the same as a post.
+func TestExpiryLeavesARequestBehindAnActiveBacklogAlone(t *testing.T) {
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	e.adults(t, ada)
+	waiting, answered, lost := e.garmentPost(t, ada, "waiting"), e.garmentPost(t, ada, "answered"), e.garmentPost(t, ada, "lost")
+	age := func(id, status string, ago time.Duration) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE post_garment3d SET status = $2, glb_key = CASE WHEN $2 = 'ready' THEN 'k.glb' END, updated_at = now() - make_interval(secs => $3) WHERE post_id = $1`, id, status, ago.Seconds())
+			return err
+		})
+	}
+	expire := func() {
+		now := time.Now()
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, _, err := repository.ExpireOpenGarment3D(ctx, tx, now.Add(-24*time.Hour), now.Add(-3*time.Hour), now.Add(-time.Hour))
+			return err
+		})
+	}
+	status := func(id string) string {
+		var s string
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT status FROM post_garment3d WHERE post_id = $1`, id).Scan(&s)
+		})
+		return s
+	}
+
+	age(waiting, "queued", 4*time.Hour)    // queued behind a backlog for 4 h
+	age(answered, "ready", 10*time.Minute) // the backlog is answering requests
+	age(lost, "queued", 25*time.Hour)
+	expire()
+	if got := status(waiting); got != "queued" {
+		t.Fatalf("a request queued 4 h behind an active backlog was %s", got)
+	}
+	if got := status(lost); got != "failed" {
+		t.Fatalf("a request open 25 h was %s", got)
+	}
+
+	age(answered, "ready", 2*time.Hour) // nothing answered for an hour: the queue is idle
+	expire()
+	if got := status(waiting); got != "failed" {
+		t.Fatalf("a request open 4 h on an idle queue was %s", got)
 	}
 }

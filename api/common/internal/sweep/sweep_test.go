@@ -378,11 +378,11 @@ func TestGarmentExpiryCoversEveryTableTheGaugeReads(t *testing.T) {
 		if !strings.Contains(string(gauge), "FROM "+table+" WHERE status IN ('queued', 'processing')") {
 			t.Fatalf("the gauge no longer reads %s; update this check and the expiry together", table)
 		}
-		if !strings.Contains(string(expire), "UPDATE "+table+" SET status = 'failed', reason = $2, updated_at = now()\n\t\tWHERE status IN ('queued', 'processing') AND updated_at < $1") {
+		if !strings.Contains(string(expire), "UPDATE "+table+" SET status = 'failed', reason = $4, updated_at = now()") {
 			t.Fatalf("ExpireOpenGarment3D does not fail open rows of %s", table)
 		}
 	}
-	if GarmentExpiry <= 2*time.Hour {
-		t.Fatal("the expiry must outlast the 2 hour garment3d.open_age_seconds monitor")
+	if GarmentIdleAfter <= 2*time.Hour || GarmentLostAfter < 24*time.Hour {
+		t.Fatal("the expiry must outlast the 2 hour garment3d.open_age_seconds monitor and a day-long bulk redraw backlog")
 	}
 }

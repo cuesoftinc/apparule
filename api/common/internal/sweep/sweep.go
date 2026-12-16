@@ -127,7 +127,7 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 //   - awaiting_upload past its ticket's life -> deleted;
 //   - processing past ProcessingResend -> capture.ready queued again, once;
 //   - processing past ProcessingFail -> failed with pipeline_busy;
-//   - a garment 3D request open past GarmentExpiry -> failed;
+//   - a garment 3D request open past GarmentLostAfter, or past GarmentIdleAfter on an idle queue -> failed;
 //
 // then settles: common publishes its outbox, drains its consumers and
 // settles segmentation and commerce.
@@ -178,15 +178,20 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 	return nil
 }
 
-// GarmentExpiry is how long a garment 3D request may stay queued or processing before the sweep fails it: well past the
-// 2 hour garment3d.open_age_seconds monitor (which warns first) and past a staging backlog of bulk redraws (two at a time, about 10 minutes each).
-const GarmentExpiry = 3 * time.Hour
+// A garment 3D request is lost, and failed by the sweep, when it has been open GarmentLostAfter (a bulk redraw of every staging garment is a
+// backlog of about 9 hours, so only a day is certain), or GarmentIdleAfter while nothing was answered in GarmentActiveWithin (the queue is idle).
+const (
+	GarmentLostAfter    = 24 * time.Hour
+	GarmentIdleAfter    = 3 * time.Hour
+	GarmentActiveWithin = time.Hour
+)
 
 // expireGarments fails the garment requests whose result never came back (see repository.ExpireOpenGarment3D). A failure waits for the next pass.
 func (s *Sweeper) expireGarments(ctx context.Context) {
 	var posts, sketches int64
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		posts, sketches, err = repository.ExpireOpenGarment3D(ctx, tx, time.Now().Add(-GarmentExpiry))
+		now := time.Now()
+		posts, sketches, err = repository.ExpireOpenGarment3D(ctx, tx, now.Add(-GarmentLostAfter), now.Add(-GarmentIdleAfter), now.Add(-GarmentActiveWithin))
 		return err
 	})
 	if err != nil {
@@ -194,7 +199,7 @@ func (s *Sweeper) expireGarments(ctx context.Context) {
 		return
 	}
 	if posts+sketches > 0 {
-		slog.WarnContext(ctx, "garment 3D requests unanswered past the limit were failed", "step", "sweep", "posts", posts, "sketches", sketches, "after_s", int(GarmentExpiry.Seconds()))
+		slog.WarnContext(ctx, "garment 3D requests unanswered past the limit were failed", "step", "sweep", "posts", posts, "sketches", sketches, "after_s", int(GarmentIdleAfter.Seconds()))
 	}
 }
 
