@@ -138,12 +138,18 @@ TOP_WORDS = (
 )
 
 
+BOTTOM_SCRIPT = ("바지", "팬츠", "치마", "스커트", "سروال", "تنورة", "ズボン", "パンツ", "スカート", "裤", "裙")  # written without spaces, so found inside the words
+TOP_SCRIPT = ("재킷", "자켓", "셔츠", "코트", "후드", "قميص", "جاكيت", "ジャケット", "シャツ", "コート", "外套", "衬衫")
+
+
 def category_in(text: str | None) -> str | None:
     """ "top" or "bottom" when the post's words name exactly one of the two (a jacket, trousers); None when they name neither or both (a dress, a set, a workbench).
 
     This is the post's own say and the vision reading may not overrule it: the same photo must not be a top on one draw and trousers on the next."""
-    words = set(re.findall(r"[^\W\d_]+", (text or "").lower()))
-    top, bottom = bool(words & set(TOP_WORDS)), bool(words & set(BOTTOM_WORDS))
+    low = (text or "").lower()
+    words = set(re.findall(r"[^\W\d_]+", low))
+    top = bool(words & set(TOP_WORDS)) or any(w in low for w in TOP_SCRIPT)  # scripts written without spaces are found inside the words
+    bottom = bool(words & set(BOTTOM_WORDS)) or any(w in low for w in BOTTOM_SCRIPT)
     return "top" if top and not bottom else "bottom" if bottom and not top else None
 
 

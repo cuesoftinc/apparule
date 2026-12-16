@@ -516,6 +516,7 @@ def test_the_caption_reaches_the_reader_and_the_prompt(tmp_path):
 def test_what_the_post_names_decides_its_category_and_a_workbench_decides_nothing():
     assert category_in("Wide-leg trousers in dark wool") == "bottom" and category_in("Jacket and trousers, sold as a set") is None
     assert category_in("Il banco di lavoro. Forbici, gesso, un metro di stoffa.") is None
+    assert category_in("나일론 카고 팬츠, 와이드핏") == "bottom" and category_in("오버사이즈 코치 재킷, 3레이어 나일론") == "top"
     assert category_in("Oversized coach jacket") == "top" and category_in("Kente dress") is None
     assert '`sells` is "bottom"' in build_prompt(SCHEMA, None, "Wide-leg trousers") and "The caption says it is" not in build_prompt(SCHEMA, None, "A workbench")
 
