@@ -45,7 +45,7 @@ describe("Select searchable", () => {
   it("picks the highlighted option with Space until a name is being typed", async () => {
     const onValueChange = setup();
     await userEvent.click(screen.getByRole("combobox", { name: "Country" }));
-    await userEvent.keyboard("{ArrowDown} ");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown} ");
     expect(onValueChange).toHaveBeenCalledWith("UA");
 
     onValueChange.mockClear();
@@ -53,6 +53,19 @@ describe("Select searchable", () => {
     await userEvent.keyboard("united k");
     expect(screen.getAllByRole("option")).toHaveLength(1);
     expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it("never picks an option nobody reached: Enter and Space on a fresh list do nothing", async () => {
+    const onValueChange = setup();
+    await userEvent.click(screen.getByRole("combobox", { name: "Country" }));
+    await userEvent.keyboard("{Enter}");
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    await userEvent.keyboard(" ");
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("combobox", { name: "Country" })).toHaveTextContent(
+      "Select…",
+    );
   });
 
   it("closes on Escape without picking", async () => {

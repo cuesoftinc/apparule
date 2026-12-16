@@ -255,12 +255,11 @@ func (s *Services) UpdateMe(ctx context.Context, p *Principal, in MePatch) (*mod
 		if in.ProfileLocation != nil || in.ClearLocation {
 			loc := in.ProfileLocation
 			if loc != nil {
-				// A country alone is a location (payouts need only it); a city
-				// or state needs its country.
-				loc.City, loc.State, loc.Country = strings.TrimSpace(loc.City), strings.TrimSpace(loc.State), strings.TrimSpace(loc.Country)
-				if loc.Country == "" {
-					return invalid("profile_location needs a country")
+				cleaned, err := cleanProfileLocation(*loc)
+				if err != nil {
+					return err
 				}
+				loc = &cleaned
 			}
 			patch.ProfileLocation = &loc
 		}
@@ -610,4 +609,21 @@ func requireDesigner(p *Principal, message string) (string, error) {
 		return "", newErr(http.StatusForbidden, "designer_profile_required", message)
 	}
 	return *p.DesignerID, nil
+}
+
+// cleanProfileLocation is a profile location as the account stores it: the
+// country is required and must be a country the API lists, kept as its ISO
+// code. A missing country is refused; no country is ever assumed. A country
+// alone is a location (payouts need only it); a city or state needs its country.
+func cleanProfileLocation(loc model.Location) (model.Location, error) {
+	loc.City, loc.State, loc.Country = strings.TrimSpace(loc.City), strings.TrimSpace(loc.State), strings.TrimSpace(loc.Country)
+	if loc.Country == "" {
+		return loc, invalid("profile_location needs a country")
+	}
+	c, ok := country(loc.Country)
+	if !ok {
+		return loc, invalid("profile_location country is not a known country")
+	}
+	loc.Country = c.Code
+	return loc, nil
 }
