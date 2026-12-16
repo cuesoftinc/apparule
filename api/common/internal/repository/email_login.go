@@ -19,6 +19,11 @@ type EmailCodeLimits struct {
 	PerSourceHour    int
 	GlobalHour       int
 	ResendGap        time.Duration
+	// UncappedAddress lifts the per-address and per-requester caps (hour and day) for an address that sends no email: a
+	// fixed-code address (review sign-in, review sign-up, test designer). Those caps exist to stop mail-bombing and to keep
+	// one address from being locked out by many requests; with nothing sent the first protects nothing and the second is
+	// only a way to lock a store reviewer or a release smoke test out. The resend gap, the source and global caps still apply.
+	UncappedAddress bool
 }
 
 // EmailCodeVerdict says why a code request was refused.
@@ -64,9 +69,9 @@ func CountEmailCodes(ctx context.Context, tx pgx.Tx, email, sourceHash string, n
 	switch {
 	case latest != nil && now.Sub(*latest) < l.ResendGap:
 		return EmailCodeTooSoon, nil
-	case perRequester >= l.PerRequesterHour, perRequesterDay >= l.PerRequesterDay:
+	case !l.UncappedAddress && (perRequester >= l.PerRequesterHour || perRequesterDay >= l.PerRequesterDay):
 		return EmailCodeRequesterLimit, nil
-	case perEmail >= l.PerEmailHour, perEmailDay >= l.PerEmailDay:
+	case !l.UncappedAddress && (perEmail >= l.PerEmailHour || perEmailDay >= l.PerEmailDay):
 		return EmailCodeEmailLimit, nil
 	case perSource >= l.PerSourceHour:
 		return EmailCodeSourceLimit, nil

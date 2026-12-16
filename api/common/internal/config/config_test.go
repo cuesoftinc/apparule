@@ -258,14 +258,14 @@ func TestPublicWebURLIsTheDeploymentsOwnWebUnlessSet(t *testing.T) {
 	}
 }
 
-func TestReviewSignInCapsTakeTheirDefaultsWhenUnset(t *testing.T) {
+func TestReviewSignInFailureLimitTakesItsDefaultWhenUnset(t *testing.T) {
 	var a Auth
-	if hour, day := a.ReviewRequestCaps(); hour != 10 || day != 30 || a.ReviewFailureLimit() != 10 {
-		t.Fatalf("defaults = %d %d %d", hour, day, a.ReviewFailureLimit())
+	if a.ReviewFailureLimit() != 10 {
+		t.Fatalf("default = %d", a.ReviewFailureLimit())
 	}
-	a = Auth{EmailCodeReviewHour: 3, EmailCodeReviewDay: 7, ReviewSignInFailureLimit: 4}
-	if hour, day := a.ReviewRequestCaps(); hour != 3 || day != 7 || a.ReviewFailureLimit() != 4 {
-		t.Fatalf("set = %d %d %d", hour, day, a.ReviewFailureLimit())
+	a = Auth{ReviewSignInFailureLimit: 4}
+	if a.ReviewFailureLimit() != 4 {
+		t.Fatalf("set = %d", a.ReviewFailureLimit())
 	}
 }
 

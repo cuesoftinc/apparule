@@ -219,7 +219,7 @@ func (s *Services) IssueSession(ctx context.Context, accountID string) (string, 
 // someone else neither ends a code already sent nor lets them guess it.
 //
 // The review address (REVIEW_SIGNIN_EMAIL) goes through the same checks, limits
-// (its per-address and per-requester caps are higher: ReviewRequestCaps) and write, but what it stores is a code nobody holds, nothing is sent, and the
+// (but not the per-address and per-requester caps, which guard against mail it never sends) and write, but what it stores is a code nobody holds, nothing is sent, and the
 // answer waits as long as a send takes, so neither the answer nor its timing
 // tells it from another address.
 func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sourceHash string) error {
@@ -257,11 +257,10 @@ func (s *Services) RequestEmailCode(ctx context.Context, rawEmail, binding, sour
 		PerRequesterDay: a.EmailCodePerRequesterDay,
 		PerSourceHour:   a.EmailCodePerSourceHour, GlobalHour: a.EmailCodeGlobalHour, ResendGap: a.EmailCodeResendGap,
 	}
-	if review {
-		// The review address has its own, higher caps; the resend gap and every other limit are the ordinary ones.
-		hour, day := a.ReviewRequestCaps()
-		limits.PerEmailHour, limits.PerEmailDay, limits.PerRequesterHour, limits.PerRequesterDay = hour, day, hour, day
-	}
+	// A fixed-code address sends nothing, so the per-address and per-requester caps (anti mail-bombing) protect nothing there
+	// and only let anyone, or a day of test sign-ins, lock the store reviewer or the release smoke test out. They are lifted;
+	// the resend gap, the per-source and global caps and the shared wrong-guess lockout (the real guard on the fixed code) stay.
+	limits.UncappedAddress = review || signUp || testDesigner
 	now := s.Now()
 	var refused error
 	var verdict repository.EmailCodeVerdict
