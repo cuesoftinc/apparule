@@ -187,7 +187,8 @@ def _swatch(rgb: np.ndarray, cloth: np.ndarray) -> bytes:
 
 def _agree(centres: np.ndarray, share: np.ndarray, main: np.ndarray, reading_colour: str) -> np.ndarray:
     """The photo colour of a plain item, held to the reading's own: a backdrop or skin left in the sample can win the clustering (a flat-lay's wood table, a pink
-    tan for dark grey wool). Only a sample in skin tones is doubted: the cluster nearest the reading's colour (with a tenth of the sample) is taken if close enough; if none is, the reading's colour is."""
+    tan for dark grey wool). Only a sample in skin tones is doubted:
+    the cluster nearest the reading's colour (with a tenth of the sample) is taken if close enough; if none is, the reading's colour is."""
     want = np.array([int(reading_colour[i : i + 2], 16) for i in (1, 3, 5)], dtype=np.float32)
     if float(np.linalg.norm(main - want)) <= COLOUR_AGREE or not bool(_skin(main.reshape(1, 1, 3))[0, 0]):
         return main  # near the reading's, or not a skin or table tone: the photo's colour stands (a dark jacket's lit grey is not for the reading's guess to lift)
