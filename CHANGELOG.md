@@ -7,12 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.23] - 2026-12-17
+
+### Added
+
+- Staff can resend a failed designer payout from the money queue. The failed attempt is reversed in the ledger first and a new transfer is sent once. A resend is offered only when the provider shows the transfer definitely did not go out (abandoned, failed, reversed, rejected or blocked); an unclear failure such as a timeout shows "Check at the provider first" with no resend (#858).
+
 ### Fixed
 
-- Try On shows the garment exactly as the seller photographed it. When a photo has several people, the picture cut out for one of them is no longer told the caption, so it stops drawing details the photo never had (such as a patch on a plain jacket); the garment's shape is read from the seller's own photo as well, so a round neckline stays round; and a photo that cuts off the hem is now flagged on the first read, so the seller is asked for the garment length.
-- Photo Try On tells an empty picture-provider balance apart from a rate limit: FASHN answers "out of credits" with HTTP 429, which was retried as a connection fault and shown as "Something went wrong". It now fails at once with the reason `render_provider_out_of_credits` (no retry), logs the error `render provider out of credits` for a Datadog monitor, and the web and the apps show "Photo Try On is unavailable right now. Try again later." in all five languages. The tryon worker also reads the balance once a day, with the retention sweep (`POST /internal/credits`), and logs a warning under 50 credits and an error (`render provider balance empty`) at 0.
-- A Try On garment is drawn by one 3D job, never two: when a deploy moved the drawing worker, the same request was handled twice and started two draping jobs, doubling the compute. The worker now skips a request it is already handling, and every 3D job it starts (garment, body, fit) first joins a job already running for the same request, starting a new one only if that job was cut short.
-- A new listing's 3D garment no longer waits behind a bulk redraw: a listing published or a length edited is sent to the drawing worker first, and a backfill or redraw of many posts goes out one garment at a time, so a shopper's listing starts within about a minute instead of after the whole batch.
+- Try On shows the garment exactly as the seller photographed it. When a photo has several people, the picture cut out for one of them is no longer told the caption, so it stops drawing details the photo never had (such as a patch on a plain jacket); the garment's shape is read from the seller's own photo as well, so a round neckline stays round; and a photo that cuts off the hem is now flagged on the first read, so the seller is asked for the garment length (#867).
+- Photo Try On tells an empty picture-provider balance apart from a rate limit: FASHN answers "out of credits" with HTTP 429, which was retried as a connection fault and shown as "Something went wrong". It now fails at once with the reason `render_provider_out_of_credits` (no retry), logs the error `render provider out of credits` for a Datadog monitor, and the web and the apps show "Photo Try On is unavailable right now. Try again later." in all five languages. The tryon worker also reads the balance once a day, with the retention sweep (`POST /internal/credits`), and logs a warning under 50 credits and an error (`render provider balance empty`) at 0 (#869).
+- A Try On garment is drawn by one 3D job, never two: when a deploy moved the drawing worker, the same request was handled twice and started two draping jobs, doubling the compute. The worker now skips a request it is already handling, and every 3D job it starts (garment, body, fit) first joins a job already running for the same request, starting a new one only if that job was cut short (#870).
+- A new listing's 3D garment no longer waits behind a bulk redraw: a listing published or a length edited is sent to the drawing worker first, and a backfill or redraw of many posts goes out one garment at a time, so a shopper's listing starts within about a minute instead of after the whole batch (#865).
+
+### Changed
+
+- Web, uploads and Python dependency updates (#860, #861, #862, #863, #864); jsdom stays at 31.0.1 because 31.3.0 breaks the web unit tests.
 
 ## [1.2.22] - 2026-12-16
 
