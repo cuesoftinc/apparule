@@ -70,6 +70,9 @@ updates:
       - dependency-name: "@datadog/browser-logs"
       - dependency-name: "@datadog/browser-rum"
       - dependency-name: "@datadog/browser-rum-nextjs"
+      # jsdom 31.3.0 breaks Vitest (jsdom Blob bytes, matchMedia mocks); hold until fixed.
+      - dependency-name: jsdom
+        versions: [">31.0.1"]
 
   - package-ecosystem: pub
     directory: /mobile/flutter
