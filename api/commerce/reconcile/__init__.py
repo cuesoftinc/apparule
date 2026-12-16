@@ -24,7 +24,8 @@ def _transfer_problem(status: object, at: datetime | None) -> str | None:
     if not status or str(status).lower() == "success":
         return None
     status = str(status).lower()
-    if status == "otp":
+    if status in ("otp", "abandoned"):
+        # Paystack turns a transfer whose OTP was never entered into `abandoned` after a while; it never pays.
         return "transfer_otp_required"
     if status in ("failed", "reversed"):
         return "transfer_failed"
