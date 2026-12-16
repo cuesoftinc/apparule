@@ -324,6 +324,24 @@ def merge_pieces(pieces: list[dict]) -> dict:
     }
 
 
+WAIST_CENTRE_LIMIT = 2.0  # cm; a waist further off the body's middle than this is a pattern that is meant to be off it, and stays
+
+
+def centre_waist(verts: np.ndarray, labels: dict, centre_x: float, limit: float = WAIST_CENTRE_LIMIT) -> np.ndarray:
+    """`verts` moved sideways so the middle of the waist (the `lower_interface` vertices, between the two side seams) sits at `centre_x`, the body's middle.
+
+    GarmentCode lays a skirt's back and front panels out at x offsets that leave the waist 0.4 cm off the body's middle; the side seam on the far side then closes
+    short and holds its hem corner 4 cm off the floor, while the near side rests on it. Moved by no more than `limit`."""
+    ring = labels.get("lower_interface") or []
+    if not len(ring):
+        return verts
+    x = verts[np.asarray(ring, dtype=np.int64), 0]
+    move = float(np.clip(centre_x - (x.min() + x.max()) / 2.0, -limit, limit))
+    out = verts.copy()
+    out[:, 0] += move
+    return out
+
+
 def spread_layers(verts: np.ndarray, groups: np.ndarray, centre_z: float, gap: float = LAYER_GAP) -> np.ndarray:
     """Each outer garment starts `gap` cm outside the garments under it wherever they overlap, so it does not begin inside one (a jacket hem inside a trouser waistband
     hangs on it); where nothing is under it, it stays put."""
@@ -672,6 +690,7 @@ def main(argv=None) -> None:
     shift = float(-body_v[:, 1].min()) if body_v[:, 1].min() < 0 else 0.0
     body_v[:, 1] += shift
     merged = merge_pieces([load_piece(Path(a.box) / name, shift) for name in a.name.split(",")])
+    merged["verts"] = centre_waist(merged["verts"], merged["labels"], float(body_v[:, 0].mean()))
     floor = float(body_v[:, 1].min())
     waist = body_info.get("_waist_level", body_info["height"] - body_info["head_l"] - body_info["waist_line"])
     cloth_v = spread_layers(merged["verts"], merged["groups"], float(body_v[:, 2].mean()))
