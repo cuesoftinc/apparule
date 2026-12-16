@@ -26,24 +26,27 @@ void main() {
     'features/ads/data/ads_repository_fake.dart': 'fake data',
   };
 
-  test('no picker starts on its first country, currency, bank or dial code', () {
-    final lib = Directory('lib/src');
-    final offenders = <String>[];
-    for (final file in lib.listSync(recursive: true).whereType<File>()) {
-      if (!file.path.endsWith('.dart') ||
-          file.path.endsWith('.g.dart') ||
-          file.path.endsWith('.freezed.dart')) {
-        continue;
+  test(
+    'no picker starts on its first country, currency, bank or dial code',
+    () {
+      final lib = Directory('lib/src');
+      final offenders = <String>[];
+      for (final file in lib.listSync(recursive: true).whereType<File>()) {
+        if (!file.path.endsWith('.dart') ||
+            file.path.endsWith('.g.dart') ||
+            file.path.endsWith('.freezed.dart')) {
+          continue;
+        }
+        final rel = file.path.substring('lib/src/'.length);
+        if (allowed.containsKey(rel)) continue;
+        final lines = file.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i].trim();
+          if (line.startsWith('//') || line.startsWith('///')) continue;
+          if (firstItem.hasMatch(line)) offenders.add('$rel:${i + 1}  $line');
+        }
       }
-      final rel = file.path.substring('lib/src/'.length);
-      if (allowed.containsKey(rel)) continue;
-      final lines = file.readAsLinesSync();
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i].trim();
-        if (line.startsWith('//') || line.startsWith('///')) continue;
-        if (firstItem.hasMatch(line)) offenders.add('$rel:${i + 1}  $line');
-      }
-    }
-    expect(offenders, isEmpty, reason: offenders.join('\n'));
-  });
+      expect(offenders, isEmpty, reason: offenders.join('\n'));
+    },
+  );
 }
