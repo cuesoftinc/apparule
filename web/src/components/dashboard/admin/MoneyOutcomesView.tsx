@@ -119,6 +119,67 @@ function ResolveSheet({
   );
 }
 
+function ResendSheet({
+  outcome,
+  onClose,
+  onResend,
+}: {
+  outcome: StaffMoneyOutcome | null;
+  onClose: () => void;
+  onResend: (o: StaffMoneyOutcome) => Promise<void>;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet
+      open={outcome !== null}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={t("Resend Payout")}
+      centered
+      size="narrow"
+    >
+      {outcome ? (
+        <div className="flex flex-col gap-4">
+          <p className="text-body text-text-2">
+            {outcome.order_number
+              ? t("Order {orderNumber}", { orderNumber: outcome.order_number })
+              : null}
+            {" · "}
+            {t(
+              "Sends a new transfer for this payout. The failed attempt is reversed in the ledger first.",
+            )}
+          </p>
+          <footer className="flex gap-2">
+            <Button
+              kind="secondary"
+              type="button"
+              className="flex-1"
+              onClick={onClose}
+            >
+              {t("Cancel")}
+            </Button>
+            <Button
+              kind="primary"
+              type="button"
+              className="flex-1"
+              loading={busy}
+              onClick={() => {
+                if (busy) return;
+                setBusy(true);
+                onResend(outcome).finally(() => setBusy(false));
+              }}
+            >
+              {t("Resend Payout")}
+            </Button>
+          </footer>
+        </div>
+      ) : null}
+    </Sheet>
+  );
+}
+
 function MoneySkeleton() {
   const t = useT();
   return (
@@ -149,9 +210,11 @@ function MoneySkeleton() {
 function MoneyRow({
   outcome,
   onResolve,
+  onResend,
 }: {
   outcome: StaffMoneyOutcome;
   onResolve: () => void;
+  onResend: () => void;
 }) {
   const t = useT();
   const flag = outcome.attention ? ATTENTION[outcome.attention] : undefined;
@@ -167,6 +230,11 @@ function MoneyRow({
         {flag ? (
           <PillBadge tone="warn" className="mt-1">
             {t(flag)}
+          </PillBadge>
+        ) : null}
+        {outcome.check_provider_first ? (
+          <PillBadge tone="warn" className="mt-1">
+            {t("Check at the provider first")}
           </PillBadge>
         ) : null}
         {outcome.reason ? (
@@ -187,9 +255,16 @@ function MoneyRow({
         {formatAgoPhrase(outcome.created_at)}
       </td>
       <td className="py-4 text-end">
-        <Button kind="secondary" onClick={onResolve}>
-          {t("Resolve")}
-        </Button>
+        <div className="flex justify-end gap-2">
+          {outcome.can_resend ? (
+            <Button kind="primary" onClick={onResend}>
+              {t("Resend Payout")}
+            </Button>
+          ) : null}
+          <Button kind="secondary" onClick={onResolve}>
+            {t("Resolve")}
+          </Button>
+        </div>
       </td>
     </tr>
   );
@@ -197,11 +272,40 @@ function MoneyRow({
 
 export function MoneyOutcomesView() {
   const t = useT();
-  const { outcomes, loading, error, forbidden, reload, resolve, drop, more } =
-    useMoneyOutcomes();
+  const {
+    outcomes,
+    loading,
+    error,
+    forbidden,
+    reload,
+    resolve,
+    resend,
+    drop,
+    more,
+  } = useMoneyOutcomes();
   const { showToast } = useToasts();
   const router = useRouter();
   const [resolving, setResolving] = useState<StaffMoneyOutcome | null>(null);
+  const [resending, setResending] = useState<StaffMoneyOutcome | null>(null);
+
+  const onResend = async (outcome: StaffMoneyOutcome) => {
+    try {
+      await resend(outcome.id);
+      setResending(null);
+      showToast({ kind: "success", message: tNow("Payout resent.") });
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "payout_not_failed") {
+        // A double click, or someone else resent it: the list is stale.
+        setResending(null);
+        void reload();
+        return;
+      }
+      showToast({
+        kind: "error",
+        message: tNow("Couldn’t resend the payout — try again."),
+      });
+    }
+  };
 
   const onResolve = async (outcome: StaffMoneyOutcome, note: string) => {
     try {
@@ -307,6 +411,7 @@ export function MoneyOutcomesView() {
                       key={outcome.id}
                       outcome={outcome}
                       onResolve={() => setResolving(outcome)}
+                      onResend={() => setResending(outcome)}
                     />
                   ))}
                 </tbody>
@@ -326,6 +431,12 @@ export function MoneyOutcomesView() {
           )}
         </PageBody>
       )}
+      <ResendSheet
+        key={`resend-${resending?.id ?? "none"}`}
+        outcome={resending}
+        onClose={() => setResending(null)}
+        onResend={onResend}
+      />
       <ResolveSheet
         key={resolving?.id ?? "none"}
         outcome={resolving}

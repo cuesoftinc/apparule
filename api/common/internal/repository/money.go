@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -317,12 +318,15 @@ func UpsertPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currenc
 func UpsertPaidPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency string, amount int64, transferRef, reference *string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_status, transfer_reference)
 		VALUES ($1, $2, $3, $4, 'paid', $5, 'success', $6)
-		ON CONFLICT (request_id) DO UPDATE SET state = 'paid', amount_cents = EXCLUDED.amount_cents, transfer_status = 'success',
+		ON CONFLICT (request_id) DO UPDATE SET state = 'paid', failure_reason = NULL, amount_cents = EXCLUDED.amount_cents, transfer_status = 'success',
 			transfer_reference = coalesce(EXCLUDED.transfer_reference, payout.transfer_reference),
 			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()`,
 		requestID, designerID, amount, currency, transferRef, reference)
 	return err
 }
+
+// definitiveFailures are the failure reasons that mean no money left: the only payouts staff may resend.
+const definitiveFailures = `('provider_refused', 'account_invalid', 'currency_mismatch', 'transfer_failed')`
 
 // payoutAttempt is the guard on every change of a payout's state that comes from a provider result: the result must
 // name the attempt the row describes (a row with no recorded reference is the first attempt, po_<request id hex>), and
@@ -336,7 +340,7 @@ const payoutAttempt = ` AND (NULLIF($2::text, '') IS NULL OR coalesce(transfer_r
 func UpsertPendingPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, transferStatus string, amount int64, transferRef, reference *string) error {
 	_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_status, transfer_reference)
 		VALUES ($1, $2, $3, $4, 'pending', $5, $6, $7)
-		ON CONFLICT (request_id) DO UPDATE SET state = 'pending', amount_cents = EXCLUDED.amount_cents, transfer_status = EXCLUDED.transfer_status,
+		ON CONFLICT (request_id) DO UPDATE SET state = 'pending', failure_reason = NULL, amount_cents = EXCLUDED.amount_cents, transfer_status = EXCLUDED.transfer_status,
 			transfer_reference = EXCLUDED.transfer_reference,
 			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()
 		WHERE payout.state <> 'paid'`, requestID, designerID, amount, currency, transferRef, transferStatus, reference)
@@ -377,7 +381,8 @@ func CloseTransferFlag(ctx context.Context, tx pgx.Tx, requestID, note string) e
 // provider has not confirmed can fail: a paid one stands. It reports whether a row changed; the staff item closes only
 // then.
 func FailPayout(ctx context.Context, tx pgx.Tx, requestID string, reference *string) (bool, error) {
-	tag, err := tx.Exec(ctx, `UPDATE payout SET state = 'failed', updated_at = now() WHERE request_id = $1 AND state <> 'failed'`+payoutAttempt, requestID, reference)
+	tag, err := tx.Exec(ctx, `UPDATE payout SET state = 'failed', failure_reason = 'transfer_failed', updated_at = now()
+		WHERE request_id = $1 AND (state <> 'failed' OR failure_reason IS DISTINCT FROM 'transfer_failed')`+payoutAttempt, requestID, reference)
 	if err != nil || tag.RowsAffected() == 0 {
 		return false, err
 	}
@@ -386,14 +391,14 @@ func FailPayout(ctx context.Context, tx pgx.Tx, requestID string, reference *str
 
 // FailPayoutFromEvent is FailPayout for the transfer.failed webhook and a refused send: it records the failure even when
 // no payout row exists yet. A payout the provider confirmed, or another attempt, is left alone.
-func FailPayoutFromEvent(ctx context.Context, tx pgx.Tx, requestID, designerID, currency string, reference, transferRef *string) (bool, error) {
-	tag, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_reference)
-		VALUES ($1, $2, 0, $3, 'failed', $4, $5)
-		ON CONFLICT (request_id) DO UPDATE SET state = 'failed', provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref),
-			updated_at = now()
-		WHERE payout.state <> 'failed'
+func FailPayoutFromEvent(ctx context.Context, tx pgx.Tx, requestID, designerID, currency, failure string, reference, transferRef *string) (bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state, provider_transfer_ref, transfer_reference, failure_reason)
+		VALUES ($1, $2, 0, $3, 'failed', $4, $5, $6)
+		ON CONFLICT (request_id) DO UPDATE SET state = 'failed', failure_reason = EXCLUDED.failure_reason,
+			provider_transfer_ref = coalesce(EXCLUDED.provider_transfer_ref, payout.provider_transfer_ref), updated_at = now()
+		WHERE (payout.state <> 'failed' OR (EXCLUDED.failure_reason IN `+definitiveFailures+` AND payout.failure_reason IS DISTINCT FROM EXCLUDED.failure_reason))
 			AND (NULLIF($5::text, '') IS NULL OR coalesce(payout.transfer_reference, 'po_' || replace(payout.request_id::text, '-', '')) = $5)
-			AND (payout.state <> 'paid' OR payout.transfer_status IS DISTINCT FROM 'success')`, requestID, designerID, currency, transferRef, reference)
+			AND (payout.state <> 'paid' OR payout.transfer_status IS DISTINCT FROM 'success')`, requestID, designerID, currency, transferRef, reference, failure)
 	return err == nil && tag.RowsAffected() > 0, err
 }
 
@@ -715,5 +720,110 @@ func PaymentByProviderRef(ctx context.Context, tx pgx.Tx, providerRef, reference
 // SetChargeback records where a card dispute stands on a payment.
 func SetChargeback(ctx context.Context, tx pgx.Tx, requestID, state string) error {
 	_, err := tx.Exec(ctx, `UPDATE payment SET chargeback = $2, chargeback_at = now(), updated_at = now() WHERE request_id = $1`, requestID, state)
+	return err
+}
+
+// BeginPayoutResend moves a failed payout to a new attempt in one guarded update: only a payout that failed for a
+// reason that sent no money begins one, and only once, so a double click begins none. It returns the attempt number n
+// (the transfer reference is po_<request>_<n>) and the reference of the attempt that failed. ambiguous reports a failed
+// payout whose failure may have gone out (staff check at the provider first).
+func BeginPayoutResend(ctx context.Context, tx pgx.Tx, requestID string) (attempt int, previous string, ok bool, err error) {
+	err = tx.QueryRow(ctx, `UPDATE payout y SET state = 'pending', failure_reason = NULL, transfer_status = 'resend', resend_count = y.resend_count + 1,
+			transfer_reference = 'po_' || replace(y.request_id::text, '-', '') || '_' || (y.resend_count + 1), updated_at = now()
+		FROM (SELECT coalesce(transfer_reference, 'po_' || replace(request_id::text, '-', '')) AS previous FROM payout WHERE request_id = $1) old
+		WHERE y.request_id = $1 AND y.state = 'failed' AND y.failure_reason IN `+definitiveFailures+` RETURNING y.resend_count, old.previous`, requestID).Scan(&attempt, &previous)
+	if err == pgx.ErrNoRows {
+		return 0, "", false, nil
+	}
+	return attempt, previous, err == nil, err
+}
+
+// PayoutFailure is a payout's state and why it failed ("" when it did not, or the reason is unknown).
+func PayoutFailure(ctx context.Context, tx pgx.Tx, requestID string) (state, reason string, resends int, err error) {
+	var r *string
+	err = tx.QueryRow(ctx, `SELECT state, failure_reason, resend_count FROM payout WHERE request_id = $1`, requestID).Scan(&state, &r, &resends)
+	if err == pgx.ErrNoRows {
+		return "", "", 0, nil
+	}
+	if r != nil {
+		reason = *r
+	}
+	return state, reason, resends, err
+}
+
+// IsDefinitiveFailure says a payout failed for a reason that sent no money.
+func IsDefinitiveFailure(reason string) bool {
+	switch reason {
+	case "provider_refused", "account_invalid", "currency_mismatch", "transfer_failed":
+		return true
+	}
+	return false
+}
+
+// PayoutAttempt is the attempt number of an order's payout: 0 for the first transfer, n for the nth resend.
+func PayoutAttempt(ctx context.Context, tx pgx.Tx, requestID string) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT resend_count FROM payout WHERE request_id = $1`, requestID).Scan(&n)
+	if err == pgx.ErrNoRows {
+		return 0, nil
+	}
+	return n, err
+}
+
+// ReversePayoutLedger appends, under a payout_reversed outcome of its own, the compensating entries of the newest
+// payout_released outcome of the failed attempt, found by its transfer reference (the same lines, negated), so the failed attempt nets to nothing and the ledger
+// stays append-only. The outcome id derives from the outcome it reverses, so it is stored once. It reports false when
+// there was nothing to reverse or it was reversed already.
+func ReversePayoutLedger(ctx context.Context, tx pgx.Tx, requestID, failedReference, staffID string, attempt int) (bool, error) {
+	var released string
+	err := tx.QueryRow(ctx, `SELECT outcome_id::text FROM payment_outcome WHERE request_id = $1 AND kind = 'payout_released'
+		AND payload->>'reference' = $2 ORDER BY created_at DESC, outcome_id LIMIT 1`, requestID, failedReference).Scan(&released)
+	if err == pgx.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	rows, err := tx.Query(ctx, `SELECT account, amount, currency FROM ledger_entry WHERE outcome_id = $1 ORDER BY id`, released)
+	if err != nil {
+		return false, err
+	}
+	type line struct {
+		account, currency string
+		amount            int64
+	}
+	var lines []line
+	for rows.Next() {
+		var l line
+		if err := rows.Scan(&l.account, &l.amount, &l.currency); err != nil {
+			rows.Close()
+			return false, err
+		}
+		lines = append(lines, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || len(lines) == 0 {
+		return false, err
+	}
+	reversal := uuid.NewSHA1(uuid.NameSpaceURL, []byte("apparule:payout_reversed:"+released)).String()
+	payload, _ := json.Marshal(map[string]any{"request_id": requestID, "reverses": released, "staff_id": staffID, "attempt": attempt})
+	reason := "payout_resend"
+	fresh, err := RecordOutcome(ctx, tx, reversal, "payout_reversed", &requestID, nil, &reason, payload)
+	if err != nil || !fresh {
+		return false, err
+	}
+	negated := make([]LedgerLine, len(lines))
+	for i, l := range lines {
+		negated[i] = LedgerLine{Account: l.account, Amount: -l.amount}
+	}
+	return true, AppendLedger(ctx, tx, reversal, requestID, lines[0].currency, negated)
+}
+
+// CloseFailedPayoutItems closes, with a note and the staff member, the money-queue items of a payout that is being
+// resent: its failed outcomes and the flag on the attempt that died.
+func CloseFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, note string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = $2, resolved_by = $3
+		WHERE request_id = $1 AND resolved_at IS NULL
+			AND (kind = 'payout_failed' OR (kind = 'mismatch' AND reason = 'transfer_failed') OR attention = 'transfer_pending')`, requestID, note, staffID)
 	return err
 }

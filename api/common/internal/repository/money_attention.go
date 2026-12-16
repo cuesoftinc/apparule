@@ -17,7 +17,13 @@ const moneyOutcomeCols = `o.outcome_id, o.kind, o.attention, o.reason, o.request
 	coalesce(CASE WHEN jsonb_typeof(o.payload->'amount'->'amount') = 'number' THEN (o.payload->'amount'->>'amount')::bigint END,
 		CASE WHEN jsonb_typeof(o.payload->'ad_amount'->'amount') = 'number' THEN (o.payload->'ad_amount'->>'amount')::bigint END, p.amount_cents),
 	coalesce(o.payload->'amount'->>'currency', o.payload->'ad_amount'->>'currency', p.currency, r.currency),
-	o.created_at, o.resolved_at, o.resolved_note`
+	o.created_at, o.resolved_at, o.resolved_note,
+	(o.resolved_at IS NULL AND (o.kind = 'payout_failed' OR (o.kind = 'mismatch' AND o.reason = 'transfer_failed'))
+		AND EXISTS (SELECT 1 FROM payout y JOIN request q ON q.id = y.request_id WHERE y.request_id = o.request_id AND y.state = 'failed'
+			AND y.failure_reason IN ` + definitiveFailures + ` AND q.status = 'delivered')),
+	(o.resolved_at IS NULL AND (o.kind = 'payout_failed' OR (o.kind = 'mismatch' AND o.reason = 'transfer_failed'))
+		AND EXISTS (SELECT 1 FROM payout y JOIN request q ON q.id = y.request_id WHERE y.request_id = o.request_id AND y.state = 'failed'
+			AND coalesce(y.failure_reason, '') NOT IN ` + definitiveFailures + ` AND q.status = 'delivered'))`
 
 const moneyOutcomeFrom = ` FROM payment_outcome o LEFT JOIN request r ON r.id = o.request_id LEFT JOIN payment p ON p.request_id = o.request_id`
 
@@ -26,7 +32,7 @@ const moneyNeedsAHuman = ` (o.kind = ANY($1) OR o.attention IS NOT NULL)`
 func scanMoneyOutcome(r pgx.Row) (*model.StaffMoneyOutcome, error) {
 	var m model.StaffMoneyOutcome
 	err := r.Scan(&m.ID, &m.Kind, &m.Attention, &m.Reason, &m.OrderID, &m.OrderNumber, &m.CampaignID,
-		&m.AmountCents, &m.Currency, &m.CreatedAt, &m.ResolvedAt, &m.ResolvedNote)
+		&m.AmountCents, &m.Currency, &m.CreatedAt, &m.ResolvedAt, &m.ResolvedNote, &m.CanResend, &m.CheckProviderFirst)
 	return &m, err
 }
 
@@ -61,4 +67,17 @@ func ResolveMoney(ctx context.Context, tx pgx.Tx, id, staffID, note string) (*mo
 		return nil, err
 	}
 	return scanMoneyOutcome(tx.QueryRow(ctx, `SELECT `+moneyOutcomeCols+moneyOutcomeFrom+` WHERE o.outcome_id = $1`, id))
+}
+
+// OutcomeRequest is the order a stored money outcome names; ErrNotFound when it names none.
+func OutcomeRequest(ctx context.Context, tx pgx.Tx, outcomeID string) (string, error) {
+	var id *string
+	err := tx.QueryRow(ctx, `SELECT request_id::text FROM payment_outcome WHERE outcome_id = $1`, outcomeID).Scan(&id)
+	if err != nil {
+		return "", translate(err)
+	}
+	if id == nil {
+		return "", ErrNotFound
+	}
+	return *id, nil
 }

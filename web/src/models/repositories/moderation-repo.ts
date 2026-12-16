@@ -76,6 +76,16 @@ export const moderationRepo = {
       json: { note },
     }),
 
+  /**
+   * POST /api/v1/moderation/money/{id}/resend-payout — staff only; sends a failed payout again as a new
+   * transfer (the failed attempt is reversed in the ledger first). 409 payout_not_failed when it already was.
+   */
+  resendPayout: (id: string) =>
+    apiFetch<{ order_id: string; attempt: number; reference: string }>(
+      `/v1/moderation/money/${id}/resend-payout`,
+      { method: "POST" },
+    ),
+
   /** GET /api/v1/moderation/requests/{id} — staff only; an order with a dispute, with its snapshot. */
   disputeOrder: (orderId: string) =>
     apiFetch<CommissionRequest>(`/v1/moderation/requests/${orderId}`),

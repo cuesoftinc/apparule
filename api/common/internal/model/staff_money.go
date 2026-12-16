@@ -20,4 +20,9 @@ type StaffMoneyOutcome struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	ResolvedAt   *time.Time `json:"resolved_at"`
 	ResolvedNote *string    `json:"resolved_note"`
+	// CanResend is true on a failed payout of a delivered order: staff may resend it (POST /moderation/money/{id}/resend-payout).
+	CanResend bool `json:"can_resend"`
+	// CheckProviderFirst is true on a failed payout whose failure may have gone out (a timeout, a provider error): staff
+	// look at the provider before anything is sent again, and there is no resend button.
+	CheckProviderFirst bool `json:"check_provider_first"`
 }

@@ -17148,5 +17148,40 @@
     "pt": "Enviado, chega no próximo dia útil",
     "sw": "Imetumwa, itafika siku ya kazi inayofuata",
     "ar": "تم الإرسال، يصل في يوم العمل التالي"
+  },
+  "webText1746": {
+    "en": "Resend Payout",
+    "fr": "Renvoyer le versement",
+    "pt": "Reenviar o pagamento",
+    "sw": "Tuma malipo tena",
+    "ar": "إعادة إرسال الدفعة"
+  },
+  "webText1747": {
+    "en": "Sends a new transfer for this payout. The failed attempt is reversed in the ledger first.",
+    "fr": "Envoie un nouveau virement pour ce versement. La tentative échouée est d’abord annulée dans le grand livre.",
+    "pt": "Envia uma nova transferência para este pagamento. A tentativa falhada é primeiro revertida no livro-razão.",
+    "sw": "Inatuma uhamisho mpya wa malipo haya. Jaribio lililoshindwa linabatilishwa kwanza kwenye leja.",
+    "ar": "يرسل تحويلاً جديداً لهذه الدفعة. يُعكس أولاً في السجل المحاولة الفاشلة."
+  },
+  "webText1748": {
+    "en": "Payout resent.",
+    "fr": "Versement renvoyé.",
+    "pt": "Pagamento reenviado.",
+    "sw": "Malipo yametumwa tena.",
+    "ar": "أُعيد إرسال الدفعة."
+  },
+  "webText1749": {
+    "en": "Couldn’t resend the payout — try again.",
+    "fr": "Impossible de renvoyer le versement — réessayez.",
+    "pt": "Não foi possível reenviar o pagamento — tente novamente.",
+    "sw": "Imeshindwa kutuma malipo tena — jaribu tena.",
+    "ar": "تعذّرت إعادة إرسال الدفعة — حاول مرة أخرى."
+  },
+  "webText1750": {
+    "en": "Check at the provider first",
+    "fr": "Vérifier d’abord chez le prestataire",
+    "pt": "Verificar primeiro no fornecedor",
+    "sw": "Angalia kwa mtoa huduma kwanza",
+    "ar": "تحقق لدى المزوّد أولاً"
   }
 }

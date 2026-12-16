@@ -59,6 +59,12 @@ export function useMoneyOutcomes() {
     setOutcomes((current) => current.filter((o) => o.id !== id));
   }, []);
 
+  /** Sends a failed payout again; its items leave the list at once. */
+  const resend = useCallback(async (id: string) => {
+    await moderationRepo.resendPayout(id);
+    setOutcomes((current) => current.filter((o) => o.id !== id));
+  }, []);
+
   /** An outcome someone else closed leaves the list without a second call. */
   const drop = useCallback(
     (id: string) =>
@@ -66,5 +72,15 @@ export function useMoneyOutcomes() {
     [],
   );
 
-  return { outcomes, loading, error, forbidden, reload, resolve, drop, more };
+  return {
+    outcomes,
+    loading,
+    error,
+    forbidden,
+    reload,
+    resolve,
+    resend,
+    drop,
+    more,
+  };
 }

@@ -555,3 +555,29 @@ func (s *Services) onStripeTransfer(ctx context.Context, eventID, eventType stri
 		})
 	})
 }
+
+// stripeTransferStatus is what Stripe holds for the transfer made under a payout reference (its transfer_group): the
+// status "success", or "reversed" once fully reversed, and false when there is none.
+func (s *Services) stripeTransferStatus(ctx context.Context, reference string) (status string, found bool, err error) {
+	var out struct {
+		Data []struct {
+			Amount         int64 `json:"amount"`
+			AmountReversed int64 `json:"amount_reversed"`
+			Reversed       bool  `json:"reversed"`
+		} `json:"data"`
+	}
+	if err := s.stripeDo(ctx, http.MethodGet, "/v1/transfers?limit=10&transfer_group="+url.QueryEscape(reference), nil, &out); err != nil {
+		return "", false, err
+	}
+	status = "reversed"
+	for _, t := range out.Data {
+		found = true
+		if !t.Reversed && t.AmountReversed < t.Amount {
+			status = "success" // any live transfer under the reference counts
+		}
+	}
+	if !found {
+		return "", false, nil
+	}
+	return status, true, nil
+}

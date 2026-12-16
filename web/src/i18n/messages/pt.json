@@ -5708,5 +5708,10 @@
   "webReturnViewOrders": "Ver seus pedidos",
   "webText1743": "Pagamento enviado",
   "webText1744": "Transferência não concluída",
-  "webText1745": "Enviado, chega no próximo dia útil"
+  "webText1745": "Enviado, chega no próximo dia útil",
+  "webText1746": "Reenviar o pagamento",
+  "webText1747": "Envia uma nova transferência para este pagamento. A tentativa falhada é primeiro revertida no livro-razão.",
+  "webText1748": "Pagamento reenviado.",
+  "webText1749": "Não foi possível reenviar o pagamento — tente novamente.",
+  "webText1750": "Verificar primeiro no fornecedor"
 }

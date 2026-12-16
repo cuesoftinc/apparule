@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api";
 const repo = vi.hoisted(() => ({
   moneyOutcomes: vi.fn(),
   resolveMoney: vi.fn(),
+  resendPayout: vi.fn(),
 }));
 vi.mock("@/models/repositories/moderation-repo", () => ({
   moderationRepo: repo,
@@ -33,6 +34,8 @@ const outcome = (over: Partial<StaffMoneyOutcome> = {}): StaffMoneyOutcome => ({
   created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
   resolved_at: null,
   resolved_note: null,
+  can_resend: false,
+  check_provider_first: false,
   ...over,
 });
 
@@ -42,6 +45,7 @@ beforeEach(() => {
   repo.moneyOutcomes.mockReset();
   repo.resolveMoney.mockReset().mockResolvedValue(outcome());
   showToast.mockReset();
+  repo.resendPayout.mockReset().mockResolvedValue({ attempt: 1 });
 });
 
 describe("MoneyOutcomesView", () => {
@@ -173,5 +177,38 @@ describe("MoneyOutcomesView", () => {
       await screen.findByText("Money outcomes are for Apparule staff"),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("money-row")).not.toBeInTheDocument();
+  });
+
+  it("offers Resend Payout only on a failed payout, and sends it once confirmed", async () => {
+    repo.moneyOutcomes.mockResolvedValue(
+      page([
+        outcome({ id: "mo-1", can_resend: true }),
+        outcome({ id: "mo-2", kind: "refund_failed", order_number: "APR-1" }),
+      ]),
+    );
+    render(<MoneyOutcomesView />);
+    const rows = await screen.findAllByTestId("money-row");
+    expect(within(rows[1]).queryByText("Resend Payout")).toBeNull();
+    await userEvent.click(within(rows[0]).getByText("Resend Payout"));
+    expect(repo.resendPayout).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Resend Payout" }),
+    );
+    await waitFor(() => expect(repo.resendPayout).toHaveBeenCalledWith("mo-1"));
+    expect(repo.resendPayout).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.getAllByTestId("money-row")).toHaveLength(1),
+    );
+  });
+
+  it("says to check at the provider first on an ambiguous failure, with no resend button", async () => {
+    repo.moneyOutcomes.mockResolvedValue(
+      page([outcome({ check_provider_first: true, reason: "provider_error" })]),
+    );
+    render(<MoneyOutcomesView />);
+    const row = await screen.findByTestId("money-row");
+    expect(within(row).getByText("Check at the provider first")).toBeTruthy();
+    expect(within(row).queryByText("Resend Payout")).toBeNull();
   });
 });

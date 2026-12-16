@@ -347,3 +347,47 @@ func (s *Services) paystackInitialize(ctx context.Context, email string, amount 
 	}
 	return out.Data.URL, nil
 }
+
+// paystackTransferStatus is what Paystack says of the transfer made under a reference (GET /transfer/verify/{reference}):
+// its status, and false when there is no such transfer (404). Any other answer, or none, is an error: the caller
+// must not assume the transfer is absent.
+func (s *Services) paystackTransferStatus(ctx context.Context, reference string) (status string, found bool, err error) {
+	if s.Config.Paystack.SecretKey == "" {
+		return "", false, errors.New("Paystack is not configured")
+	}
+	client := s.PaystackHTTPClient
+	if client == nil {
+		client = paystackHTTP
+	}
+	base := s.PaystackBaseURL
+	if base == "" {
+		base = paystackBaseURL
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/transfer/verify/"+url.PathEscape(reference), nil)
+	if err != nil {
+		return "", false, err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.SecretKey)
+	req.Header.Set("Accept", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return "", false, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", false, fmt.Errorf("Paystack transfer lookup returned HTTP %d", resp.StatusCode)
+	}
+	var body struct {
+		Status bool `json:"status"`
+		Data   struct {
+			Status string `json:"status"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&body); err != nil || !body.Status || body.Data.Status == "" {
+		return "", false, errors.New("incomplete Paystack transfer response")
+	}
+	return body.Data.Status, true, nil
+}

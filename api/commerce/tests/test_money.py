@@ -219,6 +219,20 @@ async def test_a_transfer_that_succeeded_is_final(contract):
     assert out["transfer_status"] == "success" and "reason" not in out
 
 
+async def test_a_resent_payout_goes_out_under_a_new_reference(contract):
+    msg = _delivered() | {"payout_attempt": 2}
+    contract.validate_data(topics.ORDERS_TRANSITION, msg)
+    fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_2", "status": "pending"})})
+    out = await Movements(fake.client(), FEE).on_transition(msg)
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    first = payout_reference(msg["request_id"])
+    assert out["reference"] == fake.calls[0][2]["reference"] == f"{first}_2" and first != out["reference"]
+    # Webhooks for either attempt name the order.
+    for ref in (first, f"{first}_2"):
+        assert settle.decide(_transfer_event("transfer.failed", reference=ref, status="failed"), FEE)["request_id"] == msg["request_id"]
+    assert settle.decide(_transfer_event("transfer.success", reference=f"{first}_x"), FEE) is None
+
+
 async def test_a_transfer_waiting_for_an_otp_raises_the_alarm_at_once(contract, caplog):
     fake = FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "otp"})})
     with caplog.at_level("ERROR"):
