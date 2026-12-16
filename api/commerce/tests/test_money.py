@@ -8,6 +8,7 @@ import reconcile
 from kafka import topics
 from payments import outcome_id, platform_fee, settle
 from payments.movements import Movements, payout_reference
+from paystack import Paystack
 from stripe import Stripe
 from tests.conftest import FakePaystack, example, ok
 
@@ -407,6 +408,19 @@ async def test_recipient_fails_on_a_name_mismatch_or_bad_account(contract):
     assert out["reason"] == "name_mismatch" and len(mismatch.calls) == 1
     invalid = FakePaystack({("GET", "/bank/resolve"): (422, {"status": False, "message": "Could not resolve account name"})})
     assert (await payouts.verify(invalid.client(), msg))["reason"] == "account_invalid"
+
+
+async def test_the_test_bank_makes_its_recipient_on_the_documented_test_account_and_only_under_a_test_key(contract):
+    msg = {**example("payouts.recipient_requested")["data"], "bank_code": "001", "account_number": "0000000000", "account_holder": "Test"}
+    routes = {("GET", "/bank/resolve"): ok({"account_name": "TEST ACCOUNT 0000000000"}), ("POST", "/transferrecipient"): ok({"recipient_code": "RCP_t"})}
+    fake = FakePaystack(routes)
+    paystack = Paystack("sk_test_x", client=httpx.AsyncClient(transport=httpx.MockTransport(fake.handler)), backoff=0)
+    out = await payouts.verify(paystack, msg)
+    assert out["kind"] == "recipient_verified"
+    assert fake.calls[0][2] == {} and fake.calls[1][2]["bank_code"] == "057" and fake.calls[1][2]["account_number"] == "1000000001"
+    live = FakePaystack(routes)
+    refused = await payouts.verify(Paystack("sk_live_x", client=httpx.AsyncClient(transport=httpx.MockTransport(live.handler)), backoff=0), msg)
+    assert refused["reason"] == "account_invalid" and live.calls == []
 
 
 async def test_reconcile_flags_every_disagreement(contract):
