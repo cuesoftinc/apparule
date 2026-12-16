@@ -7,7 +7,7 @@ import re
 from payments import outcome_id
 from paystack import Paystack, PaystackError, PaystackUnavailable
 
-BANK_NAMES = {"058": "GTBank", "044": "Access Bank", "057": "Zenith Bank", "011": "First Bank", "033": "UBA"}
+BANK_NAMES = {"058": "GTBank", "044": "Access Bank", "057": "Zenith Bank", "011": "First Bank", "033": "UBA", "001": "Paystack Test Bank"}
 
 
 def names_match(resolved: str, holder: str) -> bool:
