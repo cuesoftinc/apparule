@@ -27,14 +27,22 @@ func (c ReviewScope) where() (string, string) {
 // kept to one decimal.
 func RatingOf(ctx context.Context, tx pgx.Tx, scope ReviewScope) (model.RatingSummary, error) {
 	cond, arg := scope.where()
-	var out model.RatingSummary
 	var counts [5]int
-	err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE rating = 1), count(*) FILTER (WHERE rating = 2), count(*) FILTER (WHERE rating = 3),
-			count(*) FILTER (WHERE rating = 4), count(*) FILTER (WHERE rating = 5)
-		FROM review rv WHERE `+cond+` AND rv.hidden_at IS NULL`, arg).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4])
+	err := tx.QueryRow(ctx, ratingSQL(cond), arg).Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4])
 	if err != nil {
-		return out, err
+		return model.RatingSummary{}, err
 	}
+	return summarise(counts), nil
+}
+
+func ratingSQL(cond string) string {
+	return `SELECT count(*) FILTER (WHERE rating = 1), count(*) FILTER (WHERE rating = 2), count(*) FILTER (WHERE rating = 3),
+			count(*) FILTER (WHERE rating = 4), count(*) FILTER (WHERE rating = 5)
+		FROM review rv WHERE ` + cond + ` AND rv.hidden_at IS NULL`
+}
+
+func summarise(counts [5]int) model.RatingSummary {
+	var out model.RatingSummary
 	sum := 0
 	for i, n := range counts {
 		out.Count += n
@@ -44,7 +52,55 @@ func RatingOf(ctx context.Context, tx pgx.Tx, scope ReviewScope) (model.RatingSu
 	if out.Count > 0 {
 		out.Average = math.Round(float64(sum)/float64(out.Count)*10) / 10
 	}
-	return out, nil
+	return out
+}
+
+// ProfileFacts is what a designer's profile page adds to the designer row for its viewer.
+type ProfileFacts struct {
+	// Blocked: the viewer and the designer have blocked each other.
+	Blocked bool
+	// Follows: the viewer follows the designer.
+	Follows bool
+	Rating  model.RatingSummary
+	// Adult: the designer's age band is 18 and over; read only for a designer who is not the viewer.
+	Adult bool
+}
+
+// ReadProfileFacts reads, for a signed-in viewer, everything a designer's profile page needs beyond the designer in
+// one round trip: the block between them, the follow, the rating and, unless the viewer is the designer, the age band.
+// Each read is checked in the order the page checked them, so a block still wins over any other answer.
+func ReadProfileFacts(ctx context.Context, tx pgx.Tx, viewer, designerID, designerAccountID string) (ProfileFacts, error) {
+	var f ProfileFacts
+	b := &pgx.Batch{}
+	b.Queue(`SELECT EXISTS (SELECT 1 FROM block WHERE (blocker_id = $1 AND blocked_id = $2) OR (blocker_id = $2 AND blocked_id = $1))`, viewer, designerAccountID)
+	b.Queue(`SELECT EXISTS (SELECT 1 FROM follow WHERE follower_id = $1 AND designer_id = $2)`, viewer, designerID)
+	cond, arg := ReviewScope{DesignerID: designerID}.where()
+	b.Queue(ratingSQL(cond), arg)
+	self := designerAccountID == viewer
+	if !self {
+		b.Queue(`SELECT age_band FROM account WHERE id = $1`, designerAccountID)
+	}
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+	if err := br.QueryRow().Scan(&f.Blocked); err != nil {
+		return f, err
+	}
+	if err := br.QueryRow().Scan(&f.Follows); err != nil {
+		return f, err
+	}
+	var counts [5]int
+	if err := br.QueryRow().Scan(&counts[0], &counts[1], &counts[2], &counts[3], &counts[4]); err != nil {
+		return f, err
+	}
+	f.Rating = summarise(counts)
+	if !self {
+		var band *string
+		if err := br.QueryRow().Scan(&band); err != nil {
+			return f, err
+		}
+		f.Adult = band != nil && *band == "18_plus"
+	}
+	return f, br.Close()
 }
 
 const reviewCols = `rv.id, rv.request_id, rv.rating, rv.body, a.username, a.avatar_url, rv.reply_body, rv.replied_at, rv.post_id,

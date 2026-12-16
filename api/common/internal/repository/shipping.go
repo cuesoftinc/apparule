@@ -51,38 +51,65 @@ type shipmentCols struct {
 }
 
 // GetShipment reads an order's shipment with its tracking events; nil when no
-// quote was asked for.
+// quote was asked for. Both reads go out as one batch.
 func GetShipment(ctx context.Context, tx pgx.Tx, requestID string) (*model.Shipment, error) {
+	b := &pgx.Batch{}
+	queueShipment(b, requestID)
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+	sh, err := readShipment(br)
+	if err != nil {
+		return nil, err
+	}
+	return sh, br.Close()
+}
+
+const shipmentSQL = `SELECT ship_from, ship_to, parcel, customs, rates, selected, international, currency, carrier, tracking_number, label_url, status,
+			adapter, invoice_url, tracking_url, label_format, contents_type, incoterm
+		FROM shipment WHERE request_id = $1`
+
+const shipmentEventsSQL = `SELECT event_key, status, description, location, occurred_at FROM shipment_event
+		WHERE request_id = $1 ORDER BY occurred_at, id`
+
+// queueShipment queues the two reads of an order's shipment; readShipment takes their answers.
+func queueShipment(b *pgx.Batch, requestID string) {
+	b.Queue(shipmentSQL, requestID)
+	b.Queue(shipmentEventsSQL, requestID)
+}
+
+func readShipment(br pgx.BatchResults) (*model.Shipment, error) {
 	var c shipmentCols
 	var sh model.Shipment
-	err := tx.QueryRow(ctx, `SELECT ship_from, ship_to, parcel, customs, rates, selected, international, currency, carrier, tracking_number, label_url, status,
-			adapter, invoice_url, tracking_url, label_format, contents_type, incoterm
-		FROM shipment WHERE request_id = $1`, requestID).
+	err := br.QueryRow().
 		Scan(&c.from, &c.to, &c.parcel, &c.customs, &c.rates, &c.selected, &sh.International, &sh.Currency, &sh.Carrier, &sh.TrackingNumber, &sh.LabelURL, &sh.Status,
 			&sh.Adapter, &sh.InvoiceURL, &sh.TrackingURL, &sh.LabelFormat, &sh.ContentsType, &sh.Incoterm)
+	rows, qerr := br.Query() // the events read is answered either way, so the batch stays in step
 	if errors.Is(err, pgx.ErrNoRows) {
+		if qerr == nil {
+			rows.Close()
+		}
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
+	if qerr != nil {
+		return nil, qerr
+	}
 	for raw, dst := range map[*[]byte]any{&c.from: &sh.ShipFrom, &c.to: &sh.ShipTo, &c.parcel: &sh.Parcel, &c.customs: &sh.Customs, &c.rates: &sh.Rates} {
 		if err := json.Unmarshal(*raw, dst); err != nil {
+			rows.Close()
 			return nil, err
 		}
 	}
 	if c.selected != nil {
 		sh.Selected = new(shipping.Rate)
 		if err := json.Unmarshal(c.selected, sh.Selected); err != nil {
+			rows.Close()
 			return nil, err
 		}
 	}
 	sh.Events = []shipping.Event{}
-	rows, err := tx.Query(ctx, `SELECT event_key, status, description, location, occurred_at FROM shipment_event
-		WHERE request_id = $1 ORDER BY occurred_at, id`, requestID)
-	if err != nil {
-		return nil, err
-	}
 	defer rows.Close()
 	for rows.Next() {
 		var e shipping.Event

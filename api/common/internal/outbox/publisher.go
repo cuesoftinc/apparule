@@ -122,11 +122,8 @@ func (p *Publisher) publishBatch(ctx context.Context) (int, map[string]int, erro
 	// The owner token keeps a pass whose lease lapsed from freeing or marking
 	// rows another pass has leased since.
 	owner := uuid.NewString()
-	var rows []repository.OutboxRow
-	if err := p.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		rows, err = repository.LeaseOutbox(ctx, tx, batchSize, publishLease, owner)
-		return err
-	}); err != nil || len(rows) == 0 {
+	rows, err := p.DB.LeaseOutboxOnce(ctx, batchSize, publishLease, owner)
+	if err != nil || len(rows) == 0 {
 		return 0, nil, err
 	}
 	out, sendErr := p.send(ctx, rows)
@@ -169,7 +166,7 @@ func (p *Publisher) mark(ctx context.Context, ids []int64, owner string) (err er
 			time.Sleep(time.Duration(attempt) * 250 * time.Millisecond)
 		}
 		mctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
-		err = p.DB.AsSystem(mctx, func(tx pgx.Tx) error { return repository.MarkPublished(mctx, tx, ids, owner, p.Wake != nil) })
+		err = p.DB.MarkPublishedOnce(mctx, ids, owner, p.Wake != nil)
 		cancel()
 		if err == nil {
 			return nil
@@ -305,7 +302,7 @@ func (p *Publisher) release(ctx context.Context, rows []repository.OutboxRow, ow
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), releaseTimeout)
 	defer cancel()
-	if err := p.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.ReleaseOutbox(ctx, tx, ids, owner) }); err != nil {
+	if err := p.DB.ReleaseOutboxOnce(ctx, ids, owner); err != nil {
 		slog.Warn("outbox lease not released; it lapses on its own", "error", err)
 	}
 }

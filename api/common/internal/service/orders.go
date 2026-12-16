@@ -87,10 +87,12 @@ func (s *Services) Orders(ctx context.Context, p *Principal, role string, pg Pag
 func (s *Services) Order(ctx context.Context, p *Principal, id string) (*model.Order, error) {
 	var row *repository.OrderRow
 	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
-		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+		var sh *model.Shipment
+		if row, sh, err = repository.GetOrderWithShipment(ctx, tx, id); err != nil {
 			return err
 		}
-		return s.attachShipment(ctx, tx, row, p.AccountID)
+		shipView(row, sh, p.AccountID)
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -157,10 +159,12 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 		if err != nil {
 			return err
 		}
-		designer, err := repository.DesignerByID(ctx, tx, author.DesignerID)
-		if err != nil {
-			return err
+		// What the request is checked against is read in one round trip, and checked in the order it was read.
+		facts := repository.ReadRequestFacts(ctx, tx, p.AccountID, author.DesignerID, in.SessionID, postID)
+		if facts.DesignerErr != nil {
+			return facts.DesignerErr
 		}
+		designer := facts.Designer
 		// A-2: posts of designers without verified KYC don't take requests.
 		if author.AccountID == p.AccountID {
 			return conflict("post_unavailable", "You can't request your own outfit")
@@ -169,34 +173,29 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return conflict("post_unavailable", "This designer isn't taking requests yet")
 		}
 		// Three escrow-timeout strikes in 90 days pause the designer's posts until staff clear it (flows/designer.md §3).
-		if paused, err := repository.DesignerPausedAt(ctx, tx, designer.ID); err != nil {
-			return err
-		} else if paused != nil {
+		if facts.PausedErr != nil {
+			return facts.PausedErr
+		} else if facts.Paused != nil {
 			return conflict("post_unavailable", "This designer isn't taking requests right now")
 		}
-		session, err := repository.GetSession(ctx, tx, in.SessionID)
-		if err != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
+		session := facts.Session
+		if facts.SessionErr != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
 		}
-		open, forPost, err := repository.OpenOrders(ctx, tx, p.AccountID, postID)
-		if err != nil {
-			return err
+		if facts.CountErr != nil {
+			return facts.CountErr
 		}
-		if forPost {
+		if facts.ForPost {
 			return conflict("duplicate_request", "You already have an open request for this outfit")
 		}
-		today, err := repository.CountOrdersToday(ctx, tx, p.AccountID)
-		if err != nil {
-			return err
-		}
-		if open >= s.Config.Limits.OpenRequests || today >= s.Config.Limits.RequestsPerDay {
+		if facts.Open >= s.Config.Limits.OpenRequests || facts.Today >= s.Config.Limits.RequestsPerDay {
 			return rateLimited(time.Hour, "You have too many open requests")
 		}
-		cur, err := s.orderCurrency(ctx, tx, postID)
+		cur, err := requestCurrency(facts)
 		if err != nil {
 			return err
 		}
-		if err := s.checkChoice(ctx, tx, p, postID, in.Fabric, in.Colour); err != nil {
+		if err := s.checkChoice(facts, in.Fabric, in.Colour); err != nil {
 			return err
 		}
 		// Frozen copy: later vault changes never mutate an order (§5).
@@ -245,26 +244,26 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 // checkChoice holds the fabric and colour a request names to the options the
 // post's designer described: a look with options takes one of them for each,
 // a look without takes any text or none.
-func (s *Services) checkChoice(ctx context.Context, tx pgx.Tx, p *Principal, postID, fabric, colour string) error {
-	facts, err := repository.GetTryOnFacts(ctx, tx, p.AccountID, postID)
-	if err != nil {
-		return err
+func (s *Services) checkChoice(facts *repository.RequestFacts, fabric, colour string) error {
+	if facts.GarmentErr != nil {
+		return facts.GarmentErr
 	}
-	if facts.Garment == nil {
+	garment := facts.Garment
+	if garment == nil {
 		return nil
 	}
-	if n := len(facts.Garment.Fabrics); n > 0 {
+	if n := len(garment.Fabrics); n > 0 {
 		ok := false
-		for _, f := range facts.Garment.Fabrics {
+		for _, f := range garment.Fabrics {
 			ok = ok || strings.EqualFold(f.Name, fabric)
 		}
 		if !ok {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "choice_invalid", Message: "Pick one of the fabrics this look is made in"}
 		}
 	}
-	if n := len(facts.Garment.Colours); n > 0 {
+	if n := len(garment.Colours); n > 0 {
 		ok := false
-		for _, c := range facts.Garment.Colours {
+		for _, c := range garment.Colours {
 			ok = ok || strings.EqualFold(c.Name, colour)
 		}
 		if !ok {
@@ -295,14 +294,16 @@ func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
 // names the currency the quote would be in.
 var errOrderCurrency = conflict("post_unavailable", "This designer can't take requests until they add their country")
 
-// orderCurrency is the currency a request on postID is quoted and paid in:
-// the post's own, else that of its designer's profile country, never an
-// assumed one.
-func (s *Services) orderCurrency(ctx context.Context, tx pgx.Tx, postID string) (string, error) {
-	own, place, err := repository.PostPricing(ctx, tx, postID)
-	if err != nil {
-		return "", err
+// requestCurrency is the currency a request is quoted and paid in: the post's own, else that of its designer's profile
+// country, never an assumed one; ReadRequestFacts read the two.
+func requestCurrency(f *repository.RequestFacts) (string, error) {
+	if f.CurrencyErr != nil {
+		return "", f.CurrencyErr
 	}
+	return currencyOf(f.Currency, f.Place)
+}
+
+func currencyOf(own, place string) (string, error) {
 	if currency.Known(own) {
 		return own, nil
 	}
@@ -349,10 +350,12 @@ func (s *Services) orderAction(ctx context.Context, p *Principal, id, role strin
 		if err := fn(tx, o); err != nil {
 			return err
 		}
-		if row, err = repository.GetOrder(ctx, tx, id); err != nil {
+		var sh *model.Shipment
+		if row, sh, err = repository.GetOrderWithShipment(ctx, tx, id); err != nil {
 			return err
 		}
-		return s.attachShipment(ctx, tx, row, p.AccountID)
+		shipView(row, sh, p.AccountID)
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -561,11 +564,13 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 			return newErr(http.StatusServiceUnavailable, "provider_unavailable", "Payments are not configured")
 		}
 		var shipCents, insuranceCents int64
+		// The shipment and the count of earlier checkouts are one round trip.
+		sh, attempts, err := repository.PayFacts(ctx, tx, o.ID, s.Shipping != nil)
+		if err != nil {
+			return err
+		}
+		var chosen *shipping.Rate
 		if s.Shipping != nil {
-			sh, err := repository.GetShipment(ctx, tx, o.ID)
-			if err != nil {
-				return err
-			}
 			if sh == nil || sh.Selected == nil {
 				return conflict("shipping_required", "Choose how your order ships before paying")
 			}
@@ -573,30 +578,16 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 				return conflict("shipping_expired", "That shipping price has expired; get new quotes")
 			}
 			shipCents, insuranceCents = sh.Selected.Total(), sh.Selected.InsuranceCents
+			chosen = sh.Selected
 		}
 		total := *o.QuoteCents + shipCents
-		attempts, err := repository.CountPaymentAttempts(ctx, tx, o.ID)
-		if err != nil {
-			return err
-		}
 		// A new reference per checkout: a provider never sees one twice.
 		reference := fmt.Sprintf("apr_%s_%d", strings.ReplaceAll(o.ID, "-", ""), attempts+1)
 		ref, err := repository.StartPaymentVia(ctx, tx, o.ID, reference, o.Currency, total, provider)
 		if err != nil {
 			return err
 		}
-		if err := repository.SetPaymentShipping(ctx, tx, o.ID, ref, shipCents, insuranceCents); err != nil {
-			return err
-		}
-		var chosen *shipping.Rate
-		if s.Shipping != nil {
-			sh, err := repository.GetShipment(ctx, tx, o.ID)
-			if err != nil {
-				return err
-			}
-			chosen = sh.Selected
-		}
-		if err := repository.SetAttemptFingerprint(ctx, tx, ref, checkoutFingerprint(o, chosen)); err != nil {
+		if err := repository.FinishCheckout(ctx, tx, o.ID, ref, shipCents, insuranceCents, checkoutFingerprint(o, chosen)); err != nil {
 			return err
 		}
 		orderNumber = o.OrderNumber
@@ -628,9 +619,9 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 		return o, nil
 	}
 	c.URL = page
-	return o, s.as(ctx, p, func(tx pgx.Tx) error {
-		return repository.SetPaymentCheckout(ctx, tx, c.Reference, c.Reference, page)
-	})
+	return o, s.DB.AsAccountPipelined(ctx, p.AccountID, func(b *pgx.Batch) {
+		repository.QueueSetPaymentCheckout(b, c.Reference, c.Reference, page)
+	}, func(br pgx.BatchResults) error { _, err := br.Exec(); return err })
 }
 
 // startStripeOrderCheckout opens Stripe's hosted page for the checkout just
@@ -646,9 +637,9 @@ func (s *Services) startStripeOrderCheckout(ctx context.Context, p *Principal, o
 		return newErr(http.StatusBadGateway, "provider_unavailable", "Payment could not be started")
 	}
 	c.URL = se.URL
-	return s.as(ctx, p, func(tx pgx.Tx) error {
-		return repository.SetPaymentCheckout(ctx, tx, c.Reference, se.ID, se.URL)
-	})
+	return s.DB.AsAccountPipelined(ctx, p.AccountID, func(b *pgx.Batch) {
+		repository.QueueSetPaymentCheckout(b, c.Reference, se.ID, se.URL)
+	}, func(br pgx.BatchResults) error { _, err := br.Exec(); return err })
 }
 
 func (s *Services) orderActionWith(ctx context.Context, p *Principal, id string, fn func(tx pgx.Tx, o *repository.OrderRow, out *model.Order) error) (*model.Order, error) {

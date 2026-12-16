@@ -4,8 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
 )
@@ -24,13 +22,10 @@ var _ wake.Ledger = Ledger{}
 // Unsettled lists the published rows at least minAge old that no confirmed settle has covered.
 func (l Ledger) Unsettled(ctx context.Context, minAge time.Duration) ([]wake.Row, error) {
 	var out []wake.Row
-	err := l.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		rows, err := repository.UnsettledRows(ctx, tx, minAge, unsettledLimit)
-		for _, r := range rows {
-			out = append(out, wake.Row{ID: r.ID, Event: r.Event, Age: r.Age})
-		}
-		return err
-	})
+	rows, err := l.DB.UnsettledRowsOnce(ctx, minAge, unsettledLimit)
+	for _, r := range rows {
+		out = append(out, wake.Row{ID: r.ID, Event: r.Event, Age: r.Age})
+	}
 	return out, err
 }
 
@@ -39,5 +34,5 @@ func (l Ledger) Settled(ctx context.Context, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	return l.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.MarkSettled(ctx, tx, ids) })
+	return l.DB.MarkSettledOnce(ctx, ids)
 }

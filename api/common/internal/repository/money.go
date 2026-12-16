@@ -19,28 +19,72 @@ func StartPayment(ctx context.Context, tx pgx.Tx, requestID, reference, currency
 // StartPaymentVia is StartPayment for a named provider; a pending payment
 // moves to the provider of its newest checkout.
 func StartPaymentVia(ctx context.Context, tx pgx.Tx, requestID, reference, currency string, amount int64, provider string) (string, error) {
+	// One statement: the attempt is recorded only when the payment took the new reference (a payment no longer pending
+	// keeps its own, and its attempt is the one it already has). A data-modifying CTE runs whether or not it is read.
 	var ref string
-	err := tx.QueryRow(ctx, `INSERT INTO payment (request_id, state, reference, currency, amount_cents, provider) VALUES ($1, 'pending', $2, $3, $4, $5)
-		ON CONFLICT (request_id) DO UPDATE SET
-			reference = CASE WHEN payment.state = 'pending' THEN EXCLUDED.reference ELSE payment.reference END,
-			amount_cents = CASE WHEN payment.state = 'pending' THEN EXCLUDED.amount_cents ELSE payment.amount_cents END,
-			provider = CASE WHEN payment.state = 'pending' THEN EXCLUDED.provider ELSE payment.provider END,
-			last_verification_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.last_verification_at END,
-			abandoned_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.abandoned_at END,
-			updated_at = now()
-		RETURNING reference`, requestID, reference, currency, amount, provider).Scan(&ref)
-	if err != nil || ref != reference {
-		return ref, err
-	}
-	_, err = tx.Exec(ctx, `INSERT INTO payment_attempt (reference, request_id, amount_cents, currency, provider) VALUES ($1, $2, $3, $4, $5)`,
-		reference, requestID, amount, currency, provider)
+	err := tx.QueryRow(ctx, `WITH p AS (
+			INSERT INTO payment (request_id, state, reference, currency, amount_cents, provider) VALUES ($1, 'pending', $2, $3, $4, $5)
+			ON CONFLICT (request_id) DO UPDATE SET
+				reference = CASE WHEN payment.state = 'pending' THEN EXCLUDED.reference ELSE payment.reference END,
+				amount_cents = CASE WHEN payment.state = 'pending' THEN EXCLUDED.amount_cents ELSE payment.amount_cents END,
+				provider = CASE WHEN payment.state = 'pending' THEN EXCLUDED.provider ELSE payment.provider END,
+				last_verification_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.last_verification_at END,
+				abandoned_at = CASE WHEN payment.state = 'pending' THEN NULL ELSE payment.abandoned_at END,
+				updated_at = now()
+			RETURNING reference
+		), attempt AS (
+			INSERT INTO payment_attempt (reference, request_id, amount_cents, currency, provider)
+			SELECT $2, $1, $4, $3, $5 FROM p WHERE p.reference = $2
+		)
+		SELECT reference FROM p`, requestID, reference, currency, amount, provider).Scan(&ref)
 	return ref, err
+}
+
+// PayFacts reads what a checkout starts from in one round trip: the order's shipment (when it ships) and how many
+// checkouts it has had.
+func PayFacts(ctx context.Context, tx pgx.Tx, requestID string, withShipment bool) (*model.Shipment, int, error) {
+	b := &pgx.Batch{}
+	if withShipment {
+		queueShipment(b, requestID)
+	}
+	b.Queue(`SELECT count(*) FROM payment_attempt WHERE request_id = $1`, requestID)
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+	var sh *model.Shipment
+	if withShipment {
+		var err error
+		if sh, err = readShipment(br); err != nil {
+			return nil, 0, err
+		}
+	}
+	var n int
+	if err := br.QueryRow().Scan(&n); err != nil {
+		return nil, 0, err
+	}
+	return sh, n, br.Close()
+}
+
+// FinishCheckout records what a started checkout carries (its shipping and insurance, on the attempt and the pending
+// payment) and its fingerprint, in one round trip.
+func FinishCheckout(ctx context.Context, tx pgx.Tx, requestID, reference string, shipping, insurance int64, fingerprint string) error {
+	b := &pgx.Batch{}
+	b.Queue(`UPDATE payment_attempt SET shipping_cents = $2, insurance_cents = $3 WHERE reference = $1`, reference, shipping, insurance)
+	b.Queue(`UPDATE payment SET shipping_cents = $2, insurance_cents = $3 WHERE request_id = $1 AND state = 'pending'`, requestID, shipping, insurance)
+	b.Queue(`UPDATE payment_attempt SET fingerprint = $2 WHERE reference = $1`, reference, fingerprint)
+	return tx.SendBatch(ctx, b).Close()
 }
 
 // SetPaymentCheckout records the hosted checkout a provider opened for an attempt.
 func SetPaymentCheckout(ctx context.Context, tx pgx.Tx, reference, checkoutID, checkoutURL string) error {
-	_, err := tx.Exec(ctx, `UPDATE payment_attempt SET checkout_id = $2, checkout_url = $3 WHERE reference = $1`, reference, checkoutID, checkoutURL)
+	_, err := tx.Exec(ctx, setPaymentCheckoutSQL, reference, checkoutID, checkoutURL)
 	return err
+}
+
+const setPaymentCheckoutSQL = `UPDATE payment_attempt SET checkout_id = $2, checkout_url = $3 WHERE reference = $1`
+
+// QueueSetPaymentCheckout is SetPaymentCheckout as a statement of a batch.
+func QueueSetPaymentCheckout(b *pgx.Batch, reference, checkoutID, checkoutURL string) {
+	b.Queue(setPaymentCheckoutSQL, reference, checkoutID, checkoutURL)
 }
 
 // PaymentAttemptCheckout is the provider and hosted checkout id behind a reference.
@@ -166,6 +210,45 @@ func PendingPaymentReferences(ctx context.Context, tx pgx.Tx, limit int) ([]stri
 // requests, sweep workers and application instances.
 func ClaimPaymentVerification(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
 	return ClaimPaymentVerificationWithin(ctx, tx, reference, time.Minute)
+}
+
+// ClaimVerification reads, in one round trip, what a customer's payment check starts from: the order behind the
+// reference, the provider and hosted checkout of its attempt, and the claim on verifying it. The window of a claim is
+// the provider's (Stripe's session read is cheap and the app polls it every few seconds; any other waits a minute).
+// The claim is made before the caller has checked who asks; a caller that then refuses returns an error, which rolls
+// the claim back with the rest of the transaction.
+func ClaimVerification(ctx context.Context, tx pgx.Tx, reference string) (o *OrderRow, provider, checkoutID string, claimed bool, err error) {
+	b := &pgx.Batch{}
+	b.Queue(`SELECT `+orderCols+orderFrom+`
+		WHERE r.id = (SELECT a.request_id FROM payment_attempt a WHERE a.reference = $1)`, reference)
+	b.Queue(`SELECT provider, checkout_id FROM payment_attempt WHERE reference = $1`, reference)
+	b.Queue(`WITH claimed AS (
+			UPDATE payment_attempt a SET last_verification_at = now()
+			FROM payment p JOIN request r ON r.id = p.request_id
+			WHERE a.reference = $1 AND p.reference = a.reference AND p.request_id = a.request_id
+			AND p.state = 'pending' AND r.status = 'quoted'
+			AND (a.last_verification_at IS NULL OR a.last_verification_at < now() - make_interval(secs => CASE WHEN a.provider = 'stripe' THEN 2 ELSE 60 END))
+			RETURNING p.request_id
+		)
+		UPDATE payment p SET last_verification_at = now()
+		FROM claimed c WHERE p.request_id = c.request_id`, reference)
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+	if o, err = scanOrder(br.QueryRow()); err != nil {
+		return nil, "", "", false, err
+	}
+	var id *string
+	if err = br.QueryRow().Scan(&provider, &id); err != nil {
+		return nil, "", "", false, translate(err)
+	}
+	if id != nil {
+		checkoutID = *id
+	}
+	tag, err := br.Exec()
+	if err != nil {
+		return nil, "", "", false, err
+	}
+	return o, provider, checkoutID, tag.RowsAffected() == 1, br.Close()
 }
 
 // ClaimPaymentVerificationWithin is ClaimPaymentVerification with the window

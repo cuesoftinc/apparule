@@ -779,10 +779,17 @@ type AccountNotify struct {
 }
 
 func LoadAccountNotify(ctx context.Context, tx pgx.Tx, accountID string) (*AccountNotify, error) {
+	return scanAccountNotify(tx.QueryRow(ctx, accountNotifySQL, accountID))
+}
+
+const accountNotifySQL = `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs, coalesce(language, '') FROM account WHERE id = $1`
+
+const deviceTokensSQL = `SELECT token FROM device_token WHERE account_id = $1 ORDER BY updated_at DESC LIMIT 10`
+
+func scanAccountNotify(row pgx.Row) (*AccountNotify, error) {
 	var a AccountNotify
 	var prefs []byte
-	err := tx.QueryRow(ctx, `SELECT id, username, display_name, coalesce(email, ''), avatar_url, notification_prefs, coalesce(language, '') FROM account WHERE id = $1`, accountID).
-		Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs, &a.Language)
+	err := row.Scan(&a.ID, &a.Username, &a.DisplayName, &a.Email, &a.AvatarURL, &prefs, &a.Language)
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -836,14 +843,67 @@ func PruneDeviceTokens(ctx context.Context, tx pgx.Tx, olderThan time.Duration) 
 }
 
 func DeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) ([]string, error) {
-	rows, err := tx.Query(ctx, `SELECT token FROM device_token WHERE account_id = $1 ORDER BY updated_at DESC LIMIT 10`, accountID)
+	rows, err := tx.Query(ctx, deviceTokensSQL, accountID)
 	if err != nil {
 		return nil, err
 	}
+	return scanTokens(rows)
+}
+
+func scanTokens(rows pgx.Rows) ([]string, error) {
 	return collect(rows, func(r pgx.Row) (*string, error) {
 		var t string
 		return &t, r.Scan(&t)
 	})
+}
+
+// NotifyRecipient is who a note goes to as notify reads them: the account and its device tokens, read with row-level
+// security lifted in the caller's transaction until Finish or Skip restores it.
+type NotifyRecipient struct {
+	Account *AccountNotify
+	Tokens  []string
+	prev    string
+}
+
+// BeginNotify lifts row-level security (Bypass) and reads the recipient's account and device tokens: one round trip
+// where the three statements were three.
+func BeginNotify(ctx context.Context, tx pgx.Tx, accountID string) (*NotifyRecipient, error) {
+	b := &pgx.Batch{}
+	b.Queue(bypassOnSQL)
+	b.Queue(accountNotifySQL, accountID)
+	b.Queue(deviceTokensSQL, accountID)
+	br := tx.SendBatch(ctx, b)
+	defer br.Close()
+	var r NotifyRecipient
+	if err := br.QueryRow().Scan(&r.prev, new(string)); err != nil {
+		return nil, err
+	}
+	var err error
+	if r.Account, err = scanAccountNotify(br.QueryRow()); err != nil {
+		return nil, err
+	}
+	rows, err := br.Query()
+	if err != nil {
+		return nil, err
+	}
+	if r.Tokens, err = scanTokens(rows); err != nil {
+		return nil, err
+	}
+	return &r, br.Close()
+}
+
+// Skip restores row-level security when nothing is sent.
+func (r *NotifyRecipient) Skip(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, bypassRestoreSQL, r.prev)
+	return err
+}
+
+// Finish queues the note's delivery (Enqueue) and restores row-level security, in one round trip.
+func (r *NotifyRecipient) Finish(ctx context.Context, tx pgx.Tx, event, key string, data any) error {
+	b := &pgx.Batch{}
+	queueEnqueue(ctx, b, event, key, "", data)
+	b.Queue(bypassRestoreSQL, r.prev)
+	return tx.SendBatch(ctx, b).Close()
 }
 
 // Bypass runs fn with row-level security lifted inside the caller's
@@ -851,16 +911,21 @@ func DeviceTokens(ctx context.Context, tx pgx.Tx, accountID string) ([]string, e
 // (the notification a request sends its designer).
 func Bypass(ctx context.Context, tx pgx.Tx, fn func() error) error {
 	var prev string
-	if err := tx.QueryRow(ctx, `SELECT coalesce(current_setting('app.bypass_rls', true), ''), set_config('app.bypass_rls', 'on', true)`).
+	if err := tx.QueryRow(ctx, bypassOnSQL).
 		Scan(&prev, new(string)); err != nil {
 		return err
 	}
 	if err := fn(); err != nil {
 		return err // the transaction is aborted; it rolls back with the setting
 	}
-	_, err := tx.Exec(ctx, `SELECT set_config('app.bypass_rls', $1, true)`, prev)
+	_, err := tx.Exec(ctx, bypassRestoreSQL, prev)
 	return err
 }
+
+const (
+	bypassOnSQL      = `SELECT coalesce(current_setting('app.bypass_rls', true), ''), set_config('app.bypass_rls', 'on', true)`
+	bypassRestoreSQL = `SELECT set_config('app.bypass_rls', $1, true)`
+)
 
 // SetLanguageIfNone gives the account the language when it has none; one it already picked stays.
 func SetLanguageIfNone(ctx context.Context, tx pgx.Tx, accountID, language string) error {

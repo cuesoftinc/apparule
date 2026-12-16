@@ -137,7 +137,8 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 	}
 	var provider, session string
 	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		o, err := repository.OrderByReference(ctx, tx, reference)
+		// The order, the checkout of its attempt and the claim on verifying it are one round trip.
+		o, prov, sess, claimed, err := repository.ClaimVerification(ctx, tx, reference)
 		if err != nil {
 			return err
 		}
@@ -147,19 +148,7 @@ func (s *Services) VerifyPayment(ctx context.Context, p *Principal, requestID, r
 		if o.ID != requestID || o.Status != "quoted" || o.Payment == nil || o.Payment.State != "pending" || o.Reference == nil || *o.Reference != reference {
 			return conflict("payment_not_pending", "This payment is not pending")
 		}
-		provider, session, err = repository.PaymentAttemptCheckout(ctx, tx, reference)
-		if err != nil {
-			return err
-		}
-		// Stripe's session read is cheap and the app polls it every few seconds.
-		window := time.Minute
-		if provider == "stripe" {
-			window = 2 * time.Second
-		}
-		claimed, err := repository.ClaimPaymentVerificationWithin(ctx, tx, reference, window)
-		if err != nil {
-			return err
-		}
+		provider, session = prov, sess
 		if !claimed {
 			return rateLimited(time.Minute, "Payment verification is already in progress")
 		}
