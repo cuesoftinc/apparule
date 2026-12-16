@@ -15,10 +15,12 @@ import { UPLOADS_TOPIC } from "./topics";
 /** `<major>.<minor>` (envelope.schema.json); consumers reject another major. */
 export const ENVELOPE_VERSION = "1.0";
 
-const KAFKA_RETRY_MS = 5_000;
+const KAFKA_RETRY_MS = 2_000;
 
-// kafkajs's 1 s default for DNS, TCP and TLS ends the socket before a lost SYN's first retransmit can connect it.
-export const KAFKA_CONNECTION_TIMEOUT_MS = 10_000;
+// kafkajs's 1 s default for DNS, TCP and TLS ends the socket before a lost SYN's first retransmits (1 s, 3 s) can connect it;
+// 5 s waits for those and no longer, so a connection a new instance's NAT dropped is dialled again on a fresh socket
+// instead of being waited out for 10 s (the load test saw 11 to 25 s to connect, each attempt lost at 10 s).
+export const KAFKA_CONNECTION_TIMEOUT_MS = 5_000;
 
 /** The kafkajs client options for the service's `kafka` config. */
 export function kafkaClientConfig(kafka: Config["kafka"]): KafkaConfig {
@@ -51,6 +53,7 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(KafkaProducerService.name);
   private readonly producer: Producer;
   private connected = false;
+  private connecting: Promise<void> | undefined;
   private stopped = false;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -137,8 +140,16 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async connect(): Promise<void> {
-    if (this.connected) return;
+  /** One connect at a time: a request that arrives while the startup connect runs waits for it, it does not dial a second socket. */
+  private connect(): Promise<void> {
+    if (this.connected) return Promise.resolve();
+    this.connecting ??= this.dial().finally(
+      () => (this.connecting = undefined),
+    );
+    return this.connecting;
+  }
+
+  private async dial(): Promise<void> {
     const started = Date.now();
     await this.producer.connect();
     this.connected = true;
