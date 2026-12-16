@@ -51,7 +51,7 @@ void main() {
   Future<void> tagInes(WidgetTester tester) async {
     await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Gown');
+    await tester.enterText(find.byType(TextField).first, 'Gown');
     await tester.pump();
     await tester.ensureVisible(find.text('Add Models'));
     await tester.tap(find.text('Add Models'));
@@ -88,7 +88,7 @@ void main() {
 
     await tester.tap(find.text('Add Photos'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Gown');
+    await tester.enterText(find.byType(TextField).first, 'Gown');
     await tester.pump();
     await tester.tap(topBarAction('Post'));
     // A busy Post runs no animation, so move the clock past the 900 ms upload.

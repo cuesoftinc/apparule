@@ -445,6 +445,7 @@ class _ComposerScreenState extends ConsumerState<ComposerScreen> {
     final lengthField = AppTextField(
       controller: _garmentLength,
       label: l10n.garmentLengthLabel,
+      hintText: '140',
       unit: 'cm',
       readOnly: _posting,
       maxLength: 5,

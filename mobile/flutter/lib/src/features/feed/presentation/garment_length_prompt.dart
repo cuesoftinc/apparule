@@ -148,6 +148,7 @@ class _GarmentLengthFormState extends ConsumerState<_GarmentLengthForm> {
         AppTextField(
           controller: _length,
           label: l10n.garmentLengthLabel,
+          hintText: '140',
           unit: 'cm',
           autofocus: true,
           maxLength: 5,
