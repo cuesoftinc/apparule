@@ -90,11 +90,11 @@ def test_run_job_ready_and_failed(tmp_path):
     bv, bf = tube(15)
     gv, gf = tube(17)
     ad = post3d.Adapters(
-        read_design=lambda im, w, title=None: {"design": {}, "wearer": "female", "base_colour": "#336699"}, drape=lambda r, j: (gv, gf, bv), body=lambda w: (bv, bf)
+        read_design=lambda im, w, title=None, **_: {"design": {}, "wearer": "female", "base_colour": "#336699"}, drape=lambda r, j: (gv, gf, bv), body=lambda w: (bv, bf)
     )
     ok = post3d.run_job({"job_id": "j1", "post_id": "p1"}, [], tmp_path, ad)
     assert ok["status"] == "ready" and (tmp_path / "j1.glb").exists() and json.loads((tmp_path / "j1.design.json").read_text())["wearer"] == "female"
-    bad = post3d.Adapters(read_design=lambda im, w, title=None: (_ for _ in ()).throw(RuntimeError("no garment in photo")), drape=ad.drape, body=ad.body)
+    bad = post3d.Adapters(read_design=lambda im, w, title=None, **_: (_ for _ in ()).throw(RuntimeError("no garment in photo")), drape=ad.drape, body=ad.body)
     f = post3d.run_job({"job_id": "j2", "sketch_id": "s"}, [], tmp_path, bad)
     assert f["status"] == "failed" and "no garment" in f["reason"] and f["sketch_id"] == "s"
 

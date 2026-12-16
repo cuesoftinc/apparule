@@ -155,7 +155,7 @@ def test_a_busy_quota_is_answered_busy_by_the_remote_garment(tmp_path):
         def start(self, job, env, timeout):
             raise QuotaBusy("waiting for quota")
 
-    remote = RemoteGarments(LocalBlobs(tmp_path / "b"), Busy(), lambda images, hint, title=None: {"design": {}}, "apparule/stg", "tryon-drape", 60)
+    remote = RemoteGarments(LocalBlobs(tmp_path / "b"), Busy(), lambda images, hint, title=None, **_: {"design": {}}, "apparule/stg", "tryon-drape", 60)
     assert remote.process({"job_id": "j1"}, [], tmp_path / "o")["status"] == "busy"
 
 

@@ -110,6 +110,9 @@ def requests_post(url: str, headers: dict, body: dict, timeout: float) -> tuple[
     return resp.status_code, data if isinstance(data, dict) else {}
 
 
+SEED = 20261216  # the temperature stays at Gemini 3's default (lowering it can loop); the seed fixes the draw
+
+
 @dataclass
 class GeminiVertex:
     """One Gemini text-and-pictures call on Vertex AI with the runtime's service account."""
@@ -133,7 +136,11 @@ class GeminiVertex:
         parts = [{"inlineData": {"mimeType": mt, "data": base64.b64encode(data).decode()}} for mt, data in pictures]
         body = {
             "contents": [{"role": "user", "parts": [*parts, {"text": prompt}]}],
-            "generationConfig": {"maxOutputTokens": self.max_tokens, "thinkingConfig": {"thinkingLevel": self.thinking_level}},
+            "generationConfig": {
+                "maxOutputTokens": self.max_tokens,
+                "seed": SEED,
+                "thinkingConfig": {"thinkingLevel": self.thinking_level},
+            },  # a fixed seed: the same picture reads the same way
         }
         headers = {"Authorization": f"Bearer {bearer}", "Content-Type": "application/json"}
         try:

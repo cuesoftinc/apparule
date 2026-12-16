@@ -19,7 +19,9 @@
       "description": "Storage keys of the pictures, in order: a post's first images, or the one sketch."
     },
     "wearer_hint": { "oneOf": [{ "enum": ["female", "male"] }, { "type": "null" }], "description": "Whom the garment is cut for, when the designer said; null lets the worker decide." },
-    "title": { "type": "string", "maxLength": 80 }
+    "title": { "type": "string", "maxLength": 80 },
+    "context": { "type": "string", "maxLength": 600, "description": "What the post says besides its caption about what it sells: its style tags and its pictures' descriptions. The worker reads the category (top or bottom) from the words when they name one. Absent on older requests." },
+    "category": { "oneOf": [{ "enum": ["top", "bottom", "outfit"] }, { "type": "null" }], "description": "The category the garment already had when the post's pictures, caption and tags are unchanged, so a redraw does not change what it is; null when it is read afresh. Absent on older requests." }
   },
   "allOf": [
     { "if": { "properties": { "source": { "const": "post" } } },
