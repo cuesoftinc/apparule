@@ -376,6 +376,15 @@ jobs:
       - name: Setup gcloud
         uses: google-github-actions/setup-gcloud@v3
 
+      # An IaC apply (cuesoft-iac) of this project's services never overlaps a deploy: both hold this project's Cloud Run write lock
+      # (cuesoft-iac docs/deploy-lock.md). Taken before the rollback target is read, given back after the last write.
+      - name: Take the Cloud Run write lock
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          DEPLOY_LOCK_LEASE_SECONDS: "2700"
+          DEPLOY_LOCK_WAIT_SECONDS: "2400"
+        run: .github/scripts/deploy-lock.sh acquire "$GCP_PROJECT_ID"
+
       - name: Log in to Artifact Registry
         uses: docker/login-action@v4
         with:
@@ -502,17 +511,26 @@ jobs:
       # Production promotes only the digests recorded here (release-production.yml); written once every revision runs them.
       # An optional service this project does not declare is recorded as built at this commit (built:), so production, which
       # declares it, still gets an image to deploy and is told that staging never ran it.
+      # Held under the lock, so a mismatch here is a writer that skipped it (a console edit, an old apply). The first read does not fail the
+      # job: it redeploys the built digests once, still under the lock, and reads again; only that second read fails the release.
       - name: Record the digests staging runs
+        id: record
+        continue-on-error: true
         env:
           GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-        run: |
-          optional=()
-          while read -r service image; do optional+=("$service" "$image"); done < "$DEPLOYED_FILE"
-          for pair in "apparule-api-realtime $REALTIME" "apparule-api-tryon $TRYON" "apparule-api-live-provider $LIVE_PROVIDER"; do
-            read -r service image <<<"$pair"
-            grep -q "^${service} " "$DEPLOYED_FILE" || optional+=("built:${service}" "$image")
-          done
-          .github/scripts/record-staging-digests.sh "$GCP_PROJECT_ID" "$REGION" "$GITHUB_SHA" apparule-api-common "$COMMON" apparule-api-moderation "$MODERATION" apparule-api-uploads "$UPLOADS" apparule-api-segmentation "$SEGMENTATION" apparule-api-commerce "$COMMERCE" "${optional[@]}" > staging-digests.txt
+        run: .github/scripts/record-release-digests.sh > staging-digests.txt
+
+      - name: Redeploy the built digests once after a mismatch
+        if: ${{ steps.record.outcome == 'failure' }}
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/redeploy-built-digests.sh
+
+      - name: Record the digests staging runs after the redeploy
+        if: ${{ steps.record.outcome == 'failure' }}
+        env:
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: .github/scripts/record-release-digests.sh > staging-digests.txt
 
       - name: Upload the digests staging runs
         uses: actions/upload-artifact@v7
@@ -531,3 +549,7 @@ jobs:
         run: |
           mapfile -t optional < <(cut -d' ' -f1 "$DEPLOYED_FILE")
           .github/scripts/datadog-release-version.sh created "sha-${GITHUB_SHA::7}" "$GCP_PROJECT_ID" apparule-api-common apparule-api-uploads apparule-api-segmentation apparule-api-commerce "${optional[@]}"
+
+      - name: Release the Cloud Run write lock
+        if: ${{ always() }}
+        run: .github/scripts/deploy-lock.sh release

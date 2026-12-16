@@ -11,8 +11,8 @@ files=(.github/workflows/*.yml .github/workflows/*.yaml .github/scripts/*.sh)
 checked=0
 bad=0
 for file in "${files[@]}"; do
-  # The rollback puts a service back on a digest it ran before; it must hold the same three rules the statement checks enforce.
-  if [ "$file" = .github/scripts/rollback-cloud-run.sh ]; then
+  # The rollback and the one-time redeploy put a service on a digest it ran or built; it must hold the same three rules the statement checks enforce.
+  if [ "$file" = .github/scripts/rollback-cloud-run.sh ] || [ "$file" = .github/scripts/redeploy-built-digests.sh ]; then
     for needle in '-docker.pkg.dev/' '@sha256:' '--image'; do
       grep -qF -- "$needle" "$file" || { bad=$((bad + 1)); echo "$file: does not hold $needle"; }
     done
