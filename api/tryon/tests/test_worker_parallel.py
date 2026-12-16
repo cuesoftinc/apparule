@@ -54,6 +54,23 @@ class Bench:
             await asyncio.sleep(0)
 
 
+async def test_a_record_fetched_again_while_it_runs_is_not_run_twice():
+    """A rebalance rewinds the consumer to its last commit: the same offset arrives again while its first run is still going."""
+    bench = Bench(2)
+    await bench.pipeline.submit(P, 0, "topic", 0)
+    await bench.pipeline.submit(P, 0, "topic", 0)
+    await bench.settle()
+    assert bench.started == [0] and bench.pipeline.in_flight == 1
+    bench.gates[0].set()
+    await bench.settle()
+    assert bench.committed == [1]
+    await bench.pipeline.submit(P, 0, "topic", 0)  # once it is done, a redelivery is a new run
+    await bench.settle()
+    assert bench.started == [0, 0]
+    bench.gates[0].set()
+    await bench.pipeline.cancel()
+
+
 async def test_up_to_n_garments_are_in_flight_at_once():
     bench = Bench(3)
     feeder = asyncio.create_task(bench.feed(6))
@@ -136,7 +153,7 @@ def test_a_quota_refusal_at_start_or_in_the_execution_is_quota_busy():
             self.reply = reply
 
         def request(self, method, url, **kw):
-            return self.reply
+            return Reply({"executions": []}) if "/executions?" in url else self.reply
 
     jobs = RunJobs("p", "r", Session(Reply({"error": {"status": "RESOURCE_EXHAUSTED"}}, 429)), poll=0, sleep=lambda s: None)
     with pytest.raises(QuotaBusy):

@@ -57,13 +57,20 @@ class Pipeline:
         self._commits = OrderedCommits()
         self._lock = asyncio.Lock()
         self._tasks: set[asyncio.Task] = set()
+        self._flying: set[tuple[Partition, int]] = set()  # records being handled now
 
     @property
     def in_flight(self) -> int:
         return len(self._tasks)
 
     async def submit(self, partition: Partition, offset: int, topic: object, value: object) -> None:
-        """Returns once the record is running (a slot was free) or, for a record that runs in the loop, finished."""
+        """Returns once the record is running (a slot was free) or, for a record that runs in the loop, finished.
+
+        A record already being handled is not run again: a rebalance rewinds the consumer to the last commit and fetches it a second time."""
+        if (partition, offset) in self._flying:
+            log.info("record already being handled; skipped", extra={"offset": offset})
+            return
+        self._flying.add((partition, offset))
         self._activity.start()
         try:
             self._commits.begin(partition, offset)
@@ -75,6 +82,7 @@ class Pipeline:
             else:
                 await self._run(partition, offset, topic, value, False)
         except BaseException:
+            self._flying.discard((partition, offset))
             self._activity.finish()
             raise
 
@@ -94,6 +102,7 @@ class Pipeline:
                     except Exception:  # noqa: BLE001
                         log.warning("commit failed; the message may be redelivered", extra={"offset": offset})
         finally:
+            self._flying.discard((partition, offset))
             if slot:
                 self._slots.release()
             self._activity.finish()

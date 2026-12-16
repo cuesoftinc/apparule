@@ -41,12 +41,15 @@ class Reply:
 
 
 class FakeSession:
-    def __init__(self, *states: dict, start: dict | None = None, start_status: int = 200):
+    def __init__(self, *states: dict, start: dict | None = None, start_status: int = 200, listed: list[dict] | None = None, list_status: int = 200):
         self.calls: list[tuple[str, str, dict | None]] = []
         self._states, self._start, self._start_status = list(states), start, start_status
+        self.listed, self.list_status = listed or [], list_status
 
     def request(self, method, url, json=None, timeout=None):  # noqa: A002
         self.calls.append((method, url, json))
+        if "/executions?" in url:
+            return Reply({"executions": self.listed}, self.list_status)
         if url.endswith(":run"):
             body = self._start if self._start is not None else {"metadata": {"name": "projects/p/locations/r/jobs/j/executions/e1"}}
             return Reply(body, self._start_status)
@@ -65,10 +68,55 @@ def jobs_with(session) -> RunJobs:
 def test_a_job_is_started_with_environment_overrides_only():
     session = FakeSession({})
     execution = jobs_with(session).start("tryon-drape", {"B": "2", "A": "1"}, 2700)
-    method, url, body = session.calls[0]
+    method, url, body = run_calls(session)[0]
     assert (method, url) == ("POST", "https://run.googleapis.com/v2/projects/p/locations/r/jobs/tryon-drape:run")
     assert body == {"overrides": {"containerOverrides": [{"env": [{"name": "A", "value": "1"}, {"name": "B", "value": "2"}]}], "taskCount": 1, "timeout": "2700s"}}
     assert execution == Execution("projects/p/locations/r/jobs/j/executions/e1") and execution.short == "e1"
+
+
+def running_execution(name: str, env: dict, **extra) -> dict:
+    return {"name": f"projects/p/locations/r/jobs/j/executions/{name}", "template": {"containers": [{"env": [{"name": k, "value": v} for k, v in env.items()]}]}, **extra}
+
+
+def run_calls(session) -> list:
+    return [c for c in session.calls if c[1].endswith(":run")]
+
+
+def test_a_request_already_running_is_joined_not_started_again():
+    env = {"TRYON_JOB_REQUEST": "a/request.json"}
+    session = FakeSession({}, listed=[running_execution("old", {"TRYON_JOB_REQUEST": "b/request.json"}), running_execution("live", env)])
+    execution = jobs_with(session).start("j", env, 60)
+    assert execution.short == "live" and execution.adopted and not run_calls(session)
+
+
+def test_an_ended_or_another_requests_execution_does_not_block_a_start():
+    env = {"TRYON_JOB_REQUEST": "a/request.json"}
+    ended = running_execution("cut", env, completionTime="t")
+    other_window = running_execution("w1", {**env, "TRYON_FIT_WINDOW": "1"})
+    session = FakeSession({}, listed=[ended, other_window])
+    execution = jobs_with(session).start("j", {**env, "TRYON_FIT_WINDOW": "2"}, 60)
+    assert execution.short == "e1" and not execution.adopted and len(run_calls(session)) == 1
+
+
+def test_two_starts_at_once_for_one_request_make_one_execution():
+    """The list lags a start by a moment; this process must still not launch twice (a rebalance handed one record to two handlers)."""
+    session = FakeSession({})
+    jobs = jobs_with(session)
+    env = {"TRYON_JOB_REQUEST": "a/request.json"}
+    found: list = []
+    threads = [threading.Thread(target=lambda: found.append(jobs.start("j", env, 60))) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(found) == 2 and len(run_calls(session)) == 1
+
+
+def test_a_list_that_cannot_be_read_never_starts_blind():
+    session = FakeSession({}, list_status=503)
+    with pytest.raises(StageError, match="Listing"):
+        jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
+    assert not run_calls(session)
 
 
 def test_a_refused_start_is_a_stage_error_with_the_status():
@@ -109,18 +157,20 @@ def test_wait_stops_the_execution_when_cancelled():
 class FakeJobs:
     """Stands in for RunJobs: `start` runs `work` (what the job process would write) and `wait` ends or fails."""
 
-    def __init__(self, work=None, fail: str | None = None):
+    def __init__(self, work=None, fail: str | None = None, adopted: bool = False):
         self.started: list[tuple[str, dict, float]] = []
-        self._work, self._fail = work, fail
+        self._work, self._fail, self._adopted = work, fail, adopted
+        self.waited = 0
 
     def start(self, job, env, timeout):
         self.started.append((job, env, timeout))
         if self._work:
             self._work(env)
-        return Execution("projects/p/locations/r/jobs/j/executions/e1")
+        return Execution("projects/p/locations/r/jobs/j/executions/e1", adopted=self._adopted and len(self.started) == 1)
 
     def wait(self, execution, limit, cancelled=None):
-        if self._fail:
+        self.waited += 1
+        if self._fail and not (self._adopted and self.waited > 1):
             raise StageError(self._fail)
 
 
@@ -169,6 +219,21 @@ def test_a_redelivered_garment_is_not_draped_twice(tmp_path):
     remote.process({"job_id": JOB_ID}, [], tmp_path / "a")
     again = remote.process({"job_id": JOB_ID}, [], tmp_path / "b")
     assert again["status"] == "ready" and len(jobs.started) == 1
+
+
+def test_a_joined_execution_that_its_owner_cut_is_started_once_more(tmp_path):
+    blobs = LocalBlobs(tmp_path / "bucket")
+    jobs = FakeJobs(drape_work(blobs), fail="The job execution failed", adopted=True)
+    _, remote = garments(tmp_path, jobs)
+    remote._blobs = blobs
+    assert remote.process({"job_id": JOB_ID}, [], tmp_path / "a")["status"] == "ready"
+    assert len(jobs.started) == 2
+
+
+def test_a_started_execution_that_fails_is_not_started_again(tmp_path):
+    jobs = FakeJobs(fail="The job execution failed")
+    _, remote = garments(tmp_path, jobs)
+    assert remote.process({"job_id": JOB_ID}, [], tmp_path / "a")["status"] == "failed" and len(jobs.started) == 1
 
 
 def test_a_failed_drape_answers_the_jobs_reason(tmp_path):
