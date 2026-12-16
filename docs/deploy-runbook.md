@@ -928,86 +928,60 @@ automatically.
 
 ### 10.3 Measure cold and warm capture time on the sandbox
 
-The SLO is capture time-to-result, the upload's `202` to `pending_save` or `failed_qc`, p95 at most 15 s
-(`system-design.md` §9.1). §1.1 says only that the first capture after a quiet period takes longer; no figure has been
-measured, so none is recorded here. `scripts/capture-timing.mjs` takes the figure from the client (no server clock is
-read, since Cloud Run log timestamps are batched at flush), and it runs against the sandbox only:
+The SLO is capture time-to-result, the upload's `202` to `pending_save` or `failed_qc`, p95 at most 15 s (`system-design.md` §9.1).
+`scripts/capture-timing.mjs` takes the figure from the client (no server clock is read, since Cloud Run log timestamps are
+batched at flush), signs in with a staging token, deletes each session it makes, and runs against the sandbox only:
 
 ```bash
-# Cold: after 20 minutes with no traffic, with the console showing 0 instances of every service. One capture per quiet period.
-node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 1 --label cold
-# Warm: straight after, 20 captures. The two photographs default to the synthetic golden set; pass --front and --side for a real pair.
-node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" --count 20 --label warm
+node scripts/capture-timing.mjs --api https://<sandbox common> --uploads https://<sandbox uploads> --token "$TOKEN" \
+  --count 20 --label warm --front <photo> --side <photo>
 ```
 
-A cold p95 needs at least 20 cold samples, which is 20 quiet periods of 20 minutes; with fewer, the script's p95 is the
-maximum and says so, and the table records the sample count so nobody reads a maximum as a p95. Read the next three lines
-for each cold run from `apparule-api-segmentation` and `apparule-api-common` in Cloud Logging, to split the time:
-`drained at start` (its `ms` is the consumer joining and catching up), `settle dispatched` against the next `settle` line
-on common, and the container start in the Cloud Run revision's startup log (image pull and model load).
+Two clocks matter. The SLO clock starts at the upload's `202`, but uploads answers only after common has settled the event (up to
+`ACCEPTED_SETTLE_WAIT_MS`, 12 s), so the user's wait is the whole capture, from the session start. Both are recorded.
 
-| Date | Run | n | p50 (ms) | p95 (ms) | Max (ms) | Failed | Share of the cold time: start, model load, consumer join | Revision |
-| ---- | --- | - | -------- | -------- | -------- | ------ | -------------------------------------------------------- | -------- |
-|      |     |   |          |          |          |        |                                                          | not run  |
+| Date | Run | n | 202 to result p50 / p95 / max | Before the 202 | Whole capture | Failed | Revision |
+| ---- | --- | - | ----------------------------- | -------------- | ------------- | ------ | -------- |
+| 15 Dec | warm, real photos | 20 | 1.03 s / 1.11 s / 2.87 s | 16.8 to 17.5 s | 17.8 to 19.9 s | 0 | staging before the load-test changes |
+| 15 Dec | cold, one sample (a rollout overlapped it) | 1 | 234.6 s | 111.7 s | 346 s | 0 | not a valid cold sample |
 
-If the cold p95 is over 15 s, the levers in the order they cost least are: the consumer join (`START_DRAIN_SECONDS` in
-`api/segmentation/app/main.py` bounds it; a join that takes seconds shows in `drained at start`), the image size and the
-model load (a smaller image or weights already in the layer), then a warm `segmentation` instance, which
-removes the cold start at a standing cost and so is the owner's call (it breaks "every service scales to zero",
-§1.1). Change one lever, run the cold measurement again, and keep the change only when the number moves. When the gap
-cannot be closed, write it in `system-design.md` §9.1 beside the SLO, with the measured figure.
+Cold start is not a model or code cost alone. A new instance on the static-egress Direct VPC network has no outbound route for
+about 20 to 150 s, so Postgres and Kafka cannot connect, and the services that connect at start take 30 to 200 s to be ready:
+common 30 to 91 s, uploads 11 to 100 s, segmentation 29 to 67 s, moderation 47 to 67 s (28 s of imports, 9.5 s of weights, 13.6 s of
+prompt embeddings, 16.5 s warm-up inference). That puts a cold capture far over 15 s; with no warm instance (owner ruling R95)
+the 15 s p95 holds for a warm capture only. Valid cold samples need the three services at zero instances with no rollout in the
+window, which a shared staging rarely gives; the harness refuses a sample that overlapped a rollout.
 
 ### 10.4 Load test on the sandbox
 
-`scripts/loadtest-sandbox.js` (k6) drives N signed-in customers through the feed, a capture and a stubbed payment, and
-sizes what `system-design.md` §9.4 only estimates (the infrastructure stack's `maxInstances: 1` is a guess until this
-has run). It is run by hand, from a machine you control, against the sandbox only (it refuses a production host), and
-never from CI. Nothing here has been run yet: the table below stays empty until it has, and no figure goes in without
-its run.
+`loadtest/capture-feed-pay.js` (k6) drives N signed-in customers through the feed, a capture and the pay leg. `make loadtest`
+(`loadtest/run.sh`) makes the test accounts (`loadtest/accounts.mjs up`), samples Postgres connections every 10 s, runs k6,
+reads the instance counts (`loadtest/instances.sh`) and deletes every test row on exit, then rescans six counts that must all be
+zero. It runs from a machine you control, against the sandbox only (it refuses any other host), never from CI, and signs
+accounts itself, so it makes no review sign-ins. `loadtest/utilization.sh` and `loadtest/latency.sh` read CPU, memory, concurrency
+and server-side request latency from Cloud Monitoring.
 
-Before a run: the sandbox is deployed (§9), the seed is loaded (§9.1) so the feed has content, and you hold:
+The pay leg stops at the designer's quote and cancels the request: `/pay` needs a shipping rate, and staging's carrier is live. It
+should be added once staging has `SHIPPING_CARRIER=fake` and a `sk_test_` Paystack key.
 
-- `tokens.json`, a JSON array of bearer tokens of at least N test accounts you made on the sandbox (sign in through the
-  site; the seed's `.test` accounts have no sign-in), each with consent given and a measurement template chosen. The
-  run leaves the sessions and requests it made on them; remove those afterwards (see the end of this section);
-- `DESIGNER_TOKEN` and `POST_ID`: the token of a test designer account (payout details set, so a request is not refused
-  with `post_unavailable`) and the id of one of its posts. The designer quotes every request the customers send;
-- `k6` (https://k6.io/docs/get-started/installation/), and the sandbox's `common` and `uploads` URLs.
+Results on staging, 15 and 16 Dec 2026, the same profiles before and after the sizing changes (common pool 1 to 2, uploads max 1
+/ concurrency 1 to max 2 / concurrency 8 on 1000m with an `/ready` startup probe, commerce 500m / concurrency 1 to 1000m /
+concurrency 4 / max 2). Client figures are k6; server figures are Cloud Monitoring per-minute percentiles.
 
-```bash
-k6 run -e API=https://<sandbox common> -e UPLOADS=https://<sandbox uploads> -e TOKENS_FILE=tokens.json \
-  -e DESIGNER_TOKEN=... -e POST_ID=... -e VUS=10 -e DURATION=5m scripts/loadtest-sandbox.js
-```
+| Profile | Before | After |
+| ------- | ------ | ----- |
+| Feed, 30 VUs, 2 min | 8.0 req/s, p95 5.22 s, 0 of 1020 failed; server p50 5.1 s, p95 5.4 s | 35.4 req/s, p95 1.84 s, 0 of 4380 failed; server p50 0.17 s, p95 1.4 s |
+| Pay, 10 VUs, 2 min | 0.81 req/s, create p95 22.2 s, quote p95 18 s, mean create 17.0 s | 1.04 req/s, create p95 26.5 s, quote p95 26.1 s, mean create 8.4 s |
+| Capture, 5 VUs, 3 min | 14 uploads accepted, 26 of 40 got 429; whole capture p95 37.7 s | warm run (earlier, #706): 7 accepted, 2 got 429, 10 hit the 60 s client timeout while a second uploads instance started; run after the sizing, cold: 10 accepted, whole capture p95 145 s |
+| Mixed, 5 VUs, 3 min | 9 uploads accepted, 7 got 429; capture to result p95 3.1 s, whole p95 37 s | 18 accepted, 0 got 429, 0 failed; capture to result p95 17.7 s, whole p95 46.7 s |
 
-`JOURNEYS=feed,capture,pay` picks the legs (run each alone first, then together); `FRONT` and `SIDE` replace the
-synthetic golden photographs, which exercise the upload and the consumers but can end `failed_qc` on the real model (a
-photograph of a consenting test subject measures a full `pending_save`); `THINK_SECONDS` and `FEED_PAGES` shape the
-user. The pay leg stops at `POST /requests/{id}/pay`: it asks for the hosted checkout and never opens it, so no provider
-is charged and no refund is needed.
+Postgres connections never passed 5 (limit 16 usable). Common's CPU peaked at 23% and its memory at 47%: common is bound by round
+trips to the database (every operation is many queries, each one a trip from us-central1 to Aiven in do-sfo), not by CPU,
+memory or the pool. Feed gained from the pool, the feed cache and a second instance; pay did not, and needs fewer queries per call.
+A new uploads instance that took traffic before Kafka had connected was the cause of the capture timeouts; the startup probe on
+`/ready` and one shared Kafka connect in uploads (PR #821) address it.
 
-Run it at 1, 5, 10, 25 and 50 users for 5 minutes each, after 20 minutes of no traffic (every service at 0 instances),
-and read these while it runs, not afterwards (Cloud Run keeps the metrics, the sandbox database does not keep its
-connection count):
-
-| Figure                         | Where it is read                                                                                                                                                                 |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Latency by route               | k6's summary: `http_req_duration` p95 per `name` tag (`GET /feed`, `POST /uploads`, `POST /requests/{id}/pay` …) and `capture_to_result_ms` p95 (the 15 s SLO)                       |
-| 429s                           | k6's `rate_limited_429` by `journey`; a 429 is a rate limit working (`Retry-After` names the wait), so read it with `http_req_failed` and say which limit (capture rate, upload pause, daily quota, requests open) |
-| How each capture ended         | k6's `capture_ended` by `status` (`pending_save`, `failed_qc`, `no_result_in_90s`)                                                                                                |
-| Instance counts                | Cloud Monitoring, `run.googleapis.com/container/instance_count` per service (`apparule-api-common`, `-uploads`, `-segmentation`, `-commerce`), maximum over the run, and `container/max_request_concurrencies`; the console's Metrics tab shows the same |
-| Postgres connections           | Aiven for the sandbox database: the Connections metric, and `SELECT usename, count(*) FROM pg_stat_activity WHERE datname = 'apparule' GROUP BY 1` at the peak. common's pool is pgx's default, the larger of 4 and the CPU count, per instance (`pool_max_conns` in `DATABASE_URL` sets it), so connections are about instances times that |
-| What the 429s and slow routes were | `apparule-api-common` logs by `jsonPayload.step` and request id (Cloud Logging, not Datadog: export runs on a schedule); the capture trail is in §9 step 6                    |
-
-Results (one row per run; fill from the run, never from an estimate):
-
-| Date | Users | Journeys | Route p95 (ms): feed / pay | capture_to_result p95 (ms) | 429s | Peak instances: common / uploads / segmentation / commerce | Peak Postgres connections | Verdict |
-| ---- | ----- | -------- | -------------------------- | -------------------------- | ---- | ----------------------------------------------------------- | ------------------------- | ------- |
-|      |       |          |                            |                            |      |                                                             |                           | not run |
-
-The result sizes `maxInstances` and the database plan in the infrastructure stack (cuesoft-iac 17): record the lowest
-user count at which a p95 or the 15 s SLO failed, and the instance count and connections at that count. Afterwards
-delete the test data the run made (the capture sessions, requests and the quoted orders) from the test accounts, so
-the sandbox's counts stay true.
+Afterwards the runner has already deleted the test data and rescanned to zero; check `loadtest/results/` is not committed.
 
 ## 10a. Datadog traces on request-based CPU
 
