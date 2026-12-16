@@ -1,6 +1,7 @@
 """POST /internal/settle (S-14): who may call it, and the consumer draining inside it."""
 
 import asyncio
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from kafka import consumer as consumer_module
-from kafka.consumer import Consumer
+from kafka.consumer import Consumer, Passes
 from settle import BUDGET_SECONDS, router
 
 COMMON = "apparule-common@p.iam.gserviceaccount.com"
@@ -175,7 +176,7 @@ def consumer_over(fake, background=False):
     c._consumer = fake
     c._dispatcher = Handled()
     c._background = background
-    c._lock = asyncio.Lock()
+    c._passes = Passes(c._pass)
     c._task = None
     c.running = False
     return c
@@ -227,6 +228,18 @@ async def test_two_settles_do_not_fetch_at_the_same_time():
     c = consumer_over(fake)
     first, second = await asyncio.gather(c.drain(5.0), c.drain(5.0))
     assert first and second and c._dispatcher.values == [1, 2]
+
+
+async def test_ten_settles_at_once_cost_two_passes_not_ten():
+    # Staging p95 was the settle queue (N302): ten writes at once each waited for ten passes of a lag check and a fetch.
+    fake = FakeKafka(10, rtt=0.05)
+    c = consumer_over(fake)
+    started = time.monotonic()
+    answers = await asyncio.gather(*(c.drain(5.0) for _ in range(10)))
+    took = time.monotonic() - started
+    assert all(answers) and c._dispatcher.values == list(range(1, 11))
+    # one pass is a lag check, a fetch, a commit and a last lag check: about five round trips; ten of them end after ~2.5 s
+    assert took < 10 * 0.05 * 2, f"ten simultaneous settles took {took:.2f}s: they are queueing one behind another"
 
 
 async def test_without_the_background_loop_start_creates_no_task():

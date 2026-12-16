@@ -47,6 +47,46 @@ def _decode(value: bytes) -> object:
         return None
 
 
+class Passes:
+    """Runs `work(deadline)` for callers so that each caller is answered by a pass that began after it arrived, and callers that
+    arrive while one pass runs share the one after it: any number of simultaneous callers cost at most two passes. A caller always
+    waits for its pass to end, so nothing runs after its response (S-14); the pass keeps the earliest deadline of its callers."""
+
+    def __init__(self, work: Callable[[float], Awaitable[bool]]):
+        self._work = work
+        self._waiting: asyncio.Future | None = None  # the pass that has not started yet
+        self._deadlines: list[float] = []  # of the callers waiting for it
+        self._runner: asyncio.Task | None = None
+
+    async def run(self, budget: float) -> bool:
+        deadline = time.monotonic() + budget
+        if self._waiting is None:
+            self._waiting = asyncio.get_running_loop().create_future()
+            self._deadlines = []
+        waiting = self._waiting
+        self._deadlines.append(deadline)
+        if self._runner is None:
+            self._runner = asyncio.create_task(self._loop())
+        return await asyncio.shield(waiting)
+
+    async def _loop(self) -> None:
+        try:
+            while self._waiting is not None:
+                done, deadlines = self._waiting, self._deadlines
+                self._waiting, self._deadlines = None, []  # a caller from now on needs the pass after this one
+                try:
+                    result = await self._work(min(deadlines))
+                except Exception as exc:
+                    if not done.cancelled():
+                        done.set_exception(exc)
+                    done.exception()  # read: nobody may be waiting any more
+                    continue
+                if not done.cancelled():
+                    done.set_result(result)
+        finally:
+            self._runner = None
+
+
 class Dispatcher:
     """Routes one record to its handler; never raises, so the consumer
     always commits and moves on."""
@@ -139,7 +179,7 @@ class Consumer:
             **connection_kwargs(settings),
         )
         self._background = background
-        self._lock = asyncio.Lock()
+        self._passes = Passes(self._pass)
         self._task: asyncio.Task | None = None
         self.running = False
 
@@ -160,20 +200,24 @@ class Consumer:
 
     async def caught_up(self) -> bool:
         """Whether the group has committed every message now on its topics,
-        across all partitions and whichever instance holds them."""
+        across all partitions and whichever instance holds them. Every broker is
+        one round trip away across regions, so the end offsets and each partition's
+        committed offset are asked together, not one after the other; the first
+        offsets are asked only for a partition that has no commit yet."""
         partitions = []
         for topic in self._topics:
             ids = self._consumer.partitions_for_topic(topic)
             if not ids:
                 return False  # metadata not fetched yet: still joining
             partitions += [TopicPartition(topic, p) for p in ids]
-        ends = await self._consumer.end_offsets(partitions)
-        firsts = await self._consumer.beginning_offsets(partitions)
-        for tp in partitions:
-            committed = await self._consumer.committed(tp)
-            if committed is None:
-                committed = firsts[tp]  # never committed: the group starts at the first offset
-            if committed < ends[tp]:
+        ends, *committed = await asyncio.gather(self._consumer.end_offsets(partitions), *(self._consumer.committed(tp) for tp in partitions))
+        firsts: dict[TopicPartition, int] = {}
+        if any(c is None for c in committed):
+            firsts = await self._consumer.beginning_offsets([tp for tp, c in zip(partitions, committed, strict=True) if c is None])
+        for tp, c in zip(partitions, committed, strict=True):
+            if c is None:
+                c = firsts[tp]  # never committed: the group starts at the first offset
+            if c < ends[tp]:
                 return False
         return True
 
@@ -198,25 +242,34 @@ class Consumer:
         """Handles what is waiting, inside the caller's request, until the
         group has committed everything or budget seconds pass; answers
         whether it caught up. While the background loop consumes, only
-        waits for it."""
-        deadline = time.monotonic() + budget
+        waits for it.
+
+        Callers that arrive together share one pass (see _Passes): a write on staging
+        calls settle once, ten writes at once called it ten times, and each pass is
+        a lag check and a fetch away from the broker, so the last of them waited ten
+        passes. A caller needs a pass that starts after it arrived, so its own
+        records are on the lanes when the pass looks; it gets the next one, shared
+        with every caller that arrives before that pass starts."""
         if self._task is not None:
             return await self.wait_caught_up(budget)
-        async with self._lock:
-            while True:
-                if await self._is_caught_up():
-                    return True
-                left = deadline - time.monotonic()
-                if left <= 0:
+        return await self._passes.run(budget)
+
+    async def _pass(self, deadline: float) -> bool:
+        """One pass: handles what is waiting until the group has caught up or the deadline."""
+        while True:
+            if await self._is_caught_up():
+                return True
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return False
+            batches = await self._consumer.getmany(timeout_ms=int(min(left, IDLE_SECONDS) * 1000), max_records=DRAIN_BATCH)
+            fetched = list(batches.items())
+            for i, (tp, records) in enumerate(fetched):
+                if not await self._drain_batch(tp, records, deadline):
+                    for later, rest in fetched[i + 1 :]:
+                        if rest:
+                            self._consumer.seek(later, rest[0].offset)  # fetched, not handled: the next drain reads them again
                     return False
-                batches = await self._consumer.getmany(timeout_ms=int(min(left, IDLE_SECONDS) * 1000), max_records=DRAIN_BATCH)
-                fetched = list(batches.items())
-                for i, (tp, records) in enumerate(fetched):
-                    if not await self._drain_batch(tp, records, deadline):
-                        for later, rest in fetched[i + 1 :]:
-                            if rest:
-                                self._consumer.seek(later, rest[0].offset)  # fetched, not handled: the next drain reads them again
-                        return False
 
     async def _drain_batch(self, tp: TopicPartition, records: list, deadline: float) -> bool:
         """Handles one partition's fetched records in order, committing after each of this pool's events (at-least-once) and once
