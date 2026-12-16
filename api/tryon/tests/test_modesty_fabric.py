@@ -122,3 +122,13 @@ def test_the_print_swatch_leaves_skin_and_backdrop_out():
     skin = fabric._skin(tile)
     assert skin.mean() < 0.02
     assert (np.abs(tile.astype(int) - 235).sum(-1) < 12).mean() < 0.02  # no backdrop
+
+
+def test_a_print_in_skin_hues_is_not_taken_for_skin_and_keeps_its_colours():
+    img = np.full((300, 160, 3), 235, np.uint8)
+    img[10:60, 60:100] = (110, 72, 55)  # the wearer's head, deep brown and smooth
+    img[60:260, 30:130] = (205, 135, 70)  # a kente in tan and orange
+    img[60:260:6, 30:130] = (60, 38, 28)  # its dark bands
+    tile = np.asarray(Image.open(io.BytesIO(base64.b64decode(fabric.derive_material(Image.fromarray(img), "wax", True, "top", "#cd8746")["swatch"]))))
+    assert (np.linalg.norm(tile.astype(int) - (205, 135, 70), axis=-1) < 40).mean() > 0.3  # the orange survived
+    assert (tile.sum(-1) < 220).mean() > 0.05  # and its dark bands
