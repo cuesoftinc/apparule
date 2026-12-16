@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
@@ -134,4 +135,78 @@ func TestSignedInProfileIsTheSessionAndFourRoundTrips(t *testing.T) {
 		t.Fatalf("profile: %d %s", r.Status, r.Raw)
 	}
 	count.want(t, "GET /profiles/{username}", 5)
+}
+
+// A transaction holds one of the pool's few connections for a cross-region trip per statement, so nothing that
+// waits on a provider may run inside one (N302): the connection sits "idle in transaction" while the provider is
+// awaited, and every other request queues behind it. The probe is the object store's (service_integration_test.go):
+// each Paystack and Stripe call checks that the pool holds no connection, on every step of the order a customer
+// and a designer take, for both providers. The outbox sender, the object store and the settle's publisher carry the
+// same probe in their own tests.
+func TestNoOrderStepWaitsOnAProviderWhileHoldingAConnection(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	stub := newProviderStub()
+	e.s.PaystackHTTPClient = &http.Client{Transport: stub}
+	e.s.StripeHTTPClient = &http.Client{Transport: stub}
+	e.s.PaystackBaseURL = "https://api.paystack.test"
+	e.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_orders", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
+	e.s.Config.Ads.PublicWebURL = "https://apparule.test"
+	calls := 0
+	stub.probe = func(r *http.Request) {
+		calls++
+		if n := e.db.Pool.Stat().AcquiredConns(); n != 0 {
+			t.Errorf("%s %s while %d pooled connection(s) are held", r.Method, r.URL.Path, n)
+		}
+	}
+	stub.verify = func(r *http.Request) (*http.Response, error) {
+		ref := strings.TrimPrefix(r.URL.EscapedPath(), "/transaction/verify/")
+		return respond(r, 200, fmt.Sprintf(`{"status":true,"data":{"id":4242,"status":"abandoned","reference":%q,"amount":70000,"currency":"NGN","domain":"test"}}`, ref))
+	}
+
+	// Paystack: create, quote, pay, verify, then cancel.
+	r := newOrderRig(t, e, "probe")
+	in := r.in
+	needed := time.Now().AddDate(0, 0, 21).Format("2006-01-02")
+	in.Fabric, in.Colour, in.TargetDate = "Aso Oke", "Rose", &needed
+	due := time.Now().AddDate(0, 0, 14).Format("2006-01-02")
+	o, err := e.s.CreateRequest(ctx, r.customer, r.post, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Quote(ctx, r.designer, o.ID, 70_000, due, ""); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := e.s.Pay(ctx, r.customer, o.ID)
+	if err != nil || paid.Checkout == nil {
+		t.Fatalf("pay: %v", err)
+	}
+	if _, err := e.s.VerifyPayment(ctx, r.customer, o.ID, paid.Checkout.Reference, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Cancel(ctx, r.customer, o.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Stripe: pay, verify, cancel (which expires the session at Stripe).
+	designer := e.signIn(t, "uid-probe-s-designer", "probe-s-designer@example.com")
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Probe Designer", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	customer := e.signIn(t, "uid-probe-s-customer", "probe-s-customer@example.com")
+	id := insertPaymentOrder(t, e, customer, designer, "apr_probe_1", "pending", "quoted")
+	sp, err := e.s.Pay(ctx, customer, id)
+	if err != nil || sp.Checkout == nil || sp.Checkout.Provider != "stripe" {
+		t.Fatalf("pay with Stripe: %v", err)
+	}
+	if _, err := e.s.VerifyPayment(ctx, customer, id, sp.Checkout.Reference, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.Cancel(ctx, customer, id); err != nil {
+		t.Fatal(err)
+	}
+	if calls < 4 {
+		t.Fatalf("only %d provider calls were probed; the journey no longer reaches the providers", calls)
+	}
 }
