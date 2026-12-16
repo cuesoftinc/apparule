@@ -58,8 +58,21 @@ def test_a_good_answer_becomes_a_reading_as_run_job_takes_it():
         "summary": "Ivory gown",
         "fabric": "cotton",
         "printed": None,
+        "details": [],
         "sells": "outfit",
     }
+
+
+def test_the_prompt_teaches_the_real_collars_and_closures():
+    prompt = build_prompt(SCHEMA, None)
+    assert "lapel_standing true" in prompt and "Hood2Panels" in prompt and "Turtle" in prompt
+    assert "zips and plackets are not drafted" in prompt and "hem_band" in prompt
+
+
+def test_the_details_the_pattern_leaves_out_are_kept_and_unknown_ones_dropped():
+    reading = parse_reading(answer(details=["zip", "hem_band", "wings"]), SCHEMA)
+    assert reading["details"] == ["zip", "hem_band"]
+    assert parse_reading(answer(details="zip"), SCHEMA)["details"] == []
 
 
 def test_the_designers_hint_wins_over_the_models_guess():

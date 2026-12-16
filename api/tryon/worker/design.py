@@ -19,6 +19,7 @@ from .llm import GeminiThenClaude, GeminiVertex, RejectedAnswer
 
 Vision = Callable[[str, list[tuple[str, bytes]]], str]
 
+DETAILS = ("zip", "buttons", "placket", "hem_band", "drawstring", "pockets", "embroidery", "hood_cord")  # what a reading may report the pattern leaves out
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 WEARERS = ("female", "male")
 DEFAULT_HEM_GAP = 2.0
@@ -83,6 +84,9 @@ GUIDE = """How the settings read a garment (measured on GarmentCode's own body, 
 - A caption names what the post sells. Read only that item: a jacket sold on a model who also wears trousers and a hoodie is the jacket alone, a top with no meta.bottom. Say which in `sells`.
 - A coach jacket, bomber, parka or coat is meta.upper Shirt, shirt.length 1.4 to 1.5 (mid-thigh at most), shirt.width 1.2 to 1.3 when oversized, sleeve.sleeveless false and sleeve.length 1.0; no meta.bottom when it is sold alone.
 - A blazer or jacket is meta.upper Shirt with shirt.length 1.5, collar.component.style SimpleLapel, collar.f_collar VNeckHalf, collar.fc_depth in bust lines down to the top button (1.0 when it buttons at the bust, 1.2 for a low single button), collar.component.depth 7 (the lapel's width in cm: a notched blazer lapel is 7 to 8) and sleeve.sleeveless false with sleeve.length 1.0; shirt.width 1.0 for a fitted blazer, 1.1 for a loose one or one over another layer. Buttons, pockets and embroidery are not drafted.
+- Collars: GarmentCode drafts three real collars besides the neckline, set in collar.component.style. A shirt, coach, bomber, varsity or camp collar is SimpleLapel with collar.component.lapel_standing true and collar.component.depth 2 to 3 (4 for a wide camp collar), over collar.f_collar CircleNeckHalf when the front closes at the throat, or VNeckHalf with collar.fc_depth 0.5 to 0.8 when the top button or zip stops at the collarbone. A Mandarin or band collar is the same with depth 2. A turtle, funnel or high neck is style Turtle. A hood is Hood2Panels (collar.component.hood_depth and hood_length 1.0 to 1.5). A crew, scoop or square neck has no style: choose the neckline in collar.f_collar. Never leave a jacket with a visible collar on a bare round neckline.
+- Front closures: buttons, zips and plackets are not drafted, but where the front opens is. A jacket zipped or buttoned shut keeps the closed front (a collar over CircleNeckHalf or a shallow V). A cardigan, open abaya, duster or jacket worn open is VNeckHalf with collar.fc_depth at its maximum (the front opens to the hem) and collar.component.style SimpleLapel when it has a collar. List the details the picture shows that the pattern cannot draw in `details`.
+- A ribbed or elasticated hem band, drawstring or patch pocket is not drafted either; name it in `details` and keep the length and width the picture shows.
 - Trousers or a skirt that reach the shoe or cover it are floor length: set floor_param. Trousers that stop at the ankle bone are pants.length 0.8 with floor_param null. Wide-leg trousers are Pants with pants.width 1.3 to 1.5 and pants.flare 1.0 to 1.2, and they are floor length (floor_param pants.length) unless the photo shows the ankle; cargo or loose trousers pants.width 1.3. Hijabs, scarves, bags and headwraps are not part of the garment.
 - A wrap or draped bodice has no GarmentCode part: use the nearest neckline (VNeckHalf with a deep fc_depth) and say so in the summary."""  # noqa: E501
 
@@ -104,6 +108,7 @@ def build_prompt(schema: dict[str, dict], wearer_hint: str | None, title: str | 
         + ", ".join(FABRICS)
         + " (read it from the caption in any language first, then the picture: a nylon coach jacket is nylon, a wax print is wax), "
         '"printed": true when the cloth carries a print, pattern or stripes, false when it is plain, '
+        '"details": the list of what the picture shows that the pattern cannot draw, from ' + ", ".join(DETAILS) + " (an empty list when none), "
         '"sells": "top" (the item sold is one top, jacket or coat), "bottom" (one pair of trousers or one skirt) '
         'or "outfit" (a dress, a jumpsuit, a set sold together, or no caption), '
         '"settings": {"meta.upper": ..., ...} (one garment), or '
@@ -333,6 +338,7 @@ def parse_reading(text: str, schema: dict[str, dict], wearer_hint: str | None = 
         "summary": " ".join(str(answer.get("summary", "")).split())[:200],
         "fabric": fabric_word(answer.get("fabric")),
         "printed": printed if isinstance(printed, bool) else None,
+        "details": [d for d in answer.get("details", []) if d in DETAILS] if isinstance(answer.get("details"), list) else [],
         "sells": answer.get("sells") if answer.get("sells") in ("top", "bottom") else "outfit",
     }
 
