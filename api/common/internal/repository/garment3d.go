@@ -113,6 +113,23 @@ func FailGarment3DJob(ctx context.Context, tx pgx.Tx, jobID, reason string) erro
 	return err
 }
 
+// ExpireOpenGarment3D fails every garment request, a post's and a designer sketch's, that has been queued or processing since before cutoff:
+// its result was lost (a worker dead-lettered it, a bus fault dropped it), so the person is not left on "Making the 3D Dress" for ever and the
+// garment3d.open_age_seconds gauge returns to zero. A result that lands later changes nothing (a finish only takes an open row). Both tables the
+// gauge reads (OpenGarment3D) are covered here, and a post's garment comes back with a redraw or REQUEUE=failed.
+func ExpireOpenGarment3D(ctx context.Context, tx pgx.Tx, cutoff time.Time) (posts, sketches int64, err error) {
+	const reason = "The 3D dress did not come back in time."
+	tag, err := tx.Exec(ctx, `UPDATE post_garment3d SET status = 'failed', reason = $2, updated_at = now()
+		WHERE status IN ('queued', 'processing') AND updated_at < $1`, cutoff, reason)
+	if err != nil {
+		return 0, 0, err
+	}
+	posts = tag.RowsAffected()
+	tag, err = tx.Exec(ctx, `UPDATE designer_garment_sketch SET status = 'failed', reason = $2, updated_at = now()
+		WHERE status IN ('queued', 'processing') AND updated_at < $1`, cutoff, reason)
+	return posts, tag.RowsAffected(), err
+}
+
 // PostImageKeys is a post's first max image keys, in order.
 func PostImageKeys(ctx context.Context, tx pgx.Tx, postID string, max int) ([]string, error) {
 	return ids(ctx, tx, `SELECT object_key FROM post_media WHERE post_id = $1 AND kind = 'image' ORDER BY position LIMIT $2`, postID, max)

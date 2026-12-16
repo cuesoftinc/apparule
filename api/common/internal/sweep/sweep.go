@@ -127,6 +127,7 @@ func (s *Sweeper) Payments(ctx context.Context) error {
 //   - awaiting_upload past its ticket's life -> deleted;
 //   - processing past ProcessingResend -> capture.ready queued again, once;
 //   - processing past ProcessingFail -> failed with pipeline_busy;
+//   - a garment 3D request open past GarmentExpiry -> failed;
 //
 // then settles: common publishes its outbox, drains its consumers and
 // settles segmentation and commerce.
@@ -171,9 +172,30 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 	} else if tagged > 0 {
 		slog.InfoContext(ctx, "post tags queued", "step", "sweep", "queued", tagged)
 	}
+	s.expireGarments(ctx)
 	s.Observe(ctx)
 	s.settle(ctx)
 	return nil
+}
+
+// GarmentExpiry is how long a garment 3D request may stay queued or processing before the sweep fails it: well past the
+// 2 hour garment3d.open_age_seconds monitor (which warns first) and past a staging backlog of bulk redraws (two at a time, about 10 minutes each).
+const GarmentExpiry = 3 * time.Hour
+
+// expireGarments fails the garment requests whose result never came back (see repository.ExpireOpenGarment3D). A failure waits for the next pass.
+func (s *Sweeper) expireGarments(ctx context.Context) {
+	var posts, sketches int64
+	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		posts, sketches, err = repository.ExpireOpenGarment3D(ctx, tx, time.Now().Add(-GarmentExpiry))
+		return err
+	})
+	if err != nil {
+		slog.WarnContext(ctx, "garment requests not expired; the next pass retries", "step", "sweep", "error", err)
+		return
+	}
+	if posts+sketches > 0 {
+		slog.WarnContext(ctx, "garment 3D requests unanswered past the limit were failed", "step", "sweep", "posts", posts, "sketches", sketches, "after_s", int(GarmentExpiry.Seconds()))
+	}
 }
 
 // idleLevel is debug for a per-minute pass that changed nothing and info once it changed a row.
