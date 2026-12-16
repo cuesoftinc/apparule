@@ -1415,6 +1415,15 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				if err != nil {
 					return err
 				}
+				if !changed {
+					// Already failed (a redelivery) still follows the rejection below; a confirmed payout or another
+					// attempt's result is left alone entirely.
+					state, err := repository.PayoutState(ctx, tx, o.ID)
+					if err != nil {
+						return err
+					}
+					changed = state == "failed"
+				}
 				if changed && deref(m.Reason) == reasonAccountInvalid {
 					return s.lapsePayoutAccount(ctx, tx, o, m.OutcomeID)
 				}
