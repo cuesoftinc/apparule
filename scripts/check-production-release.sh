@@ -200,6 +200,17 @@ ready_at=$(awk -F'\t' '$1 == "deploy" && $3 ~ /A/ { print $2; exit }' <<<"$stagi
 { grep -qE 'record-(staging|release)-digests.sh' "$staging" && grep -qE '^          name: staging-digests$' "$staging"; } ||
   problem_in "$staging" "does not upload record-staging-digests.sh's lines as the artifact staging-digests"
 
+# A staging run that built nothing must still deploy and record: the deploy job runs whenever the images job succeeded (a skipped
+# build job would otherwise skip it, and the run would pass with no staging-digests), and a final job fails the run if it did not.
+deploy_if=$(awk '/^  deploy:$/ { inside = 1; next } inside && /^  [a-z-]+:$/ { exit } inside && /^    if:/ { print }' "$staging")
+# shellcheck disable=SC2016 # literal text the workflow must hold
+[ "$deploy_if" = '    if: ${{ !cancelled() && needs.images.result == '"'success'"' }}' ] ||
+  problem_in "$staging" "deploy job's if: is not !cancelled() && needs.images.result == 'success', so a run that built nothing would skip it and record no staging-digests"
+recorded_job=$(awk '/^  recorded:$/ { inside = 1; next } inside && /^  [a-z-]+:$/ { exit } inside { print }' "$staging")
+{ grep -qE '^    needs: \[images, deploy\]$' <<<"$recorded_job" && grep -qE "^    if: \\$\{\{ always\(\) && needs.images.result == 'success' \}\}$" <<<"$recorded_job" &&
+  grep -qF 'DEPLOY_RESULT: ${{ needs.deploy.result }}' <<<"$recorded_job" && grep -qF '[ "$DEPLOY_RESULT" = success ]' <<<"$recorded_job"; } ||
+  problem_in "$staging" "has no recorded job that fails the run unless the deploy job succeeded"
+
 # Staging runs media (the Transcoder), so its deploy fails when the stack lacks the service rather than recording it as unstaged.
 media_step=$(awk '/^      - name: Deploy api-media$/ { inside = 1; next } inside && /^      - name:/ { exit } inside { print }' "$staging")
 grep -qE '^          REQUIRE_DECLARED: "1"$' <<<"$media_step" ||
