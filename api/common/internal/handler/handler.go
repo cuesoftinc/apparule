@@ -547,15 +547,18 @@ func (h *Handlers) Quote(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		QuoteCents int64  `json:"quote_cents"`
 		DueAt      string `json:"due_at"`
+		// Currency is optional: an order is quoted in its own currency, so a
+		// different one is refused rather than ignored.
+		Currency string `json:"currency"`
 	}
-	if !decode(w, r, &in) {
+	if !decodeStrict(w, r, &in) {
 		return
 	}
 	if in.QuoteCents == 0 || in.DueAt == "" {
 		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "quote_cents and due_at are required", nil)
 		return
 	}
-	o, err := h.S.Quote(r.Context(), principal(r), r.PathValue("id"), in.QuoteCents, in.DueAt)
+	o, err := h.S.Quote(r.Context(), principal(r), r.PathValue("id"), in.QuoteCents, in.DueAt, in.Currency)
 	h.respond(w, r, http.StatusOK, o, err)
 }
 
@@ -592,11 +595,13 @@ func (h *Handlers) Pay(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) VerifyPayment(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Reference string `json:"reference"`
+		// Cancelled says the customer came back from the hosted page without paying.
+		Cancelled bool `json:"cancelled"`
 	}
-	if !decode(w, r, &in) {
+	if !decodeStrict(w, r, &in) {
 		return
 	}
-	status, err := h.S.VerifyPayment(r.Context(), principal(r), r.PathValue("id"), in.Reference)
+	status, err := h.S.VerifyPayment(r.Context(), principal(r), r.PathValue("id"), in.Reference, in.Cancelled)
 	h.respond(w, r, http.StatusOK, map[string]string{"status": status}, err)
 }
 
@@ -610,7 +615,7 @@ func (h *Handlers) Dispute(w http.ResponseWriter, r *http.Request) {
 		Reason string  `json:"reason"`
 		Detail *string `json:"detail"`
 	}
-	if !decode(w, r, &in) {
+	if !decodeStrict(w, r, &in) {
 		return
 	}
 	o, err := h.S.Dispute(r.Context(), principal(r), r.PathValue("id"), in.Reason, in.Detail)
@@ -637,7 +642,7 @@ func (h *Handlers) ResolveDispute(w http.ResponseWriter, r *http.Request) {
 		Outcome     string `json:"outcome"`
 		RefundCents int64  `json:"refund_cents"`
 	}
-	if !decode(w, r, &in) {
+	if !decodeStrict(w, r, &in) {
 		return
 	}
 	o, err := h.S.ResolveDisputeWith(r.Context(), principal(r), r.PathValue("id"), in.Outcome, in.RefundCents)
@@ -704,7 +709,7 @@ func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 		BankCode      string `json:"bank_code"`
 		AccountNumber string `json:"account_number"`
 	}
-	if !decode(w, r, &in) {
+	if !decodeStrict(w, r, &in) {
 		return
 	}
 	if in.BankCode == "" || in.AccountNumber == "" {

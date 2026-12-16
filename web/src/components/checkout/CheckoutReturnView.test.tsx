@@ -1,8 +1,35 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const release = vi.hoisted(() => vi.fn());
+vi.mock("@/models/repositories/orders-repo", () => ({
+  releaseCancelledCheckout: release,
+}));
 import { CheckoutReturnView } from "./CheckoutReturnView";
 
 describe("CheckoutReturnView", () => {
+  beforeEach(() => {
+    release.mockClear();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("frees an order the customer walked away from, once, by its reference", () => {
+    window.history.pushState({}, "", "/orders/cancelled?ref=apr_abc_1");
+    render(<CheckoutReturnView kind="orders" outcome="cancelled" />);
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledWith("apr_abc_1");
+  });
+
+  it("frees nothing on a paid return, an ad return or a return without a reference", () => {
+    window.history.pushState({}, "", "/orders/paid?ref=apr_abc_1");
+    render(<CheckoutReturnView kind="orders" outcome="paid" />);
+    window.history.pushState({}, "", "/ads/cancelled?ref=adc_abc_1");
+    render(<CheckoutReturnView kind="ads" outcome="cancelled" />);
+    window.history.pushState({}, "", "/orders/cancelled");
+    render(<CheckoutReturnView kind="orders" outcome="cancelled" />);
+    expect(release).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["ads", "paid", "Payment received", "/dashboard/ads"],
     ["ads", "cancelled", "Payment cancelled", "/dashboard/ads"],

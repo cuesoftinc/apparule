@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
@@ -55,6 +56,23 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err := dec.Decode(v); err != nil {
 		writeError(w, http.StatusUnprocessableEntity, "validation_failed", "Body must be JSON for this endpoint", nil)
+		return false
+	}
+	return true
+}
+
+// decodeStrict is decode for the endpoints that move money: a field the
+// endpoint does not read is refused, so a caller never believes a value it sent
+// (a quote's currency, say) was honoured when it was dropped.
+func decodeStrict(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		msg := "Body must be JSON for this endpoint"
+		if strings.HasPrefix(err.Error(), "json: unknown field") {
+			msg = "Body has a field this endpoint does not take: " + strings.TrimPrefix(err.Error(), "json: unknown field ")
+		}
+		writeError(w, http.StatusUnprocessableEntity, "validation_failed", msg, nil)
 		return false
 	}
 	return true

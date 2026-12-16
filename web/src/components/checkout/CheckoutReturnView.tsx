@@ -5,11 +5,13 @@
 // these addresses (api/common/internal/service), and
 // app/checkout-returns.test.ts fails the build when one has no page here.
 // Same anatomy as the EmptyState masters: icon, title, one line, one CTA.
+import { useEffect } from "react";
 import { CircleAlert, Check } from "@/components/icons/first-load";
 import { ButtonLink } from "@/components/ui/Button";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
+import { releaseCancelledCheckout } from "@/models/repositories/orders-repo";
 
 export type CheckoutReturnKind = "ads" | "orders";
 export type CheckoutReturnOutcome = "paid" | "cancelled";
@@ -47,6 +49,11 @@ export function CheckoutReturnView({
   const t = useT();
   const copy = LINES[kind];
   const paid = outcome === "paid";
+  useEffect(() => {
+    if (kind !== "orders" || outcome !== "cancelled") return;
+    const reference = new URLSearchParams(window.location.search).get("ref");
+    if (reference) void releaseCancelledCheckout(reference);
+  }, [kind, outcome]);
   const Icon = paid ? Check : CircleAlert;
   return (
     <main

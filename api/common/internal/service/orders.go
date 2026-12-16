@@ -452,7 +452,9 @@ func (s *Services) Cancel(ctx context.Context, p *Principal, id string) (*model.
 
 // Quote quotes (requested -> quoted) or requotes while quoted (flows/
 // designer.md §2).
-func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCents int64, dueAt string) (*model.Order, error) {
+// Quote prices a request in the order's own currency. A currency the caller
+// names must be that one; it never changes what the order is quoted in.
+func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCents int64, dueAt, currency string) (*model.Order, error) {
 	if quoteCents <= 0 {
 		return nil, invalid("quote_cents must be a positive integer")
 	}
@@ -465,6 +467,9 @@ func (s *Services) Quote(ctx context.Context, p *Principal, id string, quoteCent
 		}
 	}
 	return s.orderAction(ctx, p, id, "designer", func(tx pgx.Tx, o *repository.OrderRow) error {
+		if c := strings.ToUpper(strings.TrimSpace(currency)); c != "" && c != strings.ToUpper(o.Currency) {
+			return invalid("This order is quoted in " + o.Currency + "; send quote_cents in " + o.Currency + " or leave currency out")
+		}
 		if o.Status == "quoted" {
 			// A checkout in progress settles against the amount it started with.
 			if err := s.releaseHold(ctx, tx, o); err != nil {
@@ -614,8 +619,14 @@ func (s *Services) Pay(ctx context.Context, p *Principal, id string) (*model.Ord
 	}
 	page, err := s.paystackInitialize(ctx, p.Email, c.AmountCents, c.Currency, c.Reference, s.Config.Ads.PublicWebURL+"/orders/paid")
 	if err != nil {
-		// The inline popup (public key) still works without the hosted page.
 		slog.WarnContext(ctx, "Paystack hosted page not created", "step", "pay", "reference", c.Reference, "error", err)
+		var refused *paystackRefusedError
+		if errors.As(err, &refused) {
+			// Paystack said no (a currency it does not take, a bad amount): the popup will say no too.
+			s.releaseCheckout(ctx, c.Reference)
+			return nil, newErr(http.StatusBadGateway, "provider_unavailable", "Payment could not be started")
+		}
+		// Paystack could not be reached: the inline popup (public key) still works without the hosted page.
 		return o, nil
 	}
 	c.URL = page
@@ -634,6 +645,8 @@ func (s *Services) startStripeOrderCheckout(ctx context.Context, p *Principal, o
 		web+"/orders/paid?ref="+url.QueryEscape(c.Reference), web+"/orders/cancelled?ref="+url.QueryEscape(c.Reference))
 	if err != nil {
 		slog.WarnContext(ctx, "Stripe checkout not created", "step", "pay", "reference", c.Reference, "error", err)
+		// No page exists to pay on, so nothing holds the order: free it now, not after the hold.
+		s.releaseCheckout(ctx, c.Reference)
 		return newErr(http.StatusBadGateway, "provider_unavailable", "Payment could not be started")
 	}
 	c.URL = se.URL
