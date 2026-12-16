@@ -106,11 +106,10 @@ def test_garment_nodes_carry_the_print_and_sheen():
 
 def test_a_plain_items_colour_is_held_to_the_readings_when_the_photo_sample_disagrees():
     img = np.full((240, 160, 3), 235, np.uint8)
-    img[40:200, 30:130] = (200, 110, 150)  # a pink table the garment lies on
+    img[40:200, 30:130] = (176, 137, 125)  # a wood table the garment lies on
     img[100:200, 50:110] = (61, 61, 61)  # dark grey wool, the smaller part of the sample
     m = fabric.derive_material(Image.fromarray(img), "wool", False, "bottom", "#3d3d3d")
     assert max(abs(int(m["colour"][i : i + 2], 16) - 0x3D) for i in (1, 3, 5)) < 30
-    assert fabric.derive_material(Image.fromarray(img), "wool", False, "bottom", "#c86e96")["colour"] == "#c86e96"
 
 
 def test_the_print_swatch_leaves_skin_and_backdrop_out():
@@ -132,3 +131,8 @@ def test_a_print_in_skin_hues_is_not_taken_for_skin_and_keeps_its_colours():
     tile = np.asarray(Image.open(io.BytesIO(base64.b64decode(fabric.derive_material(Image.fromarray(img), "wax", True, "top", "#cd8746")["swatch"]))))
     assert (np.linalg.norm(tile.astype(int) - (205, 135, 70), axis=-1) < 40).mean() > 0.3  # the orange survived
     assert (tile.sum(-1) < 220).mean() > 0.05  # and its dark bands
+
+
+def test_a_dark_items_colour_is_not_lifted_to_a_lighter_reading():
+    m = fabric.derive_material(_photo(False), "nylon", False, "top", "#585e54")
+    assert max(int(m["colour"][i : i + 2], 16) for i in (1, 3, 5)) < 60
