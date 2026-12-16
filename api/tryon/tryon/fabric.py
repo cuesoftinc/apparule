@@ -58,6 +58,7 @@ SWATCH_PX = 256
 TILE_CM = 36.0  # the mirrored 2 x 2 swatch covers this much cloth
 PRINT_SHARE = 0.12  # a second colour on this share of the garment, well apart from the first, is a print
 PRINT_GAP = 60.0  # RGB distance between the two colours
+COLOUR_AGREE = 80.0  # a plain item's photo colour may sit this far (RGB) from the reading's before the reading's is kept
 
 
 def fabric_word(raw: object) -> str:
@@ -139,20 +140,51 @@ def _kmeans(px: np.ndarray, k: int = 4, rounds: int = 8) -> tuple[np.ndarray, np
     return centres, np.bincount(label, minlength=len(centres)) / len(pts)
 
 
-def _swatch(rgb: np.ndarray, cloth: np.ndarray) -> bytes:
-    """A seamless tile cut from the printed cloth: the middle of its extent, mirrored 2 x 2."""
+def _window(cloth: np.ndarray) -> tuple[int, int, int, int]:
+    """(y0, y1, x0, x1) of the square-ish window with the most cloth in it (side: half the cloth's extent), so a tile is cut where the cloth is, not across a gap."""
     ys, xs = np.where(cloth)
-    y0, y1 = int(np.percentile(ys, 20)), int(np.percentile(ys, 80))
-    x0, x1 = int(np.percentile(xs, 25)), int(np.percentile(xs, 75))
-    crop = Image.fromarray(rgb[y0 : max(y1, y0 + 8), x0 : max(x1, x0 + 8)]).resize((SWATCH_PX, SWATCH_PX), Image.LANCZOS)
-    a = np.asarray(crop)
+    h = max(int((ys.max() - ys.min()) * 0.5), 8)
+    w = max(int((xs.max() - xs.min()) * 0.5), 8)
+    h, w = min(h, cloth.shape[0]), min(w, cloth.shape[1])
+    ii = np.pad(cloth.astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    step = max(min(h, w) // 8, 1)
+    best, at = -1, (0, 0)
+    for y in range(0, cloth.shape[0] - h + 1, step):
+        for x in range(0, cloth.shape[1] - w + 1, step):
+            n = ii[y + h, x + w] - ii[y, x + w] - ii[y + h, x] + ii[y, x]
+            if n > best:
+                best, at = n, (y, x)
+    return at[0], at[0] + h, at[1], at[1] + w
+
+
+def _swatch(rgb: np.ndarray, cloth: np.ndarray) -> bytes:
+    """A seamless tile cut from the printed cloth: its densest window, skin and backdrop pixels painted over with the cloth's mean, mirrored 2 x 2."""
+    y0, y1, x0, x1 = _window(cloth)
+    crop = rgb[y0:y1, x0:x1].copy()
+    keep = cloth[y0:y1, x0:x1] & ~_skin(crop)
+    if keep.any():
+        crop[~keep] = crop[keep].mean(axis=0).astype(np.uint8)
+    img = Image.fromarray(crop).resize((SWATCH_PX, SWATCH_PX), Image.LANCZOS)
+    a = np.asarray(img)
     row = np.concatenate([a, a[:, ::-1]], axis=1)
     out = io.BytesIO()
     Image.fromarray(np.concatenate([row, row[::-1]], axis=0)).save(out, "JPEG", quality=88)
     return out.getvalue()
 
 
-def derive_material(image: Image.Image, fabric: object = None, printed: bool | None = None, role: str = "outfit", fallback_colour: str = "#cccccc") -> dict:
+def _agree(centres: np.ndarray, share: np.ndarray, main: np.ndarray, reading_colour: str) -> np.ndarray:
+    """The photo colour of a plain item, held to the reading's own: a backdrop or skin left in the sample can win the clustering (a flat-lay's wood table, a pink
+    tan for dark grey wool). The cluster nearest the reading's colour (with a tenth of the sample) is taken if close enough; if none is, the reading's colour is."""
+    want = np.array([int(reading_colour[i : i + 2], 16) for i in (1, 3, 5)], dtype=np.float32)
+    if float(np.linalg.norm(main - want)) <= COLOUR_AGREE:
+        return main
+    near = [i for i in range(len(centres)) if share[i] >= 0.1 and float(np.linalg.norm(centres[i] - want)) <= COLOUR_AGREE]
+    if near:
+        return centres[min(near, key=lambda i: float(np.linalg.norm(centres[i] - want)))]
+    return want
+
+
+def derive_material(image: Image.Image, fabric: object = None, printed: bool | None = None, role: str = "outfit", fallback_colour: str | None = None) -> dict:
     """The material of the item in the seller's photo: colour, fabric, surface numbers, and a base64 jpeg swatch when it is printed.
 
     A plain item keeps one colour (its dominant cluster); a printed one a swatch of its own cloth, so the print is the photo's.
@@ -161,11 +193,13 @@ def derive_material(image: Image.Image, fabric: object = None, printed: bool | N
     rough, sheen, sheen_rough, normal = SURFACES[word]
     rgb, cloth = garment_region(image, role)
     px = rgb[cloth]
-    colour, swatch = fallback_colour, None
+    colour, swatch = fallback_colour or "#cccccc", None
     if len(px) >= 50:
         centres, share = _kmeans(px)
         order = np.argsort(-share)
         main = centres[order[0]]
+        if not printed and fallback_colour and fallback_colour.startswith("#") and len(fallback_colour) == 7:
+            main = _agree(centres, share, main, fallback_colour)
         colour = "#" + "".join(f"{min(255, max(0, int(round(c)))):02x}" for c in main)
         seen = len(order) > 1 and share[order[1]] >= PRINT_SHARE and float(np.linalg.norm(centres[order[1]] - main)) > PRINT_GAP
         if (bool(printed) or (printed is None and seen)) and cloth.sum() > 400:

@@ -102,3 +102,23 @@ def test_garment_nodes_carry_the_print_and_sheen():
     post3d.garment_nodes(v, np.array([[0, 1, 2]]), 0.0, "#112233", {}, m)(g)
     assert g.mats[0]["pbrMetallicRoughness"]["baseColorTexture"] and "KHR_materials_sheen" in g.mats[0]["extensions"]
     assert "TEXCOORD_0" in g.meshes[0][0]["attributes"] and g.mats[0]["name"] == "garment"
+
+
+def test_a_plain_items_colour_is_held_to_the_readings_when_the_photo_sample_disagrees():
+    img = np.full((240, 160, 3), 235, np.uint8)
+    img[40:200, 30:130] = (200, 110, 150)  # a pink table the garment lies on
+    img[100:200, 50:110] = (61, 61, 61)  # dark grey wool, the smaller part of the sample
+    m = fabric.derive_material(Image.fromarray(img), "wool", False, "bottom", "#3d3d3d")
+    assert max(abs(int(m["colour"][i : i + 2], 16) - 0x3D) for i in (1, 3, 5)) < 30
+    assert fabric.derive_material(Image.fromarray(img), "wool", False, "bottom", "#c86e96")["colour"] == "#c86e96"
+
+
+def test_the_print_swatch_leaves_skin_and_backdrop_out():
+    img = np.full((240, 160, 3), 235, np.uint8)
+    img[40:200, 30:130] = (30, 90, 160)
+    img[40:200:8, 30:130] = (200, 40, 70)  # the print
+    img[80:200, 70:90] = (224, 172, 105)  # a limb in the middle of the cloth
+    tile = np.asarray(Image.open(io.BytesIO(base64.b64decode(fabric.derive_material(Image.fromarray(img), "wax", True, "top")["swatch"]))))
+    skin = fabric._skin(tile)
+    assert skin.mean() < 0.02
+    assert (np.abs(tile.astype(int) - 235).sum(-1) < 12).mean() < 0.02  # no backdrop
