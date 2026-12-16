@@ -5703,5 +5703,7 @@
   "webReturnAdCancelledLine": "لم يتم خصم أي مبلغ. إعلانك محفوظ، يمكنك الدفع عندما تكون جاهزاً.",
   "webReturnOrderCancelledLine": "لم يتم خصم أي مبلغ. لا يزال طلبك بانتظار الدفع.",
   "webReturnViewAds": "عرض إعلاناتك",
-  "webReturnViewOrders": "عرض طلباتك"
+  "webReturnViewOrders": "عرض طلباتك",
+  "webText1743": "تم إرسال الدفعة",
+  "webText1744": "التحويل لم يكتمل"
 }

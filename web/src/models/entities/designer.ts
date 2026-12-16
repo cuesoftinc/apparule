@@ -59,6 +59,8 @@ export interface EarningsEntry {
   /** Human display reference, e.g. "#APR-1058". */
   order_number: string;
   provider_ref: string | null;
+  /** On a payout the provider has accepted but not finished: it is not in the balance yet. */
+  state?: "pending";
   /** On a held payment of a shipped order: when it releases if the shopper does nothing. */
   release_at?: string | null;
   created_at: string;

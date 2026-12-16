@@ -62,6 +62,9 @@ class Paystack:
     async def transfer(self, amount: int, recipient_code: str, reference: str, reason: str) -> dict:
         return await self._call("POST", "/transfer", json={"source": "balance", "amount": amount, "recipient": recipient_code, "reference": reference, "reason": reason})
 
+    async def verify_transfer(self, reference: str) -> dict:
+        return await self._call("GET", f"/transfer/verify/{reference}")
+
     async def refund(self, transaction: str, amount: int) -> dict:
         return await self._call("POST", "/refund", json={"transaction": transaction, "amount": amount})
 

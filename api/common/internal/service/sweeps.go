@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -189,7 +190,21 @@ func (s *Services) OpenRefund(ctx context.Context, tx pgx.Tx, id string) error {
 const (
 	PayoutRetryAfter = 6 * time.Hour
 	PayoutRetries    = 5
+	// PayoutPendingAfter is how long a transfer the provider accepted may stay unfinished before a human is told.
+	PayoutPendingAfter = 6 * time.Hour
 )
+
+// FlagStalePayouts raises, once each, the payouts whose transfer is still not final after PayoutPendingAfter.
+func (s *Services) FlagStalePayouts(ctx context.Context, tx pgx.Tx) (int, error) {
+	orders, err := repository.FlagStalePayouts(ctx, tx, PayoutPendingAfter)
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range orders {
+		slog.Error("money needs attention", "step", "sweep.payouts", "kind", "payout_released", "request_id", id, "reason", "transfer_pending_timeout")
+	}
+	return len(orders), nil
+}
 
 // RetryPayout asks commerce again to release the payment of a delivered order
 // whose payout failed or never arrived (a designer who added a payout account

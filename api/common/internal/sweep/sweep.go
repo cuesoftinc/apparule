@@ -262,6 +262,11 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 			}
 			counts["payout_retried"]++
 		}
+		stale, err := s.Services.FlagStalePayouts(ctx, tx)
+		if err != nil {
+			return err
+		}
+		counts["payout_transfer_stale"] = stale
 		return nil
 	})
 	if err != nil {

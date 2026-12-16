@@ -4,7 +4,8 @@ charge.success settles an order when the reference names an order that is
 still quoted and the amount and currency match what its checkout was started
 for (the payment row, never the current quote); the money moves into escrow.
 Anything else is rejected with a reason for a human.
-Transfer and refund webhooks confirm or fail what commerce started.
+Transfer and refund webhooks confirm or fail what commerce started: transfer.success
+confirms a payout (payout_confirmed), transfer.failed and transfer.reversed fail it.
 """
 
 from payments import ads, money, outcome_id, platform_fee, settled_amount
@@ -19,6 +20,8 @@ def decide(msg: dict, fee_bps: int) -> dict | None:
         if str(data.get("reference", "")).startswith("adc_"):
             return ads.charge(msg)
         return _charge(msg, data, base, fee_bps)
+    if event == "transfer.success":
+        return _transfer_confirmed(base, data, source)
     if event in ("transfer.failed", "transfer.reversed"):
         request_id = _request_from_reference(data.get("reference", ""))
         out = {
@@ -34,9 +37,25 @@ def decide(msg: dict, fee_bps: int) -> dict | None:
         return out
     if event == "refund.failed":
         return {**base, "outcome_id": outcome_id("refund_failed", source), "kind": "refund_failed", "reason": "provider_error", "provider_ref": str(data.get("id", ""))}
-    # charge.dispute.*, transfer.success, refund.processed: informational;
+    # charge.dispute.*, refund.processed: informational;
     # the provider event is stored, and reconciliation covers the money.
     return None
+
+
+def _transfer_confirmed(base: dict, data: dict, source: str) -> dict | None:
+    """Paystack finished a transfer: the payout common recorded as pending is paid. A transfer that is not ours
+    (no po_ reference) or not reported as success is no decision."""
+    request_id = _request_from_reference(str(data.get("reference", "")))
+    if request_id is None or str(data.get("status", "success")).lower() != "success":
+        return None
+    return {
+        **base,
+        "outcome_id": outcome_id("payout_confirmed", source),
+        "kind": "payout_confirmed",
+        "request_id": request_id,
+        "reference": str(data.get("reference", "")),
+        "provider_ref": str(data.get("transfer_code", "")),
+    }
 
 
 def _charge(msg: dict, data: dict, base: dict, fee_bps: int) -> dict | None:

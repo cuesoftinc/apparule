@@ -294,9 +294,12 @@ class EarningsRepositoryApi implements EarningsRepository {
             orderNumber: entry['order_number'] as String?,
             providerRef: entry['provider_ref'] as String?,
             createdAt: DateTime.parse(entry['created_at'] as String),
+            // A payout the provider has accepted but not finished is
+            // still on its way: held, so the row reads Processing.
             held:
                 entry['kind'] == 'escrow_held' ||
-                entry['kind'] == 'escrow_frozen',
+                entry['kind'] == 'escrow_frozen' ||
+                (entry['kind'] == 'payout' && entry['state'] == 'pending'),
             releaseAt: switch (entry['release_at']) {
               final String at => DateTime.parse(at),
               _ => null,
