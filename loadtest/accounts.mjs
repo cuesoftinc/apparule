@@ -47,6 +47,7 @@ const account = (n, designer) => {
 const designerRows = `
   INSERT INTO designer_profile (account_id, display_name, kind, kyc_state, bank_code, bank_name, account_last4, account_name, recipient_code, verified)
     SELECT id, 'loadtest.designer', 'designer', 'verified', '000', 'Test Bank', '0000', 'loadtest.designer', 'RCP_loadtest', true FROM account WHERE email = 'loadtest.designer@apparule.test';
+  UPDATE account SET profile_location = '{"city":"Lagos","state":"Lagos","country":"NG"}' WHERE email = 'loadtest.designer@apparule.test';
   INSERT INTO post (designer_id, caption, style_tags, base_price_cents, currency, turnaround_days)
     SELECT d.id, 'loadtest post', '{loadtest}', 25000, 'NGN', 14 FROM designer_profile d JOIN account a ON a.id = d.account_id WHERE a.email = 'loadtest.designer@apparule.test';`;
 
