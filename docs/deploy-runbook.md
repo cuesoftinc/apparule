@@ -463,6 +463,13 @@ for self-host).
 `https://staging-api.apparule.com/webhooks/payments` (production: `https://api.apparule.com/webhooks/payments`), and use test keys until
 the money flow has run end to end on the sandbox.
 
+Paystack test-mode payout values (Paystack's published test data, checked on staging 16 Dec 2026): a designer's payout
+account in test mode is Zenith Bank (`057`) with account number `1000000001`. Paystack resolves it as "QA TEST" and
+creates a transfer recipient for it, so the designer's display name must share a name with that ("Test" or "QA Test")
+or commerce refuses it as `name_mismatch`. `0000000000` at `057` resolves ("Test") but Paystack then refuses to create a
+recipient for it ("can't make the transfer to this recipient at the moment"); that is a test-data choice, not a missing
+Transfers setting. The test cards are on Paystack's Test Payments page; `4084 0840 8408 4081` (CVV 408) needs no PIN.
+
 **Website (App Hosting, `web/`):**
 
 | Variable                | Available at | Value                                                                          |
