@@ -17,7 +17,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
-	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
@@ -43,15 +42,23 @@ type PriceInput struct {
 	Currency    string `json:"currency"`
 }
 
-// priceOf validates an optional price: positive minor units in a known ISO
-// 4217 currency (C37).
-func priceOf(in *PriceInput) (*int64, string, error) {
+// priceOf validates an optional price: positive minor units, in the
+// currency of the designer's payouts. A currency the client sends that
+// disagrees is refused (price_currency_mismatch); none is filled in.
+func (s *Services) priceOf(ctx context.Context, p *Principal, in *PriceInput) (*int64, string, error) {
 	if in == nil {
 		return nil, "", nil
 	}
-	code := strings.ToUpper(strings.TrimSpace(in.Currency))
-	if in.AmountMinor <= 0 || !currency.Known(code) {
-		return nil, "", invalid("price must be a positive amount in a supported currency")
+	if in.AmountMinor <= 0 {
+		return nil, "", invalid("price must be a positive amount")
+	}
+	setup, err := s.designerPayoutSetup(ctx, p)
+	if err != nil {
+		return nil, "", err
+	}
+	code, err := pricedIn(in.Currency, setup)
+	if err != nil {
+		return nil, "", err
 	}
 	amount := in.AmountMinor
 	return &amount, code, nil
@@ -60,31 +67,18 @@ func priceOf(in *PriceInput) (*int64, string, error) {
 var errPriceCurrency = newErr(http.StatusUnprocessableEntity, "price_currency_missing",
 	"Give the price its currency, or add your country to your profile")
 
-// legacyPrice is a bare base_price_cents in the designer's own currency (the
-// profile country's); with no country to read it from the price is refused,
-// never assumed to be naira.
+// legacyPrice is a bare base_price_cents in the designer's own payout
+// currency; with no country to read it from the price is refused, never
+// assumed to be naira.
 func (s *Services) legacyPrice(ctx context.Context, p *Principal, cents int64) (*int64, string, error) {
 	if cents <= 0 {
 		return nil, "", invalid("base_price_cents must be positive or null")
 	}
-	var code string
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
-		facts, err := repository.AdvertiserOf(ctx, tx, p.AccountID)
-		if err != nil {
-			return err
-		}
-		if c, ok := country(facts.Country); ok && currency.Known(c.Currency) {
-			code = c.Currency
-		}
-		return nil
-	})
+	setup, err := s.designerPayoutSetup(ctx, p)
 	if err != nil {
 		return nil, "", err
 	}
-	if code == "" {
-		return nil, "", errPriceCurrency
-	}
-	return &cents, code, nil
+	return &cents, setup.Currency, nil
 }
 
 // hlsURL is the API-served playlist URL of a master key, when the API serves playlists.
@@ -352,7 +346,7 @@ func (s *Services) CreateReel(ctx context.Context, p *Principal, in PostInput) (
 	if turnaround < 1 || turnaround > 365 {
 		return nil, invalid("turnaround_days must be 1-365")
 	}
-	price, code, err := priceOf(in.Price)
+	price, code, err := s.priceOf(ctx, p, in.Price)
 	if err != nil {
 		return nil, err
 	}

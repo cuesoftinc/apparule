@@ -9,6 +9,7 @@ func TestProfileLocationCountryAlone(t *testing.T) {
 	ada := g.maker(t, "ada")
 	g.s.Config.Paystack.SecretKey = ""
 	g.s.Config.OnCloudRun = false
+	g.exec(t, `UPDATE account SET profile_location = NULL WHERE id = $1`, ada.AccountID) // no country yet
 
 	if st, page := g.call(t, ada, "GET", "/designer/banks", nil); st != 200 || page["available"] != false || page["country"] != "" {
 		t.Fatalf("no country yet: %d %v", st, page)

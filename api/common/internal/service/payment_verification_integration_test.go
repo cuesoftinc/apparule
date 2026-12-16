@@ -35,7 +35,7 @@ func (f verificationRoundTripper) RoundTrip(r *http.Request) (*http.Response, er
 
 func insertPaymentOrder(t *testing.T, e *env, customer, designer *service.Principal, reference, state, orderStatus string) string {
 	t.Helper()
-	return insertPaymentOrderIn(t, e, customer, designer, reference, state, orderStatus, "NGN")
+	return insertPaymentOrderIn(t, e, customer, designer, reference, state, orderStatus, testPayoutCurrency())
 }
 
 // insertPaymentOrderIn is insertPaymentOrder for an order quoted in currency.

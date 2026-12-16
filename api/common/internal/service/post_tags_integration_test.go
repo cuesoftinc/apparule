@@ -186,6 +186,10 @@ func TestExploreCityChipMatchesDesignerCityOrTag(t *testing.T) {
 	everyoneAnswered18(t, e)
 	lagos, ibadan = e.refresh(t, lagos), e.refresh(t, ibadan)
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		// Only these two name a place: the test designers are otherwise placed in Nigeria, which a city filter would read.
+		if _, err := tx.Exec(ctx, `UPDATE account SET profile_location = NULL`); err != nil {
+			return err
+		}
 		for id, city := range map[string]string{lagos.AccountID: "LAGOS", ibadan.AccountID: "Ibadan"} {
 			if _, err := tx.Exec(ctx, `UPDATE account SET profile_location = jsonb_build_object('country', 'NG', 'state', 'x', 'city', $2::text) WHERE id = $1`, id, city); err != nil {
 				return err

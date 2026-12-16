@@ -91,7 +91,7 @@ func TestShippingQuoteChooseAndPayAddsShippingToTheCharge(t *testing.T) {
 		t.Fatal(err)
 	}
 	sh := quoted.Shipping
-	if sh == nil || len(sh.Rates) != 2 || !sh.International || sh.Currency != "NGN" {
+	if sh == nil || len(sh.Rates) != 2 || !sh.International || sh.Currency != "USD" {
 		t.Fatalf("the quote: %+v", sh)
 	}
 	if sh.DutiesPayer != shipping.DutiesBuyerPay || !strings.Contains(sh.DutiesNote, "not in this price") {
@@ -181,7 +181,7 @@ func settleShipped(t *testing.T, e *env, r *shipRig, rate shipping.Rate) {
 	fee := (total - paid.Checkout.ShippingCents) / 10
 	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
 		"provider_event_id": events[0]["provider_event_id"], "reference": ref, "provider_ref": "pi_" + ref,
-		"amount": map[string]any{"amount": total, "currency": "NGN"}, "fee": map[string]any{"amount": fee, "currency": "NGN"},
+		"amount": map[string]any{"amount": total, "currency": "USD"}, "fee": map[string]any{"amount": fee, "currency": "USD"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": total}, {"account": "customer_funds", "amount": -total}}}, e.s.OnPaymentOutcome)
 	if _, err := e.s.SetStatus(ctx, r.designer, id, "in_progress", nil, nil); err != nil {
 		t.Fatal(err)
@@ -451,7 +451,7 @@ func TestAbandonedCheckoutReleasesTheRateAndAddress(t *testing.T) {
 	}
 	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
 		"reference": oldRef, "provider_ref": "pi_late",
-		"amount": map[string]any{"amount": again.Checkout.AmountCents, "currency": "NGN"}, "fee": map[string]any{"amount": 1, "currency": "NGN"},
+		"amount": map[string]any{"amount": again.Checkout.AmountCents, "currency": "USD"}, "fee": map[string]any{"amount": 1, "currency": "USD"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": again.Checkout.AmountCents}, {"account": "customer_funds", "amount": -again.Checkout.AmountCents}}}, e.s.OnPaymentOutcome)
 	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "quoted" {
 		t.Fatalf("a late charge on the old checkout paid the order: %s", got.Status)
@@ -510,7 +510,7 @@ func TestLabelCostDifferenceIsBookedAndReported(t *testing.T) {
 			}
 			staff := staffOf(t, e)
 			rep, err := e.s.ShippingVariance(ctx, staff, time.Time{}, time.Time{})
-			if err != nil || len(rep.Items) != 1 || rep.Items[0].Variance != delta || rep.Totals["NGN"] != delta {
+			if err != nil || len(rep.Items) != 1 || rep.Items[0].Variance != delta || rep.Totals["USD"] != delta {
 				t.Fatalf("report: %+v %v", rep, err)
 			}
 			if _, err := e.s.ShippingVariance(ctx, r.designer, time.Time{}, time.Time{}); code(err) != "forbidden" {
@@ -579,7 +579,7 @@ func TestChargeThatNoLongerFitsTheOrderIsFlaggedForRefund(t *testing.T) {
 			total := paid.Checkout.AmountCents
 			e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
 				"reference": paid.Checkout.Reference, "provider_ref": "pi_x",
-				"amount": map[string]any{"amount": total, "currency": "NGN"}, "fee": map[string]any{"amount": 1, "currency": "NGN"},
+				"amount": map[string]any{"amount": total, "currency": "USD"}, "fee": map[string]any{"amount": 1, "currency": "USD"},
 				"ledger": []map[string]any{{"account": "escrow", "amount": total}, {"account": "customer_funds", "amount": -total}}}, e.s.OnPaymentOutcome)
 			got, _ := e.s.Order(ctx, r.customer, id)
 			var flagged int
@@ -611,7 +611,7 @@ func TestChargeOfAnotherAmountIsFlaggedForRefund(t *testing.T) {
 	short := paid.Checkout.AmountCents - paid.Checkout.ShippingCents // the goods only
 	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id,
 		"reference": paid.Checkout.Reference, "provider_ref": "pi_y",
-		"amount": map[string]any{"amount": short, "currency": "NGN"}, "fee": map[string]any{"amount": 1, "currency": "NGN"},
+		"amount": map[string]any{"amount": short, "currency": "USD"}, "fee": map[string]any{"amount": 1, "currency": "USD"},
 		"ledger": []map[string]any{{"account": "escrow", "amount": short}, {"account": "customer_funds", "amount": -short}}}, e.s.OnPaymentOutcome)
 	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "quoted" {
 		t.Fatalf("a charge short of the shipping paid the order: %s", got.Status)
@@ -624,6 +624,8 @@ func TestDeletingAnAccountScrubsTheShipmentsOfItsKeptOrders(t *testing.T) {
 	for _, who := range []string{"shopper", "designer"} {
 		t.Run(who, func(t *testing.T) {
 			se := signinSetup(t)
+			testPayoutCountry = "US" // only Stripe is configured here: dollar designers
+			t.Cleanup(func() { testPayoutCountry = "NG" })
 			stub := newProviderStub()
 			se.s.StripeHTTPClient = &http.Client{Transport: stub}
 			se.s.Config.Ads.Stripe = config.Stripe{SecretKey: "sk_test_orders", WebhookSecret: stripeWebhookSecret, APIBase: "https://api.stripe.test"}
@@ -697,7 +699,7 @@ func TestEveryParcelIsInsuredAtItsDeclaredValueAndTheRateCarriesNoMargin(t *test
 		}
 	}
 	// What the carrier quotes is what the shopper is charged: no margin on top.
-	carrier, _ := r.fake.Quote(ctx, shipping.QuoteRequest{From: q.Shipping.ShipFrom, To: q.Shipping.ShipTo, Parcel: q.Shipping.Parcel, Currency: "NGN", International: true, InsuredCents: 70_000})
+	carrier, _ := r.fake.Quote(ctx, shipping.QuoteRequest{From: q.Shipping.ShipFrom, To: q.Shipping.ShipTo, Parcel: q.Shipping.Parcel, Currency: "USD", International: true, InsuredCents: 70_000})
 	rate := q.Shipping.Rates[1]
 	if rate.AmountCents != carrier[1].AmountCents || rate.InsuranceCents != carrier[1].InsuranceCents {
 		t.Fatalf("a margin was added: %+v against the carrier's %+v", rate, carrier[1])

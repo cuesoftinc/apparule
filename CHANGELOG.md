@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Every order is charged in the currency its designer is paid out in, through the provider that pays them: a designer paid through Paystack (Nigeria) is in naira and charged through Paystack (a buyer abroad pays in naira and their bank converts), and every other designer is in their payout country's currency and charged through Stripe, so a payout always matches its charge. The server sets the order's currency; a post price or quote in another currency is refused (`price_currency_mismatch`), and an order is never moved to the other provider. `payout_account` now names the designer's `currency`. Stripe Global Payouts was declined by Stripe, so a non-naira order is no longer paid to a Nigerian account.
+
 ## [1.2.21] - 2026-12-16
 
 v1.2.20 never reached production (its deploy stopped before changing anything; see the release fix below), so everything listed under 1.2.20 ships to production in this release.

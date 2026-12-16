@@ -185,7 +185,7 @@ func (s *Services) CreatePost(ctx context.Context, p *Principal, in PostInput) (
 	}
 	priceCurrency := ""
 	if in.Price != nil {
-		amount, code, err := priceOf(in.Price)
+		amount, code, err := s.priceOf(ctx, p, in.Price)
 		if err != nil {
 			return nil, err
 		}
@@ -376,7 +376,7 @@ func (s *Services) UpdatePost(ctx context.Context, p *Principal, id string, in P
 		return nil, invalid("turnaround_days must be 1-365")
 	}
 	if in.Price != nil && !in.ClearPrice {
-		amount, code, err := priceOf(in.Price)
+		amount, code, err := s.priceOf(ctx, p, in.Price)
 		if err != nil {
 			return nil, err
 		}

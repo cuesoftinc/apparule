@@ -156,8 +156,8 @@ func TestPaymentConfirmationMetricIsEmitted(t *testing.T) {
 	})
 	settle := func() {
 		e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": orderID,
-			"reference": ref, "provider_ref": "pi_metric", "amount": map[string]any{"amount": 1000, "currency": "NGN"},
-			"fee":    map[string]any{"amount": 100, "currency": "NGN"},
+			"reference": ref, "provider_ref": "pi_metric", "amount": map[string]any{"amount": 1000, "currency": "USD"},
+			"fee":    map[string]any{"amount": 100, "currency": "USD"},
 			"ledger": []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}}}, e.s.OnPaymentOutcome)
 	}
 	settle()
