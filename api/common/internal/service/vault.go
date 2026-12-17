@@ -635,6 +635,7 @@ func (s *Services) DeleteSession(ctx context.Context, p *Principal, id string) e
 	}
 	if gone.CustomerID == p.SelfCustomerID {
 		s.dropBodyMesh(ctx, p, gone, left)
+		s.dropStandIns(ctx, p.AccountID) // photographed from the body's measures, which this session may have given
 	}
 	for _, k := range keys {
 		if err := s.Store.Delete(ctx, k); err != nil {

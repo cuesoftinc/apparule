@@ -20,6 +20,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // ── Try On pictures (R59; docs/api.md §2.12) ─────────────────────────────
@@ -471,6 +472,29 @@ func (s *Services) dropRenderFiles(ctx context.Context, keys []string) {
 	}
 }
 
+// StandInPrefix is where the tryon worker keeps the photographed stand-ins of
+// an account's body (`standin-<digest>.png`, api/tryon/worker/render_handler.py):
+// no row names them, so every delete of body, Try On or consent data lists them here.
+func StandInPrefix(store storage.Store, accountID string) string {
+	return store.Prefix() + "/media/tryon-render/" + accountID + "/standin-"
+}
+
+// dropStandIns deletes every photographed stand-in of the account's body; the
+// next picture of a body photographs it again.
+func (s *Services) dropStandIns(ctx context.Context, accountID string) {
+	ctx = context.WithoutCancel(ctx)
+	list, err := s.Store.List(ctx, StandInPrefix(s.Store, accountID))
+	if err != nil {
+		slog.WarnContext(ctx, "try on stand-ins not listed", "step", "tryon", "error", err)
+		return
+	}
+	for _, o := range list {
+		if err := s.Store.Delete(ctx, o.Key); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.WarnContext(ctx, "try on stand-in not deleted", "step", "tryon", "error", err)
+		}
+	}
+}
+
 // DeleteTryOnRender is DELETE /posts/{id}/try-on/render: the caller's own
 // pictures of the post, rows and files; another account's are never touched.
 func (s *Services) DeleteTryOnRender(ctx context.Context, p *Principal, postID string) error {
@@ -485,6 +509,7 @@ func (s *Services) DeleteTryOnRender(ctx context.Context, p *Principal, postID s
 		return err
 	}
 	s.dropRenderFiles(ctx, keys)
+	s.dropStandIns(ctx, p.AccountID)
 	return nil
 }
 
@@ -523,6 +548,9 @@ func (s *Services) SetTryOnConsent(ctx context.Context, p *Principal, on bool) (
 		return nil, err
 	}
 	s.dropRenderFiles(ctx, keys)
+	if !on {
+		s.dropStandIns(ctx, p.AccountID)
+	}
 	return &out, nil
 }
 
