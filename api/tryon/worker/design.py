@@ -503,8 +503,11 @@ CROP_MARGIN = 0.06  # of the picture's side, round the wearer's box
 SEVERAL = "The picture shows several people and the garment's wearer could not be told apart."
 
 
-def crop_wearer(photo: bytes, box: list[int]) -> bytes:
-    """The seller's own pixels around the wearer's box (a JPEG), with a margin; the photo itself when it cannot be cut."""
+def crop_wearer(photo: bytes, box: list[int], others: list[list[int]] | None = None) -> bytes:
+    """The seller's own pixels around the wearer's box (a JPEG), with a margin; the photo itself when it cannot be cut.
+
+    The margin never reaches into another wearer's box: where one stands beside her, the cut falls halfway between the two boxes, so a partner's arm or
+    cloth is not left in her picture."""
     import io
 
     from PIL import Image
@@ -514,8 +517,16 @@ def crop_wearer(photo: bytes, box: list[int]) -> bytes:
             im = im.convert("RGB")
             w, h = im.size
             y0, x0, y1, x1 = box
-            mx, my = w * CROP_MARGIN, h * CROP_MARGIN
-            part = im.crop((max(0, int(w * x0 / 1000 - mx)), max(0, int(h * y0 / 1000 - my)), min(w, int(w * x1 / 1000 + mx)), min(h, int(h * y1 / 1000 + my))))
+            cx0, cx1 = x0 - CROP_MARGIN * 1000, x1 + CROP_MARGIN * 1000
+            for oy0, ox0, oy1, ox1 in others or []:
+                if min(y1, oy1) - max(y0, oy0) <= 0:
+                    continue  # not beside her at all
+                if (ox0 + ox1) < (x0 + x1):  # to her left
+                    cx0 = max(cx0, (ox1 + x0) / 2) if ox1 > cx0 else cx0
+                else:
+                    cx1 = min(cx1, (x1 + ox0) / 2) if ox0 < cx1 else cx1
+            my = h * CROP_MARGIN
+            part = im.crop((max(0, int(w * cx0 / 1000)), max(0, int(h * y0 / 1000 - my)), min(w, int(w * cx1 / 1000)), min(h, int(h * y1 / 1000 + my))))
             out = io.BytesIO()
             part.save(out, "JPEG", quality=92)
             return out.getvalue()
@@ -618,11 +629,11 @@ class DesignReader:
                 IsolateError
             ) as exc:  # the image model can refuse a person (a bra on a bride): the shopper of that sex is given the seller's own pixels of her, never the other wearer's cloth
                 log.warning("other wearer not cut out; the seller's crop is used", extra={"sex": sex, "error": str(exc)[:80]})
-                others[sex] = crop_wearer(photo, w.box)
+                others[sex] = crop_wearer(photo, w.box, [o.box for o in wearers if o is not w])
         # The cut-out is redrawn by an image model and can bend a shape (a round neckline came back square) or finish a hem the photo cuts off. So the reading
         # takes the seller's own pixels around the wearer first, as the authority for shapes, and the cut-out second, for the cloth.
         both = prompt.replace("Answer with one JSON object and nothing else:", TWO_PICTURES + "Answer with one JSON object and nothing else:", 1)
-        reading = self._read(both, [("image/jpeg", crop_wearer(photo, main.box)), ("image/jpeg", alone)], wearer_hint, named)
+        reading = self._read(both, [("image/jpeg", crop_wearer(photo, main.box, [o.box for o in wearers if o is not main])), ("image/jpeg", alone)], wearer_hint, named)
         reading = {**reading, "hem_cut": reading["hem_cut"] or first.get("hem_cut") is True}
         role = {"top": "top", "bottom": "bottom"}.get(reading.get("sells"), "outfit")
         try:

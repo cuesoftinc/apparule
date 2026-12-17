@@ -898,3 +898,22 @@ def test_a_garment_is_never_cut_out_with_a_prompt_that_takes_a_caption():
     assert list(inspect.signature(isolate.GeminiIsolate.__call__).parameters) == ["self", "picture", "box", "where"]
     drawing = [p.name for p in Path(isolate.__file__).parent.glob("*.py") if "responseModalities" in p.read_text()]
     assert drawing == ["isolate.py"]  # a second drawing module must be added to this check on purpose
+
+
+def test_a_crop_of_one_wearer_stops_halfway_to_the_partner_beside_her():
+    # Staging 17 Dec, a602b93e: the seller's crop of the woman kept the man's arm and cloth on her left edge.
+    import io
+
+    from PIL import Image
+
+    from worker.design import crop_wearer
+
+    buf = io.BytesIO()
+    Image.new("RGB", (1000, 1000), "white").save(buf, "JPEG")
+    her, him = [200, 520, 1000, 900], [200, 100, 1000, 560]  # y0, x0, y1, x1: his cloth reaches into her box
+    alone = Image.open(io.BytesIO(crop_wearer(buf.getvalue(), her)))
+    beside = Image.open(io.BytesIO(crop_wearer(buf.getvalue(), her, [him])))
+    assert alone.width == 500  # 460 to 960: the margin reaches 60 units past her box on both sides
+    assert abs(beside.width - (960 - 540)) <= 1  # halfway between his edge (560) and hers (520)
+    far = Image.open(io.BytesIO(crop_wearer(buf.getvalue(), her, [[200, 0, 1000, 100]])))
+    assert far.width == alone.width  # a partner well away leaves the margin as it was
