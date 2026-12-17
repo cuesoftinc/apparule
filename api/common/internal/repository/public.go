@@ -78,11 +78,10 @@ func PublicIndex(ctx context.Context, tx pgx.Tx) (profiles, posts, events []Inde
 		}
 		return out, rows.Err()
 	}
-	if profiles, err = read(`SELECT a.username, COALESCE(max(p.created_at), d.created_at) AS at
+	if profiles, err = read(`SELECT a.username, d.created_at AS at
 		FROM designer_profile d JOIN account a ON a.id = d.account_id
-		LEFT JOIN post p ON p.designer_id = d.id AND p.hidden_at IS NULL
 		WHERE d.kind = 'designer' AND `+indexable("a")+`
-		GROUP BY a.username, d.created_at ORDER BY at DESC LIMIT $1`, false); err != nil {
+		ORDER BY at DESC LIMIT $1`, false); err != nil {
 		return nil, nil, nil, err
 	}
 	if posts, err = read(`SELECT p.id::text, p.kind, p.created_at FROM post p

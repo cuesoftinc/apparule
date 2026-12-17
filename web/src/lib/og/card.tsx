@@ -4,6 +4,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
+import { freshImport } from "@/lib/fresh-import";
 
 export const CARD_SIZE = { width: 1200, height: 630 } as const;
 
@@ -74,7 +75,7 @@ const CACHE = "public, max-age=60, s-maxage=60";
  */
 async function slimmed(card: ImageResponse): Promise<Response> {
   try {
-    const { default: sharp } = await import("sharp");
+    const { default: sharp } = await freshImport(() => import("sharp"));
     const jpeg = await sharp(Buffer.from(await card.clone().arrayBuffer()))
       .jpeg({ quality: 84, mozjpeg: true })
       .toBuffer();
