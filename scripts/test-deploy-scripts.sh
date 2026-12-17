@@ -32,7 +32,7 @@ op=$3
 shift 3
 case "$op" in
   create)
-    tag=$2 src=$3
+    tag=$2 src=${*: -1}
     left=$(cat "$STATE/create.failures" 2>/dev/null || echo 0)
     if [ "$left" -gt 0 ]; then echo $((left - 1)) >"$STATE/create.failures"; echo "push failed" >&2; exit 1; fi
     digest=${FAKE_COPY_DIGEST:-${src#*@}}
@@ -68,6 +68,24 @@ STUB
 # gcloud: run services describe exits and prints "<status>|<message>" from $STATE/describe.
 cat >"$work/bin/gcloud" <<'STUB'
 #!/usr/bin/env bash
+if [ "$1 $2" = "builds submit" ]; then
+  # A Cloud Build copy: each gcrane cp step puts the destination tag in the registry, as the real build would.
+  echo "$*" >>"$STATE/build.calls"
+  while [ "$#" -gt 0 ]; do [ "$1" = --config ] && config=$2; shift; done
+  cp "$config" "$STATE/build.config"
+  if [ "$(cat "$STATE/build.status" 2>/dev/null || echo SUCCESS)" = SUCCESS ]; then
+    jq -r '.steps[] | .args[1] + " " + .args[2]' "$config" | while read -r src dst; do
+      digest=${src#*@}; repo=${dst%:*}
+      printf '%s %s\n%s@%s %s\n%s@%s %s\n' "$dst" "$digest" "$repo" "$digest" "$digest" "$repo" "$FAKE_CHILD" "$FAKE_CHILD" >>"$STATE/registry"
+    done
+  fi
+  echo 1234-abcd
+  exit 0
+fi
+if [ "$1 $2" = "builds describe" ]; then
+  case "$*" in *logUrl*) echo "https://console.cloud.google.com/cloud-build/builds/1234-abcd" ;; *) cat "$STATE/build.status" 2>/dev/null || echo SUCCESS ;; esac
+  exit 0
+fi
 [ "$1 $2 $3" = "run services describe" ] || exit 2
 echo "$*" >>"$STATE/describe.calls"
 line=$(cat "$STATE/describe")
@@ -112,6 +130,25 @@ expect "copy: a registry that does not serve the built digest fails" 1 $s 1 "$(g
 fresh; run_copy env FAKE_OS=windows "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
 expect "copy: an index without linux/amd64 fails" 1 $s 1 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "no linux/amd64 image"
 
+CB="env COPY_VIA=cloud-build CLOUD_BUILD_PROJECT=apparule-website CLOUD_BUILD_SERVICE_ACCOUNT=apparule-image-copy@apparule-website.iam.gserviceaccount.com COPY_POLL_SECONDS=0"
+fresh; run_copy $CB "$copy" v1.2.3 "$AR/apparule-api-common@$D1" "$AR/apparule-api-uploads@$D2" "$AR/apparule-api-common@$D1"; s=$?
+expect "cloud build: the digests are copied by one build, one step each, and nothing goes through the runner" 0 $s 1 "$(count build.calls)" "verified 3 of 3 images"
+[ "$(jq '.steps | length' "$STATE/build.config")" = 2 ] && [ "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" = 0 ] || { failed=$((failed + 1)); echo "FAIL cloud build: want 2 steps (common and live-provider are one image) and no runner copy"; }
+[ "$(jq -r '.serviceAccount' "$STATE/build.config")" = projects/apparule-website/serviceAccounts/apparule-image-copy@apparule-website.iam.gserviceaccount.com ] || { failed=$((failed + 1)); echo "FAIL cloud build: runs as the wrong account"; }
+grep -q -- "--region us-central1 --project apparule-website" "$STATE/build.calls" || { failed=$((failed + 1)); echo "FAIL cloud build: not submitted to us-central1 of the production project"; }
+
+fresh
+printf '%s\n' "$AR/apparule-api-common:v1.2.3-aaaaaaaaaaaa $D1" "$AR/apparule-api-common@$D1 $D1" "$AR/apparule-api-common@$CHILD $CHILD" >>"$STATE/registry"
+run_copy $CB "$copy" v1.2.3 "$AR/apparule-api-common@$D1"; s=$?
+expect "cloud build: a tag already in place submits no build" 0 $s 0 "$(count build.calls)" "already holds $D1"
+
+fresh; echo FAILURE >"$STATE/build.status"; run_copy $CB COPY_RETRY_DELAY=0 "$copy" v1.2.3 "$AR/apparule-api-common@$D1"; s=$?
+expect "cloud build: a build that fails is retried, then stops the release without a copy through the runner" 1 $s 3 "$(count build.calls)" "the Cloud Build copy of the tested images failed"
+[ "$(grep -c '^buildx imagetools create' "$STATE/docker.calls" 2>/dev/null || true)" = 0 ] || { failed=$((failed + 1)); echo "FAIL cloud build: fell back to a copy through the runner"; }
+
+fresh; run_copy env COPY_VIA=cloud-build "$copy" v1.2.3 "$AR/apparule-api-common@$D1"; s=$?
+expect "cloud build: no project names where the build runs" 1 $s 0 "$(count build.calls)" "CLOUD_BUILD_PROJECT"
+
 fresh; run_copy "$copy" sha-b441072 "$AR/apparule-api-common:latest"; s=$?
 expect "copy: a reference without a digest fails" 1 $s 0 "$(count docker.calls)" "is not <image>@sha256:<digest>"
 
@@ -130,11 +167,21 @@ fresh; run_copy env SOURCE_PREFIX= VERIFY_ONLY=1 "$copy" sha-b441072 "$AR/apparu
 expect "verify only: an image the registry does not serve fails and nothing is pushed" 1 $s 0 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "not the built digest"
 
 run_hub() { env PATH="$work/bin:$PATH" REGISTRY="$AR" HUB_RETRY_DELAY=0 GITHUB_STEP_SUMMARY= "$@" >"$STATE/out" 2>&1; }
+HUB=docker.io/cuesoft
 fresh; run_hub "$hub" b441072aaaaa "apparule-api-common@$D1" "apparule-web@$D2"; s=$?
-expect "hub: both images are copied from Artifact Registry with their sha and latest tags" 0 $s 2 "$(grep -c '^buildx imagetools create --tag docker.io/cuesoft/.*:b441072aaaaa --tag docker.io/cuesoft/.*:latest '"$AR"'/' "$STATE/docker.calls")" "copied 2 of 2 images to Docker Hub, 0 failed"
+expect "hub: images Docker Hub lacks are copied from Artifact Registry with their sha and latest tags" 0 $s 2 "$(grep -c '^buildx imagetools create --tag docker.io/cuesoft/.*:b441072aaaaa --tag docker.io/cuesoft/.*:latest '"$AR"'/' "$STATE/docker.calls")" "tagged 2 of 2 images on Docker Hub, 0 failed"
+
+fresh; printf '%s\n' "$HUB/apparule-api-common@$D1 $D1" "$HUB/apparule-web@$D2 $D2" >>"$STATE/registry"
+run_hub "$hub" b441072aaaaa "apparule-api-common@$D1" "apparule-web@$D2"; s=$?
+expect "hub: images Docker Hub serves by digest are tagged inside Docker Hub, with nothing read from Artifact Registry" 0 $s 2 "$(grep -c '^buildx imagetools create --tag docker.io/cuesoft/.*:b441072aaaaa --tag docker.io/cuesoft/.*:latest docker.io/cuesoft/' "$STATE/docker.calls")" "tagged 2 of 2 images on Docker Hub, 0 failed"
+expect "hub: no Artifact Registry source is used when Docker Hub holds the digest" 0 $s 0 "$(grep -c "$AR" "$STATE/docker.calls" || true)" "(from hub)"
+
+fresh; printf '%s\n' "$HUB/apparule-api-common@$D1 $D1" "$HUB/apparule-api-common:b441072aaaaa $D1" "$HUB/apparule-api-common:latest $D1" >>"$STATE/registry"
+run_hub "$hub" b441072aaaaa "apparule-api-common@$D1"; s=$?
+expect "hub: an image already tagged sha and latest with the digest is left alone" 0 $s 0 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "already hold"
 
 fresh; echo 2 >"$STATE/create.failures"; run_hub "$hub" b441072aaaaa "apparule-api-common@$D1"; s=$?
-expect "hub: a rate limited copy is retried until it lands" 0 $s 3 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "copied 1 of 1 images to Docker Hub, 0 failed"
+expect "hub: a rate limited copy is retried until it lands" 0 $s 3 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "tagged 1 of 1 images on Docker Hub, 0 failed"
 
 fresh; echo 99 >"$STATE/create.failures"; run_hub env HUB_ATTEMPTS=2 "$hub" b441072aaaaa "apparule-api-common@$D1"; s=$?
 expect "hub: a copy that never lands is reported and exits non-zero for the job to tolerate" 1 $s 2 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "1 failed"
