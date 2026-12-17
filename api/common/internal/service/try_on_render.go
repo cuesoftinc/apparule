@@ -46,7 +46,8 @@ type RenderInput struct {
 }
 
 // renderPerson is who the picture is made on: the shopper's own front photo,
-// or a render of their 3D body drawn from Measures.
+// or their 3D body drawn from Measures, which the worker has photographed as a
+// real person of that build and look before it is dressed.
 type renderPerson struct {
 	Kind     string
 	Key      string
@@ -85,12 +86,22 @@ func (s *Services) noPersonNext(ctx context.Context, tx pgx.Tx, p *Principal) (s
 	return "capture_photo", nil
 }
 
+// bodyRenderVersion is how a picture of a body is made; a new one leaves
+// every body picture made before it behind. 2 dresses a photographed stand-in
+// of the body (FASHN model-create); before it the drawn mannequin itself was
+// dressed, which was never photo-real.
+const bodyRenderVersion = "v2"
+
 // renderVariantHash names one picture: the person source and its version,
 // the garment and the fabric and colour; any change is a new picture.
 func renderVariantHash(person *renderPerson, postID, garmentKey string, fabricID, colourID *string) string {
+	version := "v1"
+	if person.Kind == "body" {
+		version = bodyRenderVersion
+	}
 	h := sha256.New()
-	fmt.Fprintf(h, "v1\nperson=%s\nkey=%s\nversion=%s\nlook=%s\npost=%s\ngarment=%s\nfabric=%s\ncolour=%s\n",
-		person.Kind, person.Key, person.Version, lookID(person.Look), postID, garmentKey, deref(fabricID), deref(colourID))
+	fmt.Fprintf(h, "%s\nperson=%s\nkey=%s\nversion=%s\nlook=%s\npost=%s\ngarment=%s\nfabric=%s\ncolour=%s\n",
+		version, person.Kind, person.Key, person.Version, lookID(person.Look), postID, garmentKey, deref(fabricID), deref(colourID))
 	return hex.EncodeToString(h.Sum(nil))
 }
 

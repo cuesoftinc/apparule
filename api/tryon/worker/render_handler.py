@@ -7,11 +7,16 @@ The shopper's picture and the garment picture are read into memory and handed to
 its opaque picture is never stored). Nothing of the shopper is written to disk and no key, url or provider key is logged. The reasons sent are the
 messages of `RenderError` or fixed sentences, never an exception's own text. A rendered picture waits in memory until it is uploaded, so a store fault
 never pays the provider twice; a result already in the store is only republished.
+
+A shopper with no photo of their own is never dressed as a drawn mannequin: their 3D body is drawn from the job's measures and look, photographed once by
+the provider as a real person of that build (`Provider.stand_in`), and kept at `<prefix>/media/tryon-render/<account id>/standin-<digest>.png`
+(the digest names the measures, the look and `STAND_IN_VERSION`), so every later look on the same body is dressed on the same person at one credit.
 """
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import json
 import logging
@@ -186,6 +191,7 @@ class RenderHandler:
         self._person_body = person_body
         self._base_clothing = Path(base_clothing_dir)
         self._rendered: OrderedDict[str, bytes] = OrderedDict()  # pictures waiting for their upload
+        self._stand_ins: OrderedDict[str, bytes] = OrderedDict()  # photographed bodies waiting for their upload
         self._failed: OrderedDict[str, str] = OrderedDict()
 
     # -- the dispatcher's entry points
@@ -293,6 +299,12 @@ class RenderHandler:
             return MISSING if data["purpose"] != "portrait" else GENERIC
         deadline = started + self._timeout
         try:
+            if data["person"]["kind"] == "body":
+                key, person, reason = await self._stand_in(data, prefix, deadline)
+                if person is None:
+                    log.warning("stand-in failed", extra={"job_id": job_id, "request_id": request_id, "published": reason})
+                    return reason
+                data = {**data, "person": {"kind": "photo", "key": key}}  # dressed like a photo from here: the drawn body is never the picture
             job = {**data, "garment_image_key": data["garment_image_key"] or f"{prefix}/media/portrait"}  # handle_render derives a key from it; the result is stored at ours
             picture, reason = await self._attempt(job, person, garment, cleaned, deadline, passes)
             if picture is None and looks_transient(reason):
@@ -307,6 +319,44 @@ class RenderHandler:
             return reason
         self._remember(self._rendered, job_id, picture)
         return None
+
+    @staticmethod
+    def stand_in_key(data: dict, prefix: str) -> str:
+        """Where the photographed stand-in of a job's body is kept: under the account's own Try On folder, named by its measures and look."""
+        from tryon.render import STAND_IN_VERSION
+
+        named = json.dumps({"v": STAND_IN_VERSION, "measures": data["measures"], "look": data["look"]}, sort_keys=True)
+        return f"{prefix}/media/tryon-render/{data['account_id']}/standin-{hashlib.sha256(named.encode()).hexdigest()[:32]}.png"
+
+    async def _stand_in(self, data: dict, prefix: str, deadline: float) -> tuple[str, bytes | None, str | None]:
+        """(key, the photographed stand-in of the job's body, None), or (key, None, reason). One kept in the store is reused, so the provider is paid
+        once per body and look; a new one is stored before the try-on is asked for, and held in memory until it is, so a store fault never pays twice."""
+        key = self.stand_in_key(data, prefix)
+        picture = self._stand_ins.get(key) or await self._read(key)
+        if picture is None:
+            picture, reason = await run_bounded(self._stand_in_once, (data,), deadline - time.monotonic(), None, self._cancel_grace)
+            if picture is None and looks_transient(reason):
+                await asyncio.sleep(min(self._transient_wait, max(0.0, deadline - time.monotonic())))
+                picture, reason = await run_bounded(self._stand_in_once, (data,), deadline - time.monotonic(), None, self._cancel_grace)
+            if picture is None:
+                return key, None, reason
+            self._remember(self._stand_ins, key, picture)
+        if key in self._stand_ins:
+            await self._store.put(key, picture, "image/png")
+            self._stand_ins.pop(key, None)
+            log.info("stand-in photographed", extra={"job_id": data["job_id"]})
+        return key, picture, None
+
+    def _stand_in_once(self, data: dict) -> tuple[bytes | None, str | None]:
+        """In a worker thread: the drawn body, photographed by the provider as a real person. Answers (picture, None) or (None, reason)."""
+        from tryon.render import RenderError, stand_in_prompt
+
+        guard = _Guard(self._provider, data["job_id"])
+        try:
+            body = guard.call(self._person_body, data)
+            return guard.call(self._provider.stand_in, body, stand_in_prompt(look_hints(data) or {})), None
+        except RenderError as exc:
+            return None, str(exc) if str(exc) in guard.messages else GENERIC
 
     def _portrait_cut_out(self, picture: bytes, job_id: str) -> tuple[bytes | None, str | None]:
         """The portrait cut out of its backdrop, tried twice. The provider's own picture is never stored in its place: it shows the room behind the

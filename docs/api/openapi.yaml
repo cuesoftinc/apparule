@@ -3852,7 +3852,7 @@ components:
       properties:
         status: { enum: [rendering, ready, failed], description: "a render open for 15 minutes reads as failed with reason timed_out" }
         image_url: { type: [string, "null"], description: "signed for an hour; set only when ready" }
-        person_kind: { enum: [photo, body], description: "photo: the caller's own photo; body: a render of their 3D body (Try On only)" }
+        person_kind: { enum: [photo, body], description: "photo: the caller's own photo; body: a photographed stand-in of their 3D body's build and look (Try On only)" }
         reason: { type: [string, "null"], description: "failed only, such as timed_out, render_failed or result_rejected" }
     TryOnRenderInput:
       type: object

@@ -275,7 +275,7 @@ func (s *Sweeper) purgeDueAccounts(ctx context.Context, counts map[string]int64,
 		for _, prefix := range ladders {
 			objects, err := s.Store.List(ctx, prefix)
 			if err != nil {
-				failed = append(failed, fmt.Errorf("list the Reel files of account %s: %w", id, err))
+				failed = append(failed, fmt.Errorf("list the folder files of account %s: %w", id, err))
 				continue
 			}
 			for _, o := range objects {
@@ -343,6 +343,8 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	for _, c := range customers {
 		ladders = append(ladders, service.BodyPrefix(s.Store, c))
 	}
+	// The account's Try On folder: its pictures are rows above, but the photographed stand-in of its body (made for a shopper with no photo) has none.
+	ladders = append(ladders, s.Store.Prefix()+"/media/tryon-render/"+id+"/")
 	steps := []struct {
 		name, sql string
 		args      []any

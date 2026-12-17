@@ -75,6 +75,10 @@ class Provider(Protocol):
         A provider that takes a prompt turns it into text (see `PromptProvider`); one that works from the pictures alone ignores it.
         `options` are the picture's own provider settings (`PROVIDER_OPTIONS`); a provider ignores those it does not have."""
 
+    def stand_in(self, body: bytes, prompt: str) -> bytes:
+        """A photograph of a real person standing as the drawn `body` does, with its build, described by `prompt` (`stand_in_prompt`): the person a
+        shopper with no photo of their own is dressed on, so the Try On picture is photo-real and never a drawn mannequin."""
+
 
 def out_of_credits(body: bytes) -> bool:
     """Whether a provider error body says the balance is empty."""
@@ -138,19 +142,23 @@ class FashnProvider:
             return r.read(20 << 20)
 
     def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None, options: dict | None = None) -> bytes:
-        # FASHN is image-conditioned and takes no prompt: `hints` is ignored on purpose. The person's identity (skin tone, build) comes from the
-        # person picture, which for a no-photo render is the body drawn in the shopper's skin tone (`body_portrait(skin_hex=...)`).
+        # FASHN try-on is image-conditioned and takes no prompt: `hints` is ignored on purpose. The person's identity (skin tone, build) comes from the
+        # person picture, which for a no-photo render is the photographed stand-in of the shopper's body (`stand_in`).
         if category not in CATEGORIES:
             raise ValueError(category)
         extra = {k: v for k, v in (options or {}).items() if k in PROVIDER_OPTIONS}
-        started = self._http(
-            "POST",
-            "/run",
-            {
-                "model_name": "tryon-v1.6",
-                "inputs": {"model_image": _data_uri(person), "garment_image": _data_uri(garment), "category": category, "mode": self._mode, "num_samples": 1, **extra},
-            },
-        )
+        inputs = {"model_image": _data_uri(person), "garment_image": _data_uri(garment), "category": category, "mode": self._mode, "num_samples": 1, **extra}
+        return self._run("tryon-v1.6", inputs)
+
+    def stand_in(self, body: bytes, prompt: str) -> bytes:
+        # FASHN model-create: the drawn body is the reference for pose and build, the prompt says who stands there. Fast mode at 1k is one credit
+        # (https://docs.fashn.ai/api-reference/model-create); the handler keeps the picture, so a body is photographed once, not once per look.
+        inputs = {"prompt": prompt, "image_reference": _data_uri(body), "generation_mode": "fast", "resolution": "1k", "output_format": "png", "num_images": 1}
+        return self._run("model-create", inputs)
+
+    def _run(self, model: str, inputs: dict) -> bytes:
+        """POST /run, then poll /status until the picture is made; its bytes."""
+        started = self._http("POST", "/run", {"model_name": model, "inputs": inputs})
         job = started.get("id")
         if not job:
             raise RenderError("provider did not accept the job")
@@ -183,6 +191,32 @@ def _words(identifier: str) -> str:
 
 def _article(word: str) -> str:
     return "an" if word[:1].lower() in ("a", "e", "i", "o", "u") else "a"
+
+
+STAND_IN_VERSION = "1"  # a change to `stand_in_prompt` or the stand-in settings: bodies are photographed again
+
+
+def stand_in_prompt(hints: dict) -> str:
+    """What FASHN model-create is asked for when a shopper has no photo: a real person of their sex, skin tone and hair, in the Measure body's fitted grey
+    tee and shorts, standing as the drawn body stands, with its build. The drawn body (`body_portrait`) is its pose and silhouette reference."""
+    tone = str(hints.get("skin_tone") or "")
+    adjective = SKIN_WORDS.get(tone) or "medium-skinned"
+    sex = "woman" if hints.get("sex") == "woman" else "man"
+    hair, colour = str(hints.get("hair") or ""), _words(str(hints.get("hair_colour") or "black"))
+    if hair == "bald":
+        look = "a clean-shaven head"
+    elif hair in WRAPS:
+        look = f"{_article(colour)} {colour} {_words(hair)}"
+    elif hair:
+        look = f"{colour} {_words(hair)} hair"
+    else:
+        look = f"short {colour} hair"
+    return (
+        f"Full-body studio photograph of a real {adjective} {sex} with {look}, wearing a plain fitted light grey crew-neck t-shirt and fitted grey "
+        "shorts, barefoot, standing straight and facing the camera with the arms held a little away from the body as in the reference. Plain light grey "
+        "studio backdrop, soft even light, the whole body in frame from head to feet. Keep the exact body silhouette, proportions, height and build of "
+        "the reference figure. Photorealistic, natural skin texture."
+    )
 
 
 class PromptProvider:
@@ -229,12 +263,22 @@ class FakeProvider(PromptProvider):
         self.hints: list[dict | None] = []
         self.options: list[dict | None] = []
         self.prompts: list[str | None] = []
+        self.stand_ins: list[str] = []
         self._fail = fail
 
     def render(self, person: bytes, garment: bytes, category: str = "auto", hints: dict | None = None, options: dict | None = None) -> bytes:
         self.hints.append(hints)
         self.options.append(options)
         return super().render(person, garment, category, hints, options)
+
+    def stand_in(self, body: bytes, prompt: str) -> bytes:
+        self.stand_ins.append(prompt)
+        if self._fail:
+            raise RenderError(self._fail)
+        im = Image.open(io.BytesIO(body)).convert("RGB")
+        out = io.BytesIO()
+        Image.blend(im, Image.new("RGB", im.size, (200, 170, 150)), 0.3).save(out, format="PNG")
+        return out.getvalue()
 
     def generate(self, person: bytes, garment: bytes, category: str, prompt: str | None) -> bytes:
         self.calls.append((len(person), len(garment), category))
