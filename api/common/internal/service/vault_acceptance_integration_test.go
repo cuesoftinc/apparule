@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"reflect"
 	"sort"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
@@ -135,5 +137,106 @@ func TestMeasurementsAreStoredAndServedInCentimetresOnly(t *testing.T) {
 	}
 	if list := e.call(t, ada, "GET", "/api/v1/me/sessions", nil); list.Status != http.StatusOK {
 		t.Fatalf("list: %d %s", list.Status, list.Raw)
+	}
+}
+
+// capture-qc.md §4: a measured session keeps the confidence the pipeline reported for each value; a typed or corrected
+// value has none (human truth is not scored), and the API says null, not zero.
+func TestConfidenceIsStoredForMeasuredRowsAndNullForManualOnes(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	p := e.signIn(t, "uid-confidence", "confidence@example.com")
+	ready(e, t, p)
+
+	started, err := e.s.CreateCapture(ctx, p, 168, nil, "confidence-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := "apparule/test/tmp/confidence/"
+	e.deliver(t, kafka.EventCaptureUploaded, map[string]any{"ticket_id": claimsOf(t, started.Upload.Ticket).JTI, "account_id": p.AccountID,
+		"session_id": started.ID, "poses": map[string]any{"front": image(dir + "front.jpg"), "side": image(dir + "side.jpg")}}, e.s.OnCaptureUploaded)
+	e.deliver(t, kafka.EventCaptureMeasured, map[string]any{"session_id": started.ID, "attempt": 1, "status": "measured", "method": "mediapipe_2d_v2",
+		"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
+		"measurements": []map[string]any{{"name": "bust", "value_cm": 91.2, "confidence": 0.74}, {"name": "waist", "value_cm": 74.8, "confidence": 0.62}},
+		"meta":         map[string]any{"height_suspect": false}}, e.s.OnCaptureMeasured)
+	if _, err := e.s.AppendCorrections(ctx, p, started.ID, []service.ManualInput{{Name: "hip", ValueCM: 99}}); err != nil {
+		t.Fatal(err)
+	}
+	manual, err := e.s.CreateManualSession(ctx, p, []service.ManualInput{{Name: "bust", ValueCM: 90}}, nil, nil, "confidence-manual")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	conf := func(id string) map[string]*float64 {
+		s, err := e.s.Session(ctx, p, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]*float64{}
+		for _, m := range s.Measurements {
+			out[m.Name+"/"+m.Source] = m.Confidence
+		}
+		return out
+	}
+	measured := conf(started.ID)
+	if c := measured["bust/pipeline"]; c == nil || *c != 0.74 {
+		t.Fatalf("the measured bust's confidence: %v", measured)
+	}
+	if c := measured["waist/pipeline"]; c == nil || *c != 0.62 {
+		t.Fatalf("the measured waist's confidence: %v", measured)
+	}
+	if c, ok := measured["hip/manual_correction"]; !ok || c != nil {
+		t.Fatalf("a correction carries no confidence: %v", measured)
+	}
+	// A typed session's rows are stored with source "pipeline" (the schema has no other value) and method "manual".
+	if c, ok := conf(manual.ID)["bust/pipeline"]; !ok || c != nil || manual.Method != "manual" {
+		t.Fatalf("a typed session carries no confidence: %v", conf(manual.ID))
+	}
+}
+
+// capture-qc.md §5: each session keeps the thresholds version its own result carried, so a later capture under retuned thresholds
+// leaves an earlier session as it was.
+func TestASessionKeepsTheThresholdsVersionItWasMeasuredUnder(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	p := e.signIn(t, "uid-thresholds", "thresholds@example.com")
+	ready(e, t, p)
+
+	measure := func(n int, version string) string {
+		started, err := e.s.CreateCapture(ctx, p, 168, nil, fmt.Sprintf("thresholds-%d", n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := fmt.Sprintf("apparule/test/tmp/thresholds/%d/", n)
+		e.deliver(t, kafka.EventCaptureUploaded, map[string]any{"ticket_id": claimsOf(t, started.Upload.Ticket).JTI, "account_id": p.AccountID,
+			"session_id": started.ID, "poses": map[string]any{"front": image(dir + "front.jpg"), "side": image(dir + "side.jpg")}}, e.s.OnCaptureUploaded)
+		e.deliver(t, kafka.EventCaptureMeasured, map[string]any{"session_id": started.ID, "attempt": 1, "status": "measured", "method": "mediapipe_2d_v2",
+			"thresholds_version": version, "poses": map[string]string{"front": "accepted", "side": "accepted"},
+			"measurements": []map[string]any{{"name": "bust", "value_cm": 91.2, "confidence": 0.8}},
+			"meta":         map[string]any{"height_suspect": false}}, e.s.OnCaptureMeasured)
+		return started.ID
+	}
+	versionOf := func(id string) string {
+		s, err := e.s.Session(ctx, p, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var meta struct {
+			QC struct {
+				ThresholdsVersion string `json:"thresholds_version"`
+			} `json:"qc"`
+		}
+		if err := json.Unmarshal(s.PipelineMeta, &meta); err != nil {
+			t.Fatal(err)
+		}
+		return meta.QC.ThresholdsVersion
+	}
+	old := measure(1, "qc-old")
+	fresh := measure(2, "qc-new")
+	if got := versionOf(old); got != "qc-old" {
+		t.Fatalf("the earlier session's thresholds version: %q", got)
+	}
+	if got := versionOf(fresh); got != "qc-new" {
+		t.Fatalf("the later session's thresholds version: %q", got)
 	}
 }

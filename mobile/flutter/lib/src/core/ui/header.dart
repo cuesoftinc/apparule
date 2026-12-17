@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
@@ -265,17 +267,31 @@ class AppHeader extends StatelessWidget {
         ),
         child: SizedBox(
           height: AppLayoutTokens.topBarHeight,
-          child: Row(
-            children: <Widget>[
-              _slot(lead, end: false, width: AppLayoutTokens.touchTarget),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: mid,
+          // The actions are capped at what the leading slot leaves, so a
+          // flexible one (the Sponsored chip) shortens rather than overflows
+          // on a narrow phone.
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: <Widget>[
+                _slot(lead, end: false, width: AppLayoutTokens.touchTarget),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mid,
+                  ),
                 ),
-              ),
-              ?trailing,
-            ],
+                if (trailing case final action?)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: math.max(
+                        0,
+                        box.maxWidth - AppLayoutTokens.touchTarget,
+                      ),
+                    ),
+                    child: action,
+                  ),
+              ],
+            ),
           ),
         ),
       );

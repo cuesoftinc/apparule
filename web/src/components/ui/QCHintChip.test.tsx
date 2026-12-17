@@ -63,3 +63,20 @@ describe("QC code parity across the stack", () => {
     expect(wires.sort()).toEqual([...photoCodes].sort());
   });
 });
+
+describe("every QC code has its own guidance copy (flows/vault.md §5)", () => {
+  it("each code reads a distinct, non-empty line on both poses", () => {
+    const lines = ALL_CODES.map((code) => qcGuidance(code, "front"));
+    expect(lines.every((l) => l.trim().length > 10)).toBe(true);
+    expect(new Set(lines).size).toBe(ALL_CODES.length);
+    for (const code of ALL_CODES)
+      expect(qcGuidance(code, "side").trim().length).toBeGreaterThan(10);
+  });
+
+  it.each(ALL_CODES)("the chip for %s shows that code's line", (code) => {
+    render(<QCHintChip code={code} pose="front" />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      qcGuidance(code, "front"),
+    );
+  });
+});

@@ -303,6 +303,11 @@ func TestAdsSpendNeverPassesTheBudgetAndReplaysChangeNothing(t *testing.T) {
 	if spent != 1500000 {
 		t.Fatalf("spent %d after replays, want 1500000", spent)
 	}
+	// A late, older state with smaller totals changes nothing either.
+	a.commerceState(t, id, "active", "NGN", 100000, 0, at)
+	if _, spent, _, _, _ := a.campaignRow(t, id); spent != 1500000 {
+		t.Fatalf("spent %d after a stale state, want 1500000", spent)
+	}
 	var feed, story, rows int64
 	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT coalesce(sum(spend_minor) FILTER (WHERE placement = 'feed'), 0), coalesce(sum(spend_minor) FILTER (WHERE placement = 'story'), 0), count(*) FROM ad_rollup WHERE campaign_id = $1`, id).Scan(&feed, &story, &rows)
