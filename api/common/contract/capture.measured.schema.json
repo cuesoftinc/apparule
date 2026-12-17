@@ -43,6 +43,10 @@
         "weight_missing": { "type": "boolean", "description": "True when the request carried no weight_kg: the girths are less accurate." },
         "pose_model": { "type": "string" },
         "segmentation_model": { "type": "string" },
+        "skin_tone": {
+          "enum": ["very_light", "light", "light_medium", "medium", "medium_deep", "deep", "very_deep", "ebony"],
+          "description": "The skin tone read from the front photo's face, one of the 3D body's eight tones; absent when the photo gave no reliable reading. It is the body's tone until the shopper picks one."
+        },
         "ms": { "type": "integer", "minimum": 0 }
       }
     },

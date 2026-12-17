@@ -46,6 +46,7 @@ export function bodyLookOf(
     hair_colour: colour,
     skin_tone: saved.skin_tone ?? "medium",
     skin_tone_chosen: saved.skin_tone !== undefined,
+    skin_tone_source: saved.skin_tone !== undefined ? "chosen" : "default",
   };
 }
 

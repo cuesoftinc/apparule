@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -164,5 +165,41 @@ func TestAResultNamingAFileOutsideTheScratchFilesOrAMalformedKeyIsRefused(t *tes
 	}
 	if len(e.store.objects) != 2 || e.scalar(t, `SELECT count(*) FROM body_build WHERE status = 'building'`) != 1 {
 		t.Fatalf("a malformed key changed something: %v", e.store.objects)
+	}
+}
+
+// The 3D body's default tone is the one read from the shopper's own front photo (capture.measured meta.skin_tone), so it agrees with the photo;
+// a tone they pick wins, and a reading that is not one of the eight tones is not used.
+func TestTheBodyWearsTheSkinToneReadFromThePhotoUntilTheShopperPicksOne(t *testing.T) {
+	e := srSetup(t)
+	ada := e.user(t, "photo-skin")
+	e.vaultSession(t, ada, "")
+	e.exec(t, `UPDATE customer SET body_skin_tone = NULL WHERE id = $1`, ada.SelfCustomerID) // the helper's shopper starts with a chosen tone
+	look := func() map[string]any { t.Helper(); return e.getBody(t, ada)["look"].(map[string]any) }
+	if l := look(); l["skin_tone"] != "medium" || l["skin_tone_source"] != "default" || l["skin_tone_chosen"] != false {
+		t.Fatalf("no reading: %v", l)
+	}
+	e.exec(t, `UPDATE measurement_session SET pipeline_meta = '{"skin_tone": "deep"}' WHERE customer_id = $1`, ada.SelfCustomerID)
+	if l := look(); l["skin_tone"] != "deep" || l["skin_tone_source"] != "photo" || l["skin_tone_chosen"] != false {
+		t.Fatalf("the photo's tone is the default: %v", l)
+	}
+	// The build asks for it, so the glb the shopper sees is that tone.
+	var payload string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT payload::text FROM outbox WHERE event = 'apparule.body.mesh_requested' ORDER BY created_at DESC LIMIT 1`).Scan(&payload)
+	})
+	if !strings.Contains(payload, `"skin_tone": "deep"`) {
+		t.Fatalf("the build was not asked for the photo's tone: %s", payload)
+	}
+	e.exec(t, `UPDATE measurement_session SET pipeline_meta = '{"skin_tone": "orange"}' WHERE customer_id = $1`, ada.SelfCustomerID)
+	if l := look(); l["skin_tone"] != "medium" || l["skin_tone_source"] != "default" {
+		t.Fatalf("an unknown tone is ignored: %v", l)
+	}
+	e.exec(t, `UPDATE measurement_session SET pipeline_meta = '{"skin_tone": "light"}' WHERE customer_id = $1`, ada.SelfCustomerID)
+	if r := e.call(t, ada, "PUT", "/api/v1/me/body/look", map[string]any{"skin_tone": "ebony"}); r.Status != 200 {
+		t.Fatalf("pick: %d %s", r.Status, r.Raw)
+	}
+	if l := look(); l["skin_tone"] != "ebony" || l["skin_tone_source"] != "chosen" || l["skin_tone_chosen"] != true {
+		t.Fatalf("the shopper's pick wins over the photo: %v", l)
 	}
 }

@@ -129,3 +129,23 @@ async def test_a_result_without_weight_is_marked_and_one_with_weight_is_not(stor
     assert with_weight["meta"]["weight_missing"] is False
     by_name = lambda r: {m["name"]: m["confidence"] for m in r["measurements"]}  # noqa: E731
     assert by_name(without)["waist"] < by_name(with_weight)["waist"]
+
+
+FACE = {"3": (0.47, 0.11), "6": (0.53, 0.11), "7": (0.45, 0.115), "8": (0.55, 0.115), "9": (0.49, 0.14), "10": (0.51, 0.14)}
+
+
+async def test_the_front_photos_skin_tone_is_reported_and_a_photo_with_no_reading_reports_none(store, contract):
+    from body3d.params import SKIN_TONES
+
+    msg = _ready(store)
+    photo = cv2.imdecode(np.frombuffer(_photo(), np.uint8), cv2.IMREAD_COLOR)
+    photo[128:272, 460:540] = SKIN_TONES["deep"][::-1]  # the head, in deep skin
+    store.objects[msg["poses"]["front"]["object"]["key"]] = cv2.imencode(".jpg", photo)[1].tobytes()
+    result = await CapturePipeline(store, FakeAnalyzer(person("front", **FACE), person("side"))).run(msg)
+    contract.validate_data(topics.CAPTURE_MEASURED, result)
+    assert result["status"] == "measured" and result["meta"]["skin_tone"] == "deep"
+
+    # Noise over the face is no reading: the key is left out and the capture still measures.
+    plain = await CapturePipeline(store, FakeAnalyzer(person("front"), person("side"))).run(_ready(store))
+    contract.validate_data(topics.CAPTURE_MEASURED, plain)
+    assert plain["status"] == "measured" and "skin_tone" not in plain["meta"]

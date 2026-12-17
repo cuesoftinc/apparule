@@ -15,6 +15,11 @@ import (
 
 // pendingSave runs a capture to pending_save and returns the session id.
 func pendingSave(t *testing.T, e *env, p *service.Principal) string {
+	return pendingSaveMeta(t, e, p, map[string]any{"height_suspect": false, "ms": 1800})
+}
+
+// pendingSaveMeta is pendingSave with the meta segmentation's result carries.
+func pendingSaveMeta(t *testing.T, e *env, p *service.Principal, meta map[string]any) string {
 	ctx := context.Background()
 	ready(e, t, p)
 	started, err := e.s.CreateCapture(ctx, p, 168, nil, "")
@@ -28,7 +33,7 @@ func pendingSave(t *testing.T, e *env, p *service.Principal) string {
 	e.deliver(t, kafka.EventCaptureMeasured, map[string]any{"session_id": started.ID, "attempt": 1, "status": "measured", "method": "mediapipe_2d_v2",
 		"thresholds_version": "qc-test", "poses": map[string]string{"front": "accepted", "side": "accepted"},
 		"measurements": []map[string]any{{"name": "bust", "value_cm": 91.2, "confidence": 0.74}},
-		"meta":         map[string]any{"height_suspect": false, "ms": 1800}}, e.s.OnCaptureMeasured)
+		"meta":         meta}, e.s.OnCaptureMeasured)
 	return started.ID
 }
 
