@@ -718,16 +718,27 @@ def test_one_cut_out_for_each_sex_so_a_bridal_party_costs_no_more_than_before():
     assert cut == [bridesmaids[0]["box"]] and "wearer_pictures" not in reading
 
 
-def test_a_couple_whose_other_wearer_cannot_be_cut_out_fails_and_never_hands_the_shopper_the_wrong_cloth():
+def test_a_couple_whose_other_wearer_cannot_be_cut_out_is_given_the_sellers_own_pixels_of_her_never_the_other_cloth():
+    # Staging a602b93e: the image model answered no picture for the woman (a bralette under the cloth). The garment must still be ready, and her try-on must
+    # not be the man's cloth.
     from worker.isolate import IsolateError
 
     def isolate(photo, box, where):
         if box == WOMAN["box"]:
-            raise IsolateError("The one garment could not be cut out of a picture of several people; try again later.")
+            raise IsolateError("The model answered no picture of the garment.")
         return ALONE
 
-    with pytest.raises(DesignError, match="could not be cut out"):
-        DesignReader(_counting(2, None, [], wearers=[MAN, WOMAN]), SCHEMA, isolate=isolate)([_write(GROUP)], None)
+    reading = DesignReader(_counting(2, None, [], wearers=[MAN, WOMAN]), SCHEMA, isolate=isolate)([_write(GROUP)], None)
+    assert base64.b64decode(reading["garment_picture"]) == ALONE
+    crop = base64.b64decode(reading["wearer_pictures"]["female"])
+    assert crop[:3] == b"\xff\xd8\xff" and crop != ALONE
+    from worker.isolate import IsolateError as Gone
+
+    def main_gone(photo, box, where):
+        raise Gone("The one garment could not be cut out of a picture of several people; try again later.")
+
+    with pytest.raises(DesignError, match="could not be cut out"):  # the reading's own wearer cannot be faked from the group photo
+        DesignReader(_counting(2, None, [], wearers=[MAN, WOMAN]), SCHEMA, isolate=main_gone)([_write(GROUP)], None)
 
 
 def test_the_people_question_lists_the_wearers_and_the_summary_does_not_pick_one():
