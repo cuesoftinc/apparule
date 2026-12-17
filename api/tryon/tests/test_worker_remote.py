@@ -161,6 +161,28 @@ def test_wait_stops_the_execution_when_cancelled():
     assert session.calls[-1][1].endswith(":cancel")
 
 
+def test_wait_leaves_the_execution_running_when_the_worker_is_retired():
+    """N348: a retired worker (SIGTERM) used to cancel the drape; another worker can join it, so it keeps running."""
+    leaving = threading.Event()
+    leaving.set()
+    session = FakeSession({})
+    with pytest.raises(StageError, match="keeps running"):
+        jobs_with(session).wait(Execution("projects/p/locations/r/jobs/j/executions/e1"), 60, None, leaving)
+    assert not any(str(call[1]).endswith(":cancel") for call in session.calls)
+
+
+def test_a_retired_worker_does_not_start_a_joined_drape_again():
+    leaving = threading.Event()
+    jobs = FakeJobs(adopted=True)
+    jobs.wait = lambda execution, limit, cancelled=None, leaving=None: (_ for _ in ()).throw(StageError("The worker left; the job keeps running"))
+    leaving.set()
+    from worker.remote import run_to_end
+
+    with pytest.raises(StageError):
+        run_to_end(jobs, "j", {}, 60, 120, None, None, leaving)
+    assert len(jobs.started) == 1
+
+
 # -- the garment: this process reads the design, the job drapes
 
 
@@ -178,7 +200,7 @@ class FakeJobs:
             self._work(env)
         return Execution("projects/p/locations/r/jobs/j/executions/e1", adopted=self._adopted and len(self.started) == 1)
 
-    def wait(self, execution, limit, cancelled=None):
+    def wait(self, execution, limit, cancelled=None, leaving=None):
         self.waited += 1
         if self._fail and not (self._adopted and self.waited > 1):
             raise StageError(self._fail)
@@ -769,3 +791,28 @@ async def test_a_published_result_settles_common_and_a_failed_wake_never_fails_i
     assert await CommonWaker("https://common.example", False, post=broken).settle("x") == "failed"
     assert await CommonWaker("", False).settle("x") == "off"
     assert Config.from_env({**ENV, "WAKE_COMMON_URL": "https://c", "K_SERVICE": "svc"}).wake_common_url == "https://c"
+
+
+async def test_keep_awake_pings_only_while_a_record_is_handled():
+    """N348: nothing woke the worker again once Cloud Run retired it mid-drape; a busy worker now settles common, which settles it back."""
+    import asyncio
+
+    from worker.idle import Activity, keep_awake
+
+    activity, stop, pings, ticks = Activity(), asyncio.Event(), [], []
+
+    async def ping():
+        pings.append(len(ticks))
+
+    async def tick(seconds):
+        assert seconds == 240
+        ticks.append(seconds)
+        if len(ticks) == 3:
+            activity.finish()  # the drape ended
+        if len(ticks) == 4:
+            stop.set()
+
+    activity.start()
+    await keep_awake(activity, ping, stop, 240, sleep=tick)
+    assert pings == [1, 2]
+    await keep_awake(Activity(), ping, stop, 0)  # 0 = off

@@ -159,10 +159,14 @@ class RunJobs:
         except Exception:  # noqa: BLE001  a stop that fails costs a few minutes of billing, never the answer
             pass
 
-    def wait(self, execution: Execution, limit: float, cancelled: threading.Event | None = None) -> None:
-        """Blocks until the execution ends; raises StageError when it failed, ran past `limit` seconds or `cancelled` was set."""
+    def wait(self, execution: Execution, limit: float, cancelled: threading.Event | None = None, leaving: threading.Event | None = None) -> None:
+        """Blocks until the execution ends; raises StageError when it failed, ran past `limit` seconds or `cancelled` was set.
+
+        `leaving` (the worker is being retired) stops the wait and leaves the execution running: the request is redelivered and the next worker joins it."""
         deadline = time.monotonic() + limit
         while True:
+            if leaving is not None and leaving.is_set():
+                raise StageError("The worker left; the job keeps running")
             if cancelled is not None and cancelled.is_set():
                 self.cancel(execution)
                 raise StageError("The job was cancelled")
