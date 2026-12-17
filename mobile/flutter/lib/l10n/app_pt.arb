@@ -3351,5 +3351,6 @@
   "garmentLengthAdd": "Adicionar comprimento",
   "garmentLengthSave": "Guardar comprimento",
   "garmentLengthSavedToast": "Comprimento guardado. A peça 3D está a ser redesenhada.",
-  "garmentLengthSaveFailed": "Não foi possível guardar o comprimento. Tente novamente."
+  "garmentLengthSaveFailed": "Não foi possível guardar o comprimento. Tente novamente.",
+  "frontPhotoWanted": "Suas fotos mostram apenas as costas da peça, então Experimentar está desativado. Publique de novo com uma foto da frente."
 }

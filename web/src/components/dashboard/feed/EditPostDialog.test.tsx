@@ -24,6 +24,21 @@ const post = {
   garment_length_wanted: true,
 } as unknown as Post;
 
+describe("EditPostDialog front photo", () => {
+  it("tells the author a back-only post needs a photo of the front, and says nothing otherwise", () => {
+    const text = /show only the back of the garment/i;
+    const { rerender } = render(
+      <EditPostDialog
+        post={{ ...post, front_photo_wanted: true }}
+        onOpenChange={() => {}}
+      />,
+    );
+    expect(screen.getByText(text)).toBeInTheDocument();
+    rerender(<EditPostDialog post={post} onOpenChange={() => {}} />);
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
+  });
+});
+
 describe("EditPostDialog garment length", () => {
   beforeEach(() => {
     update.mockReset();

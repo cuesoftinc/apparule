@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Try On on a couple's post draws the cloth of the shopper's own body. The reader cuts out each wearer (a woman and a man, one image-model call each), keeps the one the post's wearer tag names for the 3D garment, and the render picks the cut-out that matches the shopper. Before, one wearer chosen by the reader (the man) was drawn on every shopper.
+- A photo of the back of a garment is no longer drawn as its front. When every picture shows only the back, the garment is refused (no Try On) and the post's author is asked for a photo of the front (`front_photo_wanted`); a back photo beside a front photo is kept as an extra view and the Try On uses the front.
+
 ## [1.2.23] - 2026-12-17
 
 ### Added

@@ -580,6 +580,7 @@ void main() {
         'id': 'post-new',
         'garment_length_cm': 138.5,
         'garment_length_wanted': false,
+        'front_photo_wanted': true,
       }),
     );
 
@@ -591,6 +592,7 @@ void main() {
     expect(jsonDecode(sent.body), {'garment_length_cm': 138.5});
     expect(post.garmentLengthCm, 138.5);
     expect(post.garmentLengthWanted, isFalse);
+    expect(post.frontPhotoWanted, isTrue);
   });
 
   group('createPost (C15)', () {

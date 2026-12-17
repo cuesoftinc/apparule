@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .bounded import JobTimeout, run_bounded
 from .config import Config, ConfigError
-from .handler import GARMENT_PICTURE, MAX_PICTURE_BYTES, JobRefused, media_prefix
+from .handler import GARMENT_PICTURE, MAX_PICTURE_BYTES, JobRefused, media_prefix, wearer_picture
 from .keys import is_under
 from .ports import ObjectMissing, ObjectStore, ObjectTooLarge, Producer
 from .results import looks_transient
@@ -282,7 +282,7 @@ class RenderHandler:
             cleaned = None
         else:
             garment = await self._read(data["garment_image_key"])
-            cleaned = await self._garment_picture(data.get("garment_glb_key"), prefix)
+            cleaned = await self._garment_picture(data.get("garment_glb_key"), prefix, data.get("wearer"))
         if garment is None:
             return MISSING if data["purpose"] != "portrait" else GENERIC
         deadline = started + self._timeout
@@ -322,12 +322,18 @@ class RenderHandler:
             return None
         return path.read_bytes()
 
-    async def _garment_picture(self, glb_key: str | None, prefix: str) -> bytes | None:
-        """The one wearer's picture the garment job cut out of a group photo, `<glb key without .glb>.garment.jpg` in the store beside the glb, when
-        there is one (worker/isolate.py). A garment drawn from a picture of one person has none, and the post photo is used as it is."""
+    async def _garment_picture(self, glb_key: str | None, prefix: str, wearer: str | None = None) -> bytes | None:
+        """The picture the garment job cut out of a group photo, in the store beside the glb, when there is one (worker/isolate.py): the one of the shopper's
+        own sex (`<glb key without .glb>.garment.<wearer>.jpg`) when the post shows a man and a woman, else the one wearer's `.garment.jpg`. A garment drawn
+        from a picture of one person has none, and the post photo is used as it is."""
         if not glb_key or not glb_key.endswith(".glb") or not is_under(glb_key, prefix) or not SAFE_STEM.match(Path(glb_key).name.removesuffix(".glb")):
             return None
-        return await self._read(f"{glb_key.removesuffix('.glb')}.{GARMENT_PICTURE}")
+        stem = glb_key.removesuffix(".glb")
+        if wearer in ("female", "male"):
+            own = await self._read(f"{stem}.{wearer_picture(wearer)}")
+            if own is not None:
+                return own
+        return await self._read(f"{stem}.{GARMENT_PICTURE}")
 
     async def _attempt(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None, deadline: float) -> tuple[bytes | None, str | None]:
         return await run_bounded(self._render_once, (data, person, garment, cleaned), deadline - time.monotonic(), None, self._cancel_grace)

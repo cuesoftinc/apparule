@@ -136,6 +136,20 @@ def test_a_group_photos_one_wearer_is_stored_beside_the_glb_and_not_inside_the_d
     assert result["status"] == "ready"
 
 
+def test_a_couples_other_wearer_is_stored_beside_the_glb_before_it_for_the_shopper_it_fits(contract, tmp_path):
+    rig = Rig(contract, tmp_path, FakeProcessor("couple"))
+    message = rig.request()
+    data = message["data"]
+    rig.deliver(message)
+    base = f"{PREFIX}/media/garment3d/{data['post_id']}/{data['job_id']}"
+    assert rig.store.objects[f"{base}.garment.jpg"] == FakeProcessor.ALONE
+    assert rig.store.objects[f"{base}.garment.male.jpg"] == FakeProcessor.OTHER and rig.store.types[f"{base}.garment.male.jpg"] == "image/jpeg"
+    design = json.loads(rig.store.objects[f"{base}.design.json"])
+    assert "wearer_pictures" in design and design["wearer_pictures"] == ["male"] and FakeProcessor.OTHER.hex() not in json.dumps(design)  # the pictures are not inside the design
+    puts = [key for op, key in rig.store.calls if op == "put" and "/media/garment3d/" in key]
+    assert puts[-1].endswith(".glb") and {k.rsplit("/", 1)[-1].split(".", 1)[1] for k in puts[:2]} == {"garment.jpg", "garment.male.jpg"}
+
+
 def test_a_garment_of_one_wearer_stores_no_garment_picture(rig):
     message = rig.request()
     rig.deliver(message)

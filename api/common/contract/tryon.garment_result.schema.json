@@ -18,7 +18,7 @@
     "base_colour": { "oneOf": [{ "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }, { "type": "null" }] },
     "hem_cut": { "type": "boolean", "description": "True when the reader saw the photo cut off the garment's hem. common then asks the seller for the garment's length. Absent on older results." },
     "category": { "oneOf": [{ "enum": ["top", "bottom", "outfit"] }, { "type": "null" }], "description": "What the reading says the post sells: one top, one bottom or the whole outfit. common stores it to give a redraw of an unchanged post. Absent on older results." },
-    "reason": { "type": ["string", "null"], "maxLength": 200 }
+    "reason": { "type": ["string", "null"], "maxLength": 200, "description": "Plain words for a failed job. A reason opening \"Only the back of the garment is shown\" says every picture of the post shows only the garment's back: common then asks the seller for a photo of the front (front_photo_wanted on the post)." }
   },
   "allOf": [
     { "anyOf": [{ "required": ["post_id"], "properties": { "post_id": { "type": "string" } } }, { "required": ["sketch_id"], "properties": { "sketch_id": { "type": "string" } } }] },

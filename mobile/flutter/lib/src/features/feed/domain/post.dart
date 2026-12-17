@@ -83,6 +83,11 @@ abstract class Post with _$Post {
     /// given: the author is asked for it (`garment_length_wanted`).
     @Default(false) bool garmentLengthWanted,
 
+    /// Every picture shows only the back of the garment, so it has no 3D
+    /// garment or Try On: the author is asked for a photo of the front
+    /// (`front_photo_wanted`).
+    @Default(false) bool frontPhotoWanted,
+
     /// The models tagged in this look.
     @Default(<ModelRef>[]) List<ModelRef> modelTags,
 

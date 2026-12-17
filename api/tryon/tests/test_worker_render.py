@@ -162,6 +162,22 @@ def test_the_one_wearer_picture_beside_the_glb_in_the_store_wins_over_the_group_
     assert [r[2]["status"] for r in rig.results()] == ["ready"]
 
 
+def test_a_couples_cloth_is_the_one_cut_out_for_the_shoppers_own_body(tmp_path):
+    # Staging a602b93e, a kente cloth for two: the one picture beside the glb was the man's open cloth, and a woman's try-on was given it. Each sex's own
+    # cut-out sits beside the glb, and the render takes the shopper's.
+    mans, womans = jpeg((10, 10, 250)), jpeg((250, 10, 10))
+    for shopper, expected in (("female", womans), ("male", mans), ("unisex", mans)):
+        rig = Rig(tmp_path / shopper, Spy())
+        message = rig.request()
+        message["data"].update(colour_hex=None, wearer=shopper)
+        stem = message["data"]["garment_glb_key"].removesuffix(".glb")
+        rig.store.objects[stem + ".garment.jpg"] = mans  # the one the reading drives the 3D garment with
+        rig.store.objects[stem + ".garment.female.jpg"] = womans
+        rig.deliver(message)
+        assert rig.provider.calls[0][1] == render.garment_picture(Image.open(io.BytesIO(expected)), Image.open(io.BytesIO(expected)), None), shopper
+        assert [r[2]["status"] for r in rig.results()] == ["ready"]
+
+
 def test_a_garment_of_one_wearer_sends_the_post_photo_unchanged(tmp_path):
     rig = Rig(tmp_path, Spy())
     message = rig.request()

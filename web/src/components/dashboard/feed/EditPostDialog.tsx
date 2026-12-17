@@ -78,6 +78,13 @@ function Form({
         onChange={(event) => setCaption(event.target.value)}
         aria-required
       />
+      {post.front_photo_wanted ? (
+        <p role="status" className="text-micro text-text-2">
+          {t(
+            "Your photos show only the back of the garment, so Try On is off. Post it again with a photo of the front.",
+          )}
+        </p>
+      ) : null}
       {priced ? (
         <TextField
           label={t("Base Price")}

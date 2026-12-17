@@ -23,6 +23,7 @@ import 'package:apparule/src/features/feed/presentation/comments_screen.dart'
     show showPostComments;
 import 'package:apparule/src/features/feed/presentation/engagement_actions.dart';
 import 'package:apparule/src/features/feed/presentation/feed_plate_providers.dart';
+import 'package:apparule/src/features/feed/presentation/front_photo_prompt.dart';
 import 'package:apparule/src/features/feed/presentation/garment_length_prompt.dart';
 import 'package:apparule/src/features/feed/presentation/not_interested.dart';
 import 'package:apparule/src/features/feed/presentation/post_engagement_overlay.dart';
@@ -354,6 +355,7 @@ class _PostFeedCardState extends ConsumerState<PostFeedCard> {
         card,
         if (hasTags) ModelTagChips(post: post),
         GarmentLengthPrompt(post: post),
+        FrontPhotoPrompt(post: post),
       ],
     );
   }

@@ -365,6 +365,9 @@ type Post struct {
 	GarmentLengthCM *float64 `json:"garment_length_cm"`
 	// GarmentLengthWanted is true when the garment reader saw the hem cut off by the photo and no length is given: the app asks for it.
 	GarmentLengthWanted bool `json:"garment_length_wanted"`
+	// FrontPhotoWanted is true when every picture of the post shows only the back of the garment, so its 3D garment (and Try On) was refused: the app asks
+	// the seller for a photo of the front.
+	FrontPhotoWanted bool `json:"front_photo_wanted"`
 	// ModelTags are the models the designer tagged as wearing the look.
 	ModelTags []PersonRef `json:"model_tags"`
 }

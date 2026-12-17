@@ -3260,6 +3260,7 @@
   "garmentLengthSave": "Save Length",
   "garmentLengthSavedToast": "Garment length saved. The 3D garment is being redrawn.",
   "garmentLengthSaveFailed": "Couldn't save the garment length. Try again.",
+  "frontPhotoWanted": "Your photos show only the back of the garment, so Try On is off. Post it again with a photo of the front.",
   "webLanguageSection": "Language",
   "webLanguageDevice": "Device Language",
   "webThemeSection": "Theme",
