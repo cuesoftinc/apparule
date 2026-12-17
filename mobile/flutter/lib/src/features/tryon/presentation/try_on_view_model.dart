@@ -7,6 +7,7 @@ import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/tryon/data/try_on_photo_cache.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/domain/render_limit.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_look.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_options.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
@@ -136,6 +137,7 @@ class TryOnState {
     this.failure,
     this.tab = TryOnTab.photo,
     this.photo = TryOnPhotoPhase.rendering,
+    this.renderLimit,
     this.photoUrl,
     this.personKind,
   });
@@ -163,6 +165,10 @@ class TryOnState {
   /// The picture's own state, apart from the 3D fit's [phase].
   final TryOnPhotoPhase photo;
 
+  /// Which limit refused the picture and when it lifts, while [photo] is
+  /// [TryOnPhotoPhase.rateLimited].
+  final RenderLimit? renderLimit;
+
   /// The signed URL of the picture shown (the previous one while a new one
   /// is made); held in memory only.
   final String? photoUrl;
@@ -180,6 +186,7 @@ class TryOnState {
     TryOnFailure? failure,
     TryOnTab? tab,
     TryOnPhotoPhase? photo,
+    RenderLimit? renderLimit,
     String? photoUrl,
     TryOnPersonKind? personKind,
     bool clearPhoto = false,
@@ -195,6 +202,7 @@ class TryOnState {
     failure: failure ?? this.failure,
     tab: tab ?? this.tab,
     photo: photo ?? this.photo,
+    renderLimit: photo == null ? renderLimit ?? this.renderLimit : renderLimit,
     photoUrl: clearPhoto ? null : photoUrl ?? this.photoUrl,
     personKind: clearPhoto ? null : personKind ?? this.personKind,
   );
@@ -504,6 +512,7 @@ class TryOnViewModel extends _$TryOnViewModel {
             photo: isRateLimited(error)
                 ? TryOnPhotoPhase.rateLimited
                 : TryOnPhotoPhase.failed,
+            renderLimit: isRateLimited(error) ? RenderLimit.of(error) : null,
           );
         }
         return;

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -259,6 +260,7 @@ func TestRenderLimitsAnswer429WithRetryAfter(t *testing.T) {
 	if r.Status != 429 || r.Header.Get("Retry-After") == "" || r.errCode(t) != "rate_limited" {
 		t.Fatalf("third for one post in an hour: %d %v %s", r.Status, r.Header, r.Raw)
 	}
+	assertLimitDetails(t, r, "render_post_hour_limit", 2, 3600)
 	// A cache hit costs nothing; another post has its own hour.
 	if r := e.render(t, e.viewer, map[string]any{"fabric_id": "ankara"}); r.Status != 202 {
 		t.Fatalf("a cache hit over the limit: %d", r.Status)
@@ -274,6 +276,8 @@ func TestRenderLimitsAnswer429WithRetryAfter(t *testing.T) {
 	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, garmentReady(third, job), e.s.OnGarmentResult)
 	if r := e.call(t, e.viewer, "POST", "/api/v1/posts/"+third+"/try-on/render", nil); r.Status != 429 || r.Header.Get("Retry-After") == "" {
 		t.Fatalf("fourth in 24 hours: %d %s", r.Status, r.Raw)
+	} else {
+		assertLimitDetails(t, r, "render_day_limit", 3, 86400)
 	}
 	// Deleting pictures does not give the budget back.
 	e.call(t, e.viewer, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil)
@@ -758,6 +762,8 @@ func TestPortraitsShareTheDayLimitAndHaveAnHourLimitOfTheirOwn(t *testing.T) {
 	e.exec(t, `UPDATE try_on_render SET status = 'failed' WHERE purpose = 'portrait'`)
 	if r := portrait(); r.Status != 429 || r.Header.Get("Retry-After") == "" {
 		t.Fatalf("fourth portrait in an hour: %d %s", r.Status, r.Raw)
+	} else {
+		assertLimitDetails(t, r, "render_portrait_hour_limit", 3, 3600)
 	}
 	// Portraits count in the account's day limit with the pictures of looks.
 	e.s.Config.TryOn.RendersPerDay = 4
@@ -965,5 +971,18 @@ func TestTheBodyChoiceIsWhoTheTryOnPictureIsMadeOn(t *testing.T) {
 	choose("neutral")
 	if r := e.render(t, v, nil); r.Status != 409 || r.errCode(t) != "no_person" {
 		t.Fatalf("unisex: %d %s", r.Status, r.Raw)
+	}
+}
+
+// A 429 on a render names which limit it was and when it lifts, so the apps say the real reason.
+func assertLimitDetails(t *testing.T, r srReply, reason string, limit, window int) {
+	t.Helper()
+	d, _ := r.json(t)["error"].(map[string]any)["details"].(map[string]any)
+	if d["reason"] != reason || int(d["limit"].(float64)) != limit || int(d["window_seconds"].(float64)) != window {
+		t.Fatalf("429 details = %v, want %s limit %d window %d", d, reason, limit, window)
+	}
+	at, err := time.Parse(time.RFC3339, d["reset_at"].(string))
+	if err != nil || !at.After(time.Now()) || at.After(time.Now().Add(time.Duration(window)*time.Second+time.Minute)) {
+		t.Fatalf("reset_at %v (%v) is not within the next %d s", d["reset_at"], err, window)
 	}
 }

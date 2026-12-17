@@ -111,6 +111,26 @@ describe("TryOnPhoto", () => {
     expect(props.onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("says the 24-hour limit is used up and when it lifts, with no Try Again to press", () => {
+    setup({
+      kind: "rate_limited",
+      previous: null,
+      limit: {
+        reason: "render_day_limit",
+        max: 20,
+        resetAt: new Date(Date.now() + 5 * 3_600_000),
+      },
+    });
+    expect(screen.getByText("Daily Limit Reached")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /You’ve used all 20 of today’s Try On pictures\. You can make more from /,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Try again in a few minutes.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+  });
+
   it("says Photo Try On is unavailable, calmly, with Try Again, when the provider is out of credits", async () => {
     const { props } = setup({ kind: "unavailable" });
     expect(

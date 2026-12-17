@@ -1,6 +1,7 @@
 // What the Photo tab shows (R59): the picture's state machine. The hook
 // (use-try-on-photo.ts) moves it; this file is the pure part.
 import type { PersonKind } from "@/models";
+import type { RenderLimit } from "./render-limit";
 import type { NoPersonNext, RenderOutcome } from "./try-on-render";
 
 export interface Picture {
@@ -20,7 +21,7 @@ export type PhotoState =
   | { kind: "body_choice" }
   /** Nobody to draw: hand off to the vault, to add a photo or measurements, or to choose the body look. */
   | { kind: "no_person"; next: NoPersonNext }
-  | { kind: "rate_limited"; previous: Picture | null }
+  | { kind: "rate_limited"; previous: Picture | null; limit?: RenderLimit }
   /** The picture provider is out of credits: calm, honest, nothing to retry now. */
   | { kind: "unavailable" }
   | { kind: "failed"; reason: "timeout" | "error"; offline: boolean }
@@ -63,7 +64,7 @@ export function stateForOutcome(
     case "no_person":
       return { kind: "no_person", next: outcome.next };
     case "rate_limited":
-      return { kind: "rate_limited", previous };
+      return { kind: "rate_limited", previous, limit: outcome.limit };
     case "capability_off":
       return { kind: "off" };
     case "unavailable":

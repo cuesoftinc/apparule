@@ -234,6 +234,7 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
   Widget _photoStage(TryOnState state, {double? maxHeight}) => TryOnPhotoStage(
     maxHeight: maxHeight,
     phase: state.photo,
+    renderLimit: state.renderLimit,
     imageUrl: state.photoUrl,
     semanticLabel: context.l10n.tryOnPhotoAlt,
     onTryAgain: _vm.retryPhoto,
