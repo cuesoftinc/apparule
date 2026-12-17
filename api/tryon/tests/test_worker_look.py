@@ -75,16 +75,17 @@ def test_a_wrap_is_drawn_in_its_fabric_colour_and_wider_than_hair():
     assert im[int(288 * 0.06), 96].min() > 150
 
 
-def test_the_look_reaches_the_provider_as_hints_and_as_a_prompt(tmp_path):
+def test_the_look_reaches_the_provider_in_the_stand_in_prompt(tmp_path):
     provider = render.FakeProvider()
     rig = Rig(tmp_path, provider)
     message = rig.request("tryon.render_requested.body")
     look = message["data"]["look"]
     rig.deliver(message)
     assert [r[2]["status"] for r in rig.results()] == ["ready"]
-    assert provider.hints == [{"sex": "woman", "skin_tone": look["skin_tone"], "hair": look["hair"], "hair_colour": look["hair_colour"]}]
-    assert provider.prompts == ["a deep-skinned woman with black bob hair, keep this person's skin tone, gender and build"]
-    assert rig.body_calls[0]["look"] == look  # and the body is drawn from it
+    [prompt] = provider.stand_ins
+    assert "real deep-skinned woman with black bob hair" in prompt  # the photographed person is the shopper's own look
+    assert provider.hints == [None] and provider.prompts == [None]  # and is then dressed as a photo is
+    assert rig.body_calls[0]["look"] == look  # the body it stands as is drawn from it
 
 
 def test_a_photo_try_on_sends_no_hints(tmp_path):
