@@ -2187,7 +2187,7 @@
   "@tryOnRendering": {
     "description": "On the skeleton that holds the place of the picture while it is made."
   },
-  "tryOnRenderingLine": "Making your picture, about 20 seconds",
+  "tryOnRenderingLine": "Making your picture, up to five minutes",
   "tryOnPhotoAlt": "A picture of you wearing the look",
   "tryOnRealisticNote": "Realistic preview. The picture is generated, so judge the fit in 3D.",
   "@tryOnRealisticNote": {

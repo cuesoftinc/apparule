@@ -276,7 +276,7 @@ void main() {
       await _sheet(tester);
       expect(find.text('Use Your Photo'), findsOneWidget);
       expect(find.text('Rendering…'), findsNothing);
-      expect(find.text('Making your picture, about 20 seconds'), findsNothing);
+      expect(find.text('Making your picture, up to five minutes'), findsNothing);
     });
 
     testWidgets('the stage waiting for consent asks from its own button', (
