@@ -86,12 +86,31 @@ void main() {
     expect(find.text('Repost'), findsNothing);
   });
 
+  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final width in <double>[320, 393, 600, 1024]) {
+      testWidgets('a sponsored card is labelled in ${mode.name} at $width', (
+        tester,
+      ) async {
+        useWindow(tester, Size(width, 1400));
+        await tester.pumpApp(
+          SingleChildScrollView(
+            child: PostFeedCard(post: post, ring: StoryRingKind.seen, ad: ad),
+          ),
+          adsRepository: RecordingAds(),
+          themeMode: mode,
+          reducedMotion: true,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Sponsored'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   group('impressions', () {
     testWidgets(
       'are counted once, after one second with half the card on screen',
-      (
-        tester,
-      ) async {
+      (tester) async {
         useWindow(tester, const Size(393, 852));
         final ads = RecordingAds();
         await tester.pumpApp(

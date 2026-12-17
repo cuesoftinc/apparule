@@ -434,3 +434,52 @@ func TestAdsServeCountAndFlushOnRedis(t *testing.T) {
 		t.Fatalf("%d impressions from three reports of one serve, want 1", imp)
 	}
 }
+
+// TestAdsLostRedisServesNothingAndBillsNothing: with the counters unreachable
+// no ad is served, the events reported meanwhile and the flush count nothing, and
+// nothing is billed; when they return the same serve counts once.
+func TestAdsLostRedisServesNothingAndBillsNothing(t *testing.T) {
+	a := adsSetup(t)
+	d := a.designer(t)
+	post := a.post(t, d, "Ankara cape")
+	id := a.running(t, d, campaignBody(post, nil))
+	v := a.viewer(t)
+	card := a.slot(t, v, "feed", 5)[0]
+	imp := map[string]any{"serve_id": card.ServeID, "kind": "impression", "at": time.Now().UTC().Format(time.RFC3339)}
+	send := func() {
+		t.Helper()
+		a.must(t, a.call(t, v, "POST", "/ads/events", map[string]any{"events": []map[string]any{imp}}), 204)
+	}
+
+	a.counters.Down = true
+	if got := a.slot(t, a.viewer(t), "feed", 10); len(got) != 0 {
+		t.Fatalf("served with Redis lost: %+v", got)
+	}
+	send()
+	if n, err := a.s.FlushAdCounters(context.Background()); n != 0 || err == nil {
+		t.Fatalf("flush with Redis lost: %d %v", n, err)
+	}
+	a.counters.Down = false
+	if n, err := a.s.FlushAdCounters(context.Background()); n != 0 || err != nil {
+		t.Fatalf("flush after Redis came back: %d %v", n, err)
+	}
+	if rows := a.count(t, `SELECT count(*) FROM ad_rollup WHERE campaign_id = $1 AND impressions > 0`, id); rows != 0 {
+		t.Fatalf("%d rollups counted while Redis was lost", rows)
+	}
+	if _, spent, _, _, _ := a.campaignRow(t, id); spent != 0 {
+		t.Fatalf("spent %d while Redis was lost", spent)
+	}
+	if got := a.outbox(t, kafka.EventAdsSpendBatch); len(got) != 0 {
+		t.Fatalf("%d spend batches while Redis was lost", len(got))
+	}
+
+	// Back up: the same serve counts once, however often it is reported.
+	send()
+	send()
+	if n, err := a.s.FlushAdCounters(context.Background()); n != 1 || err != nil {
+		t.Fatalf("flush: %d %v", n, err)
+	}
+	if got := a.outbox(t, kafka.EventAdsSpendBatch); len(got) != 1 || got[0]["impressions"].(map[string]any)["feed"].(float64) != 1 {
+		t.Fatalf("spend batches: %v", got)
+	}
+}

@@ -82,7 +82,7 @@ class StoryViewerHeader extends StatelessWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (sponsored) SponsoredChip(onPressed: onSponsored),
+          if (sponsored) Flexible(child: SponsoredChip(onPressed: onSponsored)),
           if (onMenu != null)
             MediaAction(
               kind: MediaActionKind.menu,

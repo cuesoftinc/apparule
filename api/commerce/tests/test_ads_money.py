@@ -121,6 +121,17 @@ def test_spend_never_passes_the_budget_and_marks_it_used(contract):
     assert state["state"] == "budget_used"
 
 
+def test_a_replayed_or_duplicated_batch_recognises_the_same_spend_never_more():
+    batch = _batch(feed=3201, story=1001)
+    first = ads.spend(batch)
+    for _ in range(3):
+        again = ads.spend(dict(batch))
+        assert again["spent"] == first["spent"]
+        assert again["batch_id"] == first["batch_id"]
+    # The totals are cumulative: a later batch of the same impressions adds nothing.
+    assert ads.spend({**batch, "batch_id": "55555555-5555-4555-8555-555555555555"})["spent"] == first["spent"]
+
+
 def test_a_batch_without_a_budget_decides_nothing():
     batch = _batch(feed=100)
     del batch["budget_minor"]
@@ -276,3 +287,60 @@ def test_a_charge_the_credit_pays_comes_out_of_the_credit_account(contract):
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
     assert out["kind"] == "ad_charge_settled"
     assert {line["account"]: line["amount"] for line in out["ledger"]} == {"ad_credit": -2_500, "ad_escrow": 2_500}
+
+
+def test_the_money_invariant_holds_across_charge_spend_and_refund_for_any_ad_account():
+    """Property test over ad accounts: for random budgets, VAT, currencies, spend
+    batches (replayed and duplicated) and refund requests (asked twice), every
+    outcome balances, spend never passes the budget, and what is refunded plus
+    what is recognised is exactly what was paid for the budget."""
+    import random
+
+    for seed in range(200):
+        rnd = random.Random(seed)
+        currency = rnd.choice(["NGN", "USD", "GBP", "EUR"])
+        budget = rnd.randint(1_000, 50_000_000)
+        vat = budget * rnd.choice([0, 750]) // 10_000
+        books: dict[str, int] = {}
+
+        def post(out: dict, _books: dict[str, int] = books) -> None:
+            assert sum(line["amount"] for line in out["ledger"]) == 0, out
+            for line in out["ledger"]:
+                _books[line["account"]] = _books.get(line["account"], 0) + line["amount"]
+
+        msg = _charge(payment={"amount": budget, "currency": currency}, vat={"amount": vat, "currency": currency}, payload={"amount": budget + vat, "currency": currency})
+        settled = settle.decide(msg, 1000)
+        assert settled["kind"] == "ad_charge_settled", (seed, settled)
+        post(settled)
+        assert books["ad_escrow"] == budget
+
+        cpm = {"feed": rnd.randint(50, 900_000), "story": rnd.randint(50, 900_000)}
+        feed = story = 0
+        spent = 0
+        for _ in range(rnd.randint(1, 8)):
+            feed += rnd.randint(0, 3_000_000)
+            story += rnd.randint(0, 3_000_000)
+            batch = {**_batch(feed=feed, story=story, budget=budget, cpm=cpm), "currency": currency}
+            for _replay in range(rnd.randint(1, 3)):
+                state = ads.spend(batch)
+                assert state["spent"]["total"] == {"amount": state["spent"]["total"]["amount"], "currency": currency}
+                assert state["spent"]["total"]["amount"] == state["spent"]["feed"] + state["spent"]["story"]
+                assert spent <= state["spent"]["total"]["amount"] <= budget, (seed, state)
+                assert state["state"] == ("budget_used" if state["spent"]["total"]["amount"] >= budget else "active")
+                spent = state["spent"]["total"]["amount"]
+
+        charge = {"reference": "adc_a_1", "provider": "stripe", "provider_ref": "pi_1", "budget_minor": budget, "vat_minor": vat, "refunded_minor": 0}
+        request = {**_refund_request([charge], feed=feed, story=story), "currency": currency, "cpm_minor": cpm}
+        outcomes = asyncio.run(ads.refund(request, None, _stripe([])))
+        refunded = 0
+        for out in outcomes:
+            assert out["kind"] == "ad_refund_issued", (seed, out)
+            assert out["ad_amount"]["currency"] == currency
+            post(out)
+            refunded += out["ad_amount"]["amount"]
+        assert refunded + spent == budget, (seed, refunded, spent, budget)
+        assert books["ad_escrow"] == spent and books.get("vat_payable", 0) >= 0
+        assert sum(books.values()) == 0
+        # Asked again after the refund was booked, nothing more comes back.
+        again = {**request, "charges": [{**charge, "refunded_minor": refunded}]}
+        assert asyncio.run(ads.refund(again, None, _stripe([]))) == [], seed

@@ -36,6 +36,27 @@ describe("MeasurementCard (§8.2)", () => {
     expect(screen.queryByTestId("low-confidence")).not.toBeInTheDocument();
   });
 
+  it("scores a manual row never: null confidence shows no chip, 0.7 is not low", () => {
+    const { rerender } = render(
+      <MeasurementCard
+        name="hip"
+        valueCm={36.8}
+        source="manual"
+        confidence={null}
+      />,
+    );
+    expect(screen.queryByTestId("low-confidence")).not.toBeInTheDocument();
+    rerender(
+      <MeasurementCard
+        name="hip"
+        valueCm={36.8}
+        source="scan"
+        confidence={0.7}
+      />,
+    );
+    expect(screen.queryByTestId("low-confidence")).not.toBeInTheDocument();
+  });
+
   it("renders a sparkline only with history", () => {
     const { rerender } = render(
       <MeasurementCard

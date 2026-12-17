@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { CaptureFlow } from "./CaptureFlow";
 
@@ -64,5 +65,65 @@ describe("CaptureFlow brightness", () => {
     pick("front");
     expect(screen.getByAltText("Front Photo preview")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+// flows/vault.md §5, M-12: the dashboard takes no camera; two files are picked, one per pose, and both go up together.
+function Journey({ upload }: { upload: ReturnType<typeof vi.fn> }) {
+  const [stage, setStage] = useState<"photos" | "height" | "checking" | null>(
+    "photos",
+  );
+  return (
+    <CaptureFlow
+      stage={stage}
+      onStageChange={setStage as never}
+      capture={
+        {
+          qcFailure: null,
+          repick: vi.fn(),
+          dismiss: vi.fn(),
+          upload,
+        } as unknown as React.ComponentProps<typeof CaptureFlow>["capture"]
+      }
+      system="metric"
+      onSystemChange={vi.fn()}
+      initialHeightCm={170}
+      onHeightChosen={vi.fn()}
+      onEnterManually={vi.fn()}
+    />
+  );
+}
+
+describe("CaptureFlow upload-only journey", () => {
+  it("two picked files, one per pose, are sent together with the height", async () => {
+    luma.value = 120;
+    const upload = vi.fn(async () => "results");
+    render(<Journey upload={upload} />);
+    const front = new File(["f"], "front.jpg", { type: "image/jpeg" });
+    const side = new File(["s"], "side.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByTestId("capture-file-front"), {
+      target: { files: [front] },
+    });
+    fireEvent.change(screen.getByTestId("capture-file-side"), {
+      target: { files: [side] },
+    });
+    for (const pose of ["front", "side"]) {
+      const input = screen.getByTestId(`capture-file-${pose}`);
+      expect(input).toHaveAttribute("type", "file");
+      expect(input).not.toHaveAttribute("capture");
+    }
+    fireEvent.click(await screen.findByTestId("measure-me"));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledWith(front, side, 170, null);
+  });
+
+  it("one file alone cannot be measured", () => {
+    luma.value = 120;
+    render(<Journey upload={vi.fn()} />);
+    fireEvent.change(screen.getByTestId("capture-file-front"), {
+      target: { files: [new File(["f"], "f.jpg", { type: "image/jpeg" })] },
+    });
+    expect(screen.getByTestId("measure-me")).toBeDisabled();
   });
 });

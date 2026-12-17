@@ -1,4 +1,7 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/qc_hint_chip.dart';
+import 'package:apparule/src/core/utils/capture_pose.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/pump_app.dart';
@@ -15,6 +18,33 @@ void main() {
           'violence or hateful symbols. Retake it in fitted clothes.',
         ),
         findsOneWidget,
+      );
+    });
+
+    testWidgets('every code has its own guidance line, on both poses', (
+      tester,
+    ) async {
+      late AppLocalizations l10n;
+      await tester.pumpApp(
+        Builder(
+          builder: (context) {
+            l10n = context.l10n;
+            return const SizedBox();
+          },
+        ),
+      );
+      final lines = <String>[
+        for (final code in QcFailCode.values) code.guidance(l10n),
+      ];
+      expect(lines.every((l) => l.trim().length > 10), isTrue);
+      expect(lines.toSet(), hasLength(QcFailCode.values.length));
+      for (final code in QcFailCode.values) {
+        expect(code.guidanceFor(l10n, CapturePose.front), code.guidance(l10n));
+        expect(code.guidanceFor(l10n, CapturePose.side), isNotEmpty);
+      }
+      expect(
+        QcFailCode.armsPosition.guidanceFor(l10n, CapturePose.side),
+        isNot(QcFailCode.armsPosition.guidance(l10n)),
       );
     });
 

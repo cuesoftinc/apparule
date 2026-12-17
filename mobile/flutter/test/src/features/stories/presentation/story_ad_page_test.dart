@@ -82,6 +82,43 @@ void main() {
     expect(find.text('View Profile'), findsOneWidget);
   });
 
+  for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final width in <double>[320, 393, 600, 1024]) {
+      testWidgets('the Sponsored chip shows in ${mode.name} at $width', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = Size(width, 852)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpApp(
+          InheritedGoRouter(
+            goRouter: GoRouter(
+              routes: <RouteBase>[
+                GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+              ],
+            ),
+            child: Scaffold(
+              body: StoryAdPage(
+                ad: _ad,
+                active: true,
+                onClose: () {},
+                onNext: () {},
+                length: const Duration(seconds: 6),
+              ),
+            ),
+          ),
+          adsRepository: _Ads(),
+          themeMode: mode,
+          reducedMotion: true,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text('Sponsored'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets('counts one impression after a second and moves on after six', (
     tester,
   ) async {
