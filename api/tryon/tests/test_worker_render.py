@@ -190,7 +190,13 @@ def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_p
         (_reading(design=set_of_two), ["tops", "bottoms"]),
         (_reading(summary="An ivory mermaid gown with a lace bodice"), ["one-pieces"]),
         # Staging a602b93e: a kente cloth over a wrapped skirt came back as a cloth over grey shorts when drawn as a top then a bottom.
-        (_reading(design=set_of_two, summary="A two-piece set of a wrapped skirt and a shoulder-draped cloth"), ["one-pieces"]),
+        (_reading(design=set_of_two, summary="A traditional West African two-piece set consisting of a wrapped skirt and a shoulder-draped cloth."), ["one-pieces"]),
+        # ...but a head-tie or a short sash beside a blouse and skirt leaves a set a top then a bottom (3418d664 and the gele-and-ipele aso-oke sets).
+        (
+            _reading(design=set_of_two, summary="A two-piece set consisting of a short-sleeved blouse and a long pencil skirt made from Sanyan and etu aso-oke fabric."),
+            ["tops", "bottoms"],
+        ),
+        (_reading(design=set_of_two, summary="An aso-oke set of a blouse and wrapper skirt with a gele head wrap and an ipele draped over the shoulder"), ["tops", "bottoms"]),
         (_reading(sells="top"), ["tops"]),
         (_reading(sells="bottom"), ["bottoms"]),
         (_reading(summary="A cream suit of a blazer and wide trousers"), ["tops", "bottoms"]),

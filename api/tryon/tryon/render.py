@@ -332,7 +332,15 @@ class Store(Protocol):
 SET_WORDS = re.compile(r"\b(suit|tuxedo|two-?piece|2-?piece|co-?ord|twinset|set|paired with|consisting of|matching)\b", re.I)
 
 
-DRAPE_WORDS = re.compile(r"\b(drape[ds]?|wrap(?:ped|per)?|shawl|stole|toga|sari|saree)\b", re.I)
+# An outer cloth worn over the torso and down past the waist (a kente cloth, a toga, a sari): "shoulder-draped", "draped over the shoulders", "open cloth".
+# Never a head-tie, a turban or a short scarf, which a set can wear beside its blouse and skirt and which stay a top then a bottom.
+BODY_CLOTH = re.compile(
+    r"\b(shoulder|body|torso|chest|open)[- ](draped|wrapped|cloth|robe)\b"
+    r"|\b(draped|wrapped) (over|across|around|from) (the |her |his |one )?(shoulders?|torso|body|chest)\b"
+    r"|\b(toga|saree|sari)\b",
+    re.I,
+)
+SMALL_CLOTH = re.compile(r"\b(gele|geles|turban|head[- ]?(tie|wrap|scarf|cloth)|headwrap|headscarf|ipele|sash|scarf|scarves|fascinator)\b", re.I)
 
 
 def category_passes(design: dict | None) -> list[str]:
@@ -341,7 +349,7 @@ def category_passes(design: dict | None) -> list[str]:
     Left to `auto`, FASHN drew a two-piece set (a top and a long skirt) as one long robe and a mermaid gown as flared trousers under a bodice. A top is drawn
     as `tops`, a bottom as `bottoms`, a dress, gown or jumpsuit as `one-pieces`, and a set (two pieces in the reading, or a suit or set in its summary) as
     `tops` then `bottoms`, so each piece is its own garment on the body.
-    A set that is a cloth draped or wrapped over a skirt (kente, a wrapper and shawl) stays one outfit, `one-pieces`.
+    A cloth draped over the torso and down past the waist, over a skirt (kente), stays one outfit, `one-pieces`; a gele or a short shoulder sash does not.
     Without a reading (or one that says nothing of it) the answer is `auto`, as before."""
     if not isinstance(design, dict):
         return ["auto"]
@@ -354,9 +362,7 @@ def category_passes(design: dict | None) -> list[str]:
     pieces = reading.get("pieces")
     roles = {p.get("role") for p in pieces if isinstance(p, dict)} if isinstance(pieces, list) else set()
     summary = str(design.get("summary") or "")
-    if DRAPE_WORDS.search(
-        summary
-    ):  # a cloth draped over a wrapped skirt is one outfit: split into a top and a bottom, the cloth covers both and FASHN draws grey shorts for the skirt
+    if BODY_CLOTH.search(summary) and not SMALL_CLOTH.search(summary):  # a cloth over a skirt is one outfit: split in two, the cloth covers both and FASHN draws grey shorts
         return ["one-pieces"]
     if {"top", "bottom"} <= roles or SET_WORDS.search(summary):
         return ["tops", "bottoms"]
