@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import config, { crawlHeaderRules } from "../../next.config";
 
@@ -62,6 +64,24 @@ describe("crawl headers (from the config, not a proxy)", () => {
     });
     expect(matches(rule, "/_next/static/a.js", "evil.test")).toBe(false);
     expect(matches(rule, "/og/p/abc", "evil.test")).toBe(false);
+  });
+
+  it("never match a file of web/public, whose hashed copies are cached a year as immutable", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
+      );
+    const root = join(__dirname, "..", "..", "public");
+    const files = walk(root).map((f) => f.slice(root.length));
+    expect(files.length).toBeGreaterThan(50);
+    expect(
+      files.filter((f) => matches(crawlHeaderRules()[0], f, "evil.test")),
+    ).toEqual([]);
+    expect(crawlHeaderRules()[0].headers).toContainEqual({
+      key: "Vary",
+      value: "X-Forwarded-Host",
+    });
   });
 
   it("mark the open-source edition's profiles, looks, Reels, events and cards noindex on its own host, and its marketing pages not", () => {

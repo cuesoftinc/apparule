@@ -191,8 +191,9 @@ export function crawlHeaderRules() {
   const own = ownHost().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return [
     {
-      // Pages only: the framework's files and the link cards (/og) carry their own cache rules.
-      source: "/((?!_next/|og/).*)",
+      // Pages only: not the framework's files, the link cards (/og) or any file (a path ending in an extension, as
+      // public/ holds; a dotted name under /u/ is a profile) whose hashed copies carry their own immutable cache rule.
+      source: "/((?!_next/|og/|(?!u/).*\\.[A-Za-z0-9]{2,5}$).*)",
       has: [
         {
           type: "header" as const,
@@ -200,7 +201,12 @@ export function crawlHeaderRules() {
           value: `(?!${own}(?:,|:\\d+|$)).+`,
         },
       ],
-      headers: [NOINDEX, { key: "Cache-Control", value: "private, no-store" }],
+      headers: [
+        NOINDEX,
+        { key: "Cache-Control", value: "private, no-store" },
+        // The answer depends on the host header, so no cache may serve it for another.
+        { key: "Vary", value: "X-Forwarded-Host" },
+      ],
     },
     ...(process.env.NEXT_PUBLIC_EDITION === "open-source"
       ? [

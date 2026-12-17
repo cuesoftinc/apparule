@@ -98,17 +98,39 @@ test("robots.txt fences the app and names the sitemap on the live host, and refu
   expect(refused).not.toContain("Sitemap:");
 });
 
+// What `next start` actually emits (CI runs the production server), not the config objects: a foreign host's pages are
+// noindex and private, the live host's are not, and public files are served, typed, and carry neither.
 test("a foreign host sends noindex and the live host does not", async ({
   request,
 }) => {
-  const foreign = await request.get("/", {
+  const foreign = await request.get("/support", {
     headers: { "x-forwarded-host": "staging.example.test" },
   });
   expect(foreign.headers()["x-robots-tag"]).toMatch(/noindex/);
-  const live = await request.get("/", {
+  expect(foreign.headers()["cache-control"]).toMatch(/private/);
+  const live = await request.get("/support", {
     headers: { "x-forwarded-host": new URL(product.base).host },
   });
   expect(live.headers()["x-robots-tag"]).toBeUndefined();
+});
+
+test("public files are served with their type and no crawl header, on any host", async ({
+  request,
+}) => {
+  for (const [path, type] of [
+    ["/brand/mark.svg", "image/svg+xml"],
+    [OPEN_SOURCE ? "/og-image-open-source.png" : "/og-image.png", "image/png"],
+    ["/favicon.ico", "image/x-icon"],
+  ]) {
+    for (const host of ["staging.example.test", new URL(product.base).host]) {
+      const res = await request.get(path, {
+        headers: { "x-forwarded-host": host },
+      });
+      expect(res.status(), `${path} on ${host}`).toBe(200);
+      expect(res.headers()["content-type"]).toContain(type);
+      expect(res.headers()["x-robots-tag"]).toBeUndefined();
+    }
+  }
 });
 
 // Every public route carries title, description, canonical, og:image and a large twitter card (src/lib/seo-routes.json).
