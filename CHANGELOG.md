@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.25] - 2026-12-17
+
+### Changed
+
+- Try On for a shopper with no capture photo, or who declined photo consent, now dresses a photographed stand-in made from their 3D body (sex, skin tone, hair, build and pose) instead of the flat-shaded drawn body, so the Photo tab shows a real person rather than a CG mannequin. The stand-in is made once per body and look and is erased by every measurement, Try On, consent and account delete. Earlier mannequin pictures are made again on the next view (#895).
+- The 3D tab draws nylon matte (roughness 0.78, sheen 0.12), so dark nylon jackets no longer read as striped satin (#895).
+
+### Fixed
+
+- Reels, feed, post and live video play in Chrome and other non-WebKit browsers: HLS goes through hls.js everywhere except WebKit, where Chrome's native player rejected the byte-range playlists with "Couldn't play this video". A Playwright reel playback test guards it (#894).
+- A couple's post is drawn as one outfit for each wearer whatever the garment reading says the post sells, so the second wearer no longer gets only a top over their own clothes (#893).
+
 ## [1.2.24] - 2026-12-17
 
 ### Added
