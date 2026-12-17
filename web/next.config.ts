@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
@@ -187,13 +187,63 @@ const ownHost = (): string => {
     : "apparule.com";
 };
 const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+
+const escapeRe = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Every file under a directory, as paths relative to it ("/brand/mark.svg"). */
+const filesUnder = (dir: string, base = ""): string[] =>
+  readdirSync(`${dir}${base}`, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? filesUnder(dir, `${base}/${entry.name}`)
+      : [`${base}/${entry.name}`],
+  );
+
+/**
+ * The paths of web/public as regex alternatives, from the files themselves and not from what a path looks like (a
+ * dotted username is a page). A top-level folder no route shares its name with is one prefix; a folder a route does
+ * share (public/reels beside /reels/{id}) is listed file by file, so the route keeps its headers.
+ */
+export function publicPathPatterns(
+  publicDir = "./public",
+  appDir = "./src/app",
+): string[] {
+  const routes = new Set(
+    readdirSync(appDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name.replace(/^\[.*\]$/, "")),
+  );
+  const patterns = new Set<string>();
+  for (const file of filesUnder(publicDir)) {
+    const top = file.split("/")[1];
+    const isFolder = file.split("/").length > 2;
+    patterns.add(
+      isFolder && !routes.has(top)
+        ? `${escapeRe(top)}/`
+        : escapeRe(file.slice(1)),
+    );
+  }
+  return [...patterns].sort();
+}
+
+/** The alternatives of publicPathPatterns as one regex fragment: a folder prefix matches on its own, a file only whole. */
+function publicPathAlternatives(): string {
+  const patterns = publicPathPatterns();
+  const folders = patterns.filter((p) => p.endsWith("/"));
+  const files = patterns.filter((p) => !p.endsWith("/"));
+  return [
+    ...folders,
+    ...(files.length ? [`(?:${files.join("|")})$`] : []),
+  ].join("|");
+}
+
 export function crawlHeaderRules() {
-  const own = ownHost().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const own = escapeRe(ownHost());
   return [
     {
-      // Pages only: not the framework's files, the link cards (/og) or any file (a path ending in an extension, as
-      // public/ holds; a dotted name under /u/ is a profile) whose hashed copies carry their own immutable cache rule.
-      source: "/((?!_next/|og/|(?!u/).*\\.[A-Za-z0-9]{2,5}$).*)",
+      // Pages only: not the framework's files, the link cards (/og) or a file of web/public, whose hashed copies carry
+      // their own immutable cache rule.
+      source: `/((?!_next/|og/|${publicPathAlternatives()}).*)`,
       has: [
         {
           type: "header" as const,

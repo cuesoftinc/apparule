@@ -84,6 +84,22 @@ describe("crawl headers (from the config, not a proxy)", () => {
     });
   });
 
+  it("still cover a dotted name on every route that takes a username, and any other dotted page path", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    for (const path of [
+      "/u/ada.eze",
+      "/press/the.outlet",
+      "/stories/ada.eze",
+      "/ada.eze",
+      "/dashboard/profile/ada.eze",
+      "/dashboard/designers/kemi.asoebi",
+      "/p/x.y",
+      "/reels/x.jpg.html",
+      "/reels/some.reel",
+    ])
+      expect(noindexFor(path, "staging.example.test"), path).toBe(true);
+  });
+
   it("mark the open-source edition's profiles, looks, Reels, events and cards noindex on its own host, and its marketing pages not", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     for (const path of [
