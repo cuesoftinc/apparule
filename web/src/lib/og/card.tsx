@@ -1,10 +1,9 @@
 // The 1200x630 link card of a public profile, look, Reel or event: the landing's violet ground, the Apparule wordmark,
 // the title and a line under it, and the person's or the look's picture on the right. Drawn with next/og, so it needs
 // no browser; one function for every kind keeps the cards one family.
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { ImageResponse } from "next/og";
 import { freshImport } from "@/lib/fresh-import";
+import { WORDMARK_DATA_URL } from "./wordmark";
 
 export const CARD_SIZE = { width: 1200, height: 630 } as const;
 
@@ -46,18 +45,6 @@ export async function pictureData(
   }
 }
 
-/** The wordmark from public/brand as a data URL; null when the file is not beside the server (the card then spells the name). */
-async function wordmark(): Promise<string | null> {
-  try {
-    const svg = await readFile(
-      path.join(process.cwd(), "public", "brand", "wordmark-dark.svg"),
-    );
-    return `data:image/svg+xml;base64,${svg.toString("base64")}`;
-  } catch {
-    return null;
-  }
-}
-
 const clip = (text: string, max: number): string => {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : `${flat.slice(0, max - 1).trimEnd()}…`;
@@ -89,10 +76,8 @@ async function slimmed(card: ImageResponse): Promise<Response> {
 
 /** The card as an image response, cached for an hour at the edge and a day stale. */
 export async function renderCard(content: CardContent): Promise<Response> {
-  const [picture, mark] = await Promise.all([
-    pictureData(content.imageUrl),
-    wordmark(),
-  ]);
+  const picture = await pictureData(content.imageUrl);
+  const mark = WORDMARK_DATA_URL;
   const title = clip(content.title, 70);
   const line = content.line ? clip(content.line, 120) : "";
   const card = new ImageResponse(

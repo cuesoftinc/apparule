@@ -106,6 +106,16 @@ function sibling(file, read) {
     .join("\n");
 }
 
+function sourcesUnder(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return sourcesUnder(full);
+    return /\.(ts|tsx|mjs)$/.test(e.name) && !/\.test\./.test(e.name)
+      ? [full]
+      : [];
+  });
+}
+
 function selfTest(table) {
   const plant = (name, route, source, expectFragment) => {
     const file = path.join("/x/app", route, "page.tsx");
@@ -161,6 +171,17 @@ if (process.argv.includes("--self-test")) {
     findings.push("robots.ts does not read seo-routes.json");
   if (!/publicIndexRepo/.test(sitemap))
     findings.push("sitemap.ts does not list the public index");
+  // A server-side file read under public/ makes output tracing copy that file into .next/standalone/public, and a
+  // standalone server that finds a partial public folder 404s every other public file (staging, 17 Dec 2026).
+  for (const file of sourcesUnder(path.join(web, "src")))
+    if (
+      /process\.cwd\(\)[^\n]*["'`]public["'`]|["'`]public["'`][^\n]*process\.cwd\(\)/.test(
+        fs.readFileSync(file, "utf8"),
+      )
+    )
+      findings.push(
+        `${path.relative(web, file)}: reads public/ at run time (inline the asset instead)`,
+      );
   if (findings.length) {
     console.error(
       `check-seo: ${findings.length} finding(s)\n${findings.join("\n")}`,
