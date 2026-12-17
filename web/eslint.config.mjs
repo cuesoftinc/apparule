@@ -63,6 +63,28 @@ const eslintConfig = defineConfig([
       "testing-library/no-node-access": "off",
     },
   },
+  // A hand-written matchMedia mock goes stale when jsdom changes (31.3 moved the MediaQueryList listener methods onto the prototype):
+  // tests build theirs from src/test-support/match-media.ts.
+  {
+    files: ["src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "AssignmentExpression[left.property.name='matchMedia'][right.type!='CallExpression'][right.type!='Identifier']",
+          message:
+            "Assign window.matchMedia from matchMediaStub or matchMediaWith (src/test-support/match-media.ts), not a hand-written function.",
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name='stubGlobal'][arguments.0.value='matchMedia'][arguments.1.type!='CallExpression']",
+          message:
+            "Stub matchMedia with matchMediaStub or matchMediaWith (src/test-support/match-media.ts), not a hand-written function.",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

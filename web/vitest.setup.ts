@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { vi } from "vitest";
+import { matchMediaStub } from "@/test-support/match-media";
 
 // next/font/google only resolves inside the Next build; its loaders return a class name and a variable.
 vi.mock("next/font/google", () => {
@@ -62,16 +63,17 @@ if (typeof window !== "undefined") {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver;
-  window.matchMedia ??= ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  // jsdom 31.3 has its own matchMedia, which answers true for (hover: hover): every suite starts from "nothing matches" instead.
+  window.matchMedia = matchMediaStub();
+}
+
+// Vitest wraps URL.createObjectURL to copy a jsdom Blob's bytes into a Node Blob, and from jsdom 31.3 it cannot read them ("Vitest cannot
+// read the bytes of a jsdom Blob"). No suite reads an object URL's bytes, so every one gets an opaque blob: URL and no bytes are read.
+// Plain functions, so vi.restoreAllMocks() leaves them be; a suite that needs a fixed URL still assigns its own.
+{
+  let objectUrls = 0;
+  URL.createObjectURL = () => `blob:http://localhost:3000/test-${++objectUrls}`;
+  URL.revokeObjectURL = () => {};
 }
 
 for (const name of ["localStorage", "sessionStorage"] as const) {

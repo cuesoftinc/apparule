@@ -1,4 +1,5 @@
 // A feed video plays muted when half shows, one at a time, and the sound choice carries over.
+import { matchMediaStub } from "@/test-support/match-media";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,16 +61,7 @@ beforeEach(() => {
   plays.clear();
   resetFeedVideoState();
   vi.stubGlobal("IntersectionObserver", FakeObserver);
-  vi.stubGlobal(
-    "matchMedia",
-    (q: string) =>
-      ({
-        matches: false,
-        media: q,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }) as unknown as MediaQueryList,
-  );
+  vi.stubGlobal("matchMedia", matchMediaStub());
   vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("maybe");
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(function (
@@ -162,13 +154,7 @@ describe("AutoplayVideo", () => {
   it("holds the poster with a play button under the browser's data saver", () => {
     vi.stubGlobal(
       "matchMedia",
-      (q: string) =>
-        ({
-          matches: q.includes("reduced-data"),
-          media: q,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        }) as unknown as MediaQueryList,
+      matchMediaStub((q) => q.includes("reduced-data")),
     );
     two();
     const a = screen.getByTestId("a").firstElementChild!;

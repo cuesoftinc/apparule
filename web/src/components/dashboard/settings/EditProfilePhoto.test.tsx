@@ -1,6 +1,7 @@
 // Edit Profile's photo: Change Photo opens a sheet (Choose from Library, Take
 // Photo on touch, Remove Photo when one is set); a chosen file goes to the
 // square crop, then up with progress, then PATCH /me with the media id.
+import { matchMediaStub } from "@/test-support/match-media";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -55,16 +56,9 @@ const withPhoto = () =>
   baseAccount({ avatar_url: "/api/mock/v1/media/med_old" });
 
 function touchDevice(touch: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: touch && query.includes("coarse"),
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
+  window.matchMedia = matchMediaStub(
+    (query) => touch && query.includes("coarse"),
+  );
 }
 const originalMatchMedia = window.matchMedia;
 

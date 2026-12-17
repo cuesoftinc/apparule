@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -83,19 +84,12 @@ const three = () => ({
 });
 
 function mockWidth(kind: "wide" | "tablet" | "phone") {
-  window.matchMedia = ((query: string) => ({
-    matches:
+  window.matchMedia = matchMediaStub(
+    (query) =>
       (query.includes("max-width: 743px") && kind === "phone") ||
       (query.includes("max-width: 959px") && kind !== "wide") ||
       (query.includes("max-width: 1023px") && kind !== "wide"),
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  );
 }
 
 beforeEach(() => {

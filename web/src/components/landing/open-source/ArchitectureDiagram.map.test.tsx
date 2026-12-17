@@ -1,5 +1,6 @@
 // The architecture map with WebGL: the scene is replaced by a recorder, so these tests cover the HTML on top of it:
 // every block is a labelled, described, keyboard-reachable control, and hover, tap and Enter show its role.
+import { matchMediaStub } from "@/test-support/match-media";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   act,
@@ -62,12 +63,12 @@ function stubBrowser(reduced: boolean) {
       disconnect() {}
     },
   );
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: reduced && query.includes("prefers-reduced-motion"),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
+  vi.stubGlobal(
+    "matchMedia",
+    matchMediaStub(
+      (query) => reduced && query.includes("prefers-reduced-motion"),
+    ),
+  );
 }
 
 beforeEach(() => {

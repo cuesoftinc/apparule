@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatClock, RunwayVideo } from "./RunwayVideo";
@@ -48,12 +49,9 @@ beforeEach(() => {
       unobserve() {}
     },
   );
-  window.matchMedia = ((query: string) => ({
-    matches: query.includes("reduce") && reducedMotion,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia = matchMediaStub(
+    (query) => query.includes("reduce") && reducedMotion,
+  );
   const proto = HTMLMediaElement.prototype;
   vi.spyOn(proto, "load").mockImplementation(function (this: HTMLMediaElement) {
     media(this).ready = 4;

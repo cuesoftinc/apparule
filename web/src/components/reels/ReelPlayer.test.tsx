@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,16 +13,9 @@ import {
 } from "./ReelPlayer";
 
 function mockReducedMotion(reduced: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: reduced && query.includes("prefers-reduced-motion"),
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia = matchMediaStub(
+    (query) => reduced && query.includes("prefers-reduced-motion"),
+  );
 }
 
 afterEach(() => {

@@ -3,6 +3,7 @@
 // so the OS theme drives a first visit; "system" stored explicitly); data-theme always
 // carries the RESOLVED theme; system tracks prefers-color-scheme live via
 // a matchMedia listener.
+import { matchMediaWith, mediaQueryList } from "@/test-support/match-media";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -35,19 +36,17 @@ function flipSystem(matches: boolean) {
 }
 
 beforeAll(() => {
-  window.matchMedia = ((query: string) => ({
-    get matches() {
-      return systemMatches;
-    },
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: (_: string, cb: () => void) => changeListeners.add(cb),
-    removeEventListener: (_: string, cb: () => void) =>
-      changeListeners.delete(cb),
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia = matchMediaWith((query) =>
+    mediaQueryList(query, false, {
+      get matches() {
+        return systemMatches;
+      },
+      addEventListener: (_: string, cb: unknown) =>
+        changeListeners.add(cb as () => void),
+      removeEventListener: (_: string, cb: unknown) =>
+        changeListeners.delete(cb as () => void),
+    }),
+  );
 });
 
 beforeEach(() => {
