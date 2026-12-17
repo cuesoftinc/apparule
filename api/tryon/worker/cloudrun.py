@@ -18,7 +18,7 @@ API = "https://run.googleapis.com/v2"
 SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 POLL_SECONDS = 5.0
 log = logging.getLogger("worker.cloudrun")
-LIST_PAGE = 50  # executions read per page when looking for a running one; the newest come first
+LIST_PAGE = 100  # executions read per page when looking for a running one; the newest come first
 MAX_LIST_PAGES = 4
 LIST_TRIES = 3  # tries at one page of the list before a server error stands
 
@@ -112,10 +112,13 @@ class RunJobs:
             return execution
 
     def _find_running(self, job: str, env: dict[str, str]) -> Execution | None:
-        """An execution of `job` that has not ended and carries every variable of `env`; a list that cannot be read is an error, never a reason to start blind."""
+        """An execution of `job` that has not ended and carries every variable of `env`.
+
+        The newest come first and a running one is always recent. A 5xx or 4xx on the first page fails; a 5xx on a later page is taken as nothing running in the older ones.
+        """
         wanted = dict(env)
         token = ""
-        for _ in range(MAX_LIST_PAGES):
+        for page in range(MAX_LIST_PAGES):
             url = f"{API}/{self._parent}/jobs/{job}/executions?pageSize={LIST_PAGE}" + (f"&pageToken={token}" if token else "")
             for attempt in range(LIST_TRIES):  # the admin API answers an odd 500 now and then; a garment is not failed for one
                 resp = self.session.request("GET", url, timeout=30)
@@ -123,6 +126,12 @@ class RunJobs:
                     break
                 log.warning("listing job executions answered %s; trying again", resp.status_code, extra={"job": job, "attempt": attempt + 1})
                 self._sleep(2.0 * (attempt + 1))
+            if resp.status_code >= 500 and page > 0:  # Staging 17 Dec: page 3 of 225 executions answered 500 every time, so every garment stalled on it
+                log.warning(
+                    "listing older job executions failed; none running in the pages read",
+                    extra={"job": job, "page": page + 1, "status": resp.status_code, "detail": resp.text[-300:]},
+                )
+                return None
             if resp.status_code >= 300:
                 log.warning("listing job executions failed", extra={"job": job, "status": resp.status_code, "detail": resp.text[-300:]})
                 raise StageError(f"Listing the {job} job executions failed (HTTP {resp.status_code})", resp.text[-300:])

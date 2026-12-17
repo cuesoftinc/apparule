@@ -125,22 +125,42 @@ def test_two_starts_at_once_for_one_request_make_one_execution():
     assert len(found) == 2 and len(run_calls(session)) == 1
 
 
-def test_a_list_that_cannot_be_read_never_starts_blind():
-    session = FakeSession({}, list_status=503)
+def test_a_list_the_account_may_not_read_never_starts_blind():
+    session = FakeSession({}, list_status=403)
     with pytest.raises(StageError, match="Listing"):
         jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
     assert not run_calls(session)
 
 
-def test_a_server_error_on_the_list_is_tried_again_before_the_garment_fails():
+def test_a_server_error_on_the_list_is_tried_again_then_skipped_so_the_garment_still_draws():
     # Staging 17 Dec: "Listing the apparule-tryon-drape job executions failed (HTTP 500)" failed four garments for one odd answer from the admin API.
     session = FakeSession({}, list_flaky=2)
     execution = jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
     assert execution.short == "e1" and len(run_calls(session)) == 1
-    stuck = FakeSession({}, list_flaky=3)
+    stuck = FakeSession({}, list_flaky=99)
     with pytest.raises(StageError, match="HTTP 500"):
         jobs_with(stuck).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
     assert not run_calls(stuck)
+
+
+def test_an_older_page_of_the_list_that_fails_is_ignored_and_the_first_page_still_finds_a_running_job():
+    # Staging 17 Dec: page 3 of 225 executions answered 500 every time; the newest page is the one that matters.
+    running = {"name": "projects/p/locations/r/jobs/j/executions/live", "template": {"containers": [{"env": [{"name": "TRYON_JOB_REQUEST", "value": "a"}]}]}}
+
+    class Paged(FakeSession):
+        def request(self, method, url, json=None, timeout=None):  # noqa: A002
+            if "/executions?" in url and "pageToken=older" in url:
+                self.calls.append((method, url, json))
+                return Reply({}, 500)
+            reply = super().request(method, url, json, timeout)
+            if "/executions?" in url:
+                reply._body = {**reply._body, "nextPageToken": "older"}
+            return reply
+
+    found = jobs_with(Paged({}, listed=[running])).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
+    assert found.short == "live"
+    none = Paged({}, listed=[])
+    assert jobs_with(none).start("j", {"TRYON_JOB_REQUEST": "a"}, 60).short == "e1" and len(run_calls(none)) == 1
 
 
 def test_a_refused_start_is_a_stage_error_with_the_status():
