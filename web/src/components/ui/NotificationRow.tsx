@@ -34,6 +34,11 @@ const NOTICE_ICON: Partial<Record<Notification["kind"], IconComponent>> = {
   parent_consent_expired: Clock,
 };
 
+/** The sender as a reader sees them: the display name, the handle only when there is none. */
+export function actorName(actor: Notification["actor"]): string | null {
+  return actor ? actor.display_name || actor.username : null;
+}
+
 export interface NotificationRowProps {
   notification: Notification;
   /** Opens the row's subject; without it the row is plain content, no button. */
@@ -127,7 +132,7 @@ function RowBody({
         <span className="relative shrink-0">
           <Avatar
             size={44}
-            name={notification.actor?.username ?? "Apparule"}
+            name={actorName(notification.actor) ?? "Apparule"}
             src={notification.actor?.avatar_url ?? null}
           />
           {unread ? (
@@ -149,12 +154,14 @@ function RowBody({
         <span className="block text-body text-text">
           {notification.actor ? (
             <span className="font-semibold">
-              {notification.actor.username}{" "}
+              {actorName(notification.actor)}{" "}
             </span>
           ) : null}
           {notification.actor &&
-          notification.text.startsWith(notification.actor.username)
-            ? notification.text.slice(notification.actor.username.length + 1)
+          notification.text.startsWith(actorName(notification.actor) ?? "")
+            ? notification.text.slice(
+                (actorName(notification.actor) ?? "").length + 1,
+              )
             : notification.text}
         </span>
         <time

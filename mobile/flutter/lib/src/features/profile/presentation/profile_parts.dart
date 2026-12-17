@@ -432,35 +432,45 @@ class ProfilePanes extends StatelessWidget {
           children: <Widget>[
             header,
             Expanded(
-              child: AppRefreshScrollView(
-                screenInsets: false,
-                onRefresh: onRefresh,
-                onNearEnd: onNearEnd,
-                slivers: <Widget>[
-                  SliverToBoxAdapter(
-                    child: Align(
-                      alignment: AlignmentDirectional.topStart,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: 520,
+              // The tabs and the grid keep the rail's gap: the floating rail
+              // must never sit on the first tile or the tab bar.
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: context.windowClass.hasRail
+                      ? AdaptiveMetrics.railGap
+                      : 0,
+                ),
+                child: AppRefreshScrollView(
+                  screenInsets: false,
+                  onRefresh: onRefresh,
+                  onNearEnd: onNearEnd,
+                  slivers: <Widget>[
+                    SliverToBoxAdapter(
+                      child: Align(
+                        alignment: AlignmentDirectional.topStart,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            maxWidth: 520,
+                          ),
+                          child: block == null
+                              ? Column(
+                                  children: <Widget>[
+                                    const ProfileHeaderBlockSkeleton(),
+                                    if (shortcuts) const YouShortcutsSkeleton(),
+                                  ],
+                                )
+                              : Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: <Widget>[?banner, block],
+                                ),
                         ),
-                        child: block == null
-                            ? Column(
-                                children: <Widget>[
-                                  const ProfileHeaderBlockSkeleton(),
-                                  if (shortcuts) const YouShortcutsSkeleton(),
-                                ],
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: <Widget>[?banner, block],
-                              ),
                       ),
                     ),
-                  ),
-                  SliverToBoxAdapter(child: tabs),
-                  grid ?? const ProfileTilesSkeleton(),
-                ],
+                    SliverToBoxAdapter(child: tabs),
+                    grid ?? const ProfileTilesSkeleton(),
+                  ],
+                ),
               ),
             ),
           ],

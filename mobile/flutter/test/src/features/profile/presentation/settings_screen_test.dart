@@ -90,6 +90,22 @@ void main() {
     expect(logOut.onPressed, isNotNull);
   });
 
+  testWidgets('Log Out asks first and only signs out on the confirm', (
+    tester,
+  ) async {
+    await pump(tester);
+    final row = find.widgetWithText(AppFlatRow, 'Log Out');
+    await tester.ensureVisible(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log out?'), findsOneWidget);
+    expect(find.byType(AppFlatRow), findsWidgets);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Log out?'), findsNothing);
+  });
+
   testWidgets('a designer account shows the payout + earnings rows', (
     tester,
   ) async {

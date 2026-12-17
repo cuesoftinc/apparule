@@ -109,6 +109,9 @@ abstract class AppNotification with _$AppNotification {
     required String actorUsername,
     required DateTime createdAt,
     String? actorAvatarUrl,
+
+    /// The sender's name as a reader sees it; `null` with only a handle.
+    String? actorDisplayName,
     String? thumbUrl,
 
     /// `null` = unread (tinted row + dot).
@@ -123,4 +126,10 @@ abstract class AppNotification with _$AppNotification {
   const AppNotification._();
 
   bool get unread => readAt == null;
+
+  /// What the row names as the sender: the display name, else the handle.
+  String get actorLabel {
+    final name = actorDisplayName?.trim();
+    return name == null || name.isEmpty ? actorUsername : name;
+  }
 }

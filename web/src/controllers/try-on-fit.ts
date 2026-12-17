@@ -1,11 +1,16 @@
 // The fit: ask for the shopper's body wearing the garment, and while the
-// answer is 202 ask again, backing off from 3 s to 12 s, for as long as the
-// fit job may run (api/tryon/worker/remote.py FIT_WINDOW, 600 s) plus a margin.
+// answer is 202 ask again, backing off from 3 s to 12 s, for at most
+// FIT_TIMEOUT_MS: past it the shopper gets "Fitting Took Too Long" with Try
+// Again, which joins the job still running rather than starting another. A 502,
+// 503 or 504 (the fitter restarting or busy) is a late answer, asked again.
 import { ApiError } from "@/lib/api";
 import type { FitAnswer } from "@/models";
 
 export const FIT_POLL_MS = 3_000;
-export const FIT_TIMEOUT_MS = 660_000;
+export const FIT_TIMEOUT_MS = 240_000;
+
+/** The statuses of a fitter that is restarting or busy: the fit is late, not failed. */
+const LATE_STATUSES = [502, 503, 504];
 
 /** Every 10 asks the pause grows by one interval, up to four. */
 export function fitPauseMs(ask: number, intervalMs = FIT_POLL_MS): number {
@@ -54,6 +59,12 @@ export async function runFit(
           return { kind: "no_measurements" };
         }
         if (error.status === 404) return { kind: "unavailable" };
+        if (LATE_STATUSES.includes(error.status)) {
+          const pause = fitPauseMs(ask, intervalMs);
+          if (now() + pause > deadline) return { kind: "timeout" };
+          await wait(pause);
+          continue;
+        }
         return { kind: "error", offline: false };
       }
       return { kind: "error", offline: true };

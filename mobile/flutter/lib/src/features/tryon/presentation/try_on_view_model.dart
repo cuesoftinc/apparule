@@ -106,7 +106,7 @@ enum TryOnPhotoPhase {
 class TryOnPolling {
   const TryOnPolling({
     this.every = const Duration(seconds: 3),
-    this.timeout = const Duration(seconds: 660),
+    this.timeout = const Duration(seconds: 240),
     this.renderTimeout = const Duration(seconds: 120),
     this.renderDebounce = const Duration(milliseconds: 600),
   });
@@ -569,10 +569,15 @@ class TryOnViewModel extends _$TryOnViewModel {
       }
       if (_disposed || seq != _fitSeq) return;
       if (failure != null) {
+        final late =
+            failure is ApiFailure &&
+            (failure.status == 502 ||
+                failure.status == 503 ||
+                failure.status == 504);
         final terminal =
             failure is NoMeasurementsError ||
             isNotFound(failure) ||
-            !processing;
+            !(processing || late);
         if (terminal) {
           _fitFailed(failure);
           return;

@@ -10,6 +10,7 @@ import clsx from "clsx";
 import { ChevronRight, type IconComponent } from "@/components/icons";
 import type { ReactNode } from "react";
 import { SELECTED_ROW } from "@/components/ui/selected-row";
+import { Bone } from "@/components/ui/Skeleton";
 
 export interface SettingsRowProps {
   icon?: IconComponent;
@@ -22,6 +23,8 @@ export interface SettingsRowProps {
   /** A second detail line under the subtitle. */
   note?: string;
   value?: string;
+  /** The value is still being read: its slot holds a bone at the loaded width, so the rows below never move. */
+  valueLoading?: boolean;
   href?: string;
   external?: boolean;
   onClick?: () => void;
@@ -42,6 +45,7 @@ export function SettingsRow({
   wrap,
   note,
   value,
+  valueLoading = false,
   href,
   external = false,
   onClick,
@@ -95,7 +99,11 @@ export function SettingsRow({
           </span>
         ) : null}
       </span>
-      {value ? (
+      {valueLoading ? (
+        <span data-testid="settings-row-value-skeleton" className="shrink-0">
+          <Bone className="h-4 w-16 rounded-pill" />
+        </span>
+      ) : value ? (
         <span className="shrink-0 text-body text-text-2">{value}</span>
       ) : null}
       {trailing}

@@ -257,11 +257,12 @@ class _NotificationsBody extends ConsumerWidget {
     final rest = text.substring(event.length).trim();
     if (rest.isNotEmpty) return (name: event, detail: rest);
   }
-  if (n.actorUsername.isNotEmpty && text.startsWith(n.actorUsername)) {
-    final rest = text.substring(n.actorUsername.length).trim();
-    if (rest.isNotEmpty) return (name: n.actorUsername, detail: rest);
+  final who = n.actorLabel;
+  if (who.isNotEmpty && text.startsWith(who)) {
+    final rest = text.substring(who.length).trim();
+    if (rest.isNotEmpty) return (name: who, detail: rest);
   }
-  return (name: n.actorUsername, detail: text);
+  return (name: who, detail: text);
 }
 
 class _NotificationRow extends ConsumerWidget {

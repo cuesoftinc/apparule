@@ -31,6 +31,8 @@ const (
 	renderPerDay          = 20
 	renderPerPostHour     = 5
 	renderPerPortraitHour = 3
+	// reviewRenderFactor widens every render limit for the store review account.
+	reviewRenderFactor = 5
 )
 
 // renderToneHex is the colour each garment tone is drawn in (the garment-* design tokens).
@@ -253,6 +255,10 @@ func (s *Services) renderLimits() (day, postHour, portraitHour int) {
 // or the hour limit of what it asks for: one post, or portraits (postID "").
 func (s *Services) checkRenderLimits(ctx context.Context, tx pgx.Tx, p *Principal, postID string) error {
 	day, postHour, portraitHour := s.renderLimits()
+	if p.ReviewAccount {
+		// The store reviewer's account is shared by every device and reviewer: its limits are wider.
+		day, postHour, portraitHour = day*reviewRenderFactor, postHour*reviewRenderFactor, portraitHour*reviewRenderFactor
+	}
 	hour := struct {
 		post, purpose string
 		max           int

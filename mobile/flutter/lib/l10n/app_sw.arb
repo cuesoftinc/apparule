@@ -761,6 +761,8 @@
   "accountDataDelete": "Futa akaunti",
   "accountDataDeletionRequested": "Ombi la kufuta limetolewa",
   "accountDataLogOut": "Toka",
+  "settingsLogOutConfirmTitle": "Ondoka?",
+  "settingsLogOutConfirmBody": "Utahitaji kuingia tena ili kuona mionekano, oda na vipimo vyako.",
   "deleteAccountHeading": "Futa akaunti",
   "deleteAccountSubtitle": "Akaunti yako hufutwa baada ya siku 30, na kuingia kabla ya hapo huighairi.",
   "deleteAccountListLabel": "Kinachofutwa",

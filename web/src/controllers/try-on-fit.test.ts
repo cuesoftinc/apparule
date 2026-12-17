@@ -56,12 +56,27 @@ describe("runFit", () => {
     ]);
   });
 
-  it("keeps asking through the fit job's whole window, then gives up", async () => {
+  it("gives up with a timeout after four minutes, never leaving Fitting on screen", async () => {
     const c = clock();
     const fit = vi.fn().mockResolvedValue(processing);
     expect(await runFit(fit, c)).toEqual({ kind: "timeout" });
-    expect(c.now()).toBeGreaterThan(600_000);
+    expect(FIT_TIMEOUT_MS).toBe(240_000);
+    expect(c.now()).toBeGreaterThan(200_000);
     expect(c.now()).toBeLessThanOrEqual(FIT_TIMEOUT_MS);
+  });
+
+  it("asks again through a 503 from a restarting fitter, and times out if it stays down", async () => {
+    const c = clock();
+    const down = new ApiError("unavailable", "Fitter busy", 503);
+    const fit = vi
+      .fn()
+      .mockRejectedValueOnce(down)
+      .mockRejectedValueOnce(down)
+      .mockResolvedValueOnce(ready);
+    expect((await runFit(fit, c)).kind).toBe("ready");
+    expect(fit).toHaveBeenCalledTimes(3);
+    const always = vi.fn().mockRejectedValue(down);
+    expect(await runFit(always, clock())).toEqual({ kind: "timeout" });
   });
 
   it("still answers a fit that lands after two minutes", async () => {

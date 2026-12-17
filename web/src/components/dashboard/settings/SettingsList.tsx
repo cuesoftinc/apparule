@@ -5,6 +5,8 @@
 import { PageHeader } from "@/components/dashboard/page-scaffold";
 import { UnitSwitch } from "@/components/ui/UnitSwitch";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ArrowLeft, ShieldCheck } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { useCapability } from "@/controllers/use-capabilities";
@@ -64,6 +66,7 @@ export function SettingsList({
   const parentConsent = auth.account?.parent_consent ?? null;
   const pressBuyers = useCapability("press_buyers");
   const t = useT();
+  const [confirmingLogOut, setConfirmingLogOut] = useState(false);
   // A designer sees Designer Profile where a shopper sees Become a Designer.
   const row = (listed: SettingsNavItem) => {
     const item =
@@ -151,7 +154,10 @@ export function SettingsList({
           icon={BODY_ITEM.icon}
           title={t(BODY_ITEM.title)}
           subtitle={BODY_ITEM.subtitle ? t(BODY_ITEM.subtitle) : undefined}
-          value={t(BODY_LABEL[bodyChoiceOf(auth.account)])}
+          value={
+            auth.account ? t(BODY_LABEL[bodyChoiceOf(auth.account)]) : undefined
+          }
+          valueLoading={!auth.account}
           href={BODY_ITEM.href}
           selected={active === "body"}
           testId="settings-row-body"
@@ -201,11 +207,22 @@ export function SettingsList({
           title={t("Log Out")}
           chevron={false}
           testId="settings-log-out"
-          onClick={() => {
-            void auth.signOut().then(() => router.replace("/signin"));
-          }}
+          onClick={() => setConfirmingLogOut(true)}
         />
       </div>
+      <ConfirmDialog
+        open={confirmingLogOut}
+        onOpenChange={setConfirmingLogOut}
+        title={t("settingsLogOutConfirmTitle")}
+        body={t("settingsLogOutConfirmBody")}
+        confirmLabel={t("Log Out")}
+        testId="settings-log-out-confirm"
+        confirmTestId="settings-log-out-confirm-action"
+        onConfirm={async () => {
+          await auth.signOut();
+          router.replace("/signin");
+        }}
+      />
     </nav>
   );
 }

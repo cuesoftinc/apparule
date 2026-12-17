@@ -287,6 +287,21 @@ func TestRenderLimitsAnswer429WithRetryAfter(t *testing.T) {
 	}
 }
 
+// The store review account is one login on every device and for every reviewer, so it is
+// not locked out by the limits one shopper is held to (the 17 Dec click-through hit the day limit).
+func TestReviewAccountRenderLimitsAreWider(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	e.s.Config.TryOn.RendersPerPostHour = 1
+	e.s.Config.TryOn.RendersPerDay = 1
+	e.viewer.ReviewAccount = true
+	for _, fabric := range []string{"ankara", "lace"} {
+		if r := e.render(t, e.viewer, map[string]any{"fabric_id": fabric}); r.Status != 202 {
+			t.Fatalf("review account render %s: %d %s", fabric, r.Status, r.Raw)
+		}
+	}
+}
+
 func TestRendersAreThePrivatePropertyOfTheirOwner(t *testing.T) {
 	e := renderSetup(t)
 	e.vaultSession(t, e.viewer, "")

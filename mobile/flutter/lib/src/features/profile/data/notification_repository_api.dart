@@ -106,6 +106,7 @@ class NotificationRepositoryApi implements NotificationRepository {
       text: json['text'] as String? ?? '',
       actorUsername: actor?['username'] as String? ?? _systemActor,
       actorAvatarUrl: actor?['avatar_url'] as String?,
+      actorDisplayName: actor?['display_name'] as String?,
       thumbUrl: json['thumb_url'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       readAt: readAt == null ? null : DateTime.parse(readAt),

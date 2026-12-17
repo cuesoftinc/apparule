@@ -29,6 +29,19 @@ func sandboxEnv() map[string]string {
 	}
 }
 
+// The staging service connects as the apparule role, so the seed must accept the URL Doppler holds.
+func TestSandboxFromEnvAcceptsTheStagingServiceRole(t *testing.T) {
+	env := sandboxEnv()
+	env["DATABASE_URL"] = strings.Replace(env["DATABASE_URL"], "cuesoft:x@", "apparule:x@", 1)
+	if _, err := fromEnv(env); err != nil {
+		t.Fatalf("the staging role was refused: %v", err)
+	}
+	env["DATABASE_URL"] = strings.Replace(env["DATABASE_URL"], "apparule:x@", "someone:x@", 1)
+	if _, err := fromEnv(env); err == nil {
+		t.Fatal("an unknown database role was accepted")
+	}
+}
+
 func TestSandboxFromEnvPlansByDefault(t *testing.T) {
 	cfg, err := fromEnv(sandboxEnv())
 	if err != nil {

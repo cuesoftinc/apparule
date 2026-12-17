@@ -10,6 +10,8 @@ package model
 import (
 	"encoding/json"
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
+	"regexp"
+	"strings"
 	"time"
 )
 
@@ -650,10 +652,34 @@ type ThreadMessage struct {
 // ── Notifications, earnings, moderation ─────────────────────────────────
 
 type Actor struct {
-	Username  string  `json:"username"`
-	AvatarURL *string `json:"avatar_url"`
+	Username string `json:"username"`
+	// DisplayName is the name a reader sees for the sender; empty when the account has none but its handle.
+	DisplayName string  `json:"display_name,omitempty"`
+	AvatarURL   *string `json:"avatar_url"`
 	// AccountID is the account that acted, stored beside the row and never sent.
 	AccountID string `json:"-"`
+}
+
+// autoHandle matches the placeholder handle a workspace member gets (member_ and six hex digits).
+var autoHandle = regexp.MustCompile(`^member_[0-9a-f]{6}$`)
+
+// realName is a display name worth showing: set, not the handle itself and not a generated placeholder.
+func (a *Actor) realName(name string) bool {
+	name = strings.TrimSpace(name)
+	return name != "" && name != a.Username && !autoHandle.MatchString(name)
+}
+
+// ShowName sets the sender's display name from the account's and the designer profile's
+// (the first that is a real name) and writes it into text where the handle stood, so a row
+// never reads as a raw handle such as member_dcd33b.
+func (a *Actor) ShowName(text *string, names ...string) {
+	for _, n := range names {
+		if a.realName(n) {
+			a.DisplayName = strings.TrimSpace(n)
+			*text = strings.Replace(*text, a.Username, a.DisplayName, 1)
+			return
+		}
+	}
 }
 
 type Notification struct {

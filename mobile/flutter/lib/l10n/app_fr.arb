@@ -761,6 +761,8 @@
   "accountDataDelete": "Supprimer le compte",
   "accountDataDeletionRequested": "Suppression demandée",
   "accountDataLogOut": "Se déconnecter",
+  "settingsLogOutConfirmTitle": "Se déconnecter ?",
+  "settingsLogOutConfirmBody": "Vous devrez vous reconnecter pour voir vos looks, commandes et mesures.",
   "deleteAccountHeading": "Supprimer le compte",
   "deleteAccountSubtitle": "Votre compte est supprimé après 30 jours, et vous connecter avant l’annule.",
   "deleteAccountListLabel": "Ce qui est supprimé",

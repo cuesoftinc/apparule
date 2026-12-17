@@ -761,6 +761,8 @@
   "accountDataDelete": "Eliminar conta",
   "accountDataDeletionRequested": "Eliminação pedida",
   "accountDataLogOut": "Terminar sessão",
+  "settingsLogOutConfirmTitle": "Terminar sessão?",
+  "settingsLogOutConfirmBody": "Vai precisar de iniciar sessão novamente para ver os seus looks, encomendas e medidas.",
   "deleteAccountHeading": "Eliminar conta",
   "deleteAccountSubtitle": "A tua conta é eliminada após 30 dias, e iniciar sessão antes disso cancela a eliminação.",
   "deleteAccountListLabel": "O que é eliminado",
