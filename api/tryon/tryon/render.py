@@ -343,8 +343,18 @@ BODY_CLOTH = re.compile(
 SMALL_CLOTH = re.compile(r"\b(gele|geles|turban|head[- ]?(tie|wrap|scarf|cloth)|headwrap|headscarf|ipele|sash|scarf|scarves|fascinator)\b", re.I)
 
 
+def is_couple(design: dict | None) -> bool:
+    """The post shows a man and a woman in a matching outfit: the reading kept a picture of the other sex beside the main wearer's. Its summary and `sells`
+    describe the main wearer's garment only (and move between readings: staging a602b93e came back as an outfit, then as 'a long sleeveless top'), so they
+    do not say what the shopper of either sex wears."""
+    return isinstance(design, dict) and bool(design.get("wearer_pictures"))
+
+
 def covers_torso(design: dict | None) -> bool:
-    """The reading says an outer cloth is worn over the torso and down past the waist (kente over a wrapped skirt), not a gele or a short sash."""
+    """The outfit is drawn as one piece with the shopper's own clothes off first: an outer cloth worn over the torso and down past the waist (kente over a
+    wrapped skirt, not a gele or a short sash) in the reading's summary, or a couple's matching outfit."""
+    if is_couple(design):
+        return True
     summary = str(design.get("summary") or "") if isinstance(design, dict) else ""
     return bool(BODY_CLOTH.search(summary)) and not SMALL_CLOTH.search(summary)
 
@@ -359,6 +369,8 @@ def category_passes(design: dict | None) -> list[str]:
     Without a reading (or one that says nothing of it) the answer is `auto`, as before."""
     if not isinstance(design, dict):
         return ["auto"]
+    if covers_torso(design):  # a cloth over a skirt, or a couple's outfit: one outfit, whatever `sells` says
+        return ["one-pieces"]
     sells = design.get("sells")
     if sells == "top":
         return ["tops"]
@@ -368,8 +380,6 @@ def category_passes(design: dict | None) -> list[str]:
     pieces = reading.get("pieces")
     roles = {p.get("role") for p in pieces if isinstance(p, dict)} if isinstance(pieces, list) else set()
     summary = str(design.get("summary") or "")
-    if covers_torso(design):  # a cloth over a skirt is one outfit: split in two, the cloth covers both and FASHN draws grey shorts
-        return ["one-pieces"]
     if {"top", "bottom"} <= roles or SET_WORDS.search(summary):
         return ["tops", "bottoms"]
     if sells == "outfit":
