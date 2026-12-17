@@ -104,7 +104,6 @@ void main() {
                 active: true,
                 onClose: () {},
                 onNext: () {},
-                length: const Duration(seconds: 6),
               ),
             ),
           ),
