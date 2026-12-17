@@ -60,6 +60,10 @@ PRINT_SHARE = 0.12  # a second colour on this share of the garment, well apart f
 PRINT_GAP = 60.0  # RGB distance between the two colours
 SMOOTH_PX = 9  # the window (pixels) over which a pixel's surroundings are measured
 SMOOTH_SPREAD = 7.0  # grey levels: skin-range pixels with less variation than this around them are skin
+STANDING_RATIO = 2.0  # a picture of a body is this many times taller than it is wide
+PLAIN_SKIN_SHARE = 0.6  # less than this share of a standing figure's region left after the skin range: the cloth is in skin hues
+NARROW_RATIO = 1.8
+TORSO_CORE = 0.62  # the middle of the figure's width that the swatch is cut from
 COLOUR_AGREE = 80.0  # a plain item's photo colour may sit this far (RGB) from the reading's before the reading's is kept
 
 
@@ -112,6 +116,18 @@ def _foreground(rgb: np.ndarray) -> np.ndarray:
     return np.linalg.norm(rgb.astype(np.float32) - ground, axis=-1) > 28
 
 
+def _largest(mask: np.ndarray) -> np.ndarray:
+    """The biggest connected piece of the mask: the figure, without the shadow or the prop that stands apart from it."""
+    from scipy.ndimage import label
+
+    parts, n = label(mask)
+    if n < 2:
+        return mask
+    sizes = np.bincount(parts.ravel())
+    sizes[0] = 0
+    return parts == int(sizes.argmax())
+
+
 def _erode(mask: np.ndarray, px: int) -> np.ndarray:
     for _ in range(px):
         out = mask.copy()
@@ -126,18 +142,35 @@ def garment_region(image: Image.Image, role: str) -> tuple[np.ndarray, np.ndarra
     image.thumbnail((MAX_SIDE, MAX_SIDE))
     rgb = np.asarray(image)
     person = _person(image)
-    body = person if person is not None else _foreground(rgb)
+    body = person if person is not None else _largest(_foreground(rgb))
     rows = np.where(body.any(axis=1))[0]
     if len(rows) == 0:
         return rgb, np.ones(body.shape, bool)
     top, span = rows[0], max(rows[-1] - rows[0], 1)
-    band = {"top": (0.18, 0.62), "bottom": (0.5, 0.95)}.get(role, (0.18, 0.9)) if person is not None else (0.0, 1.0)
+    cols = np.where(body.any(axis=0))[0]
+    standing = person is not None or span > STANDING_RATIO * max(cols[-1] - cols[0], 1)  # a figure on its feet, not a flat-lay
+    band = {"top": (0.18, 0.62), "bottom": (0.5, 0.95)}.get(role, (0.18, 0.9)) if standing else (0.0, 1.0)
     y = np.arange(body.shape[0])[:, None]
     inside = (y >= top + band[0] * span) & (y <= top + band[1] * span)
+    if standing:
+        inside = inside & _torso_columns(body, top, span)
+    whole = _erode(body & inside, 3)
     cloth = _erode(body & inside & ~_skin_of(rgb, body), 3)
-    if cloth.mean() < 0.01:  # nothing left after the skin range: the whole region, edge trimmed
-        cloth = _erode(body & inside, 3)
+    if cloth.mean() < 0.01 or (standing and cloth.sum() < PLAIN_SKIN_SHARE * whole.sum()):
+        cloth = whole  # nothing (or, on a figure whose limbs are cut away by position, most of it) is left after the skin range: a cloth in skin hues, the region as it is
     return rgb, cloth if cloth.any() else np.ones(body.shape, bool)
+
+
+def _torso_columns(body: np.ndarray, top: int, span: int) -> np.ndarray:
+    """The columns the torso and the skirt or legs fill, narrowed to their middle: the arms and hands hang beside them, and cloth in skin hues cannot be told
+    from them by colour. A swatch cut from a window with a hand in it, mirrored 2 x 2, ran a stripe of hands down the 3D garment (staging 3418d664)."""
+    lower = body[int(top + 0.5 * span) : int(top + 0.9 * span)]
+    cols = np.where(lower.any(axis=0))[0] if lower.size else np.array([])
+    if len(cols) == 0:
+        return np.ones(body.shape, bool)
+    centre, half = (cols[0] + cols[-1]) / 2, (cols[-1] - cols[0]) / 2
+    x = np.arange(body.shape[1])[None, :]
+    return np.abs(x - centre) <= TORSO_CORE * half
 
 
 def _kmeans(px: np.ndarray, k: int = 4, rounds: int = 8) -> tuple[np.ndarray, np.ndarray]:
@@ -157,8 +190,9 @@ def _window(cloth: np.ndarray) -> tuple[int, int, int, int]:
     """(y0, y1, x0, x1) of the square-ish window with the most cloth in it (side: half the cloth's extent), so a tile is cut where the cloth is, not across a gap."""
     ys, xs = np.where(cloth)
     h = max(int((ys.max() - ys.min()) * 0.5), 8)
-    w = max(int((xs.max() - xs.min()) * 0.5), 8)
-    h, w = min(h, cloth.shape[0]), min(w, cloth.shape[1])
+    narrow = (ys.max() - ys.min()) > NARROW_RATIO * max(xs.max() - xs.min(), 1)  # the middle of a standing figure: a window of half its width would be a postage stamp
+    w = max(int((xs.max() - xs.min()) * (0.9 if narrow else 0.5)), 8)
+    h = w = min(h, w, cloth.shape[0], cloth.shape[1])  # a square: the tile is laid on the cloth as one, and a tall strip stretched to it
     ii = np.pad(cloth.astype(np.int32).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
     step = max(min(h, w) // 8, 1)
     best, at = -1, (0, 0)

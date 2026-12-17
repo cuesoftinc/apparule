@@ -588,7 +588,8 @@ class DesignReader:
     def _one_wearer(self, first: dict, people: int, wearers: list[Wearer], prompt: str, photo: bytes, wearer_hint: str | None, named: str | None) -> dict:
         """The garment of a picture of several people. Each sex in view gets its own wearer cut out (one image-model call each, so at most two): the one
         the post's wearer tag names, else the first listed, drives the reading and the 3D garment; the other is stored for the shopper whose body it fits
-        (`wearer_pictures`). Raises DesignError when a cut-out cannot be made, never answering the group photo's reading (that is the mixed garment)."""
+        (`wearer_pictures`; the seller's own crop of that person when the image model gives none). Raises DesignError when the reading's own wearer cannot be
+        cut out, never answering the group photo's reading (that is the mixed garment)."""
         import io
 
         from PIL import Image
@@ -605,9 +606,19 @@ class DesignReader:
         main = (chosen.get(wearer_hint) if wearer_hint else None) or wearers[0]
         try:
             alone = self._isolate(photo, main.box, main.where)  # type: ignore[misc]
-            others = {sex: self._isolate(photo, w.box, w.where) for sex, w in chosen.items() if sex is not None and w is not main}  # type: ignore[misc]
         except IsolateError as exc:
             raise DesignError(str(exc)) from None
+        others = {}
+        for sex, w in chosen.items():
+            if sex is None or w is main:
+                continue
+            try:
+                others[sex] = self._isolate(photo, w.box, w.where)  # type: ignore[misc]
+            except (
+                IsolateError
+            ) as exc:  # the image model can refuse a person (a bra on a bride): the shopper of that sex is given the seller's own pixels of her, never the other wearer's cloth
+                log.warning("other wearer not cut out; the seller's crop is used", extra={"sex": sex, "error": str(exc)[:80]})
+                others[sex] = crop_wearer(photo, w.box)
         # The cut-out is redrawn by an image model and can bend a shape (a round neckline came back square) or finish a hem the photo cuts off. So the reading
         # takes the seller's own pixels around the wearer first, as the authority for shapes, and the cut-out second, for the cloth.
         both = prompt.replace("Answer with one JSON object and nothing else:", TWO_PICTURES + "Answer with one JSON object and nothing else:", 1)

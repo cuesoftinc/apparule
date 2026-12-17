@@ -2,6 +2,7 @@
 
 import base64
 import io
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -136,3 +137,15 @@ def test_a_print_in_skin_hues_is_not_taken_for_skin_and_keeps_its_colours():
 def test_a_dark_items_colour_is_not_lifted_to_a_lighter_reading():
     m = fabric.derive_material(_photo(False), "nylon", False, "top", "#585e54")
     assert max(int(m["colour"][i : i + 2], 16) for i in (1, 3, 5)) < 60
+
+
+def test_hands_and_head_beside_a_cloth_in_skin_hues_stay_out_of_the_swatch():
+    # Staging 3418d664 (its cut-out, kept as it was): a tan aso-oke set on a woman standing with her hands at her sides. The tan is in the skin range, so the
+    # skin filter took the cloth out in patches and left her hands and neck in; the densest window had them in it, and the 2 x 2 mirror ran a stripe of hands
+    # down the 3D garment.
+    path = Path(__file__).parent / "data" / "aso-oke-set-cutout.jpg"
+    material = fabric.derive_material(Image.open(path), "silk", True, "outfit", "#d2b887")
+    tile = np.asarray(Image.open(io.BytesIO(base64.b64decode(material["swatch"])))).astype(int)
+    flesh = np.min([np.linalg.norm(tile - ref, axis=-1) for ref in ((137, 85, 70), (99, 60, 46), (144, 88, 59))], axis=0) < 45  # hands and neck
+    assert flesh.mean() < 0.05  # 12% of the swatch before
+    assert np.linalg.norm(tile.reshape(-1, 3).mean(0) - (207, 178, 145)) < 30  # the tan of the cloth, not dragged to brown
