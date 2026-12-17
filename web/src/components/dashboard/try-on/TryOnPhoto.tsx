@@ -21,7 +21,7 @@ import {
   TryOnDeleteDialog,
 } from "./TryOnPhotoDialogs";
 import { tNow, N_ } from "@/i18n/marker";
-import { isDayLimit, renderLimitCopy } from "@/controllers/render-limit";
+import { isDayLimit, limitNoticeCopy } from "@/controllers/render-limit";
 
 export const RATE_LIMITED_COPY = N_("Try again in a few minutes.");
 
@@ -154,7 +154,7 @@ function noticeFor(
         title: isDayLimit(state.limit)
           ? N_("Daily Limit Reached")
           : N_("Too Many Pictures Just Now"),
-        body: renderLimitCopy(state.limit),
+        body: limitNoticeCopy(state.limit),
         // The 24-hour cap does not lift by asking again; the reset time above says when.
         action: isDayLimit(state.limit)
           ? undefined

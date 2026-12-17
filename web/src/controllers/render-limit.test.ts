@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api";
-import { renderLimitCopy, renderLimitOf } from "./render-limit";
+import { limitNoticeCopy, limitOfRefusal } from "./render-limit";
 
 const NOW = new Date("2026-12-17T10:00:00Z");
 const limit = (details?: Record<string, unknown>, retryAfter?: number) =>
-  renderLimitOf(
+  limitOfRefusal(
     new ApiError("rate_limited", "x", 429, details, undefined, retryAfter),
     () => NOW.getTime(),
   );
 
-describe("renderLimitOf", () => {
+describe("limitOfRefusal", () => {
   it("reads the reason, size and reset the API names", () => {
     expect(
       limit({
@@ -41,9 +41,9 @@ describe("renderLimitOf", () => {
   });
 });
 
-describe("renderLimitCopy", () => {
+describe("limitNoticeCopy", () => {
   it("names the 24-hour cap and when it lifts", () => {
-    const text = renderLimitCopy(
+    const text = limitNoticeCopy(
       {
         reason: "render_day_limit",
         max: 20,
@@ -58,7 +58,7 @@ describe("renderLimitCopy", () => {
 
   it("says the hourly limit plainly with a time", () => {
     expect(
-      renderLimitCopy(
+      limitNoticeCopy(
         {
           reason: "render_post_hour_limit",
           max: 3,
@@ -70,12 +70,12 @@ describe("renderLimitCopy", () => {
   });
 
   it("keeps the short-retry line when nothing is known", () => {
-    expect(renderLimitCopy(undefined, NOW)).toBe("Try again in a few minutes.");
+    expect(limitNoticeCopy(undefined, NOW)).toBe("Try again in a few minutes.");
     expect(
-      renderLimitCopy({ reason: null, max: null, resetAt: null }, NOW),
+      limitNoticeCopy({ reason: null, max: null, resetAt: null }, NOW),
     ).toBe("Try again in a few minutes.");
     expect(
-      renderLimitCopy(
+      limitNoticeCopy(
         { reason: "render_day_limit", max: 20, resetAt: null },
         NOW,
       ),

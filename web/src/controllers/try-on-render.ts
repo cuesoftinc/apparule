@@ -2,7 +2,7 @@
 // ask again every 3 s for up to 120 s. Every refusal becomes one outcome.
 import { ApiError } from "@/lib/api";
 import type { PersonKind, RenderAnswer } from "@/models";
-import { renderLimitOf, type RenderLimit } from "./render-limit";
+import { limitOfRefusal, type RenderLimit } from "./render-limit";
 
 export const RENDER_POLL_MS = 3_000;
 export const RENDER_TIMEOUT_MS = 120_000;
@@ -67,7 +67,7 @@ function refusal(error: unknown): RenderOutcome {
     return { kind: "body_choice_required" };
   }
   if (error.status === 429) {
-    return { kind: "rate_limited", limit: renderLimitOf(error) };
+    return { kind: "rate_limited", limit: limitOfRefusal(error) };
   }
   if (error.status === 503 && error.code === "capability_unavailable") {
     return { kind: "capability_off" };

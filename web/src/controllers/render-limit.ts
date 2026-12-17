@@ -23,7 +23,7 @@ const REASONS: readonly string[] = [
   "render_portrait_hour_limit",
 ];
 
-export function renderLimitOf(
+export function limitOfRefusal(
   error: ApiError,
   now: () => number = Date.now,
 ): RenderLimit {
@@ -60,7 +60,7 @@ export const isDayLimit = (limit: RenderLimit | undefined) =>
   limit?.reason === "render_day_limit";
 
 /** What the notice says: the real reason and the reset time; the short-retry line when nothing is known. */
-export function renderLimitCopy(
+export function limitNoticeCopy(
   limit: RenderLimit | undefined,
   now: Date = new Date(),
 ): string {
