@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.28] - 2026-12-18
+
+### Fixed
+
+- Try On says a picture takes up to five minutes instead of about 20 seconds, on web and in the app, in all five languages (#912).
+
+### Changed
+
+- Dependency updates for the web, uploads, common (Go), commerce, moderation and segmentation services and the app (#903-#909).
+
 ## [1.2.27] - 2026-12-17
 
 ### Changed
