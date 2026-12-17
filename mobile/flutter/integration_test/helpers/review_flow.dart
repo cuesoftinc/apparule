@@ -420,6 +420,9 @@ Future<void> signOut(PatrolTester $, ReviewFlowEnv env) async {
   await $.scrollUntilVisible(finder: $('Log Out'));
   await pause($, env, 0.6);
   await tapText($, env, 'Log Out');
+  // Log Out asks first: the sheet's own Log Out confirms.
+  await $('Log out?').waitUntilVisible();
+  await $('Log Out').last.tap();
   await $('Continue').waitUntilVisible();
   await pause($, env, 1.5);
 }

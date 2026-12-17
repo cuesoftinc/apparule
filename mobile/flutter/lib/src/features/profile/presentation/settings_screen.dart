@@ -10,6 +10,7 @@ import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
 import 'package:apparule/src/core/ui/banner.dart';
+import 'package:apparule/src/core/ui/confirm_sheet.dart';
 import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
@@ -369,8 +370,7 @@ class _SettingsBody extends ConsumerWidget {
           icon: AppIcons.signOut,
           title: l10n.accountDataLogOut,
           chevron: false,
-          onPressed: () =>
-              ref.read(settingsViewModelProvider.notifier).signOut(),
+          onPressed: () => unawaited(_confirmLogOut(context, ref)),
         ),
       ],
     );
@@ -393,3 +393,19 @@ List<AppFlatSkeletonItem> _loadingItems() => <AppFlatSkeletonItem>[
   AppFlatSkeletonItem.row(detail: true),
   AppFlatSkeletonItem.row(end: AppFlatSkeletonEnd.none),
 ];
+
+/// Log Out asks first, the same on Android and iOS: signing out by a stray
+/// tap would drop the shopper onto the sign-in screen.
+Future<void> _confirmLogOut(BuildContext context, WidgetRef ref) async {
+  final l10n = context.l10n;
+  final sure = await showConfirmSheet(
+    context,
+    title: l10n.settingsLogOutConfirmTitle,
+    body: l10n.settingsLogOutConfirmBody,
+    confirmLabel: l10n.accountDataLogOut,
+    cancelLabel: l10n.sheetCancel,
+    destructive: false,
+  );
+  if (!sure) return;
+  await ref.read(settingsViewModelProvider.notifier).signOut();
+}

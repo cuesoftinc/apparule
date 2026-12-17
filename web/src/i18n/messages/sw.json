@@ -1156,6 +1156,8 @@
   "uploadFailedBusy": "Unapakia haraka kuliko tunavyoweza kupokea. Subiri dakika moja, kisha ujaribu tena.",
   "uploadFailedUnavailable": "Upakiaji haupatikani kwa muda, kwa hivyo hakuna kilichohifadhiwa. Jaribu tena baada ya dakika moja.",
   "uploadFailedStarting": "Ukaguzi wa usalama bado unaanza, kwa hivyo hakuna kilichohifadhiwa. Jaribu tena baada ya dakika chache.",
+  "settingsLogOutConfirmTitle": "Ondoka?",
+  "settingsLogOutConfirmBody": "Utahitaji kuingia tena ili kuona mionekano, oda na vipimo vyako.",
   "uploadFailedCapability": "Aina hii ya upakiaji haipatikani kwa sasa.",
   "uploadFailedTicket": "Upakiaji ulichukua muda mrefu kuanza. Jaribu tena.",
   "uploadFailedFile": "Faili hili haliwezi kupakiwa. Chagua jingine.",

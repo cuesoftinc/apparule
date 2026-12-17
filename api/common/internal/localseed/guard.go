@@ -32,6 +32,8 @@ const (
 	SandboxPrefix  = "apparule/stg"
 	SandboxDBName  = "apparule"
 	SandboxDBUser  = "cuesoft"
+	// SandboxDBAppUser is the role the staging service connects as (Doppler apparule/stg DATABASE_URL).
+	SandboxDBAppUser = "apparule"
 	// SandboxConfirm is what SEED_CONFIRM must say, typed, for a write.
 	SandboxConfirm = "write-sandbox-e306a"
 
@@ -289,8 +291,8 @@ func RequireSandbox(databaseURL, storageDriver, bucket, prefix string) error {
 	if !sandboxDBHost.MatchString(strings.ToLower(u.Hostname())) {
 		return errors.New("database host is not the sandbox database")
 	}
-	if u.User == nil || u.User.Username() != SandboxDBUser {
-		return fmt.Errorf("database user must be %s", SandboxDBUser)
+	if u.User == nil || (u.User.Username() != SandboxDBUser && u.User.Username() != SandboxDBAppUser) {
+		return fmt.Errorf("database user must be %s or %s", SandboxDBUser, SandboxDBAppUser)
 	}
 	if strings.TrimPrefix(u.Path, "/") != SandboxDBName {
 		return fmt.Errorf("database name must be %s", SandboxDBName)

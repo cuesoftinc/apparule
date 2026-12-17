@@ -1,3 +1,5 @@
+import 'package:apparule/src/core/paging/app_refresh_scroll_view.dart';
+import 'package:apparule/src/core/ui/adaptive/window_class.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/choice_card.dart';
 import 'package:apparule/src/core/ui/side_rail.dart';
@@ -54,6 +56,18 @@ void main() {
     final share = tester.getRect(find.text('Share Profile'));
     expect(share.left, greaterThan(edit.right));
     expect(share.right, lessThan(_portrait.width * 0.8));
+  });
+
+  testWidgets('own profile on iPad portrait: the tabs and grid stay clear of '
+      'the side rail', (tester) async {
+    await _open(tester, _portrait, '/profile');
+    final scroll = tester.getRect(find.byType(AppRefreshScrollView).first);
+    expect(
+      scroll.left,
+      greaterThanOrEqualTo(
+        AdaptiveMetrics.railWidth + AdaptiveMetrics.railGap + 20,
+      ),
+    );
   });
 
   testWidgets('own profile on an expanded window: the banner heads the left '

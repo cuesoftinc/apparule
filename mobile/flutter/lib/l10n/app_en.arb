@@ -1782,6 +1782,8 @@
   "accountDataDelete": "Delete Account",
   "accountDataDeletionRequested": "Deletion requested",
   "accountDataLogOut": "Log Out",
+  "settingsLogOutConfirmTitle": "Log out?",
+  "settingsLogOutConfirmBody": "You will need to sign in again to see your looks, orders and measurements.",
   "deleteAccountHeading": "Delete Account",
   "deleteAccountSubtitle": "Your account is deleted after 30 days, and signing in before then cancels it.",
   "deleteAccountListLabel": "What Gets Deleted",

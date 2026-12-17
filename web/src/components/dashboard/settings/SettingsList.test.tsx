@@ -151,9 +151,30 @@ describe("SettingsList", () => {
     expect(window.localStorage.getItem("apparule.unit_system")).toBe("metric");
   });
 
+  it("Log Out asks first, and Cancel keeps the session", async () => {
+    render(<SettingsList active={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Log Out" }));
+    expect(signOut).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(signOut).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("the Body row holds a skeleton, not a guess, until the account is read", () => {
+    account = null as unknown as typeof account;
+    render(<SettingsList active={null} />);
+    expect(
+      screen.getByTestId("settings-row-value-skeleton"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Unisex")).not.toBeInTheDocument();
+  });
+
   it("Log Out signs out and returns to sign-in", async () => {
     render(<SettingsList active={null} />);
     await userEvent.click(screen.getByRole("button", { name: "Log Out" }));
+    await userEvent.click(
+      screen.getByTestId("settings-log-out-confirm-action"),
+    );
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/signin"));
     expect(signOut).toHaveBeenCalled();
   });

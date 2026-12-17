@@ -58,20 +58,26 @@ func actorAccount(a *model.Actor) any {
 	return a.AccountID
 }
 
-// ListNotifications lists the account's rows of kinds, newest first.
-func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int, upTo time.Time) ([]model.Notification, error) {
-	rows, err := tx.Query(ctx, `SELECT id, account_id, kind, payload_ref, text, params, actor, thumb_key, read_at, created_at
-		FROM notification WHERE account_id = $1 AND kind = ANY($2)
-			AND (actor_account_id IS NULL OR NOT app_blocked($1::uuid, actor_account_id))
-			AND ($5::timestamptz IS NULL OR created_at <= $5)
-		ORDER BY created_at DESC, id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit, nullTime(upTo))
+// ListNotifications lists the account's rows of kinds, newest first; clean is applied to every
+// display name before it is shown (links are stripped from a name).
+func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int, upTo time.Time, clean func(string) string) ([]model.Notification, error) {
+	rows, err := tx.Query(ctx, `SELECT n.id, n.account_id, n.kind, n.payload_ref, n.text, n.params, n.actor, n.thumb_key, n.read_at, n.created_at,
+			coalesce(aa.display_name, ''), coalesce(ad.display_name, '')
+		FROM notification n
+		LEFT JOIN account aa ON aa.id = n.actor_account_id
+		LEFT JOIN designer_profile ad ON ad.account_id = n.actor_account_id
+		WHERE n.account_id = $1 AND n.kind = ANY($2)
+			AND (n.actor_account_id IS NULL OR NOT app_blocked($1::uuid, n.actor_account_id))
+			AND ($5::timestamptz IS NULL OR n.created_at <= $5)
+		ORDER BY n.created_at DESC, n.id OFFSET $3 LIMIT $4`, accountID, kinds, offset, limit, nullTime(upTo))
 	if err != nil {
 		return nil, err
 	}
 	return collect(rows, func(r pgx.Row) (*model.Notification, error) {
 		var n model.Notification
 		var actor, params []byte
-		if err := r.Scan(&n.ID, &n.AccountID, &n.Kind, &n.PayloadRef, &n.Text, &params, &actor, &n.ThumbKey, &n.ReadAt, &n.CreatedAt); err != nil {
+		var accountName, designerName string
+		if err := r.Scan(&n.ID, &n.AccountID, &n.Kind, &n.PayloadRef, &n.Text, &params, &actor, &n.ThumbKey, &n.ReadAt, &n.CreatedAt, &accountName, &designerName); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal(params, &n.Params)
@@ -81,6 +87,7 @@ func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds [
 		if len(actor) > 0 {
 			n.Actor = &model.Actor{}
 			_ = json.Unmarshal(actor, n.Actor)
+			n.Actor.ShowName(&n.Text, clean(accountName), clean(designerName))
 		}
 		return &n, nil
 	})

@@ -33,6 +33,7 @@ AppNotification _note({
   required NotificationKind kind,
   required String text,
   String actor = 'ada.designs',
+  String? actorDisplayName,
   Map<String, String> params = const <String, String>{},
 }) => AppNotification(
   id: id,
@@ -40,6 +41,7 @@ AppNotification _note({
   payloadRef: 'ref-$id',
   text: text,
   actorUsername: actor,
+  actorDisplayName: actorDisplayName,
   createdAt: _now().subtract(const Duration(hours: 3)),
   params: params,
 );
@@ -61,6 +63,22 @@ void main() {
     unawaited(routerOf(tester).push(const NotificationsRoute().location));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a row names its sender by display name, never the raw handle', (
+    tester,
+  ) async {
+    await open(tester, <AppNotification>[
+      _note(
+        id: 'order',
+        kind: NotificationKind.statusChange,
+        text: 'Test started work on your order #APR-1598',
+        actor: 'member_dcd33b',
+        actorDisplayName: 'Test',
+      ),
+    ]);
+    expect(find.textContaining('member_dcd33b'), findsNothing);
+    expect(find.text('Test'), findsWidgets);
+  });
 
   testWidgets('an event reminder in any language leads with the event the '
       'server names and shows the rest of its sentence', (tester) async {

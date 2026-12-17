@@ -761,6 +761,8 @@
   "accountDataDelete": "حذف الحساب",
   "accountDataDeletionRequested": "تم طلب الحذف",
   "accountDataLogOut": "تسجيل الخروج",
+  "settingsLogOutConfirmTitle": "تسجيل الخروج؟",
+  "settingsLogOutConfirmBody": "ستحتاج إلى تسجيل الدخول مرة أخرى لرؤية إطلالاتك وطلباتك ومقاييسك.",
   "deleteAccountHeading": "حذف الحساب",
   "deleteAccountSubtitle": "يُحذف حسابك بعد 30 يومًا، وتسجيل الدخول قبل ذلك يلغي الحذف.",
   "deleteAccountListLabel": "ما الذي يُحذف",

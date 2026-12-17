@@ -45,7 +45,12 @@ export interface Notification {
   payload_ref: string;
   /** Display line, e.g. "amara.designs quoted your request". */
   text: string;
-  actor: { username: string; avatar_url: string | null } | null;
+  actor: {
+    username: string;
+    /** The sender's name; absent when the account has only its handle. */
+    display_name?: string;
+    avatar_url: string | null;
+  } | null;
   /** Post thumbnail for like/comment rows (NotificationRow trailing slot). */
   thumb_url: string | null;
   read_at: string | null;

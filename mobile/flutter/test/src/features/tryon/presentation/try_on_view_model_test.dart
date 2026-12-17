@@ -444,6 +444,25 @@ void main() {
       expect(repo.fitted.length, 4);
     });
 
+    test(
+      'a 503 from a restarting fitter is a late answer, asked again',
+      () async {
+        final repo = repoWith(<Object>[
+          ApiFailure('fitter busy', status: 503),
+          ApiFailure('fitter busy', status: 503),
+        ]);
+        final c = _container(repo);
+        await _until(c, (s) => s.phase == TryOnPhase.ready);
+
+        expect(_history.where((s) => s.phase == TryOnPhase.failed), isEmpty);
+        expect(repo.fitted.length, 3);
+      },
+    );
+
+    test('the fit gives up after four minutes, never fitting forever', () {
+      expect(const TryOnPolling().timeout, const Duration(minutes: 4));
+    });
+
     test('a first ask that fails is still a failure', () async {
       final c = _container(repoWith(<Object>[StateError('x')]));
       await _until(c, (s) => s.phase == TryOnPhase.failed);

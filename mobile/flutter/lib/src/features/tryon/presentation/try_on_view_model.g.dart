@@ -73,7 +73,7 @@ final class TryOnViewModelProvider
   }
 }
 
-String _$tryOnViewModelHash() => r'40a871af293f0638bfa151430e5df2b18f38a604';
+String _$tryOnViewModelHash() => r'de485cc31b0d4cc50098435b7b3d716f507d7778';
 
 /// Try On's ViewModel for one post: reads the look, asks for the
 /// photo-realistic picture of the shopper in it (polling while it is made)

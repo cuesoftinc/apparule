@@ -1304,6 +1304,8 @@
   "uploadFailedBusy": "You’re uploading faster than we can take. Wait a minute, then try again.",
   "uploadFailedUnavailable": "Uploads are temporarily unavailable, so nothing was stored. Try again in a minute.",
   "uploadFailedStarting": "The safety check is still starting, so nothing was stored. Try again in a few minutes.",
+  "settingsLogOutConfirmTitle": "Log out?",
+  "settingsLogOutConfirmBody": "You will need to sign in again to see your looks, orders and measurements.",
   "uploadFailedCapability": "This kind of upload isn’t available right now.",
   "uploadFailedTicket": "The upload took too long to start. Try again.",
   "uploadFailedFile": "This file can’t be uploaded. Choose another one.",

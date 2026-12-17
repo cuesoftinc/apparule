@@ -1156,6 +1156,8 @@
   "uploadFailedBusy": "Vous envoyez plus vite que nous ne pouvons recevoir. Attendez une minute, puis réessayez.",
   "uploadFailedUnavailable": "Les envois sont temporairement indisponibles, rien n’a été enregistré. Réessayez dans une minute.",
   "uploadFailedStarting": "La vérification de sécurité démarre encore, rien n’a donc été enregistré. Réessayez dans quelques minutes.",
+  "settingsLogOutConfirmTitle": "Se déconnecter ?",
+  "settingsLogOutConfirmBody": "Vous devrez vous reconnecter pour voir vos looks, commandes et mesures.",
   "uploadFailedCapability": "Ce type d’envoi n’est pas disponible pour le moment.",
   "uploadFailedTicket": "L’envoi a mis trop de temps à démarrer. Réessayez.",
   "uploadFailedFile": "Ce fichier ne peut pas être envoyé. Choisissez-en un autre.",

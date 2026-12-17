@@ -10,6 +10,27 @@ describe("NotificationRow (§8.2b)", () => {
     expect(screen.getByTestId("unread-dot")).toBeInTheDocument();
   });
 
+  it("names the sender by display name, never the raw handle", () => {
+    render(
+      <NotificationRow
+        notification={{
+          ...fixtureNotification,
+          text: "Test started work on your order #APR-1598",
+          actor: {
+            username: "member_dcd33b",
+            display_name: "Test",
+            avatar_url: null,
+          },
+        }}
+      />,
+    );
+    expect(screen.queryByText(/member_dcd33b/)).not.toBeInTheDocument();
+    expect(screen.getByText("Test")).toBeInTheDocument();
+    expect(
+      screen.getByText(/started work on your order #APR-1598/),
+    ).toBeInTheDocument();
+  });
+
   it("read rows drop the dot", () => {
     render(
       <NotificationRow
