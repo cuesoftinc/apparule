@@ -85,6 +85,8 @@ grep -qiE 'sandbox|sandbox-e306a' < <(grep -vxF '  STAGING_IMAGES_PROJECT: sandb
 grep -qxF '  STAGING_IMAGES_PROJECT: sandbox-e306a' "$prod" || problem "does not pin STAGING_IMAGES_PROJECT to sandbox-e306a, the registry the tested images are copied from"
 grep -qE 'SOURCE_PREFIX: \$\{\{ vars\.GCP_REGION \}\}-docker\.pkg\.dev/\$\{\{ env\.STAGING_IMAGES_PROJECT \}\}/cuesoft$' "$prod" ||
   problem "does not copy the tested images from the staging project's Artifact Registry"
+grep -qxF '          COPY_VIA: cloud-build' "$prod" ||
+  problem "does not copy the tested images with COPY_VIA: cloud-build; a copy through the runner streams every layer out of the staging registry over the internet (billed egress)"
 grep -qiE 'docker\.io|DOCKER_USERNAME|DOCKER_PASSWORD' "$prod" && problem "reaches Docker Hub, which is rate limited; production copies from the staging project's Artifact Registry"
 
 grep -qE '^  PRODUCTION_PROJECT: apparule-website$' "$prod" || problem "does not pin PRODUCTION_PROJECT to apparule-website"

@@ -652,7 +652,7 @@ registry or cloud sign-in comes before the gate:
    (`deploy-if-exists.sh`, `REQUIRE_DECLARED`), so nothing is skipped silently. Nothing is rebuilt. It refuses when `api/` changed
    after that run, and when that run recorded no digests (a run from before the record, or one whose artifact expired);
    it never falls back to an older run. The deploy job then copies exactly those digests from the staging project's Artifact Registry
-   (`copy-to-artifact-registry.sh`), which fails when the staging repository no longer serves one, so production never reads Docker Hub.
+   (`copy-to-artifact-registry.sh` with `COPY_VIA=cloud-build`: one Cloud Build in `us-central1` of the production project, run as the deploy account, runs `gcrane cp` per digest, so no layer leaves Google; the script then reads each digest back before any deploy), which fails when the staging repository no longer serves one, so production never reads Docker Hub.
 3. **Web check.** The deployer holds every project permission the web rollout and its read-back use (the rollouts, builds
    and traffic reads, `serviceusage.services.get`, and Developer Connect's `gitRepositoryLinks.get` and `fetchReadToken`
    for the backend's repository link), each tested through `projects.testIamPermissions`, the backend exists, and the

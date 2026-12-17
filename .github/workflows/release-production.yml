@@ -3,7 +3,7 @@
 # Fires on a published GitHub release (never a draft or prerelease) whose tag is vX.Y.Z on a commit of main. It builds
 # nothing: it promotes the exact digests the newest staging release (release.yml) read back from its Cloud Run services
 # (artifact staging-digests), and refuses when api/ changed after that staging run. The deploy job copies those exact digests
-# from the staging project's Artifact Registry into production's own, so production never touches Docker Hub. Every step runs main's scripts, never
+# from the staging project's Artifact Registry into production's own (a Cloud Build in the same region, so nothing leaves Google), so production never touches Docker Hub. Every step runs main's scripts, never
 # the tag's, and no registry sign-in comes before the gate. Every service is promoted (media, realtime, live-provider and tryon too): a
 # service staging does not run gets the image built at the tested commit, and a missing digest or a service the stack does not
 # declare fails the release, never skips it. Once the services are verified it starts the App Hosting
@@ -203,10 +203,17 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       # The same digests staging ran, copied from the staging project's registry; tags are <version>-<digest12> and the registry keeps every
-      # v-prefixed tag, so each release stays restorable.
+      # v-prefixed tag, so each release stays restorable. The copy is one Cloud Build in us-central1 (gcrane, as the deploy account, which reads
+      # the staging repository and writes this one), so no blob leaves Google: a copy through this runner streams every layer out of the staging
+      # registry over the internet, billed as Artifact Registry egress. The build is waited on, and the script then proves each digest is served
+      # here under its tag before any deploy step starts.
       - name: Copy the tested images to Artifact Registry
         env:
           SOURCE_PREFIX: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ env.STAGING_IMAGES_PROJECT }}/cuesoft
+          COPY_VIA: cloud-build
+          CLOUD_BUILD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+          CLOUD_BUILD_REGION: ${{ vars.GCP_REGION }}
+          CLOUD_BUILD_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
         run: |
           .github/scripts/copy-to-artifact-registry.sh "$VERSION" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$LIVE_PROVIDER" "$TRYON"
 

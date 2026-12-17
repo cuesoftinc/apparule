@@ -10,8 +10,11 @@
 # The web image (apparule-web, built with no TEST_MODE) is built and pushed here for the self-hosted Helm chart and docker compose;
 # nothing deploys it to Cloud Run: the hosted web app rides Firebase App Hosting rollouts from main.
 # Every image is built and pushed to the project's Artifact Registry repository (cuesoft), and Cloud Run deploys from there by digest.
-# Docker Hub (cuesoft/apparule-*, for the self-hosted images) is a separate best-effort copy that never fails or blocks a release:
-# the Docker Hub login is shared across the org and rate limited (429).
+# Docker Hub (cuesoft/apparule-*, for the self-hosted images) is a best-effort side push that never fails or blocks a release:
+# the Docker Hub login is shared across the org and rate limited (429). A build pushes the image to Artifact Registry and, when the
+# Docker Hub login worked, to Docker Hub in the same step, so Docker Hub holds the same digest and nothing is pulled back out of
+# Artifact Registry (a copy from it, run on a GitHub runner, is internet egress billed to the project). If the push to Docker Hub
+# fails, the second attempt pushes to Artifact Registry alone and the dockerhub job below reconciles Docker Hub afterwards.
 #
 # The Cloud Run resources (services, jobs, env, secrets, IAM) are created by
 # the infrastructure-as-code stack (docs/deploy-runbook.md). This workflow only builds
@@ -170,6 +173,30 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
 
+      # Docker Hub is a side push: a failed login only leaves its tags out of the build below.
+      - name: Log in to Docker Hub
+        id: hub_login
+        continue-on-error: true
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Name the image tags
+        id: tags
+        env:
+          IMAGE: ${{ matrix.image }}
+          SHA12: ${{ needs.changes.outputs.sha }}
+          HUB_LOGIN: ${{ steps.hub_login.outcome }}
+        run: |
+          {
+            echo "ar=$REGISTRY/$IMAGE:$SHA12"
+            echo "both<<TAGS"
+            echo "$REGISTRY/$IMAGE:$SHA12"
+            [ "$HUB_LOGIN" != success ] || printf 'docker.io/cuesoft/%s:%s\ndocker.io/cuesoft/%s:latest\n' "$IMAGE" "$SHA12" "$IMAGE"
+            echo "TAGS"
+          } >> "$GITHUB_OUTPUT"
+
       # The registry's tags are immutable: a re-run of the same commit keeps the image an earlier attempt pushed.
       - name: Look for an image already built at this commit
         id: built
@@ -193,7 +220,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: true
-          tags: ${{ env.REGISTRY }}/${{ matrix.image }}:${{ needs.changes.outputs.sha }}
+          tags: ${{ steps.tags.outputs.both }}
           build-args: ${{ matrix.build_args }}
           secrets: |
             gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
@@ -202,18 +229,32 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
       # A base-image pull from mirror.gcr.io or Docker Hub can answer 429 or fail auth: one more attempt after a pause, from the layers the first kept.
+      # A first attempt that failed on the Docker Hub side may already have pushed to Artifact Registry, whose tags are immutable: look again, and push
+      # nothing there that is there. The second attempt never names Docker Hub; the dockerhub job reconciles it.
       - name: Wait before the second build attempt
         if: steps.push.outcome == 'failure'
         run: sleep 60
 
-      - name: Build + push ${{ matrix.service }} (second attempt)
+      - name: Look again for the image in Artifact Registry
+        id: pushed
         if: steps.push.outcome == 'failure'
+        env:
+          IMAGE: ${{ matrix.image }}
+          SHA12: ${{ needs.changes.outputs.sha }}
+        run: |
+          if docker buildx imagetools inspect "$REGISTRY/$IMAGE:$SHA12" >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "$IMAGE:$SHA12 reached Artifact Registry before the first attempt failed; not pushing it again"
+          fi
+
+      - name: Build + push ${{ matrix.service }} (second attempt)
+        if: steps.push.outcome == 'failure' && steps.pushed.outputs.found != 'true'
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
           push: true
-          tags: ${{ env.REGISTRY }}/${{ matrix.image }}:${{ needs.changes.outputs.sha }}
+          tags: ${{ steps.tags.outputs.ar }}
           build-args: ${{ matrix.build_args }}
           secrets: |
             gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
@@ -292,9 +333,12 @@ jobs:
             echo "$name=$digest" >> "$GITHUB_OUTPUT"
           done < <(jq -c '.[]' <<<"$SERVICES")
 
-  # Best effort: the Docker Hub login is shared by every repository of the org and answers 429 under load, so this copy never fails or blocks a release.
+  # Best effort: the Docker Hub login is shared by every repository of the org and answers 429 under load, so this job never fails or blocks a release.
+  # The build jobs already pushed what they built to Docker Hub with the same digest. This only tags each image <sha12> and latest from the digest
+  # Docker Hub holds (inside Docker Hub: it covers the services retagged rather than rebuilt), and copies from Artifact Registry only an image
+  # Docker Hub does not hold, which is a build whose Docker Hub push failed.
   dockerhub:
-    name: images · copy to Docker Hub (best effort)
+    name: images · reconcile Docker Hub (best effort)
     needs: [changes, images]
     if: ${{ !cancelled() && needs.images.result == 'success' }}
     continue-on-error: true
@@ -349,7 +393,7 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
           DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Copy the images to Docker Hub
+      - name: Tag the images on Docker Hub
         env:
           SHA12: ${{ needs.changes.outputs.sha }}
           COMMON_DIGEST: ${{ needs.images.outputs.common }}
