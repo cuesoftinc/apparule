@@ -24,6 +24,7 @@ var cachedReads = map[string]readCache{
 	"GET /api/v1/posts/{id}":                {"post", 60 * time.Second},
 	"GET /api/v1/profiles/{username}":       {"profile", 60 * time.Second},
 	"GET /api/v1/profiles/{username}/posts": {"profile_posts", 60 * time.Second},
+	"GET /api/v1/public/index":              {"public_index", 300 * time.Second},
 }
 
 // uncachedPublicReads are the reads open without signing in that the cache does

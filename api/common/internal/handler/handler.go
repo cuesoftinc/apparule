@@ -427,6 +427,12 @@ func (h *Handlers) Profile(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, p, err)
 }
 
+// PublicIndex serves the addresses a crawler may list (the website's sitemap); it answers the same to everyone.
+func (h *Handlers) PublicIndex(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.PublicIndex(r.Context(), h.anonymousSource(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 // ProfilePosts serves a profile's looks, with the same optional sign-in as Profile.
 func (h *Handlers) ProfilePosts(w http.ResponseWriter, r *http.Request) {
 	if principal(r) == nil {

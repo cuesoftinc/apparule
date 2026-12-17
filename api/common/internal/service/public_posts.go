@@ -128,3 +128,25 @@ func (s *Services) PublicProfilePosts(ctx context.Context, source, username stri
 	s.signPosts(ctx, list)
 	return page(list, pg), err
 }
+
+// PublicIndexOut is GET /public/index: the addresses a crawler may list.
+type PublicIndexOut struct {
+	Profiles []repository.IndexEntry `json:"profiles"`
+	Posts    []repository.IndexEntry `json:"posts"`
+	Events   []repository.IndexEntry `json:"events"`
+}
+
+// PublicIndex is GET /public/index for a reader who is not signed in: the usernames, posts, Reels and events anyone may
+// open, for the website's sitemap. It reads in an anonymous read-only transaction.
+func (s *Services) PublicIndex(ctx context.Context, source string) (*PublicIndexOut, error) {
+	if err := s.takePublicRead(ctx, source); err != nil {
+		return nil, err
+	}
+	out := &PublicIndexOut{}
+	err := s.DB.AsAnonymous(ctx, func(tx pgx.Tx) error {
+		var err error
+		out.Profiles, out.Posts, out.Events, err = repository.PublicIndex(ctx, tx)
+		return err
+	})
+	return out, err
+}

@@ -28,8 +28,10 @@ One landing serves both deployments. **`NEXT_PUBLIC_EDITION=open-source`**
 apparule.cuesoft.io; apparule.com leaves it unset and shows the landing alone.
 A build variable is read at build time, so changing it needs a new rollout.
 The edition also picks the host every canonical, sitemap entry, link card, JSON-LD
-node and `/llms.txt` link names, and apparule.com refuses every crawler in
-`robots.txt` until `COMMERCIAL_LIVE` in `web/src/lib/site.ts` is set to `true`.
+node and `/llms.txt` link names. apparule.com is crawlable and in the sitemap
+(owner, 17 Dec 2026: search and sharing no longer wait for the App Store link,
+which supersedes spec C85 decision 3); `robots.txt` refuses every other host
+(staging, previews, localhost), and those hosts also send `X-Robots-Tag: noindex`.
 
 ## 1. What runs where
 

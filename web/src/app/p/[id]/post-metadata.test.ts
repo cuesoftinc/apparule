@@ -32,10 +32,10 @@ describe("postMetadata (the /p/{id} link preview)", () => {
       locale: "en_GB",
       images: [
         {
-          url: "https://cdn.example/look.jpg?sig=abc",
+          url: "https://apparule.cuesoft.io/og/p/p1",
           alt: "Strapless dress",
-          width: 800,
-          height: 1000,
+          width: 1200,
+          height: 630,
         },
       ],
     });
@@ -44,7 +44,7 @@ describe("postMetadata (the /p/{id} link preview)", () => {
       site: "@cuesoftinc",
       title: "Atelier Zainab on Apparule",
       images: [
-        { url: "https://cdn.example/look.jpg?sig=abc", alt: "Strapless dress" },
+        { url: "https://apparule.cuesoft.io/og/p/p1", alt: "Strapless dress" },
       ],
     });
   });
@@ -61,15 +61,22 @@ describe("postMetadata (the /p/{id} link preview)", () => {
     expect(d).not.toMatch(/\n/);
   });
 
-  it("a Reel uses its poster; a post with no picture is a small card", () => {
-    const reel = postMetadata("r1", {
-      designer: { username: "zainab", display_name: "Atelier Zainab" },
-      caption: "Runway walk",
-      playback: { poster_url: "https://cdn.example/poster.jpg" },
-    });
+  it("a Reel and a post with no picture both name their drawn card, never a signed media address", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    const reel = postMetadata(
+      "r1",
+      {
+        designer: { username: "zainab", display_name: "Atelier Zainab" },
+        caption: "Runway walk",
+        playback: { poster_url: "https://cdn.example/poster.jpg?sig=x" },
+      },
+      undefined,
+      "r",
+    );
     expect(reel.openGraph).toMatchObject({
-      images: [{ url: "https://cdn.example/poster.jpg" }],
+      images: [{ url: "https://apparule.cuesoft.io/og/r/r1" }],
     });
+    expect(JSON.stringify(reel)).not.toContain("sig=");
     expect(reel.twitter).toMatchObject({ card: "summary_large_image" });
 
     const bare = postMetadata("p2", {
@@ -77,8 +84,10 @@ describe("postMetadata (the /p/{id} link preview)", () => {
       caption: "",
     });
     expect(bare.description).toBe("A look by zainab.");
-    expect(bare.twitter).toMatchObject({ card: "summary" });
-    expect(bare.openGraph).not.toHaveProperty("images");
+    expect(bare.twitter).toMatchObject({ card: "summary_large_image" });
+    expect(bare.openGraph).toMatchObject({
+      images: [{ url: "https://apparule.cuesoft.io/og/p/p2" }],
+    });
   });
 
   it("takes the permalink's host from the edition, never a fixed one", () => {

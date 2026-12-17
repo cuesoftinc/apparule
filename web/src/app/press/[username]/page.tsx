@@ -4,7 +4,10 @@ import type { Metadata } from "next";
 import { PressProfileScreen } from "@/components/trade/PressProfileScreen";
 import { CapabilityGate } from "@/components/ui/CapabilityState";
 
-export const metadata: Metadata = { title: "Press Profile — Apparule" };
+export const metadata: Metadata = {
+  title: "Press Profile — Apparule",
+  robots: { index: false, follow: false },
+};
 
 export default async function PressProfilePage({
   params,

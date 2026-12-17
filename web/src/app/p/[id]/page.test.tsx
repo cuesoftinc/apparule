@@ -44,7 +44,7 @@ describe("/p/{id} metadata", () => {
     expect(m.openGraph?.title).toBe("Atelier Zainab on Apparule");
     expect(m.openGraph?.description).toBe("Strapless Ankara dress");
     expect(m.openGraph).toMatchObject({
-      images: [{ url: "https://cdn.example/look.jpg" }],
+      images: [{ url: expect.stringMatching(/\/og\/p\/post-1$/) }],
     });
     expect(m.twitter).toMatchObject({ card: "summary_large_image" });
     expect(m.alternates).toMatchObject({

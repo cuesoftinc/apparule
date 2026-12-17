@@ -27,11 +27,15 @@ const LEGAL_LINK =
   "rounded-sm text-link underline underline-offset-2 transition-colors duration-120 ease-standard hover:text-text active:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-start motion-reduce:transition-none";
 
 export function generateMetadata(): Metadata {
-  return pageMetadata(
-    "/signin",
-    "Sign in — Apparule",
-    "Sign in to Apparule with Google, Apple or an emailed code",
-  );
+  return {
+    ...pageMetadata(
+      "/signin",
+      "Sign in — Apparule",
+      "Sign in to Apparule with Google, Apple or an emailed code",
+    ),
+    // A sign-in form is no search result (src/lib/seo-routes.json: private).
+    robots: { index: false, follow: false },
+  };
 }
 
 export default async function SignInPage({

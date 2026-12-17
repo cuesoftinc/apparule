@@ -31,10 +31,24 @@ export function ogImage() {
       ? publicAsset("/og-image-open-source.png")
       : publicAsset("/og-image.png"),
     width: 1200,
-    height: 628,
+    height: 630,
     alt: openSource
       ? `${SITE_NAME}, an open-source product by CueLABS™: ${HERO.headline}. Self host it from ${new URL(OPEN_SOURCE_URL).host}`
       : `${SITE_NAME}: ${HERO.headline}. Get the app at ${new URL(COMMERCIAL_URL).host}`,
+  };
+}
+
+/** The dynamic link card of a public profile (u), look (p), Reel (r) or event (e): src/app/og/[kind]/[id]/route.tsx. */
+export function cardImage(
+  kind: "u" | "p" | "r" | "e",
+  id: string,
+  alt: string,
+) {
+  return {
+    url: absoluteUrl(`/og/${kind}/${encodeURIComponent(id)}`),
+    width: 1200,
+    height: 630,
+    alt,
   };
 }
 

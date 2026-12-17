@@ -5719,5 +5719,6 @@
   "webText1749": "Couldn’t resend the payout — try again.",
   "webText1750": "Check at the provider first",
   "webText1751": "Photo Try On Is Unavailable Right Now",
-  "webText1752": "Try again later."
+  "webText1752": "Try again later.",
+  "webOpenEvent": "Open Event"
 }

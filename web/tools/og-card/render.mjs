@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Renders the Apparule link cards (1200x628) in the site's own type and button: Space Grotesk and Plus Jakarta Sans as
+// Renders the Apparule link cards (1200x630) in the site's own type and button: Space Grotesk and Plus Jakarta Sans as
 // src/components/landing/landing-fonts.ts loads them, and the landing's round primary button on its purple ground
 // (landing-tokens.css: white fill, #3d2fb0 label, --ln-radius-button 999px; the nav button's 40 tall, 20 padding, 15 type, scaled to the card).
 //
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BIN = fileURLToPath(import.meta.url);
 
-export const CANVAS = { width: 1200, height: 628 };
+export const CANVAS = { width: 1200, height: 630 };
 const MARGIN = 48;
 const COLUMN = 600;
 const MARK = { width: 70, height: 45, top: 50 };

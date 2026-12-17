@@ -21,7 +21,7 @@ export async function generateMetadata({
   const { id } = await params;
   const locale = localeFromParam((await searchParams)[LANG_PARAM]);
   const post = await postPreviewRepo.get(id, await headers());
-  return post ? postMetadata(id, post, locale) : FALLBACK_METADATA;
+  return post ? postMetadata(id, post, locale, "r") : FALLBACK_METADATA;
 }
 
 export default async function SharedReelPage({

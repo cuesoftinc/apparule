@@ -33,7 +33,7 @@ const OPEN_SOURCE = process.env.NEXT_PUBLIC_EDITION === "open-source";
 const PRODUCTS: Record<string, SeoProfile> = {
   "apparule-website": {
     base: OPEN_SOURCE ? "https://apparule.cuesoft.io" : "https://apparule.com",
-    sitemapRoutes: ["/", "/docs/api"],
+    sitemapRoutes: ["/", "/docs/api", "/support", "/privacy", "/child-safety"],
     faviconSha256:
       "4d4cc43b89358d045af10a188325e0c9e581459f8e02278d13b1d13c560e9091",
   },
@@ -75,7 +75,7 @@ test("sitemap.xml returns 200 and enumerates exactly the public routes", async (
   expect(body).not.toContain("/signin");
 });
 
-test("robots.txt fences the app and references the sitemap on the live host, and refuses every crawler on a deployment that is not live", async ({
+test("robots.txt fences the app and names the sitemap on the live host, and refuses every crawler on any other host", async ({
   request,
 }) => {
   const res = await request.get("/robots.txt", {
@@ -84,15 +84,86 @@ test("robots.txt fences the app and references the sitemap on the live host, and
   expect(res.status()).toBe(200);
   const body = await res.text();
   expect(body).toMatch(/User-Agent: \*/i);
-  if (OPEN_SOURCE) {
-    expect(body).toMatch(/^Allow: \//im);
-    expect(body).toMatch(/Disallow: \/dashboard/i);
-    expect(body).toMatch(/Disallow: \/api/i);
-    expect(body).toContain(`Sitemap: ${product.base}/sitemap.xml`);
-  } else {
-    expect(body).toMatch(/Disallow: \/\s/i);
-    expect(body).not.toMatch(/^Allow:/im);
-    expect(body).not.toContain("Sitemap:");
+  expect(body).toMatch(/^Allow: \//im);
+  for (const fenced of ["/dashboard", "/api", "/signin", "/auth", "/press"])
+    expect(body).toMatch(new RegExp(`Disallow: ${fenced}\\s`, "i"));
+  expect(body).toContain(`Sitemap: ${product.base}/sitemap.xml`);
+
+  const foreign = await request.get("/robots.txt", {
+    headers: { "x-forwarded-host": "staging.example.test" },
+  });
+  const refused = await foreign.text();
+  expect(refused).toMatch(/Disallow: \/\s/i);
+  expect(refused).not.toMatch(/^Allow:/im);
+  expect(refused).not.toContain("Sitemap:");
+});
+
+test("a foreign host sends noindex and the live host does not", async ({
+  request,
+}) => {
+  const foreign = await request.get("/", {
+    headers: { "x-forwarded-host": "staging.example.test" },
+  });
+  expect(foreign.headers()["x-robots-tag"]).toMatch(/noindex/);
+  const live = await request.get("/", {
+    headers: { "x-forwarded-host": new URL(product.base).host },
+  });
+  expect(live.headers()["x-robots-tag"]).toBeUndefined();
+});
+
+// Every public route carries title, description, canonical, og:image and a large twitter card (src/lib/seo-routes.json).
+const PUBLIC_PAGES = [
+  "/",
+  "/support",
+  "/privacy",
+  "/delete-account",
+  "/child-safety",
+  "/docs/api",
+  "/u/ada.eze",
+  "/p/post-ankara-gown",
+];
+for (const route of PUBLIC_PAGES) {
+  test(`${route} carries title, description, canonical, og:image and a large twitter card, and no noindex`, async ({
+    page,
+  }) => {
+    const res = await page.goto(route);
+    expect(res?.status()).toBe(200);
+    await expect(page).toHaveTitle(/\S/);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      /^.{20,}$/,
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      new RegExp(`^${escapeRe(product.base)}`),
+    );
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      /^https?:\/\/\S+/,
+    );
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      "content",
+      /\S/,
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      "content",
+      "summary_large_image",
+    );
+    await expect(page.locator('meta[name="robots"]')).not.toHaveAttribute(
+      "content",
+      /noindex/,
+    );
+  });
+}
+
+test("an address that names nothing is a real 404", async ({ request }) => {
+  for (const route of [
+    "/p/no-such-post-0000",
+    "/u/no.such.person",
+    "/not-a-page",
+  ]) {
+    const res = await request.get(route);
+    expect(res.status(), route).toBe(404);
   }
 });
 
@@ -119,7 +190,7 @@ test("home carries its canonical and the og/twitter card contract", async ({
     new RegExp(`^${escapeRe(product.base)}/?$`),
   );
 
-  // og:image: the 1200×628 card rendered by web/tools/og-card, and the asset actually resolves.
+  // og:image: the 1200×630 card rendered by web/tools/og-card, and the asset actually resolves.
   const ogImage = await page
     .locator('meta[property="og:image"]')
     .getAttribute("content");
@@ -137,7 +208,7 @@ test("home carries its canonical and the og/twitter card contract", async ({
   );
   await expect(
     page.locator('meta[property="og:image:height"]'),
-  ).toHaveAttribute("content", "628");
+  ).toHaveAttribute("content", "630");
 
   // twitter: large-image card (falls back to og:image for the asset).
   await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(

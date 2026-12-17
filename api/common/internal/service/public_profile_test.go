@@ -170,3 +170,38 @@ func TestBlocksStillApplyToASignedInReaderOfAProfile(t *testing.T) {
 		}
 	}
 }
+
+// The sitemap index names every address anyone may open and no other: a private account, its looks and a draft
+// event stay out, and a reader with no session gets the same answer a signed-in one does.
+func TestPublicIndexListsWhatAnyoneMayOpen(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	kemi := g.maker(t, "kemi")
+	open := g.post(t, ada, "ankara dress", 3)
+	g.postMedia(t, open)
+	closed := g.post(t, kemi, "aso oke cape", 2)
+	g.postMedia(t, closed)
+	g.exec(t, `UPDATE account SET is_private = true WHERE id = $1`, kemi.AccountID)
+
+	st, b := g.call(t, nil, "GET", "/public/index", nil)
+	if st != 200 {
+		t.Fatalf("anonymous index: %d %v", st, b)
+	}
+	keys := func(list string) map[string]bool {
+		out := map[string]bool{}
+		items, _ := b[list].([]any)
+		for _, it := range items {
+			out[it.(map[string]any)["key"].(string)] = true
+		}
+		return out
+	}
+	if profiles := keys("profiles"); !profiles[ada.Username] || profiles[kemi.Username] {
+		t.Fatalf("profiles: %v", b["profiles"])
+	}
+	if posts := keys("posts"); !posts[open] || posts[closed] {
+		t.Fatalf("posts: %v", b["posts"])
+	}
+	if _, ok := b["events"].([]any); !ok {
+		t.Fatalf("events must be a list: %v", b)
+	}
+}

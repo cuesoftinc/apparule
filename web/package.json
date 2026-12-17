@@ -9,7 +9,7 @@
     "prebuild": "npm run generate:openapi && npm run check:public-assets",
     "build": "next build && observability-upload-sourcemaps --service $npm_package_name --path .next/static --minified-path-prefix /_next/static --remove-after-upload",
     "start": "next start",
-    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract && npm run check:i18n && npm run check:ui-standard && npm run check:landing-models && npm run check:public-assets && npm run check:observability && npm run check:first-load && npm run check:landing-catalog",
+    "lint": "npm run prettier:check && npm run eslint && npm run check:boundaries && npm run check:currency && npm run check:account-contract && npm run check:i18n && npm run check:ui-standard && npm run check:landing-models && npm run check:public-assets && npm run check:observability && npm run check:first-load && npm run check:landing-catalog && npm run check:seo",
     "lint:fix": "npm run eslint:fix && npm run prettier:fix",
     "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "prettier:check": "npm run prettier:cli -- -l",
@@ -35,7 +35,8 @@
     "i18n:landing": "node scripts/extract-landing-messages.mjs",
     "check:font-faces": "node scripts/check-font-faces.mjs",
     "check:body-renders": "node scripts/check-body-renders.mjs",
-    "check:observability": "observability-check nextjs"
+    "check:observability": "observability-check nextjs",
+    "check:seo": "node scripts/check-seo.mjs && node scripts/check-seo.mjs --self-test"
   },
   "repository": {
     "type": "git",

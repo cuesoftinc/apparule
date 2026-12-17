@@ -1,5 +1,5 @@
 import { DatadogAppRouter } from "@datadog/browser-rum-nextjs";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   IBM_Plex_Sans_Arabic,
   Plus_Jakarta_Sans,
@@ -75,6 +75,9 @@ const KEYWORDS = [
   "3D body",
   "designers",
 ];
+
+// The browser chrome takes the brand violet (the web manifest's theme_color, design.md §2 Violet #6D5BE8).
+export const viewport: Viewport = { themeColor: "#6D5BE8" };
 
 // A function, not a constant: the edition and origin are read when the page is built.
 export function generateMetadata(): Metadata {

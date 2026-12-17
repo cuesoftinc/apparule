@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 }));
 
 import robots from "./robots";
+import routes from "@/lib/seo-routes.json";
 
 const LIVE_HOST = "apparule.cuesoft.io";
 const REFUSED = { userAgent: "*", disallow: "/" };
@@ -29,7 +30,7 @@ describe("robots.txt on the open-source edition is decided by the host that aske
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/dashboard", "/api"],
+        disallow: routes.private,
       },
     ]);
     expect(r.sitemap).toBe("https://apparule.cuesoft.io/sitemap.xml");
@@ -79,10 +80,37 @@ describe("robots.txt on the open-source edition is decided by the host that aske
   });
 });
 
-describe("robots.txt on the commercial edition", () => {
-  it("refuses every crawler on every host until apparule.com is live", async () => {
+describe("robots.txt on the commercial edition (apparule.com is live; it no longer waits for the App Store link)", () => {
+  it("invites crawling of the public surface on apparule.com and fences the app", async () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    for (const h of [{ host: "apparule.com" }, {}]) {
+    for (const h of [
+      { host: "apparule.com" },
+      { host: "internal:8080", "x-forwarded-host": "apparule.com" },
+      {},
+    ]) {
+      ask(h);
+      const r = await robots();
+      expect(r.rules).toEqual([
+        { userAgent: "*", allow: "/", disallow: routes.private },
+      ]);
+      expect(r.sitemap).toBe("https://apparule.com/sitemap.xml");
+    }
+    for (const fenced of ["/dashboard", "/api", "/signin", "/auth", "/press"])
+      expect(routes.private).toContain(fenced);
+    for (const open of [...routes.public.static, ...routes.public.dynamic]) {
+      const root = "/" + open.split("/")[1];
+      if (open === "/") continue;
+      expect(routes.private).not.toContain(root);
+    }
+  });
+
+  it("refuses every crawler on staging, previews and localhost", async () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    for (const h of [
+      { host: "staging.apparule.com" },
+      { "x-forwarded-host": "apparule--preview.hosted.app" },
+      { host: "localhost:3000" },
+    ]) {
       ask(h);
       const r = await robots();
       expect(r.rules).toEqual(REFUSED);

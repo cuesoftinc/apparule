@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { COMMERCIAL_LIVE } from "@/lib/site";
 import { StoreBadge, STORE_URLS } from "./StoreBadge";
 
 // G7, store badges (spec C85 §1.9, decision 3): until a listing URL is set
 // a badge is a picture that says Coming Soon (focusable, not-allowed pointer, no hover or press);
 // with a URL it is a link whose states are strokes outside the box (D7);
-// and apparule.com never goes live while either URL is missing.
+// and a missing URL never holds back search or sharing (owner, 17 Dec 2026): the site is indexable whatever the
+// store links say, a store without a URL is never a dead link, and Google Play stays a live link.
 
 const STORES = ["appStore", "googlePlay"] as const;
 const saved = { ...STORE_URLS };
@@ -40,6 +40,7 @@ describe("G7 store badges", () => {
       const { unmount } = render(<StoreBadge store={store} />);
       const el = badge(/App Store|Google Play/);
       expect(el).toHaveAttribute("role", "img");
+      expect(el).toHaveAttribute("aria-disabled", "true");
       expect(el).toHaveAttribute(
         "aria-label",
         expect.stringMatching(/coming soon/),
@@ -69,11 +70,26 @@ describe("G7 store badges", () => {
     expect(link.className).not.toMatch(/scale|shadow|transform/);
   });
 
-  it("apparule.com is not live while either store URL is missing", () => {
-    const missing = STORES.filter((store) => !saved[store]);
-    console.info(
-      `G7 read ${STORES.length} store URLs, ${missing.length} missing; COMMERCIAL_LIVE ${COMMERCIAL_LIVE}`,
+  it("a store without a URL is never a dead link; Google Play is a live link to its listing", () => {
+    STORE_URLS.appStore = null;
+    const { container } = render(
+      <>
+        <StoreBadge store="appStore" />
+        <StoreBadge store="googlePlay" />
+      </>,
     );
-    if (missing.length > 0) expect(COMMERCIAL_LIVE).toBe(false);
+    const links = [...container.querySelectorAll("a")];
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute(
+      "href",
+      expect.stringMatching(
+        /^https:\/\/play\.google\.com\/store\/apps\/details\?id=/,
+      ),
+    );
+    for (const a of links) expect(a.getAttribute("href")).not.toMatch(/^(#|)$/);
+    const soon = screen.getByLabelText(/App Store, coming soon/);
+    expect(soon.tagName).not.toBe("A");
+    expect(soon).toHaveAttribute("aria-disabled", "true");
+    expect(soon).not.toHaveAttribute("href");
   });
 });

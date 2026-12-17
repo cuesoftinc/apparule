@@ -178,6 +178,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"DELETE /api/v1/blocks/{account}":           h.Block(false),
 		"GET /api/v1/profiles/{username}":           h.Profile,
 		"GET /api/v1/profiles/{username}/posts":     h.ProfilePosts,
+		"GET /api/v1/public/index":                  h.PublicIndex,
 		"GET /api/v1/profiles/{username}/followers": h.Followers,
 		"GET /api/v1/profiles/{username}/following": h.Following,
 		"GET /api/v1/designers":                     h.SearchDesigners,
