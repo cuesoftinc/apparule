@@ -115,3 +115,26 @@ async def leave_when_idle(
             stop.set()
             return
         await pause(poll)
+
+
+async def keep_awake(
+    activity: Activity,
+    ping: Callable[[], Awaitable[object]],
+    stop,
+    interval: float,
+    sleep: Callable[[float], Awaitable[None]] | None = None,
+) -> None:
+    """While a record is being handled (a drape runs for many minutes), calls `ping` every `interval` seconds; 0 never does.
+
+    Cloud Run retires an instance about 15 minutes after its last request, and a drape outlives that after any restart. The ping is a settle of api/common,
+    whose pass settles this worker again for every published row it has not confirmed (the drape's row stays unconfirmed while the worker is busy), so the
+    request reaches this instance, or wakes it if it was retired meanwhile."""
+    import asyncio
+
+    if interval <= 0:
+        return
+    pause = sleep or asyncio.sleep
+    while not stop.is_set():
+        await pause(interval)
+        if activity.busy and not stop.is_set():
+            await ping()

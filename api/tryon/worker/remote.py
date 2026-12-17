@@ -56,6 +56,7 @@ def run_to_end(
     limit: float,
     cancelled: threading.Event | None = None,
     started: Callable[[object], None] | None = None,
+    leaving: threading.Event | None = None,
 ) -> None:
     """Starts the job (or joins the execution already running for this request) and waits for it.
 
@@ -64,17 +65,17 @@ def run_to_end(
     if started is not None:
         started(execution)
     try:
-        jobs.wait(execution, limit, cancelled)
+        jobs.wait(execution, limit, cancelled, leaving)
     except QuotaBusy:
         raise
     except StageError:
-        if not getattr(execution, "adopted", False) or (cancelled is not None and cancelled.is_set()):
+        if not getattr(execution, "adopted", False) or (cancelled is not None and cancelled.is_set()) or (leaving is not None and leaving.is_set()):
             raise
         log.warning("a joined job execution ended without success; starting it again", extra={"execution": execution.short})
         execution = jobs.start(job, env, timeout)
         if started is not None:
             started(execution)
-        jobs.wait(execution, limit, cancelled)
+        jobs.wait(execution, limit, cancelled, leaving)
 
 
 class RemoteGarments:
@@ -100,11 +101,13 @@ class RemoteGarments:
         self._lock = threading.Lock()
         self._running: dict[str, threading.Event] = {}  # one cancel flag per drape in flight: many run at once
         self._stopped = False
+        self._leaving = threading.Event()
 
     def cancel(self) -> None:
-        """Stops every drape (the worker is leaving)."""
+        """The worker is leaving: every drape stops being waited for, and its job execution keeps running (its request is redelivered and the next worker joins it)."""
         with self._lock:
             self._stopped = True
+            self._leaving.set()
             for event in self._running.values():
                 event.set()
 
@@ -175,6 +178,7 @@ class RemoteGarments:
                     self._limit + 60,
                     cancelled,
                     lambda execution: log.info("drape job started", extra={"job_id": job_id, "execution": execution.short, "joined": execution.adopted}),
+                    self._leaving,
                 )
             except QuotaBusy as exc:
                 return {"job_id": job_id, "status": "busy", "reason": str(exc)}  # not a failure: the handler asks again later

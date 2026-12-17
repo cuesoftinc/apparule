@@ -21,7 +21,7 @@ from .credits import check_balance
 from .dispatcher import Dispatcher
 from .envelope import EnvelopeProducer
 from .handler import GarmentHandler
-from .idle import Activity, leave_when_idle
+from .idle import Activity, keep_awake, leave_when_idle
 from .kafka_io import Consumer, KafkaSender
 from .remote import FitFront, RemoteBody
 from .render_handler import RenderHandler, make_provider
@@ -99,7 +99,8 @@ async def run(config: Config) -> None:
     contract = Contract(config.contract_dir)
     store = from_config(config)
     sender = KafkaSender(config)
-    producer = WakingProducer(EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), CommonWaker(config.wake_common_url, bool(config.k_service)))
+    waker = CommonWaker(config.wake_common_url, bool(config.k_service))
+    producer = WakingProducer(EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), waker)
     blobs, jobs = (None, None)
     if config.jobs.drape or config.jobs.body:
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
@@ -124,10 +125,12 @@ async def run(config: Config) -> None:
     restore_connects = await start_bus(config, sender, consumer)
     log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
     leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop, lagging=consumer.has_lag))
+    keeper = asyncio.create_task(keep_awake(activity, lambda: waker.settle("keepalive"), stop, config.keepalive if config.idle_exit > 0 else 0.0))
     try:
         await stop.wait()
     finally:
         leaver.cancel()
+        keeper.cancel()
         if garments is not None:
             garments.cancel()
         await consumer.stop()

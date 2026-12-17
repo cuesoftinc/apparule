@@ -105,6 +105,7 @@ class Config:
     cancel_grace: float = 20.0
     port: int = 8087
     idle_exit: float = 0.0  # TRYON_IDLE_EXIT: seconds with nothing to do after which the worker ends (scale to zero); 0 = stay
+    keepalive: float = 240.0  # TRYON_KEEPALIVE: seconds between keepalive settles of api/common while a record is handled; 0 = off
     settle_budget: float = 20.0  # TRYON_SETTLE_BUDGET: how long POST /internal/settle waits for the consumer to catch up
     wake_common_url: str = ""  # WAKE_COMMON_URL: api/common's URL, settled after each result is published (worker/wake.py); empty = off
     k_service: str = ""  # K_SERVICE: set on Cloud Run, where the wake call carries an ID token
@@ -219,6 +220,7 @@ class Config:
             cancel_grace=number("TRYON_CANCEL_GRACE", 20.0),
             port=number("PORT", 8087, int),
             idle_exit=number("TRYON_IDLE_EXIT", 0.0),
+            keepalive=number("TRYON_KEEPALIVE", 240.0),
             settle_budget=number("TRYON_SETTLE_BUDGET", 20.0),
             wake_common_url=get("WAKE_COMMON_URL"),
             k_service=get("K_SERVICE"),
