@@ -33,6 +33,13 @@ def is_quota(status: int, text: str) -> bool:
     return status == 429 or "resource_exhausted" in lowered or "quota" in lowered
 
 
+def has_ended(body: dict) -> bool:
+    """Whether an execution (v2 JSON) is over. A cancel before the container started leaves no completionTime, only a settled `Completed` condition and a cancelled count."""
+    if body.get("completionTime") or body.get("deleteTime") or int(body.get("cancelledCount") or 0) > 0:
+        return True
+    return any(c.get("type") == "Completed" and c.get("state") in ("CONDITION_SUCCEEDED", "CONDITION_FAILED") for c in body.get("conditions") or [])
+
+
 @dataclass(frozen=True)
 class Execution:
     name: str  # projects/<p>/locations/<r>/jobs/<job>/executions/<id>
@@ -111,7 +118,7 @@ class RunJobs:
                 raise StageError(f"Listing the {job} job executions failed (HTTP {resp.status_code})", resp.text[-300:])
             body = resp.json()
             for item in body.get("executions") or []:
-                if item.get("completionTime") or item.get("deleteTime"):
+                if has_ended(item):
                     continue
                 containers = ((item.get("template") or {}).get("containers")) or [{}]
                 have = {e.get("name"): e.get("value") for e in containers[0].get("env") or []}
@@ -140,7 +147,7 @@ class RunJobs:
         if resp.status_code >= 300:
             raise StageError(f"Reading the job execution failed (HTTP {resp.status_code})", resp.text[-300:])
         body = resp.json()
-        if not body.get("completionTime"):
+        if not has_ended(body):
             return "running"
         if int(body.get("succeededCount") or 0) >= 1:
             return "succeeded"
