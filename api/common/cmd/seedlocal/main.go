@@ -99,7 +99,7 @@ func runSandbox(ctx context.Context, cfg *localseed.Config, db *repository.DB) e
 	if err != nil {
 		return err
 	}
-	res, err := localseed.Run(ctx, db, store, localseed.Options{ImagesDir: cfg.ImagesDir, GarmentsDir: cfg.GarmentsDir, Sandbox: true, ReviewEmail: cfg.ReviewEmail, Logf: logf})
+	res, err := localseed.Run(ctx, db, store, sandboxOptions(cfg, logf))
 	if err != nil {
 		return err
 	}
@@ -149,4 +149,12 @@ func printJSON(v any) error {
 	}
 	fmt.Println(string(out))
 	return nil
+}
+
+// sandboxOptions is the load's options on the sandbox: the photographs, the 3D garments and the
+// Reel ladders (only the owner-generated clips load there; localseed.sandboxClip). Leaving
+// ReelsDir out left the sandbox with no Reels at all (N350 D1).
+func sandboxOptions(cfg *localseed.Config, logf func(string, ...any)) localseed.Options {
+	return localseed.Options{ImagesDir: cfg.ImagesDir, GarmentsDir: cfg.GarmentsDir, ReelsDir: cfg.ReelsDir,
+		Sandbox: true, ReviewEmail: cfg.ReviewEmail, Logf: logf}
 }
