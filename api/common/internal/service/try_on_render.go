@@ -232,6 +232,13 @@ func (s *Services) choosePerson(ctx context.Context, tx pgx.Tx, p *Principal, ga
 		Look: map[string]any{"sex": wearerFromTemplate(&sex), "hair": look.Hair, "hair_colour": look.HairColour, "skin_tone": look.SkinTone}}, nil
 }
 
+// The reasons a 429 on a render names in its details (error.details.reason).
+const (
+	RenderDayLimit          = "render_day_limit"
+	RenderPostHourLimit     = "render_post_hour_limit"
+	RenderPortraitHourLimit = "render_portrait_hour_limit"
+)
+
 // renderLimits are the pictures one account may ask for in 24 hours (Try On
 // pictures and portraits together), for one post in an hour and portraits in
 // an hour.
@@ -263,25 +270,30 @@ func (s *Services) checkRenderLimits(ctx context.Context, tx pgx.Tx, p *Principa
 		post, purpose string
 		max           int
 		msg           string
-	}{postID, "", postHour, "You've asked for the most pictures of this look for now"}
+		reason        string
+	}{postID, "", postHour, "You've asked for the most pictures of this look for now", RenderPostHourLimit}
 	if postID == "" {
-		hour.purpose, hour.max, hour.msg = "portrait", portraitHour, "You've asked for the most portraits for now"
+		hour.purpose, hour.max, hour.msg, hour.reason = "portrait", portraitHour, "You've asked for the most portraits for now", RenderPortraitHourLimit
 	}
 	for _, l := range []struct {
 		post, purpose string
 		window        time.Duration
 		max           int
 		msg           string
+		reason        string
 	}{
-		{"", "", 24 * time.Hour, day, "You've asked for the most Try On pictures for today"},
-		{hour.post, hour.purpose, time.Hour, hour.max, hour.msg},
+		{"", "", 24 * time.Hour, day, "You've asked for the most Try On pictures for today", RenderDayLimit},
+		{hour.post, hour.purpose, time.Hour, hour.max, hour.msg, hour.reason},
 	} {
 		n, wait, err := repository.CountTryOnRenders(ctx, tx, p.AccountID, l.post, l.purpose, l.window)
 		if err != nil {
 			return err
 		}
 		if n >= l.max {
-			return rateLimited(wait, l.msg)
+			e := rateLimited(wait, l.msg)
+			// Which limit it was and when it lifts, so the app can say the real reason (a 24-hour cap is not a few minutes).
+			e.Details = map[string]any{"reason": l.reason, "limit": l.max, "window_seconds": int(l.window / time.Second), "reset_at": s.Now().Add(wait).UTC().Format(time.RFC3339)}
+			return e
 		}
 	}
 	return nil

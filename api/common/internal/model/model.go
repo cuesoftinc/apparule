@@ -258,12 +258,15 @@ type BodyModel struct {
 
 // BodyLook is what the 3D body wears: hair is a style id, hair_colour a hair
 // colour (a fabric colour for a hijab or head wrap) and skin_tone one of
-// eight tones; skin_tone_chosen is false until the customer picks a tone.
+// eight tones; skin_tone_chosen is false until the customer picks a tone, and
+// skin_tone_source says where the tone comes from: chosen by the customer,
+// read from their front photo, or the default.
 type BodyLook struct {
 	Hair           string `json:"hair"`
 	HairColour     string `json:"hair_colour"`
 	SkinTone       string `json:"skin_tone"`
 	SkinToneChosen bool   `json:"skin_tone_chosen"`
+	SkinToneSource string `json:"skin_tone_source"`
 }
 
 // BodyLookInput is PUT /me/body/look: the fields sent replace the stored choices.

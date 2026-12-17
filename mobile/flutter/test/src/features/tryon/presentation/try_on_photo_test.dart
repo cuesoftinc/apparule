@@ -398,6 +398,63 @@ void main() {
       expect(find.byType(SkeletonImage), findsOneWidget);
     });
 
+    testWidgets(
+      'the 24-hour limit says why and when it lifts, with no Try Again',
+      (
+        tester,
+      ) async {
+        final repo = TryOnRepositoryFake()
+          ..renders.add(
+            RateLimitedError(
+              'slow down',
+              retryAfter: const Duration(hours: 5),
+              details: <String, Object?>{
+                'reason': 'render_day_limit',
+                'limit': 20,
+                'reset_at': DateTime.now()
+                    .add(const Duration(hours: 5))
+                    .toUtc()
+                    .toIso8601String(),
+              },
+            ),
+          );
+        await _pump(tester, repo);
+        expect(find.text('Daily Limit Reached'), findsOneWidget);
+        expect(
+          find.textContaining('You’ve used all 20 of today’s Try On pictures.'),
+          findsOneWidget,
+        );
+        expect(find.text('Try again in a few minutes'), findsNothing);
+        expect(find.text('Try Again'), findsNothing);
+        expect(find.text('Order This'), findsOneWidget);
+      },
+    );
+
+    testWidgets('an hourly limit names its time and keeps Try Again', (
+      tester,
+    ) async {
+      final repo = TryOnRepositoryFake()
+        ..renders.add(
+          RateLimitedError(
+            'slow down',
+            details: <String, Object?>{
+              'reason': 'render_post_hour_limit',
+              'limit': 3,
+              'reset_at': DateTime.now()
+                  .add(const Duration(minutes: 40))
+                  .toUtc()
+                  .toIso8601String(),
+            },
+          ),
+        );
+      await _pump(tester, repo);
+      expect(
+        find.textContaining('You’ve asked for a lot of pictures.'),
+        findsOneWidget,
+      );
+      expect(find.text('Try Again'), findsOneWidget);
+    });
+
     testWidgets('a failure says so and Try Again asks again', (tester) async {
       final repo = TryOnRepositoryFake()..renders.add(StateError('offline'));
       await _pump(tester, repo);

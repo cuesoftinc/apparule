@@ -413,6 +413,30 @@ void main() {
     },
   );
 
+  test(
+    'a tone read from the shopper photo is the body tone, not a chosen one',
+    () async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = _StubAdapter(<String, dynamic>{
+          'status': 'ready',
+          'model_url': 'https://x/b.glb',
+          'key': 'k',
+          'sex': 'women',
+          'look': <String, dynamic>{
+            'hair': 'bob',
+            'hair_colour': 'black',
+            'skin_tone': 'very_deep',
+            'skin_tone_chosen': false,
+            'skin_tone_source': 'photo',
+          },
+        });
+      final model = await BodyRepositoryApi(dio).body3d();
+      // The photo's tone is what the body wears; the picker still asks once.
+      expect(model!.look.skinTone, 'very_deep');
+      expect(model.look.skinToneChosen, isFalse);
+    },
+  );
+
   group('a body still building', () {
     const building = <String, dynamic>{'status': 'building', 'key': 'k'};
     const ready = <String, dynamic>{

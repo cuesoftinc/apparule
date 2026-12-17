@@ -12,8 +12,10 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart'
     show FitViewport;
+import 'package:apparule/src/features/tryon/domain/render_limit.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_body_stage.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The render's own portrait ratio (768 x 1152), so the whole person shows.
@@ -145,6 +147,7 @@ class TryOnPhotoStage extends StatelessWidget {
     this.onAddMeasurements,
     this.onAllowPhoto,
     this.onImageFailed,
+    this.renderLimit,
     this.height,
     this.maxHeight,
     this.fit = BoxFit.cover,
@@ -172,6 +175,9 @@ class TryOnPhotoStage extends StatelessWidget {
   /// for the picture again through Try Again.
   final VoidCallback? onImageFailed;
 
+  /// Which limit refused the picture, for [TryOnPhotoPhase.rateLimited].
+  final RenderLimit? renderLimit;
+
   /// A fixed frame height, in place of the portrait ratio.
   final double? height;
 
@@ -188,6 +194,39 @@ class TryOnPhotoStage extends StatelessWidget {
   /// Drawn over the ready picture once it has drawn (the Measure rings),
   /// never over Rendering, a message or a picture that failed.
   final Widget? overlay;
+
+  /// The real reason and when it lifts; the 24-hour cap has no Try Again,
+  /// which cannot lift it. Without the API's details: the short-retry line.
+  Widget _rateLimited(BuildContext context) {
+    final l10n = context.l10n;
+    final limit = renderLimit;
+    final at = limit?.resetAt?.toLocal();
+    if (limit == null || limit.reason == null || at == null) {
+      return _Message(
+        line: l10n.tryOnPhotoRateLimitedLine,
+        onTryAgain: onTryAgain,
+        platform: platform,
+      );
+    }
+    final time = renderLimitResetText(
+      at,
+      Localizations.localeOf(context).toLanguageTag(),
+    );
+    final max = limit.max;
+    return limit.isDay
+        ? _Message(
+            title: l10n.tryOnLimitDayTitle,
+            line: max == null
+                ? l10n.tryOnLimitDayNoMax(time)
+                : l10n.tryOnLimitDay(max, time),
+            platform: platform,
+          )
+        : _Message(
+            line: l10n.tryOnLimitHour(time),
+            onTryAgain: onTryAgain,
+            platform: platform,
+          );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -238,11 +277,7 @@ class TryOnPhotoStage extends StatelessWidget {
           onAction: onAddMeasurements,
           platform: platform,
         ),
-        TryOnPhotoPhase.rateLimited => _Message(
-          line: l10n.tryOnPhotoRateLimitedLine,
-          onTryAgain: onTryAgain,
-          platform: platform,
-        ),
+        TryOnPhotoPhase.rateLimited => _rateLimited(context),
         // Nothing is made until the photo is allowed, so nothing says it is
         // being made: the stage waits for the answer, with its own way in.
         TryOnPhotoPhase.consentNeeded || TryOnPhotoPhase.declined => _Message(
@@ -265,6 +300,16 @@ class TryOnPhotoStage extends StatelessWidget {
       },
     );
   }
+}
+
+/// The moment a limit lifts in the reader's language: a clock time today,
+/// with the weekday when it is another day.
+String renderLimitResetText(DateTime at, String locale, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  final sameDay =
+      at.year == today.year && at.month == today.month && at.day == today.day;
+  return (sameDay ? DateFormat.jm(locale) : DateFormat.E(locale).add_jm())
+      .format(at);
 }
 
 /// True for a picture the server cut out of its backdrop: a PNG (the older

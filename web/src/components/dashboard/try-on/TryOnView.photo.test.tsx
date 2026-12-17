@@ -207,6 +207,22 @@ describe("TryOnView, Photo and 3D (R59)", () => {
     ).toBeInTheDocument();
   });
 
+  it("a daily-limit 429 says why and when it resets, from the API's details", async () => {
+    repo.render.mockRejectedValueOnce(
+      new ApiError("rate_limited", "x", 429, {
+        reason: "render_day_limit",
+        limit: 20,
+        reset_at: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+      }),
+    );
+    render(<TryOnView postId="p1" />);
+    expect(await screen.findByText("Daily Limit Reached")).toBeInTheDocument();
+    expect(
+      screen.getByText(/You’ve used all 20 of today’s Try On pictures/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Try again in a few minutes.")).toBeNull();
+  });
+
   it("deletes the picture after a confirm", async () => {
     repo.deleteRender.mockResolvedValue(undefined);
     render(<TryOnView postId="p1" />);

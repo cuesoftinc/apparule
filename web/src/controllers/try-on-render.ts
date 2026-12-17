@@ -2,6 +2,7 @@
 // ask again every 3 s for up to 120 s. Every refusal becomes one outcome.
 import { ApiError } from "@/lib/api";
 import type { PersonKind, RenderAnswer } from "@/models";
+import { limitOfRefusal, type RenderLimit } from "./render-limit";
 
 export const RENDER_POLL_MS = 3_000;
 export const RENDER_TIMEOUT_MS = 120_000;
@@ -29,7 +30,8 @@ export type RenderOutcome =
   | { kind: "consent_required" }
   /** The Measure portrait before the account chose its body: ask Women or Men. */
   | { kind: "body_choice_required" }
-  | { kind: "rate_limited" }
+  /** Refused for a limit: `limit` says which and when it lifts, when the API told. */
+  | { kind: "rate_limited"; limit?: RenderLimit }
   | { kind: "capability_off" }
   /** The provider is out of credits: Photo Try On is off until staff add some. */
   | { kind: "unavailable" }
@@ -64,7 +66,9 @@ function refusal(error: unknown): RenderOutcome {
   if (error.status === 409 && error.code === "body_choice_required") {
     return { kind: "body_choice_required" };
   }
-  if (error.status === 429) return { kind: "rate_limited" };
+  if (error.status === 429) {
+    return { kind: "rate_limited", limit: limitOfRefusal(error) };
+  }
   if (error.status === 503 && error.code === "capability_unavailable") {
     return { kind: "capability_off" };
   }

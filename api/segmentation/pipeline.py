@@ -11,6 +11,7 @@ import logging
 import time
 
 from app.config import CALIBRATION, QC, Calibration, QCThresholds
+from measurement import skin_tone
 from measurement.estimate import Estimator, View
 from pose.detector import PoseAnalyzer
 from qc import image as image_qc
@@ -95,6 +96,7 @@ class CapturePipeline:
 
     def _measure(self, images: dict[str, bytes], msg: dict) -> dict:
         views: dict[str, View] = {}
+        front: tuple | None = None  # the front photo and what was found in it, for the skin tone
         verdicts: dict[str, str] = {}
         first_failure: tuple[str, str] | None = None
         for pose in POSES:
@@ -109,6 +111,8 @@ class CapturePipeline:
                 code = quality.code or pose_qc.check(detection, pose, self._qc)
                 if code is None:
                     views[pose] = View(detection, quality.sharpness)
+                    if pose == "front":
+                        front = (pre.image, detection)
             verdicts[pose] = "failed" if code else "accepted"
             if code and first_failure is None:
                 first_failure = (code, pose)
@@ -135,9 +139,9 @@ class CapturePipeline:
                 log.warning("measure could not be estimated", extra={"step": "estimate", "measure": name})
                 continue
             measurements.append({"name": name, "value_cm": round(est.value_cm, 1), "confidence": estimator.confidence(est)})
-        return {
-            "status": "measured",
-            "poses": verdicts,
-            "measurements": measurements,
-            "meta": {"height_suspect": estimator.height_suspect(), "weight_missing": msg.get("weight_kg") is None},
-        }
+        meta = {"height_suspect": estimator.height_suspect(), "weight_missing": msg.get("weight_kg") is None}
+        # The skin tone of the front photo: the 3D body's default until the shopper picks one. No reading leaves it out.
+        tone = skin_tone.sample_safely(front[0], front[1].landmarks, front[1].mask) if front else None
+        if tone:
+            meta["skin_tone"] = tone
+        return {"status": "measured", "poses": verdicts, "measurements": measurements, "meta": meta}

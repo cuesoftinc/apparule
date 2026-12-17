@@ -225,6 +225,7 @@ class MeasureBodyStage extends StatelessWidget {
         } else if (photo) {
           body = TryOnPhotoStage(
             phase: render != null ? TryOnPhotoPhase.ready : portrait.photo,
+            renderLimit: portrait.renderLimit,
             imageUrl: render ?? portrait.photoUrl,
             semanticLabel: context.l10n.measurePortraitAlt,
             onTryAgain: onTryAgain,

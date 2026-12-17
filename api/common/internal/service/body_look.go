@@ -66,9 +66,14 @@ func bodyLookOf(sex string, row repository.BodyLookRow) model.BodyLook {
 	if row.HairColour != nil && slices.Contains(colours, *row.HairColour) {
 		out.HairColour = *row.HairColour
 	}
+	// The tone the customer picked wins; else the one read from their own photo, so the 3D body agrees with it; else the default.
+	out.SkinToneSource = "default"
+	if row.SkinFromPhoto != nil && slices.Contains(bodySkinTones, *row.SkinFromPhoto) {
+		out.SkinTone, out.SkinToneSource = *row.SkinFromPhoto, "photo"
+	}
 	out.SkinToneChosen = row.SkinTone != nil
 	if row.SkinTone != nil {
-		out.SkinTone = *row.SkinTone
+		out.SkinTone, out.SkinToneSource = *row.SkinTone, "chosen"
 	}
 	return out
 }

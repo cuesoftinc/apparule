@@ -2202,6 +2202,40 @@
   "@tryOnPhotoRateLimitedLine": {
     "description": "Shown in place of the picture when the server asks the app to slow down."
   },
+  "tryOnLimitDayTitle": "Daily Limit Reached",
+  "@tryOnLimitDayTitle": {
+    "description": "Title of the Try On picture notice when the 24-hour limit is used up."
+  },
+  "tryOnLimitDay": "You’ve used all {max} of today’s Try On pictures. You can make more from {time}.",
+  "@tryOnLimitDay": {
+    "description": "Try On picture notice when the 24-hour limit is used up: how many, and the local time it lifts.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tryOnLimitDayNoMax": "You’ve used all of today’s Try On pictures. You can make more from {time}.",
+  "@tryOnLimitDayNoMax": {
+    "description": "The same notice when the API did not send the limit's size.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "tryOnLimitHour": "You’ve asked for a lot of pictures. Try again from {time}.",
+  "@tryOnLimitHour": {
+    "description": "Notice when the hourly limit on pictures is used up, with the local time it lifts.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "tryOnPhotoUnavailableLine": "Photo Try On is unavailable right now. Try again later.",
   "@tryOnPhotoUnavailableLine": {
     "description": "Shown in place of the picture when the photo Try On provider is out of credits: a calm, honest line, with Try Again."

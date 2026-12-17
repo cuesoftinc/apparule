@@ -93,6 +93,8 @@ height when cross-checked against torso proportions (shoulder-to-hip ÷
 stature expected ≈ 0.25±0.08), flag `pipeline_meta.qc.height_suspect = true`
 (session still saves; UI shows "double-check your height" hint).
 
+**Skin tone**: a measured result also carries `meta.skin_tone`, the tone of the face in the front photo as one of the 3D body's eight tones (`api/segmentation/measurement/skin_tone.py`): found by the pose landmarks (the cheeks, the hands when the face gives nothing), never by a colour range, graded mostly by lightness so warm or dim light moves it by at most a step, and left out when the photo gives no reliable reading. It is the body's default tone; a tone the shopper picks wins.
+
 **Side-pose contribution (M-10)**: girth measures estimate from the two
 views — front width + side depth per landmark pair, combined via an
 elliptical-circumference approximation; the front image alone keeps owning

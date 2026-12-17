@@ -11,6 +11,8 @@ export interface BodyLook {
   skin_tone: string;
   /** False until the customer picks a tone; the picker asks once. */
   skin_tone_chosen: boolean;
+  /** Where the tone comes from: the customer's pick, their front photo (the default until they pick), or the plain default. */
+  skin_tone_source?: "chosen" | "photo" | "default";
 }
 
 /** PUT /api/v1/me/body/look — any of the three. */

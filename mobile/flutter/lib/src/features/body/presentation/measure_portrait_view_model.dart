@@ -12,6 +12,7 @@ import 'package:apparule/src/features/tryon/data/try_on_repository.dart'
         NoPersonError,
         PhotoConsent,
         RenderUnavailableError;
+import 'package:apparule/src/features/tryon/domain/render_limit.dart';
 import 'package:apparule/src/features/tryon/domain/try_on_render.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart'
     show
@@ -40,6 +41,7 @@ class MeasurePortraitState {
     this.checking = true,
     this.tab = TryOnTab.photo,
     this.photo = TryOnPhotoPhase.rendering,
+    this.renderLimit,
     this.photoUrl,
     this.personKind,
   });
@@ -50,6 +52,10 @@ class MeasurePortraitState {
   final TryOnTab tab;
   final TryOnPhotoPhase photo;
 
+  /// Which limit refused the portrait and when it lifts, while [photo] is
+  /// [TryOnPhotoPhase.rateLimited].
+  final RenderLimit? renderLimit;
+
   /// The signed URL of the portrait shown (the previous one while a new one
   /// is made); held in memory only.
   final String? photoUrl;
@@ -59,6 +65,7 @@ class MeasurePortraitState {
     bool? checking,
     TryOnTab? tab,
     TryOnPhotoPhase? photo,
+    RenderLimit? renderLimit,
     String? photoUrl,
     TryOnPersonKind? personKind,
     bool clearPhoto = false,
@@ -66,6 +73,7 @@ class MeasurePortraitState {
     checking: checking ?? this.checking,
     tab: tab ?? this.tab,
     photo: photo ?? this.photo,
+    renderLimit: photo == null ? renderLimit ?? this.renderLimit : renderLimit,
     photoUrl: clearPhoto ? null : photoUrl ?? this.photoUrl,
     personKind: clearPhoto ? null : personKind ?? this.personKind,
   );
@@ -353,6 +361,7 @@ class MeasurePortraitViewModel extends Notifier<MeasurePortraitState> {
             photo: isRateLimited(error)
                 ? TryOnPhotoPhase.rateLimited
                 : TryOnPhotoPhase.failed,
+            renderLimit: isRateLimited(error) ? RenderLimit.of(error) : null,
           );
         } else {
           state = state.copyWith(checking: false);

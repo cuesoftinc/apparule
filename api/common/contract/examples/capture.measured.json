@@ -35,6 +35,7 @@
       "height_suspect": false,
       "pose_model": "pose_landmarker",
       "segmentation_model": "selfie_segmenter",
+      "skin_tone": "medium_deep",
       "ms": 2140
     }
   }
