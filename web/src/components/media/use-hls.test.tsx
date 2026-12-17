@@ -32,19 +32,37 @@ const MANIFEST = "https://api.example/api/v1/hls/p/1.sig/master.m3u8?x=1";
 beforeEach(() => {
   hls.instances.length = 0;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
 });
 
 describe("HlsVideo", () => {
-  it("sets the manifest as the source where HLS plays natively", () => {
+  it("sets the manifest as the source on WebKit, which plays HLS natively", () => {
     vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
       "maybe",
     );
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15",
+    );
+    vi.stubGlobal("MediaSource", class {});
     const { container } = render(<HlsVideo manifest={MANIFEST} />);
     expect(container.querySelector("video")?.getAttribute("src")).toBe(
       MANIFEST,
     );
     expect(hls.instances).toHaveLength(0);
+  });
+
+  it("uses hls.js on Chrome although canPlayType says maybe", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue(
+      "maybe",
+    );
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+      "Mozilla/5.0 (Macintosh) AppleWebKit/537.36 Chrome/159.0.0.0 Safari/537.36",
+    );
+    vi.stubGlobal("MediaSource", class {});
+    const { container } = render(<HlsVideo manifest={MANIFEST} />);
+    await vi.waitFor(() => expect(hls.instances).toHaveLength(1));
+    expect(container.querySelector("video")?.getAttribute("src")).toBeNull();
   });
 
   it("loads it through hls.js elsewhere and destroys the player on unmount", async () => {

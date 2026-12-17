@@ -11,6 +11,24 @@ function playsNatively(): boolean {
   );
 }
 
+/** WebKit's own engine: Safari on macOS and every browser on iOS. */
+function isWebKit(): boolean {
+  const ua = navigator.userAgent;
+  return (
+    /iPhone|iPad|iPod/.test(ua) ||
+    (/Safari\//.test(ua) && !/Chrome|Chromium|Android|Edg|OPR|Firefox/.test(ua))
+  );
+}
+
+/**
+ * Native HLS only where the engine is WebKit, or where there is no
+ * MediaSource for hls.js to use. Chrome answers canPlayType "maybe" yet its
+ * native player refuses BYTERANGE TS playlists (MEDIA_ERR_SRC_NOT_SUPPORTED).
+ */
+function prefersNative(): boolean {
+  return playsNatively() && (isWebKit() || !("MediaSource" in window));
+}
+
 function hasMediaSource(): boolean {
   return "ManagedMediaSource" in window || "MediaSource" in window;
 }
@@ -27,8 +45,7 @@ export function useHlsSupported(): boolean {
 const MEDIA_RECOVERIES = 2;
 
 /**
- * Plays an m3u8 in `ref`: natively where the browser says it can, through
- * hls.js elsewhere. Segment URLs come signed from the playlist and are
+ * Plays an m3u8 in `ref`: natively on WebKit, through hls.js elsewhere. Segment URLs come signed from the playlist and are
  * requested exactly as written. Tears the player down on unmount; `onError`
  * hears a failure that cannot be recovered.
  */
@@ -40,20 +57,25 @@ export function useHlsSource(
   useEffect(() => {
     const video = ref.current;
     if (!video || !manifest) return;
-    if (playsNatively()) {
+    let cancelled = false;
+    let destroy: (() => void) | undefined;
+    const playNatively = () => {
       video.src = manifest;
-      return () => {
+      destroy = () => {
         video.removeAttribute("src");
         video.load();
       };
+    };
+    if (prefersNative()) {
+      playNatively();
+      return () => destroy?.();
     }
-    let cancelled = false;
-    let destroy: (() => void) | undefined;
     freshImport(() => import("hls.js"))
       .then(({ default: Hls }) => {
         if (cancelled) return;
         if (!Hls.isSupported()) {
-          onError?.();
+          if (playsNatively()) playNatively();
+          else onError?.();
           return;
         }
         const hls = new Hls();
