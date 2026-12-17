@@ -12,6 +12,7 @@ import base64
 import colorsys
 import io
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -328,6 +329,32 @@ class Store(Protocol):
     def put(self, key: str, data: bytes, content_type: str) -> None: ...
 
 
+SET_WORDS = re.compile(r"\b(suit|tuxedo|two-?piece|2-?piece|co-?ord|twinset|set|paired with|consisting of|matching)\b", re.I)
+
+
+def category_passes(design: dict | None) -> list[str]:
+    """The provider categories to draw a garment with, in order; each pass dresses the picture the one before made.
+
+    Left to `auto`, FASHN drew a two-piece set (a top and a long skirt) as one long robe and a mermaid gown as flared trousers under a bodice. A top is drawn
+    as `tops`, a bottom as `bottoms`, a dress, gown or jumpsuit as `one-pieces`, and a set (two pieces in the reading, or a suit or set in its summary) as
+    `tops` then `bottoms`, so each piece is its own garment on the body. Without a reading (or one that says nothing of it) the answer is `auto`, as before."""
+    if not isinstance(design, dict):
+        return ["auto"]
+    sells = design.get("sells")
+    if sells == "top":
+        return ["tops"]
+    if sells == "bottom":
+        return ["bottoms"]
+    reading = design.get("design") if isinstance(design.get("design"), dict) else {}
+    pieces = reading.get("pieces")
+    roles = {p.get("role") for p in pieces if isinstance(p, dict)} if isinstance(pieces, list) else set()
+    if {"top", "bottom"} <= roles or SET_WORDS.search(str(design.get("summary") or "")):
+        return ["tops", "bottoms"]
+    if sells == "outfit":
+        return ["one-pieces"]
+    return ["auto"]
+
+
 def handle_render(
     job: dict,
     store: Store,
@@ -335,6 +362,7 @@ def handle_render(
     garment_image: Callable[[dict], bytes],
     person_body: Callable[[dict], bytes],
     look_hints: Callable[[dict], dict | None] | None = None,
+    passes: list[str] | None = None,
 ) -> dict:
     """tryon.render_requested to a tryon.render_result payload.
 
@@ -345,7 +373,11 @@ def handle_render(
     base = {"job_id": job["job_id"], "post_id": job["post_id"], "account_id": job["account_id"]}
     try:
         person = store.get(job["person"]["key"]) if job["person"]["kind"] == "photo" else person_body(job)
-        picture = provider.render(person, garment_image(job), "auto", look_hints(job) if look_hints and job["person"]["kind"] == "body" else None)
+        garment = garment_image(job)
+        hints = look_hints(job) if look_hints and job["person"]["kind"] == "body" else None
+        picture = person
+        for category in passes or ["auto"]:  # a set is drawn piece by piece, each on the picture the last one made
+            picture = provider.render(picture, garment, category, hints)
         prefix = job["garment_image_key"].split("/media/", 1)[0]
         key = f"{prefix}/media/tryon-render/{job['account_id']}/{job['job_id']}.jpg"
         store.put(key, picture, "image/jpeg")

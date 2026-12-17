@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import re
 import time
@@ -279,20 +280,23 @@ class RenderHandler:
             return None
         if data["purpose"] == "portrait":
             garment = await asyncio.to_thread(self._stock_picture, data["wearer"], data["job_id"])
-            cleaned = None
+            cleaned, passes = None, ["auto"]
         else:
             garment = await self._read(data["garment_image_key"])
             cleaned = await self._garment_picture(data.get("garment_glb_key"), prefix, data.get("wearer"))
+            from tryon.render import category_passes
+
+            passes = category_passes(await self._design(data.get("garment_glb_key"), prefix))
         if garment is None:
             return MISSING if data["purpose"] != "portrait" else GENERIC
         deadline = started + self._timeout
         try:
             job = {**data, "garment_image_key": data["garment_image_key"] or f"{prefix}/media/portrait"}  # handle_render derives a key from it; the result is stored at ours
-            picture, reason = await self._attempt(job, person, garment, cleaned, deadline)
+            picture, reason = await self._attempt(job, person, garment, cleaned, deadline, passes)
             if picture is None and looks_transient(reason):
                 log.warning("render failed on something transient; trying once more", extra={"job_id": job_id, "request_id": request_id})
                 await asyncio.sleep(min(self._transient_wait, max(0.0, deadline - time.monotonic())))
-                picture, reason = await self._attempt(job, person, garment, cleaned, deadline)
+                picture, reason = await self._attempt(job, person, garment, cleaned, deadline, passes)
         except JobTimeout:
             log.error("render timed out", extra={"job_id": job_id, "request_id": request_id, "limit_s": self._timeout})
             return TOO_LONG
@@ -335,10 +339,23 @@ class RenderHandler:
                 return own
         return await self._read(f"{stem}.{GARMENT_PICTURE}")
 
-    async def _attempt(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None, deadline: float) -> tuple[bytes | None, str | None]:
-        return await run_bounded(self._render_once, (data, person, garment, cleaned), deadline - time.monotonic(), None, self._cancel_grace)
+    async def _design(self, glb_key: str | None, prefix: str) -> dict | None:
+        """The garment's reading, `<glb key without .glb>.design.json` beside the glb, for the provider category; None when it is not there or not readable."""
+        if not glb_key or not glb_key.endswith(".glb") or not is_under(glb_key, prefix) or not SAFE_STEM.match(Path(glb_key).name.removesuffix(".glb")):
+            return None
+        raw = await self._read(f"{glb_key.removesuffix('.glb')}.design.json")
+        try:
+            design = json.loads(raw) if raw else None
+        except ValueError:
+            return None
+        return design if isinstance(design, dict) else None
 
-    def _render_once(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None) -> tuple[bytes | None, str | None]:
+    async def _attempt(
+        self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None, deadline: float, passes: list[str] | None = None
+    ) -> tuple[bytes | None, str | None]:
+        return await run_bounded(self._render_once, (data, person, garment, cleaned, passes), deadline - time.monotonic(), None, self._cancel_grace)
+
+    def _render_once(self, data: dict, person: bytes | None, garment: bytes, cleaned: bytes | None, passes: list[str] | None = None) -> tuple[bytes | None, str | None]:
         """In a worker thread: handle_render over in-memory ports. Answers (picture, None) or (None, reason)."""
         from PIL import Image
 
@@ -352,7 +369,7 @@ class RenderHandler:
             photo = Image.open(io.BytesIO(garment))
             return render.garment_picture(photo, Image.open(io.BytesIO(cleaned)) if cleaned else None, job["colour_hex"])
 
-        result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job), look_hints)
+        result = render.handle_render(data, ports, guard, lambda job: guard.call(garment_image, job), lambda job: guard.call(self._person_body, job), look_hints, passes)
         if result["status"] == "ready" and ports.picture is not None:
             if data["purpose"] == "portrait":
                 return self._portrait_cut_out(ports.picture, data["job_id"])

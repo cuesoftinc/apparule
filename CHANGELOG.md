@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Try On photo draws each kind of garment as that kind. The provider is told a top is a top, a bottom a bottom and a dress, gown or jumpsuit one piece, and a two-piece set is drawn as a top then a bottom on the picture the first made. Left to `auto` it drew a top and a long skirt as one long robe and a mermaid gown as flared trousers under a bodice.
+- The 3D garment's printed swatch no longer carries the wearer's hands. A standing figure's swatch is cut from the middle of the torso and skirt (not from beside the arms), as a square, and cloth in skin hues is no longer cut away in patches; before, the 2 x 2 mirror ran a stripe of hands down the garment.
 - Try On on a couple's post draws the cloth of the shopper's own body. The reader cuts out each wearer (a woman and a man, one image-model call each), keeps the one the post's wearer tag names for the 3D garment, and the render picks the cut-out that matches the shopper. Before, one wearer chosen by the reader (the man) was drawn on every shopper.
 - A photo of the back of a garment is no longer drawn as its front. When every picture shows only the back, the garment is refused (no Try On) and the post's author is asked for a photo of the front (`front_photo_wanted`); a back photo beside a front photo is kept as an extra view and the Try On uses the front.
 

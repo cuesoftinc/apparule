@@ -178,6 +178,39 @@ def test_a_couples_cloth_is_the_one_cut_out_for_the_shoppers_own_body(tmp_path):
         assert [r[2]["status"] for r in rig.results()] == ["ready"]
 
 
+def _reading(**changes) -> bytes:
+    return json.dumps({"design": {"pieces": []}, "wearer": "female", "base_colour": "#d2b887", "summary": "A woven set", "sells": "outfit", **changes}).encode()
+
+
+def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_piece_by_piece(tmp_path):
+    # Staging 3418d664 (a top and a long skirt came back as one long robe) and Kemi's mermaid gown (flared trousers under a bodice): left to "auto" the
+    # provider guessed. A set is a top then a bottom, each on the picture the last made; a gown is one piece.
+    set_of_two = {"pieces": [{"role": "bottom", "settings": {}}, {"role": "top", "settings": {}}]}
+    for reading, expected in (
+        (_reading(design=set_of_two), ["tops", "bottoms"]),
+        (_reading(summary="An ivory mermaid gown with a lace bodice"), ["one-pieces"]),
+        (_reading(sells="top"), ["tops"]),
+        (_reading(sells="bottom"), ["bottoms"]),
+        (_reading(summary="A cream suit of a blazer and wide trousers"), ["tops", "bottoms"]),
+        (b"not json", ["auto"]),
+    ):
+        rig = Rig(tmp_path / str(expected) / reading[:12].decode(errors="ignore"), Spy())
+        message = rig.request()
+        message["data"]["colour_hex"] = None
+        rig.store.objects[message["data"]["garment_glb_key"].removesuffix(".glb") + ".design.json"] = reading
+        rig.deliver(message)
+        assert [c[2] for c in rig.provider.calls] == expected, reading
+        assert [r[2]["status"] for r in rig.results()] == ["ready"]
+        if len(expected) == 2:
+            assert rig.provider.calls[1][0] != rig.provider.calls[0][0]  # the second piece is drawn on what the first made, not on the shopper's own picture
+
+
+def test_a_garment_with_no_reading_beside_it_is_drawn_with_auto_as_before(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    rig.deliver(rig.request())
+    assert [c[2] for c in rig.provider.calls] == ["auto"]
+
+
 def test_a_garment_of_one_wearer_sends_the_post_photo_unchanged(tmp_path):
     rig = Rig(tmp_path, Spy())
     message = rig.request()
