@@ -51,14 +51,21 @@ remain or if the App Attest or Sign in with Apple entitlement is missing.
 
 | Name                                                                                                | What it is                                                                                                       | Used by                                   |
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`                                                                       | App Store Connect API key (Admin role, so Xcode can manage the distribution certificate and profile)             | `mobile-ios-archive`, `mobile-ios-upload` |
-| `ASC_KEY_P8` or `ASC_KEY_PATH`                                                                      | that key's `.p8` text, or a path to it                                                                           | same                                      |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`                                                                       | App Store Connect API key; it only authenticates the TestFlight upload                                           | `mobile-ios-upload`                       |
+| `IOS_DISTRIBUTION_P12_BASE64`, `IOS_DISTRIBUTION_P12_PASSWORD`                                      | the team's Apple Distribution certificate and key (base64 `.p12`) and its password; stored, never minted per run | `mobile-ios-archive` (`ios_signing.sh`)   |
+| `IOS_APP_STORE_PROFILE_BASE64`                                                                      | the "Apparule iOS App Store" profile for `io.cuesoft.apparule` (base64); renew before it expires                  | same                                      |
+| `ASC_KEY_P8` or `ASC_KEY_PATH`                                                                      | that key's `.p8` text, or a path to it                                                                           | `mobile-ios-upload`                       |
 | `APPARULE_ANDROID_KEYSTORE_PATH` or `APPARULE_ANDROID_KEYSTORE_BASE64`                              | Apparule's own Android upload keystore                                                                           | `mobile-android-bundle`                   |
 | `APPARULE_ANDROID_KEYSTORE_PASSWORD`, `APPARULE_ANDROID_KEY_ALIAS`, `APPARULE_ANDROID_KEY_PASSWORD` | its passwords and alias                                                                                          | same                                      |
 | `ACCESS_TOKEN`, or `PLAY_SERVICE_ACCOUNT` and `GCLOUD_ACCOUNT`                                      | a Play publishing token, or the service account to mint one as (the signed-in account needs Token Creator on it) | `mobile-android-upload`                   |
 
 Without the keystore variables a release build falls back to the debug key for
 local runs; `mobile-android-bundle` refuses a bundle the debug key signed.
+
+iOS signs manually with the stored certificate and profile. Cloud-managed signing
+(`-allowProvisioningUpdates`) mints a new Apple Development certificate on every
+ephemeral runner until the team reaches Apple's certificate cap, after which every
+release fails; `make check-ios-signing` fails the build if it comes back.
 
 ## 3. Ship
 

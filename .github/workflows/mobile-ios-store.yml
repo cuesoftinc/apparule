@@ -1,14 +1,19 @@
 # iOS store release: a published vX.Y.Z release (never a draft or prerelease; only the release-owners team can create v* tags)
 # archives the signed prod app from the release tag under team NRV8VYHXC8 and uploads it to App Store Connect for TestFlight.
-# It calls the repo's own make targets (docs/mobile-release.md); Xcode signs automatically with the App Store Connect API key, so no
-# certificate or provisioning profile is stored here. There is no manual run.
+# It calls the repo's own make targets (docs/mobile-release.md). Signing is manual, with a stored Apple Distribution certificate and
+# App Store profile installed per run (tool/store/ios_signing.sh): cloud-managed signing (-allowProvisioningUpdates) mints a new Apple
+# Development certificate on every ephemeral runner until the team hits Apple's cap and every release fails (make check-ios-signing).
+# There is no manual run.
 #
 # The changes job skips the build, as a named skipped job, when nothing under mobile/ or the store workflows changed since the
 # newest earlier release whose run of this workflow succeeded (.github/scripts/release-changes.sh); the first tag run builds.
 #
 # Runs in the Store environment, which admits only v* tags. cuesoft-iac declares it and publishes its secrets from Doppler apparule ci:
-#   ASC_KEY_P8                      the App Store Connect API key (.p8 text; Admin role, so Xcode can manage the distribution certificate and profile)
+#   ASC_KEY_P8                      the App Store Connect API key (.p8 text; it only authenticates the upload)
 #   ASC_KEY_ID, ASC_ISSUER_ID       that key's id and its issuer id
+#   IOS_DISTRIBUTION_P12_BASE64     the team's Apple Distribution certificate and private key, as a base64 .p12
+#   IOS_DISTRIBUTION_P12_PASSWORD   that .p12's password
+#   IOS_APP_STORE_PROFILE_BASE64    the "Apparule iOS App Store" provisioning profile for io.cuesoft.apparule, base64 (renew before it expires)
 # Repository variables (public): DD_APPLICATION_ID, DD_CLIENT_TOKEN (optional Datadog RUM; off without both) and
 #   FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
 name: mobile-ios-store
@@ -121,9 +126,22 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
         run: make mobile-store-env mobile-store-preflight
 
+      - name: Install the stored distribution certificate and App Store profile
+        working-directory: mobile/flutter
+        env:
+          IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          IOS_APP_STORE_PROFILE_BASE64: ${{ secrets.IOS_APP_STORE_PROFILE_BASE64 }}
+        run: tool/store/ios_signing.sh install
+
       - name: Archive the signed app and upload it to App Store Connect
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: make mobile-ios-release
+
+      - name: Delete the signing material
+        if: always()
+        working-directory: mobile/flutter
+        run: tool/store/ios_signing.sh remove
