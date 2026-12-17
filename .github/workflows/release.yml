@@ -432,9 +432,9 @@ jobs:
       TRYON: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-tryon@${{ needs.images.outputs.tryon }}
       # The live provider is the common image's second binary: the same digest as common.
       LIVE_PROVIDER: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/cuesoft/apparule-api-common@${{ needs.images.outputs.common }}
-      # Kept warm by design (a Kafka consumer with no request open), so the minimum-instances rule does not apply to it. The try on worker is not here:
-      # it scales to zero and common wakes it (WAKE_TRYON_URL).
-      WARM_SERVICES: apparule-api-live-provider
+      # No WARM_SERVICES: every service scales to zero, so verify-cloud-run-release.sh fails a release that leaves a minimum instance. The live provider
+      # (a Kafka consumer) sleeps too: common's per-minute live sweep and the channel webhook wake it, and the try on worker is woken by common
+      # (WAKE_TRYON_URL). A service that must be warm is named in WARM_SERVICES here, in the same change that sets its minInstances.
     steps:
       - name: Checkout deploy scripts
         uses: actions/checkout@v7
