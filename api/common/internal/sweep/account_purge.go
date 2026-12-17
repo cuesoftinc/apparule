@@ -343,8 +343,9 @@ func (s *Sweeper) purgeAccount(ctx context.Context, tx pgx.Tx, id, settled strin
 	for _, c := range customers {
 		ladders = append(ladders, service.BodyPrefix(s.Store, c))
 	}
-	// The account's Try On folder: its pictures are rows above, but the photographed stand-in of its body (made for a shopper with no photo) has none.
-	ladders = append(ladders, service.StandInPrefix(s.Store, id))
+	// The account's whole Try On folder: its pictures are rows above, but the photographed stand-ins of its body (made for a shopper with no photo),
+	// and any picture whose row is already gone, have none.
+	ladders = append(ladders, s.Store.Prefix()+"/media/tryon-render/"+id+"/")
 	steps := []struct {
 		name, sql string
 		args      []any

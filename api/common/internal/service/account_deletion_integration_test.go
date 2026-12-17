@@ -757,6 +757,7 @@ func TestDeletingADesignerErasesEveryFileTheyOwn(t *testing.T) {
 		p + "/live/" + d.AccountID + "/recording.mp4",
 		p + "/review/" + d.AccountID + "/appeal.jpg",
 		p + "/media/tryon-render/" + d.AccountID + "/standin-0123456789abcdef.png", // no row names the photographed stand-in of the body
+		p + "/media/tryon-render/" + d.AccountID + "/0b9d6c4e-2f61-4a52-9d0e-7c1f3b8a5e21.jpg", // nor a picture whose row is already gone
 	}
 	keep := p + "/media/" + kept + "/0.jpg"
 	for _, k := range append(owned, keep) {
