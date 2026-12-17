@@ -40,6 +40,11 @@ describe("the noindex proxy", () => {
     const re = new RegExp(`^${config.matcher[0]}$`);
     expect(re.test("/og/p/abc")).toBe(false);
     expect(re.test("/_next/static/x.js")).toBe(false);
+    expect(re.test("/brand/mark.svg")).toBe(false);
+    expect(re.test("/og-image.png")).toBe(false);
+    expect(re.test("/landing/store/google-play.png")).toBe(false);
     expect(re.test("/p/abc")).toBe(true);
+    expect(re.test("/u/ada.eze")).toBe(true);
+    expect(re.test("/u/mark.svg.x")).toBe(true);
   });
 });
