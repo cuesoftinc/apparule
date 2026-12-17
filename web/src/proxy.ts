@@ -6,9 +6,16 @@
 // serves without the server, and the robots, sitemap and manifest routes) are outside this proxy.
 import { NextResponse, type NextRequest } from "next/server";
 import { isForeignHost } from "@/lib/crawl-host";
+import { isOpenSourceEdition } from "@/lib/edition";
+
+// The open-source edition's host serves test data on staging and a self-hoster's own people elsewhere: its profiles, looks,
+// Reels and events are never indexed, though its marketing pages may be.
+const USER_CONTENT = /^\/(u|p|reels|e)\//;
 
 export function proxy(request: NextRequest) {
   const response = NextResponse.next();
+  if (isOpenSourceEdition() && USER_CONTENT.test(request.nextUrl.pathname))
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
   if (isForeignHost(request.headers)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     response.headers.set("Cache-Control", "private, no-store");
@@ -17,7 +24,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/|api/|og/|.*\\.(?:png|jpe?g|gif|webp|avif|svg|ico|woff2?|js|css|map|json|txt|xml|webmanifest|mp4|m3u8|glb|gltf|yaml|pdf)$).*)",
-  ],
+  // Not the framework, the API, the cards, or any path ending in a file extension, except under /u/, whose last segment may be a
+  // dotted username (post, Reel and event ids have no dot, and public/reels holds files).
+  matcher: ["/((?!_next/|api/|og/|(?!u/).*\\.[A-Za-z0-9]{2,5}$).*)"],
 };
