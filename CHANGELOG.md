@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.27] - 2026-12-17
+
+### Changed
+
+- The iOS store release signs with the stored Apple Distribution certificate and App Store profile instead of minting a new development certificate on every run, so Apple's certificate limit can no longer stop an upload (#899).
+- Release images go to Docker Hub straight from the build and production copies them inside Google in the same region, cutting Artifact Registry internet egress (#900).
+- The live provider scales to zero on staging like every other service (#910).
+- A push to main skips the full test suite when the same tree already passed on its pull request (#901).
+- Dependabot reads the private npm packages and Go modules, so it can raise updates for them (#902).
+
 ## [1.2.26] - 2026-12-17
 
 ### Fixed
