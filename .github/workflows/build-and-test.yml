@@ -1,4 +1,4 @@
-# CI — build & test on every push to main and manual run (the web browser suites only when their inputs changed); a PR runs only the jobs whose inputs it changes. Required check: "CI done".
+# CI — build & test on a push to main (skipped when its tree already passed on its pull request) and manual run (the web browser suites only when their inputs changed); a PR runs only the jobs whose inputs it changes. Required check: "CI done".
 name: build-and-test
 
 on:
@@ -16,9 +16,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A push to main whose tree already passed on its pull request (same tree SHA, so a squash merge of an up-to-date branch)
+  # skips the suite; ci-done then reports success from the skipped jobs. Any lookup failure runs the suite.
+  gate:
+    name: gate · tested tree
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.lookup.outputs.skip }}
+    steps:
+      - name: Skip when this tree already passed on its pull request
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          WORKFLOW: build-and-test.yml
+        run: |
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          tree=$(gh api "repos/$REPO/commits/$SHA" --jq .commit.tree.sha) || { echo "tree lookup failed; running"; exit 0; }
+          [ -n "$tree" ] || { echo "empty tree; running"; exit 0; }
+          heads=$(gh run list --repo "$REPO" --workflow "$WORKFLOW" --event pull_request --status success --limit 50 --json headSha --jq '.[].headSha' | sort -u) || { echo "run lookup failed; running"; exit 0; }
+          for head in $heads; do
+            head_tree=$(gh api "repos/$REPO/commits/$head" --jq .commit.tree.sha 2>/dev/null) || continue
+            if [ "$head_tree" = "$tree" ]; then
+              echo "tree $tree passed in pull request run on $head; skipping"
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "no passing pull request run on tree $tree; running"
+
   # A pull request runs only the jobs whose inputs changed; a push to main and a manual run run everything.
   changes:
     name: changes · which parts a pull request touches
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -316,6 +353,8 @@ jobs:
 
   release-identity:
     name: release · DD_VERSION and Artifact Registry on every deploy
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -357,6 +396,8 @@ jobs:
 
   credential-scripts:
     name: scripts · no secret in a command's arguments
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -377,6 +418,8 @@ jobs:
 
   public-host:
     name: links · apparule.com is the public host
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -635,6 +678,8 @@ jobs:
 
   uploads-video-sandbox:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
     # Ubuntu 26.04 refuses the nested-mount control the check needs.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -1386,7 +1431,7 @@ jobs:
   # The one required check: every job above passed or was skipped for want of a change.
   ci-done:
     name: CI done
-    needs: [changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, env-reads, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, tryon, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
+    needs: [gate, changes, image-plan, images, release-identity, credential-scripts, public-host, never-log, env-reads, audit-go, audit-python, audit-node, common, uploads, realtime, uploads-video-sandbox, segmentation, body3d, moderation, moderation-decode-memory, commerce, media, tryon, web, web-e2e, compose-journey, web-e2e-open-source, mobile, mobile-ios, terraform, helm, web-e2e-glyph]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
