@@ -284,9 +284,11 @@ class RenderHandler:
         else:
             garment = await self._read(data["garment_image_key"])
             cleaned = await self._garment_picture(data.get("garment_glb_key"), prefix, data.get("wearer"))
-            from tryon.render import category_passes
+            from tryon.render import category_passes, covers_torso
 
-            passes = category_passes(await self._design(data.get("garment_glb_key"), prefix))
+            design = await self._design(data.get("garment_glb_key"), prefix)
+            passes = category_passes(design)
+            data = {**data, "clear_clothes": covers_torso(design)}  # the shopper's own clothes come off first, or a grey short shows under the skirt
         if garment is None:
             return MISSING if data["purpose"] != "portrait" else GENERIC
         deadline = started + self._timeout
@@ -361,11 +363,11 @@ class RenderHandler:
 
         from tryon import render
 
-        # A garment drawn as one-pieces takes the shopper's own clothes off first (a long skirt or gown must not leave their grey shorts or trousers showing).
+        # A cloth worn over the torso and a skirt takes the shopper's own clothes off first, or their grey shorts show through (a gown is left as it was).
         clothing = (
             PORTRAIT_CLOTHING[data["wearer"]]
             if data["purpose"] == "portrait"
-            else {"category": None, "options": {"segmentation_free": False} if passes == ["one-pieces"] else None}
+            else {"category": None, "options": {"segmentation_free": False} if data.get("clear_clothes") else None}
         )
         guard = _Guard(self._provider, data["job_id"], clothing["category"], clothing["options"])
         ports = _Ports(data["person"]["key"], person)
