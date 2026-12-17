@@ -43,7 +43,7 @@
     "url": "git+https://github.com/cuesoftinc/apparule"
   },
   "dependencies": {
-    "@cuesoftinc/observability-react": "2.25.0",
+    "@cuesoftinc/observability-react": "2.25.2",
     "@datadog/browser-logs": "7.14.0",
     "@datadog/browser-rum": "7.14.0",
     "@datadog/browser-rum-nextjs": "7.14.0",
