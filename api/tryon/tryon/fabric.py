@@ -23,7 +23,7 @@ SURFACES: dict[str, tuple[float, float, float, float]] = {
     "lace": (0.7, 0.2, 0.7, 1.6),
     "linen": (0.9, 0.05, 0.9, 1.2),
     "wax": (0.78, 0.15, 0.7, 0.9),
-    "nylon": (0.5, 0.3, 0.4, 0.3),  # crisp, a slight sheen
+    "nylon": (0.78, 0.12, 0.7, 0.3),  # crisp and nearly matte: at 0.5 and a 0.3 sheen a dark coach jacket read as striped satin in the viewers
     "denim": (0.9, 0.1, 0.8, 1.0),
     "wool": (0.95, 0.25, 0.9, 1.0),
     "knit": (0.92, 0.2, 0.85, 1.1),
