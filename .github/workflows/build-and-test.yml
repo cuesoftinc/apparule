@@ -366,6 +366,9 @@ jobs:
       - name: Check scripts pass no secret as an argument
         run: make check-secret-args
 
+      - name: Check the iOS store release signs with the stored certificate, not per-run cloud signing
+        run: make check-ios-signing
+
       - name: Run the credential scripts against stub curl, gcloud and psql
         run: make test-credential-scripts
 
