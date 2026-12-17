@@ -1,6 +1,6 @@
 {
   "name": "apparule-website",
-  "version": "1.2.27",
+  "version": "1.2.28",
   "private": true,
   "scripts": {
     "generate:openapi": "node scripts/generate-openapi-asset.mjs",
