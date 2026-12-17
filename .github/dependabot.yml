@@ -1,7 +1,20 @@
 version: 2
+registries:
+  # The Dependabot secret GH_PACKAGES_TOKEN reads the private @cuesoftinc npm packages and the private cuesoftinc Go modules.
+  github-packages:
+    type: npm-registry
+    url: https://npm.pkg.github.com
+    token: ${{secrets.GH_PACKAGES_TOKEN}}
+  cuesoft-github:
+    type: git
+    url: https://github.com
+    username: x-access-token
+    password: ${{secrets.GH_PACKAGES_TOKEN}}
 updates:
   - package-ecosystem: gomod
     directory: /api/common
+    registries:
+      - cuesoft-github
     schedule:
       interval: weekly
     groups:
@@ -34,6 +47,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /api/uploads
+    registries:
+      - github-packages
     schedule:
       interval: weekly
     groups:
@@ -51,6 +66,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /web
+    registries:
+      - github-packages
     schedule:
       interval: weekly
     groups:
