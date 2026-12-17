@@ -922,3 +922,12 @@ def test_a_crop_of_one_wearer_stops_halfway_to_the_partner_beside_her():
     assert abs(beside.width - (960 - 540)) <= 1  # halfway between his edge (560) and hers (520)
     far = Image.open(io.BytesIO(crop_wearer(buf.getvalue(), her, [[200, 0, 1000, 100]])))
     assert far.width == alone.width  # a partner well away leaves the margin as it was
+
+
+def test_known_limit_the_second_wearer_gets_the_crop_whichever_sex_it_is():
+    # Not a promise that this is better, a statement of what it does: on staging a602b93e the crop was the better input for the woman and the worse one for the man
+    # (a long yellow robe where the model's cut-out gave the open cloth, red-gold wrap and dark leg). A post read or tagged female makes the man the second
+    # wearer, so he gets the crop. Follow-up: pick each wearer's picture by a quality check, not by main or second (ledger N357).
+    reading, cut = _couple([MAN, WOMAN], hint="female")
+    assert [c[0] for c in cut] == [WOMAN["box"]]
+    assert base64.b64decode(reading["wearer_pictures"]["male"])[:3] == b"\xff\xd8\xff" and base64.b64decode(reading["wearer_pictures"]["male"]) != ALONE
