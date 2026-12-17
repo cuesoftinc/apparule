@@ -102,13 +102,15 @@ enum TryOnPhotoPhase {
 
 /// How often the fit and the picture are asked again while they are being
 /// made, how long before each is given up, and how long a fabric or colour
-/// choice rests before the picture is asked for again.
+/// choice rests before the picture is asked for again. The picture waits past
+/// the worker's own 300 s limit plus a cold start: a first look on a drawn
+/// body is photographed as a real person first and takes 3 to 5 minutes.
 @immutable
 class TryOnPolling {
   const TryOnPolling({
     this.every = const Duration(seconds: 3),
     this.timeout = const Duration(seconds: 240),
-    this.renderTimeout = const Duration(seconds: 120),
+    this.renderTimeout = const Duration(seconds: 360),
     this.renderDebounce = const Duration(milliseconds: 600),
   });
 
