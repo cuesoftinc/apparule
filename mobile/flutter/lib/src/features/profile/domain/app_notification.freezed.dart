@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 mixin _$AppNotification {
 
  String get id; NotificationKind get kind;/// The order/post id the row deep-links to.
- String get payloadRef; String get text; String get actorUsername; DateTime get createdAt; String? get actorAvatarUrl;/// The sender's name as a reader sees it; `null` when the account has only its handle.
+ String get payloadRef; String get text; String get actorUsername; DateTime get createdAt; String? get actorAvatarUrl;/// The sender's name as a reader sees it; `null` with only a handle.
  String? get actorDisplayName; String? get thumbUrl;/// `null` = unread (tinted row + dot).
  DateTime? get readAt;/// What the row is laid out from without reading [text], which the
 /// server writes in the account's language: an event reminder's `event`
@@ -234,7 +234,7 @@ class _AppNotification extends AppNotification {
 @override final  String actorUsername;
 @override final  DateTime createdAt;
 @override final  String? actorAvatarUrl;
-/// The sender's name as a reader sees it; `null` when the account has only its handle.
+/// The sender's name as a reader sees it; `null` with only a handle.
 @override final  String? actorDisplayName;
 @override final  String? thumbUrl;
 /// `null` = unread (tinted row + dot).
