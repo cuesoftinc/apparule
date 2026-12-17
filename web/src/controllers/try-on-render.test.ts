@@ -27,9 +27,9 @@ function clock() {
 }
 
 describe("runRender", () => {
-  it("polls every 3 s for up to 120 s", () => {
+  it("polls every 3 s for up to 6 minutes, past the worker's 300 s", () => {
     expect(RENDER_POLL_MS).toBe(3_000);
-    expect(RENDER_TIMEOUT_MS).toBe(120_000);
+    expect(RENDER_TIMEOUT_MS).toBe(360_000);
   });
 
   it("returns a 200 picture at once", async () => {
@@ -62,12 +62,12 @@ describe("runRender", () => {
     expect(waits).toEqual([3_000, 3_000]);
   });
 
-  it("times out after 120 s of 202", async () => {
+  it("times out after 6 minutes of 202", async () => {
     const render = vi.fn().mockResolvedValue(rendering);
     expect(await runRender(render, undefined, clock())).toEqual({
       kind: "timeout",
     });
-    expect(render).toHaveBeenCalledTimes(41);
+    expect(render).toHaveBeenCalledTimes(121);
   });
 
   it("reads details.next of a no_person refusal", async () => {

@@ -1,11 +1,14 @@
 // The photo-realistic picture (R59): ask for it, and while the answer is 202
-// ask again every 3 s for up to 120 s. Every refusal becomes one outcome.
+// ask again every 3 s for up to 6 minutes. Every refusal becomes one outcome.
 import { ApiError } from "@/lib/api";
 import type { PersonKind, RenderAnswer } from "@/models";
 import { limitOfRefusal, type RenderLimit } from "./render-limit";
 
 export const RENDER_POLL_MS = 3_000;
-export const RENDER_TIMEOUT_MS = 120_000;
+// The worker gives a picture up to 300 s (TRYON_RENDER_TIMEOUT), plus about a
+// minute to start cold. A first look on a drawn body is photographed as a real
+// person before it is dressed and takes 3 to 5 minutes; 120 s gave up on it.
+export const RENDER_TIMEOUT_MS = 360_000;
 
 /** The reason code of a picture the provider could not make because its balance is empty: nothing the shopper does mends it. */
 export const PROVIDER_UNAVAILABLE = "render_provider_out_of_credits";

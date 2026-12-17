@@ -332,10 +332,14 @@ class RenderHandler:
         """(key, the photographed stand-in of the job's body, None), or (key, None, reason). One kept in the store is reused, so the provider is paid
         once per body and look; a new one is stored before the try-on is asked for, and held in memory until it is, so a store fault never pays twice."""
         key = self.stand_in_key(data, prefix)
+        began = time.monotonic()
         picture = self._stand_ins.get(key) or await self._read(key)
         if picture is None:
             picture, reason = await run_bounded(self._stand_in_once, (data,), deadline - time.monotonic(), None, self._cancel_grace)
             if picture is None and looks_transient(reason):
+                # A second try is a second paid photograph: say so, with how long the first took, or a slow provider reads as a hang.
+                waited = round(time.monotonic() - began, 1)
+                log.warning("stand-in failed on something transient; trying once more", extra={"job_id": data["job_id"], "published": reason, "elapsed_s": waited})
                 await asyncio.sleep(min(self._transient_wait, max(0.0, deadline - time.monotonic())))
                 picture, reason = await run_bounded(self._stand_in_once, (data,), deadline - time.monotonic(), None, self._cancel_grace)
             if picture is None:
@@ -344,7 +348,7 @@ class RenderHandler:
         if key in self._stand_ins:
             await self._store.put(key, picture, "image/png")
             self._stand_ins.pop(key, None)
-            log.info("stand-in photographed", extra={"job_id": data["job_id"]})
+            log.info("stand-in photographed", extra={"job_id": data["job_id"], "elapsed_s": round(time.monotonic() - began, 1)})
         return key, picture, None
 
     def _stand_in_once(self, data: dict) -> tuple[bytes | None, str | None]:
@@ -353,8 +357,12 @@ class RenderHandler:
 
         guard = _Guard(self._provider, data["job_id"])
         try:
+            began = time.monotonic()
             body = guard.call(self._person_body, data)
-            return guard.call(self._provider.stand_in, body, stand_in_prompt(look_hints(data) or {})), None
+            drawn = time.monotonic()
+            picture = guard.call(self._provider.stand_in, body, stand_in_prompt(look_hints(data) or {}))
+            log.info("stand-in made", extra={"job_id": data["job_id"], "draw_s": round(drawn - began, 1), "provider_s": round(time.monotonic() - drawn, 1)})
+            return picture, None
         except RenderError as exc:
             return None, str(exc) if str(exc) in guard.messages else GENERIC
 

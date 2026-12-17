@@ -463,6 +463,10 @@ void main() {
       expect(const TryOnPolling().timeout, const Duration(minutes: 4));
     });
 
+    test("the picture waits past the worker's 300 s and a cold start", () {
+      expect(const TryOnPolling().renderTimeout, const Duration(minutes: 6));
+    });
+
     test('a first ask that fails is still a failure', () async {
       final c = _container(repoWith(<Object>[StateError('x')]));
       await _until(c, (s) => s.phase == TryOnPhase.failed);
