@@ -6,6 +6,7 @@ The run request carries only environment overrides; every request body travels t
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 from dataclasses import dataclass
@@ -16,8 +17,10 @@ from .runner import StageError
 API = "https://run.googleapis.com/v2"
 SCOPE = "https://www.googleapis.com/auth/cloud-platform"
 POLL_SECONDS = 5.0
+log = logging.getLogger("worker.cloudrun")
 LIST_PAGE = 50  # executions read per page when looking for a running one; the newest come first
 MAX_LIST_PAGES = 4
+LIST_TRIES = 3  # tries at one page of the list before a server error stands
 
 
 class Session(Protocol):
@@ -113,8 +116,15 @@ class RunJobs:
         wanted = dict(env)
         token = ""
         for _ in range(MAX_LIST_PAGES):
-            resp = self.session.request("GET", f"{API}/{self._parent}/jobs/{job}/executions?pageSize={LIST_PAGE}" + (f"&pageToken={token}" if token else ""), timeout=30)
+            url = f"{API}/{self._parent}/jobs/{job}/executions?pageSize={LIST_PAGE}" + (f"&pageToken={token}" if token else "")
+            for attempt in range(LIST_TRIES):  # the admin API answers an odd 500 now and then; a garment is not failed for one
+                resp = self.session.request("GET", url, timeout=30)
+                if resp.status_code < 500 or attempt == LIST_TRIES - 1:
+                    break
+                log.warning("listing job executions answered %s; trying again", resp.status_code, extra={"job": job, "attempt": attempt + 1})
+                self._sleep(2.0 * (attempt + 1))
             if resp.status_code >= 300:
+                log.warning("listing job executions failed", extra={"job": job, "status": resp.status_code, "detail": resp.text[-300:]})
                 raise StageError(f"Listing the {job} job executions failed (HTTP {resp.status_code})", resp.text[-300:])
             body = resp.json()
             for item in body.get("executions") or []:

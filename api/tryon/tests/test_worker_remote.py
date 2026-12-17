@@ -41,14 +41,17 @@ class Reply:
 
 
 class FakeSession:
-    def __init__(self, *states: dict, start: dict | None = None, start_status: int = 200, listed: list[dict] | None = None, list_status: int = 200):
+    def __init__(self, *states: dict, start: dict | None = None, start_status: int = 200, listed: list[dict] | None = None, list_status: int = 200, list_flaky: int = 0):
         self.calls: list[tuple[str, str, dict | None]] = []
         self._states, self._start, self._start_status = list(states), start, start_status
-        self.listed, self.list_status = listed or [], list_status
+        self.listed, self.list_status, self.list_flaky = listed or [], list_status, list_flaky
 
     def request(self, method, url, json=None, timeout=None):  # noqa: A002
         self.calls.append((method, url, json))
         if "/executions?" in url:
+            if self.list_flaky > 0:
+                self.list_flaky -= 1
+                return Reply({}, 500)
             return Reply({"executions": self.listed}, self.list_status)
         if url.endswith(":run"):
             body = self._start if self._start is not None else {"metadata": {"name": "projects/p/locations/r/jobs/j/executions/e1"}}
@@ -127,6 +130,17 @@ def test_a_list_that_cannot_be_read_never_starts_blind():
     with pytest.raises(StageError, match="Listing"):
         jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
     assert not run_calls(session)
+
+
+def test_a_server_error_on_the_list_is_tried_again_before_the_garment_fails():
+    # Staging 17 Dec: "Listing the apparule-tryon-drape job executions failed (HTTP 500)" failed four garments for one odd answer from the admin API.
+    session = FakeSession({}, list_flaky=2)
+    execution = jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
+    assert execution.short == "e1" and len(run_calls(session)) == 1
+    stuck = FakeSession({}, list_flaky=3)
+    with pytest.raises(StageError, match="HTTP 500"):
+        jobs_with(stuck).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
+    assert not run_calls(stuck)
 
 
 def test_a_refused_start_is_a_stage_error_with_the_status():
