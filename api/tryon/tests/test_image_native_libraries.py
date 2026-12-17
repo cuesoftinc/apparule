@@ -27,6 +27,6 @@ def test_every_image_with_mediapipe_installs_egl_and_gles():
     assert {d.parent.name for d in images} >= {"tryon", "segmentation"}
     for dockerfile in images:
         text = dockerfile.read_text(encoding="utf-8").replace("\\\n", " ")
-        installs = " ".join(line for line in text.splitlines() if "apt-get install" in line)
+        installs = " ".join(line for line in text.splitlines() if re.search(r"apt-get\b.*\binstall\b", line))
         missing = [lib for lib in NEEDED if not re.search(rf"\b{re.escape(lib)}\b", installs)]
         assert not missing, f"{dockerfile.relative_to(API.parent)} installs mediapipe but not {missing}"
