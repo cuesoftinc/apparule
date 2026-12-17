@@ -6,7 +6,11 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 CONTRACT_DIR=/app/contract
 WORKDIR /app
 
 # ffmpeg and ffprobe make the HLS ladder (transcode/ffmpeg.py).
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN for i in 1 2 3 4 5; do \
+      apt-get -o Acquire::Retries=5 update \
+      && apt-get -o Acquire::Retries=5 install -y --no-install-recommends ffmpeg && break; \
+      [ "$i" = 5 ] && exit 1; sleep $((i * 5)); \
+    done && rm -rf /var/lib/apt/lists/*
 
 COPY api/media/requirements.txt ./
 RUN pip install -r requirements.txt

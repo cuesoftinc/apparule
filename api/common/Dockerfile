@@ -10,7 +10,7 @@
 # the local emulators carry no tracing.
 # ---- build stage ----
 FROM mirror.gcr.io/library/golang:1.26-alpine AS builder
-RUN apk add --no-cache git
+RUN for i in 1 2 3 4 5; do apk add --no-cache git && break; [ "$i" = 5 ] && exit 1; sleep $((i * 5)); done
 WORKDIR /app
 ENV GOPRIVATE=github.com/cuesoftinc/*
 COPY go.mod go.sum ./
@@ -32,7 +32,8 @@ RUN CGO_ENABLED=0 orchestrion go build -trimpath -ldflags="-s -w" -o /out/server
 
 # ---- runtime stage ----
 FROM mirror.gcr.io/library/alpine:3.22
-RUN apk add --no-cache ca-certificates && adduser -D -u 10001 appuser
+RUN for i in 1 2 3 4 5; do apk add --no-cache ca-certificates && break; [ "$i" = 5 ] && exit 1; sleep $((i * 5)); done \
+ && adduser -D -u 10001 appuser
 WORKDIR /app
 # Alpine runs on musl: the glibc build of datadog-init cannot load here.
 COPY --from=gcr.io/datadoghq/serverless-init:1-alpine /datadog-init /app/datadog-init

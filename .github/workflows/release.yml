@@ -185,7 +185,29 @@ jobs:
           fi
 
       - name: Build + push ${{ matrix.service }}
+        id: push
+        continue-on-error: true
         if: steps.built.outputs.found != 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ matrix.image }}:${{ needs.changes.outputs.sha }}
+          build-args: ${{ matrix.build_args }}
+          secrets: |
+            gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
+            node_auth_token=${{ secrets.GH_PACKAGES_TOKEN }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      # A base-image pull from mirror.gcr.io or Docker Hub can answer 429 or fail auth: one more attempt after a pause, from the layers the first kept.
+      - name: Wait before the second build attempt
+        if: steps.push.outcome == 'failure'
+        run: sleep 60
+
+      - name: Build + push ${{ matrix.service }} (second attempt)
+        if: steps.push.outcome == 'failure'
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -310,10 +332,22 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       - name: Log in to Docker Hub
+        id: hub_login
+        continue-on-error: true
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # Docker Hub answers 429 or an auth error now and then: one more attempt after a pause.
+      - name: Log in to Docker Hub (second attempt)
+        if: steps.hub_login.outcome == 'failure'
+        run: |
+          sleep 30
+          printf '%s' "$DOCKER_PASSWORD" | docker login --username "$DOCKER_USERNAME" --password-stdin
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Copy the images to Docker Hub
         env:

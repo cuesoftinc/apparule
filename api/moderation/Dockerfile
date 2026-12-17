@@ -6,7 +6,11 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 CONTRACT_DIR=/app/contract
 WORKDIR /app
 
 # OpenCV's runtime library (image and video decoding).
-RUN apt-get update && apt-get install -y --no-install-recommends libglib2.0-0 && rm -rf /var/lib/apt/lists/*
+RUN for i in 1 2 3 4 5; do \
+      apt-get -o Acquire::Retries=5 update \
+      && apt-get -o Acquire::Retries=5 install -y --no-install-recommends libglib2.0-0 && break; \
+      [ "$i" = 5 ] && exit 1; sleep $((i * 5)); \
+    done && rm -rf /var/lib/apt/lists/*
 
 # WITH_MODEL=true (the default) adds the real classifier: torch from the CPU
 # wheel index, then the pinned weights fetched once into /models at build time

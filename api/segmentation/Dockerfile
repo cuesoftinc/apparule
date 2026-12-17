@@ -7,8 +7,11 @@ WORKDIR /app
 
 # System libraries required by mediapipe / opencv at runtime (mediapipe 1.x
 # loads libEGL/libGLESv2 even for CPU inference).
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1 libglib2.0-0 libegl1 libgles2 && rm -rf /var/lib/apt/lists/*
+RUN for i in 1 2 3 4 5; do \
+      apt-get -o Acquire::Retries=5 update \
+      && apt-get -o Acquire::Retries=5 install -y --no-install-recommends libgl1 libglib2.0-0 libegl1 libgles2 && break; \
+      [ "$i" = 5 ] && exit 1; sleep $((i * 5)); \
+    done && rm -rf /var/lib/apt/lists/*
 
 COPY api/segmentation/requirements.txt api/segmentation/requirements-anny.txt ./
 RUN pip install -r requirements.txt
