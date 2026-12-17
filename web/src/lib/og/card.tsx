@@ -65,8 +65,8 @@ const clip = (text: string, max: number): string => {
 const titleSize = (title: string): number =>
   title.length <= 24 ? 76 : title.length <= 44 ? 62 : 50;
 
-const CACHE =
-  "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400";
+// Short and never stale-served: a look or account that went private or was removed stops showing within a minute.
+const CACHE = "public, max-age=60, s-maxage=60";
 
 /**
  * A photograph makes a PNG card about a megabyte, which some apps (WhatsApp wants under 300 KB) will not preview, so the
