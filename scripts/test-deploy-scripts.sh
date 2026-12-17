@@ -130,11 +130,11 @@ expect "copy: a registry that does not serve the built digest fails" 1 $s 1 "$(g
 fresh; run_copy env FAKE_OS=windows "$copy" sha-b441072 "$AR/apparule-api-common@$D1"; s=$?
 expect "copy: an index without linux/amd64 fails" 1 $s 1 "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" "no linux/amd64 image"
 
-CB="env COPY_VIA=cloud-build CLOUD_BUILD_PROJECT=apparule-website CLOUD_BUILD_SERVICE_ACCOUNT=apparule-deploy@apparule-website.iam.gserviceaccount.com COPY_POLL_SECONDS=0"
+CB="env COPY_VIA=cloud-build CLOUD_BUILD_PROJECT=apparule-website CLOUD_BUILD_SERVICE_ACCOUNT=apparule-image-copy@apparule-website.iam.gserviceaccount.com COPY_POLL_SECONDS=0"
 fresh; run_copy $CB "$copy" v1.2.3 "$AR/apparule-api-common@$D1" "$AR/apparule-api-uploads@$D2" "$AR/apparule-api-common@$D1"; s=$?
 expect "cloud build: the digests are copied by one build, one step each, and nothing goes through the runner" 0 $s 1 "$(count build.calls)" "verified 3 of 3 images"
 [ "$(jq '.steps | length' "$STATE/build.config")" = 2 ] && [ "$(grep -c '^buildx imagetools create' "$STATE/docker.calls")" = 0 ] || { failed=$((failed + 1)); echo "FAIL cloud build: want 2 steps (common and live-provider are one image) and no runner copy"; }
-[ "$(jq -r '.serviceAccount' "$STATE/build.config")" = projects/apparule-website/serviceAccounts/apparule-deploy@apparule-website.iam.gserviceaccount.com ] || { failed=$((failed + 1)); echo "FAIL cloud build: runs as the wrong account"; }
+[ "$(jq -r '.serviceAccount' "$STATE/build.config")" = projects/apparule-website/serviceAccounts/apparule-image-copy@apparule-website.iam.gserviceaccount.com ] || { failed=$((failed + 1)); echo "FAIL cloud build: runs as the wrong account"; }
 grep -q -- "--region us-central1 --project apparule-website" "$STATE/build.calls" || { failed=$((failed + 1)); echo "FAIL cloud build: not submitted to us-central1 of the production project"; }
 
 fresh

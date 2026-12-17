@@ -103,7 +103,7 @@ Two hard-won rules, non-negotiable:
    429 on the org's shared login, is a best-effort copy only), the deploy job
    proves the registry serves each digest and its linux/amd64 image, and only
    then deploys it; production copies the same digests from the staging
-   project's repository with a Cloud Build in the same region (`COPY_VIA=cloud-build`, run as the deploy account), so no layer crosses the internet;
+   project's repository with a Cloud Build in the same region (`COPY_VIA=cloud-build`, run as the dedicated `apparule-image-copy` account), so no layer crosses the internet;
    `make check-deploy-registry` and `make test-deploy-scripts` fail the build
    otherwise, and `make check-deploy-registry` also fails when the segmentation
    image is built without `WITH_ANNY=true`. A push or copy that cannot land (no repository, or no write access for

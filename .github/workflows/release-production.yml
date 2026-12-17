@@ -203,8 +203,8 @@ jobs:
           password: ${{ steps.auth.outputs.access_token }}
 
       # The same digests staging ran, copied from the staging project's registry; tags are <version>-<digest12> and the registry keeps every
-      # v-prefixed tag, so each release stays restorable. The copy is one Cloud Build in us-central1 (gcrane, as the deploy account, which reads
-      # the staging repository and writes this one), so no blob leaves Google: a copy through this runner streams every layer out of the staging
+      # v-prefixed tag, so each release stays restorable. The copy is one Cloud Build in us-central1 (gcrane, as apparule-image-copy, which reads
+      # the staging repository and writes this one and holds nothing else; the deploy account may only start a build as it), so no blob leaves Google: a copy through this runner streams every layer out of the staging
       # registry over the internet, billed as Artifact Registry egress. The build is waited on, and the script then proves each digest is served
       # here under its tag before any deploy step starts.
       - name: Copy the tested images to Artifact Registry
@@ -213,7 +213,7 @@ jobs:
           COPY_VIA: cloud-build
           CLOUD_BUILD_PROJECT: ${{ vars.GCP_PROJECT_ID }}
           CLOUD_BUILD_REGION: ${{ vars.GCP_REGION }}
-          CLOUD_BUILD_SERVICE_ACCOUNT: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          CLOUD_BUILD_SERVICE_ACCOUNT: apparule-image-copy@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com
         run: |
           .github/scripts/copy-to-artifact-registry.sh "$VERSION" "$COMMON" "$MODERATION" "$UPLOADS" "$SEGMENTATION" "$COMMERCE" "$MEDIA" "$REALTIME" "$LIVE_PROVIDER" "$TRYON"
 
