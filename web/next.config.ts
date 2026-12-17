@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 
@@ -172,12 +172,117 @@ const HASHED_PUBLIC_ASSETS = hashedPublicAssetRules(
   JSON.parse(readFileSync("./src/lib/public-asset-hashes.json", "utf8")),
 );
 
+// Crawl headers, from the config and not from a proxy: a proxy (middleware) made App Hosting stop serving web/public
+// (every /brand, /landing and /og-image.png answered 404 on staging), while config headers are what it already honours.
+//
+// A host that is not this deployment's own public one (staging, previews) is noindex, and is not stored by a shared cache
+// so a spoofed X-Forwarded-Host cannot leave noindex in front of the real host. The host is read as src/lib/crawl-host.ts
+// does: the first X-Forwarded-Host, with no header meaning the live host (fail open). The open-source edition's own
+// profiles, looks, Reels, events and their cards are never indexed (staging test data lives on that host).
+const ownHost = (): string => {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (site) return new URL(site).host;
+  return process.env.NEXT_PUBLIC_EDITION === "open-source"
+    ? "apparule.cuesoft.io"
+    : "apparule.com";
+};
+const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+
+const escapeRe = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Every file under a directory, as paths relative to it ("/brand/mark.svg"). */
+const filesUnder = (dir: string, base = ""): string[] =>
+  readdirSync(`${dir}${base}`, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? filesUnder(dir, `${base}/${entry.name}`)
+      : [`${base}/${entry.name}`],
+  );
+
+/**
+ * The paths of web/public as regex alternatives, from the files themselves and not from what a path looks like (a
+ * dotted username is a page). A top-level folder no route shares its name with is one prefix; a folder a route does
+ * share (public/reels beside /reels/{id}) is listed file by file, so the route keeps its headers.
+ */
+export function publicPathPatterns(
+  publicDir = "./public",
+  appDir = "./src/app",
+): string[] {
+  const routes = new Set(
+    readdirSync(appDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name.replace(/^\[.*\]$/, "")),
+  );
+  const patterns = new Set<string>();
+  for (const file of filesUnder(publicDir)) {
+    const top = file.split("/")[1];
+    const isFolder = file.split("/").length > 2;
+    patterns.add(
+      isFolder && !routes.has(top)
+        ? `${escapeRe(top)}/`
+        : escapeRe(file.slice(1)),
+    );
+  }
+  // The icon files beside the pages in src/app (favicon.ico, icon.svg, apple-icon.png) are served as files too.
+  for (const entry of readdirSync(appDir, { withFileTypes: true }))
+    if (
+      entry.isFile() &&
+      /^(favicon|icon|apple-icon)\.[a-z0-9]+$/.test(entry.name)
+    )
+      patterns.add(escapeRe(entry.name));
+  return [...patterns].sort();
+}
+
+/** The alternatives of publicPathPatterns as one regex fragment: a folder prefix matches on its own, a file only whole. */
+function publicPathAlternatives(): string {
+  const patterns = publicPathPatterns();
+  const folders = patterns.filter((p) => p.endsWith("/"));
+  const files = patterns.filter((p) => !p.endsWith("/"));
+  return [
+    ...folders,
+    ...(files.length ? [`(?:${files.join("|")})$`] : []),
+  ].join("|");
+}
+
+export function crawlHeaderRules() {
+  const own = escapeRe(ownHost());
+  return [
+    {
+      // Pages only: not the framework's files, the link cards (/og) or a file of web/public, whose hashed copies carry
+      // their own immutable cache rule.
+      source: `/((?!_next/|og/|${publicPathAlternatives()}).*)`,
+      has: [
+        {
+          type: "header" as const,
+          key: "x-forwarded-host",
+          value: `(?!${own}(?:,|:\\d+|$)).+`,
+        },
+      ],
+      headers: [
+        NOINDEX,
+        { key: "Cache-Control", value: "private, no-store" },
+        // The answer depends on the host header, so no cache may serve it for another.
+        { key: "Vary", value: "X-Forwarded-Host" },
+      ],
+    },
+    ...(process.env.NEXT_PUBLIC_EDITION === "open-source"
+      ? [
+          {
+            source: "/:kind(u|p|reels|e|og)/:path*",
+            headers: [NOINDEX],
+          },
+        ]
+      : []),
+  ];
+}
+
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
 export default function config(phase: string): NextConfig {
   const pageExtensions = ["tsx", "ts", "jsx", "js"];
   const development = phase === PHASE_DEVELOPMENT_SERVER;
   const headers: NextConfig["headers"] = async () => [
     { source: "/:path*", headers: securityHeaders(development) },
+    ...crawlHeaderRules(),
     ...(development ? [] : HASHED_PUBLIC_ASSETS),
   ];
   return development

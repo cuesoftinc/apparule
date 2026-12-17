@@ -4,7 +4,6 @@
 // a 404; one that cannot be read right now answers the site's own card.
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import { isOpenSourceEdition } from "@/lib/edition";
 import { renderCard, type CardContent } from "@/lib/og/card";
 import { profileName } from "@/lib/profile-address";
 import { absoluteUrl } from "@/lib/site";
@@ -76,19 +75,7 @@ async function missing(
   return postPreviewRepo.missing(id, caller);
 }
 
-/** The open-source edition's cards are never indexed (src/proxy.ts keeps its profile, look, Reel and event pages out too). */
-function marked(res: Response): Response {
-  if (!isOpenSourceEdition()) return res;
-  const out = new Response(res.body, res);
-  out.headers.set("X-Robots-Tag", "noindex, nofollow");
-  return out;
-}
-
 export async function GET(_request: Request, { params }: Params) {
-  return marked(await card(params));
-}
-
-async function card(params: Params["params"]): Promise<Response> {
   const { kind, id: raw } = await params;
   if (!(KINDS as readonly string[]).includes(kind))
     return new NextResponse(null, { status: 404 });
