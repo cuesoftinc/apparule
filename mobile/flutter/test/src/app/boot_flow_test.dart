@@ -118,6 +118,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Log Out'));
       await tester.pumpAndSettle();
+      // Log Out asks first: the confirm is the sheet's own Log Out.
+      expect(find.text('Log out?'), findsOneWidget);
+      await tester.tap(find.text('Log Out').last);
+      await tester.pumpAndSettle();
 
       expect(find.byType(SignInScreen), findsOneWidget);
       expect(persistence.sessionToken, isNull);
