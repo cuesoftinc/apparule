@@ -361,7 +361,12 @@ class RenderHandler:
 
         from tryon import render
 
-        clothing = PORTRAIT_CLOTHING[data["wearer"]] if data["purpose"] == "portrait" else {"category": None, "options": None}
+        # A garment drawn as one-pieces takes the shopper's own clothes off first (a long skirt or gown must not leave their grey shorts or trousers showing).
+        clothing = (
+            PORTRAIT_CLOTHING[data["wearer"]]
+            if data["purpose"] == "portrait"
+            else {"category": None, "options": {"segmentation_free": False} if passes == ["one-pieces"] else None}
+        )
         guard = _Guard(self._provider, data["job_id"], clothing["category"], clothing["options"])
         ports = _Ports(data["person"]["key"], person)
 
