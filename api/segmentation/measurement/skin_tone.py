@@ -10,6 +10,12 @@ What is read: the pixels of the patches that lie on the person, trimmed to the m
 a beard edge drop out), the median in linear light, then CIELAB. The nearest tone is chosen mostly by lightness, which holds up under a warm or
 cool light, and only lightly by chroma, which a coloured light moves. A photo with too few pixels, a patch mixing dark and light things, or a
 colour far from every tone gives nothing, and the body keeps its default.
+
+It is given the decoded original photo at full resolution (a full-body frame has a face of only about a tenth of its width, so patches are cut
+from the original, never from a downscaled copy). Three sources are read and combined: the cheeks, the forearms and the hands. The light is
+corrected first from a neutral reference in the frame: the brightest near-neutral pixels away from the skin (a wall, a white garment) set the
+white balance and a mild exposure gain (at most 15% down or 20% up), so a warm room or a dim one, or a studio-lit face, is not read as another tone. With no such reference
+the photo is read as it is.
 """
 
 import logging
@@ -24,13 +30,15 @@ log = logging.getLogger(__name__)
 
 # Pose landmark indexes (MediaPipe BlazePose).
 NOSE, LEFT_EYE_OUTER, RIGHT_EYE_OUTER, LEFT_EAR, RIGHT_EAR, MOUTH_LEFT, MOUTH_RIGHT = 0, 3, 6, 7, 8, 9, 10
-LEFT_WRIST, RIGHT_WRIST, LEFT_INDEX, RIGHT_INDEX = 15, 16, 19, 20
+LEFT_ELBOW, RIGHT_ELBOW, LEFT_WRIST, RIGHT_WRIST, LEFT_INDEX, RIGHT_INDEX = 13, 14, 15, 16, 19, 20
 
 MIN_VISIBILITY = 0.3
-MIN_PIXELS = 120  # patch pixels on the person after trimming, below which a reading is not trusted
+MIN_PIXELS = 60  # patch pixels on the person after trimming, below which a reading is not trusted
 TRIM = (15.0, 85.0)  # percentiles of lightness kept
 MAX_SPREAD = 22.0  # L* between the trimmed ends beyond which the patch mixes things (skin and hair, skin and glasses)
 CHROMA_WEIGHT = 0.25  # a coloured light moves chroma far more than lightness
+TARGET_WHITE = 0.60  # linear luminance a neutral reference (a light wall or garment) is brought toward, only mildly
+MIN_CHROMA = 3.0  # skin is never neutral grey, even deep skin in dim or warm light (#504d44 is about 4); grey is a wall, cloth or noise
 MAX_DISTANCE = 30.0  # weighted Lab distance to the nearest tone beyond which nothing is read
 
 
@@ -66,7 +74,7 @@ def _point(lm: Sequence, i: int, w: int, h: int) -> np.ndarray | None:
 
 
 def _patch(image_rgb: np.ndarray, mask: np.ndarray | None, centre: np.ndarray, radius: float) -> np.ndarray:
-    """The pixels of a disc, on the person, as an (n, 3) array of sRGB 0-255."""
+    """The pixels of a disc, on the person, as an (n, 3) array of the image's values."""
     h, w = image_rgb.shape[:2]
     r = max(int(round(radius)), 2)
     x0, x1 = max(int(centre[0]) - r, 0), min(int(centre[0]) + r + 1, w)
@@ -116,33 +124,82 @@ def _hand_patches(lm: Sequence, w: int, h: int) -> list[tuple[np.ndarray, float]
     return out
 
 
-def _read(image_rgb: np.ndarray, mask: np.ndarray | None, patches: list[tuple[np.ndarray, float]]) -> np.ndarray | None:
+def _forearm_patches(lm: Sequence, w: int, h: int) -> list[tuple[np.ndarray, float]]:
+    """The lower forearm, a third of the way from the wrist to the elbow; a sleeve over it fails the spread or distance checks."""
+    out = []
+    for elbow, wrist in ((LEFT_ELBOW, LEFT_WRIST), (RIGHT_ELBOW, RIGHT_WRIST)):
+        e, a = _point(lm, elbow, w, h), _point(lm, wrist, w, h)
+        if e is None or a is None:
+            continue
+        span = float(np.linalg.norm(e - a))
+        if span >= 12:
+            out.append((a + 0.35 * (e - a), 0.12 * span))
+    return out
+
+
+def _exclusion(shape: tuple[int, int], patches: list[tuple[np.ndarray, float]]) -> np.ndarray:
+    """True away from the skin patches (grown): where a reference for white may be taken."""
+    h, w = shape
+    free = np.ones((h, w), dtype=bool)
+    for c, r in patches:
+        reach = int(3 * r) + 2
+        free[max(int(c[1]) - reach, 0) : int(c[1]) + reach + 1, max(int(c[0]) - reach, 0) : int(c[0]) + reach + 1] = False
+    return free
+
+
+def balance(linear: np.ndarray, free: np.ndarray) -> np.ndarray:
+    """The linear image with its light corrected from the brightest near-neutral pixels in `free`; unchanged when there are none."""
+    lum = linear @ np.array([0.2126, 0.7152, 0.0722])
+    peak = np.max(linear, axis=2)
+    low = np.min(linear, axis=2)
+    ok = free & (peak < 0.98) & (low > 0.62 * np.maximum(peak, 1e-6)) & (lum > 0.3)
+    if ok.mean() < 0.002:
+        return linear
+    cutoff = np.percentile(lum[ok], 70)
+    ref = np.median(linear[ok & (lum >= cutoff)], axis=0)
+    wb = ref.mean() / np.maximum(ref, 1e-6)
+    exposure = float(np.clip(TARGET_WHITE / max(float(ref @ np.array([0.2126, 0.7152, 0.0722])) * float(wb.mean()), 1e-6), 0.85, 1.2))
+    return np.clip(linear * np.clip(wb * exposure, 0.5, 2.0), 0.0, 1.0)
+
+
+def _read(linear: np.ndarray, mask: np.ndarray | None, patches: list[tuple[np.ndarray, float]]) -> np.ndarray | None:
     """The Lab colour of the pooled patches, or None when they are too few or mix things."""
-    pixels = [p for p in (_patch(image_rgb, mask, c, r) for c, r in patches) if len(p)]
+    pixels = [p for p in (_patch(linear, mask, c, r) for c, r in patches) if len(p)]
     if not pixels:
         return None
-    lab = _lab_of_linear(_linear(np.concatenate(pixels)))
+    lab = _lab_of_linear(np.concatenate(pixels))
     lo, hi = np.percentile(lab[:, 0], TRIM)
     keep = (lab[:, 0] >= lo) & (lab[:, 0] <= hi)
     if keep.sum() < MIN_PIXELS or hi - lo > MAX_SPREAD:
         return None
-    return np.median(lab[keep], axis=0)
+    median = np.median(lab[keep], axis=0)
+    return median if float(np.hypot(median[1], median[2])) >= MIN_CHROMA and median[2] > 0 else None
+
+
+FOLLOWS_FACE = 15.0  # L* a forearm or hand may differ from the face by before it is taken for a sleeve, a glove or a prop
 
 
 def sample(image_bgr: np.ndarray, landmarks: Sequence, mask: np.ndarray | None) -> str | None:
-    """The tone id of the person's skin in a decoded front photo, or None when it cannot be read with confidence."""
+    """The tone id of the person's skin in a decoded full-resolution front photo, or None when it cannot be read with confidence."""
     if image_bgr is None or not len(landmarks):
         return None
     h, w = image_bgr.shape[:2]
-    rgb = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB)
-    for patches in (_face_patches(landmarks, w, h), _hand_patches(landmarks, w, h)):
-        lab = _read(rgb, mask, patches) if patches else None
-        if lab is None:
-            continue
-        tone, distance = nearest_tone(lab)
-        if distance <= MAX_DISTANCE:
-            return tone
-    return None
+    face, forearm, hand = _face_patches(landmarks, w, h), _forearm_patches(landmarks, w, h), _hand_patches(landmarks, w, h)
+    linear = _linear(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))
+    linear = balance(linear, _exclusion((h, w), face + forearm + hand))
+    readings: list[tuple[float, np.ndarray]] = []  # (weight, Lab)
+    for weight, patches in ((2.0, face), (1.0, forearm), (1.0, hand)):
+        lab = _read(linear, mask, patches) if patches else None
+        if lab is not None and nearest_tone(lab)[1] <= MAX_DISTANCE:
+            readings.append((weight, lab))
+    if not readings:
+        return None
+    if readings[0][0] == 2.0:  # the face is read: the others only count when they agree with it
+        readings = [r for r in readings if r[0] == 2.0 or abs(r[1][0] - readings[0][1][0]) <= FOLLOWS_FACE]
+    weights = np.array([r[0] for r in readings])
+    lab = (np.array([r[1] for r in readings]) * weights[:, None]).sum(axis=0) / weights.sum()
+    tone, distance = nearest_tone(lab)
+    return tone if distance <= MAX_DISTANCE else None
 
 
 def sample_safely(image_bgr: np.ndarray, landmarks: Sequence, mask: np.ndarray | None) -> str | None:
