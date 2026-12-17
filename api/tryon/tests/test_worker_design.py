@@ -703,12 +703,13 @@ def test_a_couples_post_cuts_out_each_wearer_and_keeps_the_one_the_wearer_tag_na
     # Staging a602b93e, a kente wedding cloth for two: the people question picked the person "most fully in view", the man, and a woman's try-on got his open
     # cloth. Both wearers are cut out now; the post's wearer tag decides which one drives the reading, and the other is kept for the shopper it fits.
     reading, cut = _couple([MAN, WOMAN])
-    assert [c[0] for c in cut] == [MAN["box"], WOMAN["box"]]
+    assert [c[0] for c in cut] == [MAN["box"]]  # only the reading's wearer goes to the image model; the other is the seller's own crop
     assert base64.b64decode(reading["garment_picture"]) == ALONE and reading["wearer_box"] == MAN["box"]  # no tag: the first listed
-    assert {sex: base64.b64decode(b) for sex, b in reading["wearer_pictures"].items()} == {"female": OTHER}
-    reading, _ = _couple([MAN, WOMAN], hint="female")
+    assert base64.b64decode(reading["wearer_pictures"]["female"])[:3] == b"\xff\xd8\xff"
+    reading, cut = _couple([MAN, WOMAN], hint="female")
+    assert [c[0] for c in cut] == [WOMAN["box"]]
     assert base64.b64decode(reading["garment_picture"]) == OTHER and reading["wearer_box"] == WOMAN["box"]
-    assert {sex: base64.b64decode(b) for sex, b in reading["wearer_pictures"].items()} == {"male": ALONE}
+    assert base64.b64decode(reading["wearer_pictures"]["male"])[:3] == b"\xff\xd8\xff"
 
 
 def test_one_cut_out_for_each_sex_so_a_bridal_party_costs_no_more_than_before():
@@ -718,17 +719,21 @@ def test_one_cut_out_for_each_sex_so_a_bridal_party_costs_no_more_than_before():
     assert cut == [bridesmaids[0]["box"]] and "wearer_pictures" not in reading
 
 
-def test_a_couple_whose_other_wearer_cannot_be_cut_out_is_given_the_sellers_own_pixels_of_her_never_the_other_cloth():
-    # Staging a602b93e: the image model answered no picture for the woman (a bralette under the cloth). The garment must still be ready, and her try-on must
-    # not be the man's cloth.
+def test_a_couples_other_wearer_is_the_sellers_own_crop_never_a_redraw_and_never_the_other_cloth():
+    # Staging a602b93e: the image model answered no picture for the woman (a bralette under the cloth), and when it did draw her the cut-out made the provider
+    # draw a skin-coloured strip and a blob. Her picture is the seller's own pixels, so it cannot be refused, redrawn or the man's cloth.
     from worker.isolate import IsolateError
 
+    asked = []
+
     def isolate(photo, box, where):
+        asked.append(box)
         if box == WOMAN["box"]:
             raise IsolateError("The model answered no picture of the garment.")
         return ALONE
 
     reading = DesignReader(_counting(2, None, [], wearers=[MAN, WOMAN]), SCHEMA, isolate=isolate)([_write(GROUP)], None)
+    assert asked == [MAN["box"]]
     assert base64.b64decode(reading["garment_picture"]) == ALONE
     crop = base64.b64decode(reading["wearer_pictures"]["female"])
     assert crop[:3] == b"\xff\xd8\xff" and crop != ALONE
@@ -917,3 +922,12 @@ def test_a_crop_of_one_wearer_stops_halfway_to_the_partner_beside_her():
     assert abs(beside.width - (960 - 540)) <= 1  # halfway between his edge (560) and hers (520)
     far = Image.open(io.BytesIO(crop_wearer(buf.getvalue(), her, [[200, 0, 1000, 100]])))
     assert far.width == alone.width  # a partner well away leaves the margin as it was
+
+
+def test_known_limit_the_second_wearer_gets_the_crop_whichever_sex_it_is():
+    # Not a promise that this is better, a statement of what it does: on staging a602b93e the crop was the better input for the woman and the worse one for the man
+    # (a long yellow robe where the model's cut-out gave the open cloth, red-gold wrap and dark leg). A post read or tagged female makes the man the second
+    # wearer, so he gets the crop. Follow-up: pick each wearer's picture by a quality check, not by main or second (ledger N358).
+    reading, cut = _couple([MAN, WOMAN], hint="female")
+    assert [c[0] for c in cut] == [WOMAN["box"]]
+    assert base64.b64decode(reading["wearer_pictures"]["male"])[:3] == b"\xff\xd8\xff" and base64.b64decode(reading["wearer_pictures"]["male"]) != ALONE
