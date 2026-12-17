@@ -73,7 +73,13 @@ describe("crawl headers (from the config, not a proxy)", () => {
         e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
       );
     const root = join(__dirname, "..", "..", "public");
-    const files = walk(root).map((f) => f.slice(root.length));
+    // The icons that live beside the pages are files too.
+    const files = [
+      ...walk(root).map((f) => f.slice(root.length)),
+      "/favicon.ico",
+      "/icon.svg",
+      "/apple-icon.png",
+    ];
     expect(files.length).toBeGreaterThan(50);
     expect(
       files.filter((f) => matches(crawlHeaderRules()[0], f, "evil.test")),

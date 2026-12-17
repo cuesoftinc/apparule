@@ -223,6 +223,13 @@ export function publicPathPatterns(
         : escapeRe(file.slice(1)),
     );
   }
+  // The icon files beside the pages in src/app (favicon.ico, icon.svg, apple-icon.png) are served as files too.
+  for (const entry of readdirSync(appDir, { withFileTypes: true }))
+    if (
+      entry.isFile() &&
+      /^(favicon|icon|apple-icon)\.[a-z0-9]+$/.test(entry.name)
+    )
+      patterns.add(escapeRe(entry.name));
   return [...patterns].sort();
 }
 
