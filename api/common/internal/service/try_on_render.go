@@ -20,6 +20,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // ── Try On pictures (R59; docs/api.md §2.12) ─────────────────────────────
@@ -46,7 +47,8 @@ type RenderInput struct {
 }
 
 // renderPerson is who the picture is made on: the shopper's own front photo,
-// or a render of their 3D body drawn from Measures.
+// or their 3D body drawn from Measures, which the worker has photographed as a
+// real person of that build and look before it is dressed.
 type renderPerson struct {
 	Kind     string
 	Key      string
@@ -85,12 +87,22 @@ func (s *Services) noPersonNext(ctx context.Context, tx pgx.Tx, p *Principal) (s
 	return "capture_photo", nil
 }
 
+// bodyRenderVersion is how a picture of a body is made; a new one leaves
+// every body picture made before it behind. 2 dresses a photographed stand-in
+// of the body (FASHN model-create); before it the drawn mannequin itself was
+// dressed, which was never photo-real.
+const bodyRenderVersion = "v2"
+
 // renderVariantHash names one picture: the person source and its version,
 // the garment and the fabric and colour; any change is a new picture.
 func renderVariantHash(person *renderPerson, postID, garmentKey string, fabricID, colourID *string) string {
+	version := "v1"
+	if person.Kind == "body" {
+		version = bodyRenderVersion
+	}
 	h := sha256.New()
-	fmt.Fprintf(h, "v1\nperson=%s\nkey=%s\nversion=%s\nlook=%s\npost=%s\ngarment=%s\nfabric=%s\ncolour=%s\n",
-		person.Kind, person.Key, person.Version, lookID(person.Look), postID, garmentKey, deref(fabricID), deref(colourID))
+	fmt.Fprintf(h, "%s\nperson=%s\nkey=%s\nversion=%s\nlook=%s\npost=%s\ngarment=%s\nfabric=%s\ncolour=%s\n",
+		version, person.Kind, person.Key, person.Version, lookID(person.Look), postID, garmentKey, deref(fabricID), deref(colourID))
 	return hex.EncodeToString(h.Sum(nil))
 }
 
@@ -460,6 +472,29 @@ func (s *Services) dropRenderFiles(ctx context.Context, keys []string) {
 	}
 }
 
+// StandInPrefix is where the tryon worker keeps the photographed stand-ins of
+// an account's body (`standin-<digest>.png`, api/tryon/worker/render_handler.py):
+// no row names them, so every delete of body, Try On or consent data lists them here.
+func StandInPrefix(store storage.Store, accountID string) string {
+	return store.Prefix() + "/media/tryon-render/" + accountID + "/standin-"
+}
+
+// dropStandIns deletes every photographed stand-in of the account's body; the
+// next picture of a body photographs it again.
+func (s *Services) dropStandIns(ctx context.Context, accountID string) {
+	ctx = context.WithoutCancel(ctx)
+	list, err := s.Store.List(ctx, StandInPrefix(s.Store, accountID))
+	if err != nil {
+		slog.WarnContext(ctx, "try on stand-ins not listed", "step", "tryon", "error", err)
+		return
+	}
+	for _, o := range list {
+		if err := s.Store.Delete(ctx, o.Key); err != nil && !errors.Is(err, storage.ErrMissing) {
+			slog.WarnContext(ctx, "try on stand-in not deleted", "step", "tryon", "error", err)
+		}
+	}
+}
+
 // DeleteTryOnRender is DELETE /posts/{id}/try-on/render: the caller's own
 // pictures of the post, rows and files; another account's are never touched.
 func (s *Services) DeleteTryOnRender(ctx context.Context, p *Principal, postID string) error {
@@ -474,6 +509,7 @@ func (s *Services) DeleteTryOnRender(ctx context.Context, p *Principal, postID s
 		return err
 	}
 	s.dropRenderFiles(ctx, keys)
+	s.dropStandIns(ctx, p.AccountID)
 	return nil
 }
 
@@ -512,6 +548,9 @@ func (s *Services) SetTryOnConsent(ctx context.Context, p *Principal, on bool) (
 		return nil, err
 	}
 	s.dropRenderFiles(ctx, keys)
+	if !on {
+		s.dropStandIns(ctx, p.AccountID)
+	}
 	return &out, nil
 }
 

@@ -61,6 +61,8 @@ class Spy:
         self.delay = 0.0
         self.categories: list[str] = []
         self.options: list[dict | None] = []
+        self.stand_ins: list[tuple[bytes, str]] = []
+        self.stand_in_script: list = ["ok"]
 
     def render(self, person, garment, category="auto", hints=None, options=None):
         self.categories.append(category)
@@ -73,6 +75,18 @@ class Spy:
         if step != "ok":
             raise render.RenderError(step)
         return jpeg((10, 200, 10))
+
+    def stand_in(self, body, prompt):
+        step = self.stand_in_script[min(len(self.stand_ins), len(self.stand_in_script) - 1)]
+        self.stand_ins.append((body, prompt))
+        if isinstance(step, Exception):
+            raise step
+        if step != "ok":
+            raise render.RenderError(step)
+        return STAND_IN
+
+
+STAND_IN = jpeg((180, 140, 120), (66, 99))
 
 
 class Rig:
@@ -236,13 +250,45 @@ def test_a_garment_of_one_wearer_sends_the_post_photo_unchanged(tmp_path):
     assert rig.provider.calls[0][1] == render.garment_picture(Image.open(io.BytesIO(raw)), None, None)
 
 
-def test_a_body_render_draws_the_body_from_the_measures_and_reads_no_person_key(tmp_path):
+def test_a_body_render_dresses_a_photographed_stand_in_of_the_body_never_the_drawn_body(tmp_path):
     rig = Rig(tmp_path, Spy())
     message = rig.request("tryon.render_requested.body")
     rig.deliver(message)
     assert [r[2]["status"] for r in rig.results()] == ["ready"]
-    assert [j["measures"] for j in rig.body_calls] == [message["data"]["measures"]] and rig.provider.calls[0][0] == jpeg((90, 90, 90))
+    assert [j["measures"] for j in rig.body_calls] == [message["data"]["measures"]]
+    [(body, prompt)] = rig.provider.stand_ins
+    assert body == jpeg((90, 90, 90)) and "real deep-skinned woman with black bob hair" in prompt
+    assert rig.provider.calls[0][0] == STAND_IN  # the try-on is drawn on the photographed person, not on the drawn body
     assert ("get", message["data"]["person"]["key"]) not in rig.store.calls
+    key = RenderHandler.stand_in_key(message["data"], PREFIX)
+    assert key.startswith(f"{PREFIX}/media/tryon-render/{message['data']['account_id']}/standin-") and rig.store.objects[key] == STAND_IN
+
+
+def test_a_stand_in_is_photographed_once_per_body_and_look(tmp_path):
+    rig = Rig(tmp_path, Spy())
+    first = rig.request("tryon.render_requested.body")
+    rig.deliver(first)
+    again = json.loads(json.dumps(first))
+    again["id"], again["data"]["job_id"] = "00000000-0000-4000-8000-0000000a0299", "9b9cadeb-f014-4293-a4b5-c6d7e8f90199"
+    again["data"]["post_id"] = "1d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6"
+    rig.deliver(again)
+    assert [r[2]["status"] for r in rig.results()] == ["ready", "ready"]
+    assert len(rig.provider.stand_ins) == 1 and len(rig.body_calls) == 1 and [c[0] for c in rig.provider.calls] == [STAND_IN, STAND_IN]
+    other = json.loads(json.dumps(again))
+    other["id"], other["data"]["job_id"] = "00000000-0000-4000-8000-0000000a0298", "ab9cadeb-f014-4293-a4b5-c6d7e8f90198"
+    other["data"]["look"]["hair"] = "crop"
+    rig.deliver(other)
+    assert len(rig.provider.stand_ins) == 2  # a changed look is another person
+
+
+def test_a_stand_in_the_provider_cannot_make_fails_the_render_without_a_try_on(tmp_path):
+    spy = Spy()
+    spy.stand_in_script = ["provider could not render this look"]
+    rig = Rig(tmp_path, spy)
+    rig.deliver(rig.request("tryon.render_requested.body"))
+    [(_, _, result)] = rig.results()
+    assert result["status"] == "failed" and result["reason"] == "provider could not render this look" and not spy.calls
+    assert not [k for k in rig.store.objects if "/media/tryon-render/" in k]
 
 
 def test_a_provider_that_cannot_render_answers_failed_with_its_message_and_no_picture(tmp_path):

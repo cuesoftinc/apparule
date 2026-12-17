@@ -986,3 +986,40 @@ func assertLimitDetails(t *testing.T, r srReply, reason string, limit, window in
 		t.Fatalf("reset_at %v (%v) is not within the next %d s", d["reset_at"], err, window)
 	}
 }
+
+// The photographed stand-in of a body (the tryon worker's standin-<digest>.png)
+// is named by no row, so each delete of body, Try On or consent data removes
+// every one of the caller's, and never another account's.
+func TestEveryDeleteOfBodyTryOnOrConsentDataRemovesTheStandIns(t *testing.T) {
+	e := renderSetup(t)
+	e.vaultSession(t, e.viewer, "")
+	mine := service.StandInPrefix(e.store, e.viewer.AccountID) + "0123456789abcdef.png"
+	theirs := service.StandInPrefix(e.store, e.other.AccountID) + "fedcba9876543210.png"
+	e.store.objects[theirs] = []byte("png")
+	for name, del := range map[string]func() srReply{
+		"withdrawing the photo consent": func() srReply {
+			return e.call(t, e.viewer, "PUT", "/api/v1/me/try-on-consent", map[string]any{"try_on_photo_consent": false})
+		},
+		"deleting a Try On picture": func() srReply {
+			return e.call(t, e.viewer, "DELETE", "/api/v1/posts/"+e.post+"/try-on/render", nil)
+		},
+		"deleting the measurement session": func() srReply {
+			var id string
+			e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+				return tx.QueryRow(ctx, `SELECT id::text FROM measurement_session WHERE customer_id = $1 LIMIT 1`, e.viewer.SelfCustomerID).Scan(&id)
+			})
+			return e.call(t, e.viewer, "DELETE", "/api/v1/sessions/"+id, nil)
+		},
+	} {
+		e.store.objects[mine] = []byte("png")
+		if r := del(); r.Status >= 300 {
+			t.Fatalf("%s: %d %s", name, r.Status, r.Raw)
+		}
+		if _, ok := e.store.objects[mine]; ok {
+			t.Fatalf("%s left the stand-in of the body", name)
+		}
+		if _, ok := e.store.objects[theirs]; !ok {
+			t.Fatalf("%s deleted another account's stand-in", name)
+		}
+	}
+}

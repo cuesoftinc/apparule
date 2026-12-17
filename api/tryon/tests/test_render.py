@@ -79,6 +79,32 @@ def test_fashn_provider_failures_are_render_errors():
         p.render(jpeg(), jpeg(), "shoes")
 
 
+def test_fashn_photographs_a_drawn_body_with_model_create_at_one_credit():
+    sent = []
+
+    def http(method, path, body=None):
+        if method == "POST":
+            sent.append(body)
+            return {"id": "m1"}
+        return {"status": "completed", "output": ["https://cdn.example/standin.png"]}
+
+    p = render.FashnProvider("k", http=http, fetch=lambda u: b"STANDIN", sleep=lambda s: None)
+    assert p.stand_in(jpeg(), "a real man") == b"STANDIN"
+    [body] = sent
+    assert body["model_name"] == "model-create" and body["inputs"]["prompt"] == "a real man"
+    assert body["inputs"]["image_reference"].startswith("data:image/jpeg;base64,")
+    assert (body["inputs"]["generation_mode"], body["inputs"]["resolution"], body["inputs"]["num_images"]) == ("fast", "1k", 1)
+
+
+def test_the_stand_in_prompt_is_a_real_person_of_the_shoppers_own_look():
+    man = render.stand_in_prompt({"sex": "man", "skin_tone": "medium_deep", "hair": "low_cut", "hair_colour": "black"})
+    assert "real medium-deep-skinned man with black low cut hair" in man and "fitted grey shorts" in man and "silhouette" in man
+    woman = render.stand_in_prompt({"sex": "woman", "skin_tone": "deep", "hair": "hijab", "hair_colour": "navy"})
+    assert "deep-skinned woman with a navy hijab" in woman
+    assert "clean-shaven head" in render.stand_in_prompt({"sex": "man", "skin_tone": "ebony", "hair": "bald", "hair_colour": "black"})
+    assert "mannequin" not in man.lower() and "render" not in man.lower()
+
+
 def test_fashn_refuses_a_non_https_picture():
     with pytest.raises(render.RenderError):
         render.FashnProvider._download("http://insecure.example/x.png")

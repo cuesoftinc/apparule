@@ -548,7 +548,7 @@ Every published photo post is converted to a 3D garment by the tryon worker, wit
 
 ### 8.1 Try On pictures and portraits (R59, R60; migration 0101) **[Built 2026-12-09]**
 
-A photo-realistic picture of a shopper wearing a look, made by a hosted try-on model behind the tryon worker, from the post's first picture onto the shopper's own front photo (`person_kind photo`) or onto a render of their 3D body (`body`). A portrait (`purpose portrait`) is the shopper's own photo in the worker's stock base clothing for the Measure tab's body panel (for the Unisex body, the photo as taken with no clothing swapped in); it names no post and is always made from the photo. Everything here is private to the shopper.
+A photo-realistic picture of a shopper wearing a look, made by a hosted try-on model behind the tryon worker, from the post's first picture onto the shopper's own front photo (`person_kind photo`) or, with no photo to use, onto a photograph of a real person of their 3D body's build and look (`body`), made once per body and look and kept in the account's own Try On folder. A portrait (`purpose portrait`) is the shopper's own photo in the worker's stock base clothing for the Measure tab's body panel (for the Unisex body, the photo as taken with no clothing swapped in); it names no post and is always made from the photo. Everything here is private to the shopper.
 
 | Table | Columns |
 | --- | --- |
