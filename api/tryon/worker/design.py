@@ -623,13 +623,10 @@ class DesignReader:
         for sex, w in chosen.items():
             if sex is None or w is main:
                 continue
-            try:
-                others[sex] = self._isolate(photo, w.box, w.where)  # type: ignore[misc]
-            except (
-                IsolateError
-            ) as exc:  # the image model can refuse a person (a bra on a bride): the shopper of that sex is given the seller's own pixels of her, never the other wearer's cloth
-                log.warning("other wearer not cut out; the seller's crop is used", extra={"sex": sex, "error": str(exc)[:80]})
-                others[sex] = crop_wearer(photo, w.box, [o.box for o in wearers if o is not w])
+            # The seller's own trimmed pixels of the wearer, not a redraw: staging a602b93e, the model's cut-out of her (white backdrop, arm at her side) made FASHN draw a
+            # skin-coloured strip and a mustard blob, where the crop gave a clean red cloth over a white top and wrap skirt; and the model can refuse a person (a bra
+            # under a cloth). The reading's own wearer is still cut out.
+            others[sex] = crop_wearer(photo, w.box, [o.box for o in wearers if o is not w])
         # The cut-out is redrawn by an image model and can bend a shape (a round neckline came back square) or finish a hem the photo cuts off. So the reading
         # takes the seller's own pixels around the wearer first, as the authority for shapes, and the cut-out second, for the cloth.
         both = prompt.replace("Answer with one JSON object and nothing else:", TWO_PICTURES + "Answer with one JSON object and nothing else:", 1)
