@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.26] - 2026-12-17
+
+### Fixed
+
+- Try On waits up to six minutes for a picture on web and in the app instead of two, matching the worker's own five-minute limit plus a cold start. A shopper's first look on their drawn body (stand-in photographed, then dressed) takes about three to five minutes from cold and was shown as "Couldn't Make Your Picture" while it was still being made; waiting costs no extra credits. The worker now logs how long each stand-in step takes and warns when it retries (#897).
+
 ## [1.2.25] - 2026-12-17
 
 ### Changed
