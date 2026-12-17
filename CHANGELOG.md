@@ -7,18 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.24] - 2026-12-17
+
+### Added
+
+- apparule.com is open to search and sharing. A route table drives `robots.txt` (`Allow: /` for public marketing and content pages), the sitemap (with public profiles, posts and events from the new `GET /api/v1/public/index`), per-page titles, descriptions and canonicals, hreflang and JSON-LD (`MobileApplication` for Google Play, `WebSite`, `Organization`). Profiles, posts, Reels and events get 1200 x 630 share cards at `/og/...` with `summary_large_image`, and the default cards are 1200 x 630. The App Store badge reads "Coming soon" with no link until Apple approves; Google Play is a live link. `check:seo` fails the build when a public route loses its tags or robots and the sitemap regress (#882).
+
+### Changed
+
+- Staging, and the open-source edition host apparule.cuesoft.io (which serves staging data), are never indexed: pages and user content carry `X-Robots-Tag: noindex, nofollow`, sent from `next.config` headers instead of a proxy; the apparule.cuesoft.io landing pages stay indexable, and static files never carry the header. A spoofed `X-Forwarded-Host` cannot change the decision (#885, #886).
+- The 3D body's default skin tone is read from the shopper's own capture photo (cheek, forearm and hand, white-balanced) instead of a fixed default; a tone the shopper chose still wins (#883).
+- Reaching the daily Try On limit shows "Daily Limit Reached" with the time more become available, in all five languages, instead of "Try again in a few minutes"; the daily limits are five times higher and a server error from the fit service is tried again (#879, #883).
+- Image builds retry apt and apk installs and registry pulls, and a lint check fails any Dockerfile that installs without the retry (#872).
+- Web, uploads and test dependency updates, including jsdom 31.3.0 with a shared `matchMedia` test helper (#874, #876, #877).
+
 ### Fixed
 
-- A server error from the Cloud Run admin API while looking for a running drape job is tried again (three tries) before the garment fails, and the status and body are logged; one odd HTTP 500 had failed four garments with "Listing the drape job executions failed".
-- Looking for a running drape job reads the newest 100 executions; a server error on an older page of that list is taken as nothing running there instead of failing the garment (staging has 225 executions and page 3 answered HTTP 500 every time, which stalled every garment). A server error on the first page still fails it.
-- The seller's own crop of a wearer (used when the image model will not cut her out) now stops halfway to the partner beside her, so his arm and cloth are not left in her Try On picture.
-- In a couple's post the second wearer's Try On picture is now the seller's own trimmed crop of her instead of an image-model redraw: the redraw of the woman in a602b93e made the provider draw a skin-coloured strip and a mustard blob, and the crop did not (it also cannot be refused). The reading's own wearer is still cut out.
-- A garment whose reading is a cloth draped or wrapped over a skirt (a kente set) is drawn as one piece instead of a top then a bottom, and every one-piece is drawn with the shopper's own clothes taken off first, so no grey shorts or trousers show through the skirt (staging a602b93e).
-- A garment whose reading is a cloth worn over the torso and a skirt (a kente set) is drawn as one piece instead of a top then a bottom, with the shopper's own clothes taken off first so no grey shorts show through the skirt; a gown keeps its default drawing (staging a602b93e, Kemi 907eb4b8).
-- Try On photo draws each kind of garment as that kind. The provider is told a top is a top, a bottom a bottom and a dress, gown or jumpsuit one piece, and a two-piece set is drawn as a top then a bottom on the picture the first made. Left to `auto` it drew a top and a long skirt as one long robe and a mermaid gown as flared trousers under a bodice.
-- The 3D garment's printed swatch no longer carries the wearer's hands. A standing figure's swatch is cut from the middle of the torso and skirt (not from beside the arms), as a square, and cloth in skin hues is no longer cut away in patches; before, the 2 x 2 mirror ran a stripe of hands down the garment.
-- Try On on a couple's post draws the cloth of the shopper's own body. The reader cuts out each wearer (a woman and a man, one image-model call each), keeps the one the post's wearer tag names for the 3D garment, and the render picks the cut-out that matches the shopper. Before, one wearer chosen by the reader (the man) was drawn on every shopper.
-- A photo of the back of a garment is no longer drawn as its front. When every picture shows only the back, the garment is refused (no Try On) and the post's author is asked for a photo of the front (`front_photo_wanted`); a back photo beside a front photo is kept as an extra view and the Try On uses the front.
+- Try On on a couple's post draws the cloth of the shopper's own body: each wearer is cut out, the post's wearer tag picks the one used for the 3D garment, and the render uses the cut-out that matches the shopper. The second wearer's picture is the seller's own crop, trimmed halfway to the partner so his arm and cloth are not left in it. Before, one wearer (the man) was drawn on every shopper (#875, #887, #890).
+- Try On draws each kind of garment as that kind: a top as a top, a bottom as a bottom, a dress, gown or jumpsuit as one piece, and a two-piece set as a top then a bottom. A cloth worn over the torso and a skirt (a kente set) is drawn as one piece with the shopper's own clothes taken off first, so no grey shorts show through; a head-tie, gele or sash keeps a set as two pieces, and a gown keeps its own drawing. Before, a blouse and long skirt became one long robe and a mermaid gown became flared trousers under a bodice (#878, #887, #889).
+- The 3D garment's printed swatch no longer carries the wearer's hands or a mirrored centre stripe: a standing figure's swatch is cut from the middle of the torso as a square, and cloth in skin hues is no longer cut away in patches (#878).
+- A photo of only the back of a garment is refused for Try On and the author is asked for a front photo, instead of the back being drawn as the front; a back photo beside a front photo is kept as an extra view (#875).
+- The Try On worker stays awake while a drape is running, and a worker shutting down no longer cancels the drape job (#873).
+- Looking for a running drape job no longer stalls every garment: a server error from the Cloud Run admin API is retried and logged, only the newest 100 executions are read, and a server error on an older page is taken as nothing running there (#881, #884).
+- The 3D Try On tab stops after four minutes of "Fitting to your body" and offers Try Again (#879).
+- Notifications show the sender's display name, not a raw handle such as `member_dcd33b` (#879).
+- On iPad the profile grid and tab bar no longer slide under the side rail (#879).
+- Log Out asks for confirmation, and the Settings body row shows a placeholder while it loads so Log Out does not jump (#879).
+- The story ad header fits on a 320-point-wide screen (#880).
+- The staging reels seed no longer leaves staging with no reels (#879).
+- Public files (`/brand/...`, `/og-image.png`, landing images) answered 404 on staging: the share-card route read a file from `public/` at run time, so the standalone build kept a partial `public` folder. The wordmark is inlined and a check fails any run-time read of `public/` (#888).
 
 ## [1.2.23] - 2026-12-17
 
