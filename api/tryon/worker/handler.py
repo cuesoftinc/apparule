@@ -19,6 +19,7 @@ import re
 import shutil
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -35,6 +36,13 @@ WEARERS = ("female", "male")
 COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 OUTPUTS = ("glb", "preview.png", "design.json", "cloth.npz")  # the cloth is moved last: it marks a job as built
 GARMENT_PICTURE = "garment.jpg"  # beside them when the reading cut one wearer out of a picture of several (the reading's `garment_picture`)
+
+
+def wearer_picture(sex: str) -> str:
+    """The name of the other sex's cut-out beside the glb (the reading's `wearer_pictures`): `<job>.garment.male.jpg`; the render picks the shopper's own."""
+    return f"garment.{sex}.jpg"
+
+
 QUOTA_WAIT = (30.0, 60.0, 120.0, 300.0)  # seconds between tries while a job's quota is taken; the last repeats
 TOO_LONG = "The garment took too long to build."
 GAVE_UP = "The 3D service could not finish this garment; try again later."
@@ -156,6 +164,9 @@ class GarmentHandler:
     def _path(self, job_id: str, suffix: str) -> Path:
         return self._local / f"{job_id}.{suffix}"
 
+    def _split_pictures(self, job_id: str) -> None:
+        split_garment_picture(self._path(job_id, "design.json"), self._path(job_id, GARMENT_PICTURE), lambda sex: self._path(job_id, wearer_picture(sex)))
+
     def _built(self, job_id: str) -> bool:
         return all(self._path(job_id, suffix).is_file() for suffix in OUTPUTS)
 
@@ -210,7 +221,7 @@ class GarmentHandler:
                 return INCOMPLETE
             for suffix in OUTPUTS:
                 os.replace(out / f"{job_id}.{suffix}", self._path(job_id, suffix))
-            split_garment_picture(self._path(job_id, "design.json"), self._path(job_id, GARMENT_PICTURE))
+            self._split_pictures(job_id)
             log.info("garment built", extra={"job_id": job_id, "request_id": request_id, "seconds": round(time.monotonic() - started)})
             return None
         finally:
@@ -245,9 +256,15 @@ class GarmentHandler:
     async def _publish(self, data: dict, request_id: str | None, keys: Keys) -> None:
         job_id = data["job_id"]
         reading = json.loads(self._path(job_id, "design.json").read_text())
-        split_garment_picture(self._path(job_id, "design.json"), self._path(job_id, GARMENT_PICTURE))  # a build kept from before this split
+        split_garment_picture(
+            self._path(job_id, "design.json"), self._path(job_id, GARMENT_PICTURE), lambda sex: self._path(job_id, wearer_picture(sex))
+        )  # a build kept from before this split
         picture = self._path(job_id, GARMENT_PICTURE)
+        others = [(sex, self._path(job_id, wearer_picture(sex))) for sex in WEARERS]
         files = (
+            *(
+                (f"{keys.garment.removesuffix(GARMENT_PICTURE)}{wearer_picture(sex)}", path, "image/jpeg") for sex, path in others if path.is_file()
+            ),  # before the glb, as the main one is
             *(((keys.garment, picture, "image/jpeg"),) if picture.is_file() else ()),
             (keys.cloth, self._path(job_id, "cloth.npz"), "application/octet-stream"),
             (keys.preview, self._path(job_id, "preview.png"), "image/png"),
@@ -263,19 +280,30 @@ class GarmentHandler:
         log.info("garment ready", extra={"job_id": job_id, "request_id": request_id})
 
 
-def split_garment_picture(design: Path, picture: Path) -> None:
-    """Moves the reading's `garment_picture` (base64 JPEG) out of design.json into its own file, leaving `"isolated": true`; nothing without one."""
+def split_garment_picture(design: Path, picture: Path, other: Callable[[str], Path] | None = None) -> None:
+    """Moves the reading's `garment_picture` and `wearer_pictures` (base64 JPEGs) out of design.json into their own files, leaving `"isolated": true` and
+    `"wearer_pictures": [the sexes]`; nothing without one."""
     import base64
 
     try:
         reading = json.loads(design.read_text())
     except (OSError, ValueError):
         return
-    data = reading.pop("garment_picture", None) if isinstance(reading, dict) else None
+    if not isinstance(reading, dict):
+        return
+    data = reading.pop("garment_picture", None)
+    pictures = reading.pop("wearer_pictures", None)
     if not isinstance(data, str) or not data:
         return
     picture.write_bytes(base64.b64decode(data))
-    design.write_text(json.dumps({**reading, "isolated": True}))
+    kept = {}
+    if isinstance(pictures, dict) and other is not None:
+        for sex in WEARERS:
+            if isinstance(pictures.get(sex), str) and pictures[sex]:
+                other(sex).write_bytes(base64.b64decode(pictures[sex]))
+                kept[sex] = True
+    reading = {**reading, "isolated": True, **({"wearer_pictures": list(kept)} if kept else {})}
+    design.write_text(json.dumps(reading))
 
 
 def _uuid(value: object) -> str | None:

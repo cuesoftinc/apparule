@@ -177,12 +177,17 @@ func ClearStripeAccount(ctx context.Context, tx pgx.Tx, stripeAccountID string) 
 
 // ── Posts ───────────────────────────────────────────────────────────────
 
+// BackViewReason opens the reason the garment worker gives a post whose pictures show only the back of the garment (api/tryon/worker/design.py
+// BACK_VIEW): such a post has no Try On, and its seller is asked for a photo of the front (`front_photo_wanted`).
+const BackViewReason = "Only the back of the garment is shown"
+
 const postCols = `p.id, d.id, a.username, d.display_name, a.avatar_url, d.verified, p.caption, p.style_tags,
 	p.base_price_cents, coalesce(p.currency, ''), p.turnaround_days, p.like_count, p.comment_count, p.save_count, p.share_count,
 	EXISTS (SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.account_id = $1),
 	EXISTS (SELECT 1 FROM post_save s WHERE s.post_id = p.id AND s.account_id = $1),
 	p.created_at, ` + tryOnReadyCol + `, p.garment_length_cm,
-	p.garment_length_cm IS NULL AND EXISTS (SELECT 1 FROM post_garment3d h WHERE h.post_id = p.id AND h.source = 'post' AND h.hem_cut)`
+	p.garment_length_cm IS NULL AND EXISTS (SELECT 1 FROM post_garment3d h WHERE h.post_id = p.id AND h.source = 'post' AND h.hem_cut),
+	EXISTS (SELECT 1 FROM post_garment3d b WHERE b.post_id = p.id AND b.source = 'post' AND b.status = 'failed' AND b.reason LIKE '` + BackViewReason + `%')`
 
 const postFrom = ` FROM post p JOIN designer_profile d ON d.id = p.designer_id JOIN account a ON a.id = d.account_id`
 
@@ -241,7 +246,7 @@ func scanPostRows(rows pgx.Rows) ([]model.Post, error) {
 		var p model.Post
 		d := &p.Designer
 		return &p, r.Scan(&p.ID, &d.ID, &d.Username, &d.DisplayName, &d.AvatarURL, &d.Verified, &p.Caption, &p.StyleTags,
-			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt, &p.TryOnReady, &p.GarmentLengthCM, &p.GarmentLengthWanted)
+			&p.BasePriceCents, &p.Currency, &p.TurnaroundDays, &p.LikeCount, &p.CommentCount, &p.SaveCount, &p.ShareCount, &p.Liked, &p.Saved, &p.CreatedAt, &p.TryOnReady, &p.GarmentLengthCM, &p.GarmentLengthWanted, &p.FrontPhotoWanted)
 	})
 	for i := range posts {
 		posts[i].Media = []model.PostMedia{}

@@ -568,6 +568,7 @@ class PostRepositoryApi implements PostRepository {
       tryOnReady: json['try_on_ready'] as bool? ?? false,
       garmentLengthCm: (json['garment_length_cm'] as num?)?.toDouble(),
       garmentLengthWanted: json['garment_length_wanted'] as bool? ?? false,
+      frontPhotoWanted: json['front_photo_wanted'] as bool? ?? false,
       modelTags: <ModelRef>[
         for (final tag in listOf(json['model_tags'])) modelRefFromJson(tag),
       ],

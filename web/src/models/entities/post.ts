@@ -57,6 +57,8 @@ export interface Post {
   garment_length_cm?: number | null;
   /** The 3D garment's reader saw the photo cut off the hem and no length is given: the author is asked for it. */
   garment_length_wanted?: boolean;
+  /** Every picture shows only the back of the garment, so it has no 3D garment or Try On: the author is asked for a photo of the front. */
+  front_photo_wanted?: boolean;
   /** Following tab: reposted by a followed account (api.md §2.3, C43). */
   reposted_by?: {
     account: { username: string; display_name: string };

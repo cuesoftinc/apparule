@@ -3351,5 +3351,6 @@
   "garmentLengthAdd": "أضف طول القطعة",
   "garmentLengthSave": "احفظ الطول",
   "garmentLengthSavedToast": "تم حفظ الطول. تُعاد رسم القطعة ثلاثية الأبعاد.",
-  "garmentLengthSaveFailed": "تعذّر حفظ الطول. حاول مرة أخرى."
+  "garmentLengthSaveFailed": "تعذّر حفظ الطول. حاول مرة أخرى.",
+  "frontPhotoWanted": "صورك تُظهر ظهر القطعة فقط، لذا جرّب معطّلة. انشرها مرة أخرى مع صورة للواجهة الأمامية."
 }

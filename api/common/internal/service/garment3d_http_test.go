@@ -612,6 +612,28 @@ func TestTheSellersGarmentLengthIsStoredAndSentToTheReader(t *testing.T) {
 	}
 }
 
+func TestAPostWhosePicturesShowOnlyTheBackAsksItsSellerForAFrontPhoto(t *testing.T) {
+	// Staging 894a3fda: a gown photographed from behind was drawn as the front of a dress. The reader now refuses it with a plain reason, so the post has no
+	// Try On, and the seller is asked for a photo of the front.
+	e := srSetup(t)
+	ada := e.designer(t, "ada")
+	r := e.garmentPostWithLength(t, ada, "A black column gown with a draped back", nil)
+	id := r.json(t)["id"].(string)
+	job := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, job, map[string]any{"job_id": job, "post_id": id, "status": "failed", "reason": "Only the back of the garment is shown. Add a photo of its front."}, e.s.OnGarmentResult)
+	got := e.call(t, ada, "GET", "/api/v1/posts/"+id, nil).json(t)
+	if got["front_photo_wanted"] != true || got["try_on_ready"] != false {
+		t.Fatalf("a back-only post asks for a front photo and has no Try On: %v %v", got["front_photo_wanted"], got["try_on_ready"])
+	}
+	other := e.garmentPostWithLength(t, ada, "Wrap dress", nil)
+	otherID := other.json(t)["id"].(string)
+	otherJob := e.outbox(t, kafka.EventTryOnGarmentRequested)[0]["job_id"].(string)
+	e.deliverAs(t, kafka.EventTryOnGarmentResult, otherJob, map[string]any{"job_id": otherJob, "post_id": otherID, "status": "failed", "reason": "No garment found"}, e.s.OnGarmentResult)
+	if e.call(t, ada, "GET", "/api/v1/posts/"+otherID, nil).json(t)["front_photo_wanted"] != false {
+		t.Fatal("another failure must not ask for a front photo")
+	}
+}
+
 func TestTheReaderFlagsACutHemAndAddingTheLengthRedrawsWithIt(t *testing.T) {
 	e := srSetup(t)
 	ada := e.designer(t, "ada")

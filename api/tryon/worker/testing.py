@@ -68,6 +68,7 @@ class FakeProcessor:
     "raise" or "block" (waits for cancel()). The last step repeats."""
 
     ALONE = b"\xff\xd8\xff-one-wearer"  # the cut-out a "group" reading carries
+    OTHER = b"\xff\xd8\xff-the-other-wearer"  # the other sex's cut-out a "couple" reading carries
 
     def __init__(self, *script) -> None:
         self.script = list(script) or ["ok"]
@@ -94,10 +95,12 @@ class FakeProcessor:
         out_dir.mkdir(parents=True, exist_ok=True)
         job_id = job["job_id"]
         reading = {"design": {"settings": {"meta.upper": "Shirt"}}, "wearer": job.get("wearer_hint") or "female", "base_colour": "#3b4f7a", "summary": "a shirt"}
-        if step == "group":
+        if step in ("group", "couple"):
             import base64
 
             reading |= {"people": 5, "wearer_box": [200, 350, 1000, 650], "garment_picture": base64.b64encode(self.ALONE).decode()}
+            if step == "couple":
+                reading |= {"wearer_pictures": {"male": base64.b64encode(self.OTHER).decode()}}
         (out_dir / f"{job_id}.glb").write_bytes(b"glTF-" + job_id.encode())
         (out_dir / f"{job_id}.preview.png").write_bytes(b"\x89PNG-" + job_id.encode())
         (out_dir / f"{job_id}.design.json").write_text(json.dumps(reading))

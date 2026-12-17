@@ -3260,6 +3260,7 @@
   "garmentLengthSave": "Enregistrer la longueur",
   "garmentLengthSavedToast": "Longueur enregistrée. Le vêtement 3D est redessiné.",
   "garmentLengthSaveFailed": "Impossible d'enregistrer la longueur. Réessayez.",
+  "frontPhotoWanted": "Vos photos ne montrent que le dos du vêtement, donc Essayer est désactivé. Publiez-le de nouveau avec une photo de face.",
   "webLanguageSection": "Langue",
   "webLanguageDevice": "Langue de l’appareil",
   "webThemeSection": "Thème",

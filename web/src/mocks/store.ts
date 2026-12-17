@@ -1583,6 +1583,7 @@ export class MockStore {
       turnaround_days: input.turnaround_days,
       garment_length_cm: input.garment_length_cm ?? null,
       garment_length_wanted: false,
+      front_photo_wanted: false,
       media: input.media.map((m, i) => ({
         id: `${postId}-m${i}`,
         post_id: postId,

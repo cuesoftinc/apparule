@@ -3351,5 +3351,6 @@
   "garmentLengthAdd": "Ongeza urefu wa vazi",
   "garmentLengthSave": "Hifadhi urefu",
   "garmentLengthSavedToast": "Urefu umehifadhiwa. Vazi la 3D linachorwa upya.",
-  "garmentLengthSaveFailed": "Imeshindwa kuhifadhi urefu. Jaribu tena."
+  "garmentLengthSaveFailed": "Imeshindwa kuhifadhi urefu. Jaribu tena.",
+  "frontPhotoWanted": "Picha zako zinaonyesha mgongo wa vazi pekee, kwa hiyo Jaribu limezimwa. Chapisha tena ukiwa na picha ya mbele."
 }
