@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,12 +8,9 @@ import { ProfileMenu } from "./ProfileMenu";
 const entries = [{ label: "Settings", icon: Settings, onSelect: vi.fn() }];
 const original = window.matchMedia;
 const screenIs = (wide: boolean) => {
-  window.matchMedia = ((query: string) => ({
-    matches: wide && query.includes("min-width"),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })) as unknown as typeof window.matchMedia;
+  window.matchMedia = matchMediaStub(
+    (query) => wide && query.includes("min-width"),
+  );
 };
 afterEach(() => {
   window.matchMedia = original;

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { matchMediaStub } from "@/test-support/match-media";
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RunwayEvents } from "./RunwayEvents";
@@ -13,15 +14,16 @@ vi.mock("./scenes/sceneManager", async (importOriginal) => ({
 }));
 
 function stubScreen(opts: { reduced: boolean; portrait: boolean }) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: /reduced-motion/.test(query)
-      ? opts.reduced
-      : /orientation: portrait/.test(query)
-        ? opts.portrait
-        : false,
-    addEventListener() {},
-    removeEventListener() {},
-  }));
+  vi.stubGlobal(
+    "matchMedia",
+    matchMediaStub((query) =>
+      /reduced-motion/.test(query)
+        ? opts.reduced
+        : /orientation: portrait/.test(query)
+          ? opts.portrait
+          : false,
+    ),
+  );
 }
 
 describe("which walks the pinned stage loads", () => {

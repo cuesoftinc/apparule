@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Counter } from "./Counter";
@@ -47,16 +48,16 @@ class FakeObserver {
 }
 
 function setMedia({ reduced = false, hover = true } = {}) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduce")
-      ? reduced
-      : query.includes("hover")
-        ? hover
-        : false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
+  vi.stubGlobal(
+    "matchMedia",
+    matchMediaStub((query) =>
+      query.includes("reduce")
+        ? reduced
+        : query.includes("hover")
+          ? hover
+          : false,
+    ),
+  );
 }
 
 function belowTheFold() {

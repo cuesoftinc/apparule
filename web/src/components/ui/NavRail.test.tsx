@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -152,10 +153,9 @@ describe("NavRail (§8.2b)", () => {
 
     it("hold keeps it open without the pointer (Create menu up)", () => {
       const original = window.matchMedia;
-      window.matchMedia = ((query: string) => ({
-        ...original(query),
-        matches: query === "(hover: hover) and (pointer: fine)",
-      })) as typeof window.matchMedia;
+      window.matchMedia = matchMediaStub(
+        (query) => query === "(hover: hover) and (pointer: fine)",
+      );
       const { rerender } = renderHoverRail({ hold: true });
       expect(nav()).toHaveAttribute("data-expanded", "true");
       window.matchMedia = original;
@@ -169,10 +169,9 @@ describe("NavRail (§8.2b)", () => {
 
     it("hold never opens it after a tap, whatever the screen reports", async () => {
       const original = window.matchMedia;
-      window.matchMedia = ((query: string) => ({
-        ...original(query),
-        matches: query === "(hover: hover) and (pointer: fine)",
-      })) as typeof window.matchMedia;
+      window.matchMedia = matchMediaStub(
+        (query) => query === "(hover: hover) and (pointer: fine)",
+      );
       const { rerender } = renderHoverRail({ hold: false });
       fireEvent.pointerDown(nav(), { pointerType: "touch" });
       rerender(

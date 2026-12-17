@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLIPS, type Clip } from "../landing-clips";
@@ -26,12 +27,10 @@ class FakeObserver {
 }
 
 function setMedia({ reduced = false } = {}) {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("reduce") ? reduced : false,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
+  vi.stubGlobal(
+    "matchMedia",
+    matchMediaStub((query) => (query.includes("reduce") ? reduced : false)),
+  );
 }
 
 /** Reports [ratio] visibility to every observer watching [device]. */

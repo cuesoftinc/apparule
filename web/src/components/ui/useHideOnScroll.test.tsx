@@ -1,3 +1,4 @@
+import { matchMediaStub } from "@/test-support/match-media";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -91,12 +92,7 @@ describe("useHideOnScroll", () => {
 
   it("stays shown under reduced motion", () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
-      (query) =>
-        ({
-          matches: query.includes("reduce"),
-          addEventListener: () => {},
-          removeEventListener: () => {},
-        }) as unknown as MediaQueryList,
+      matchMediaStub((query) => query.includes("reduce")),
     );
     const { result } = renderHook(() => useHideOnScroll());
     scrollTo(400);
