@@ -2,7 +2,7 @@
 # Install into the shared venv ~/work/venvs/apparule-ml, never into the repo.
 -r requirements-dev.txt
 torch==2.15.0
-roma==1.8.0
+roma==1.8.1
 warp-lang==1.20.1
 safetensors==0.8.0
 scipy==1.18.1
