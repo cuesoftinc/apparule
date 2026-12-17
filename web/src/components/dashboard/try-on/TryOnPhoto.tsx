@@ -273,7 +273,7 @@ export function TryOnPhoto({
       >
         {making ? (
           <p className="text-body text-text-2">
-            {tNow("Making your picture, about 20 seconds")}
+            {tNow("Making your picture, up to five minutes")}
           </p>
         ) : state.kind === "ready" ? (
           <>

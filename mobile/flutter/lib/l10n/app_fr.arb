@@ -2354,7 +2354,7 @@
   "tryOnTab3d": "3D",
   "tryOnViewLabel": "Vue d’essayage",
   "tryOnRendering": "Rendu en cours…",
-  "tryOnRenderingLine": "Création de votre image, environ 20 secondes",
+  "tryOnRenderingLine": "Création de votre image, jusqu’à cinq minutes",
   "tryOnPhotoAlt": "Une image de vous portant le look",
   "tryOnRealisticNote": "Aperçu réaliste. L’image est générée, jugez donc la coupe en 3D.",
   "tryOnPhotoFailedLine": "Votre image n’a pas pu s’afficher.",

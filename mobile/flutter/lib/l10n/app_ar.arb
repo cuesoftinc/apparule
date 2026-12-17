@@ -2354,7 +2354,7 @@
   "tryOnTab3d": "3D",
   "tryOnViewLabel": "منظر التجربة",
   "tryOnRendering": "جارٍ التصيير…",
-  "tryOnRenderingLine": "جارٍ إنشاء صورتك، نحو 20 ثانية",
+  "tryOnRenderingLine": "جارٍ إنشاء صورتك، حتى خمس دقائق",
   "tryOnPhotoAlt": "صورة لك وأنت ترتدي الإطلالة",
   "tryOnRealisticNote": "معاينة واقعية. الصورة مولَّدة، فاحكم على الملاءمة في العرض ثلاثي الأبعاد.",
   "tryOnPhotoFailedLine": "تعذّر عرض صورتك.",
