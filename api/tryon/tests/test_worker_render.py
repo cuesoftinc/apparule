@@ -189,6 +189,8 @@ def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_p
     for reading, expected in (
         (_reading(design=set_of_two), ["tops", "bottoms"]),
         (_reading(summary="An ivory mermaid gown with a lace bodice"), ["one-pieces"]),
+        # Staging a602b93e: a kente cloth over a wrapped skirt came back as a cloth over grey shorts when drawn as a top then a bottom.
+        (_reading(design=set_of_two, summary="A two-piece set of a wrapped skirt and a shoulder-draped cloth"), ["one-pieces"]),
         (_reading(sells="top"), ["tops"]),
         (_reading(sells="bottom"), ["bottoms"]),
         (_reading(summary="A cream suit of a blazer and wide trousers"), ["tops", "bottoms"]),
@@ -201,6 +203,8 @@ def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_p
         rig.deliver(message)
         assert [c[2] for c in rig.provider.calls] == expected, reading
         assert [r[2]["status"] for r in rig.results()] == ["ready"]
+        # a one-piece takes the shopper's own clothes off first; the other kinds are drawn as before
+        assert rig.provider.options == [{"segmentation_free": False} if expected == ["one-pieces"] else None] * len(expected)
         if len(expected) == 2:
             assert rig.provider.calls[1][0] != rig.provider.calls[0][0]  # the second piece is drawn on what the first made, not on the shopper's own picture
 

@@ -332,12 +332,17 @@ class Store(Protocol):
 SET_WORDS = re.compile(r"\b(suit|tuxedo|two-?piece|2-?piece|co-?ord|twinset|set|paired with|consisting of|matching)\b", re.I)
 
 
+DRAPE_WORDS = re.compile(r"\b(drape[ds]?|wrap(?:ped|per)?|shawl|stole|toga|sari|saree)\b", re.I)
+
+
 def category_passes(design: dict | None) -> list[str]:
     """The provider categories to draw a garment with, in order; each pass dresses the picture the one before made.
 
     Left to `auto`, FASHN drew a two-piece set (a top and a long skirt) as one long robe and a mermaid gown as flared trousers under a bodice. A top is drawn
     as `tops`, a bottom as `bottoms`, a dress, gown or jumpsuit as `one-pieces`, and a set (two pieces in the reading, or a suit or set in its summary) as
-    `tops` then `bottoms`, so each piece is its own garment on the body. Without a reading (or one that says nothing of it) the answer is `auto`, as before."""
+    `tops` then `bottoms`, so each piece is its own garment on the body.
+    A set that is a cloth draped or wrapped over a skirt (kente, a wrapper and shawl) stays one outfit, `one-pieces`.
+    Without a reading (or one that says nothing of it) the answer is `auto`, as before."""
     if not isinstance(design, dict):
         return ["auto"]
     sells = design.get("sells")
@@ -348,7 +353,12 @@ def category_passes(design: dict | None) -> list[str]:
     reading = design.get("design") if isinstance(design.get("design"), dict) else {}
     pieces = reading.get("pieces")
     roles = {p.get("role") for p in pieces if isinstance(p, dict)} if isinstance(pieces, list) else set()
-    if {"top", "bottom"} <= roles or SET_WORDS.search(str(design.get("summary") or "")):
+    summary = str(design.get("summary") or "")
+    if DRAPE_WORDS.search(
+        summary
+    ):  # a cloth draped over a wrapped skirt is one outfit: split into a top and a bottom, the cloth covers both and FASHN draws grey shorts for the skirt
+        return ["one-pieces"]
+    if {"top", "bottom"} <= roles or SET_WORDS.search(summary):
         return ["tops", "bottoms"]
     if sells == "outfit":
         return ["one-pieces"]
