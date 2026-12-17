@@ -98,6 +98,16 @@ def test_an_ended_or_another_requests_execution_does_not_block_a_start():
     assert execution.short == "e1" and not execution.adopted and len(run_calls(session)) == 1
 
 
+def test_an_execution_cancelled_before_it_started_is_not_joined_and_reads_as_ended():
+    """Cloud Run leaves such an execution with no completionTime (zc55f): it must not be joined, nor waited on until the limit."""
+    env = {"TRYON_JOB_REQUEST": "a/request.json"}
+    never_started = running_execution("zc55f", env, cancelledCount=1, conditions=[{"type": "Completed", "state": "CONDITION_FAILED", "message": "Cancelled by user."}])
+    session = FakeSession(never_started, listed=[never_started])
+    jobs = jobs_with(session)
+    assert jobs.state(Execution(never_started["name"])) == "failed"
+    assert jobs.start("j", env, 60).short == "e1" and len(run_calls(session)) == 1
+
+
 def test_two_starts_at_once_for_one_request_make_one_execution():
     """The list lags a start by a moment; this process must still not launch twice (a rebalance handed one record to two handlers)."""
     session = FakeSession({})
