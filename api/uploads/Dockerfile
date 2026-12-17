@@ -21,7 +21,11 @@ FROM mirror.gcr.io/library/node:24-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production CONTRACT_DIR=/app/contract
 # ffmpeg and bubblewrap run every video re-encode (src/video/sandbox.ts); prlimit is util-linux, already here.
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg bubblewrap && rm -rf /var/lib/apt/lists/*
+RUN for i in 1 2 3 4 5; do \
+      apt-get -o Acquire::Retries=5 update \
+      && apt-get -o Acquire::Retries=5 install -y --no-install-recommends ffmpeg bubblewrap && break; \
+      [ "$i" = 5 ] && exit 1; sleep $((i * 5)); \
+    done && rm -rf /var/lib/apt/lists/*
 COPY api/uploads/package*.json api/uploads/.npmrc ./
 RUN --mount=type=secret,id=node_auth_token \
     NODE_AUTH_TOKEN="$(cat /run/secrets/node_auth_token)" npm ci --omit=dev

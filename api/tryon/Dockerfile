@@ -9,7 +9,11 @@ ARG GARMENTCODE_REF=d449629979028123a5c4dc9e732a2ec19b7fce31
 
 FROM mirror.gcr.io/library/ubuntu:24.04 AS sources
 ARG GARMENTCODE_REF
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN for i in 1 2 3 4 5; do \
+      apt-get -o Acquire::Retries=5 update \
+      && apt-get -o Acquire::Retries=5 install -y --no-install-recommends git ca-certificates && break; \
+      [ "$i" = 5 ] && exit 1; sleep $((i * 5)); \
+    done && rm -rf /var/lib/apt/lists/*
 RUN git init -q /src/GarmentCode && cd /src/GarmentCode \
  && git remote add origin https://github.com/maria-korosteleva/GarmentCode.git \
  && git fetch -q --depth 1 origin "$GARMENTCODE_REF" && git checkout -q FETCH_HEAD && rm -rf .git
@@ -18,7 +22,11 @@ FROM mirror.gcr.io/library/ubuntu:24.04
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DEFAULT_TIMEOUT=120 PIP_RETRIES=5 DEBIAN_FRONTEND=noninteractive
 # libegl1 and libgles2: mediapipe 1.x's native task library (the portrait's cut-out, the texture's pose) links libEGL and libGLESv2 even on CPU;
 # without them every cut-out failed with an OSError and the portrait kept FASHN's backdrop.
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libegl1 libgles2 libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
+RUN for i in 1 2 3 4 5; do \
+      apt-get -o Acquire::Retries=5 update \
+      && apt-get -o Acquire::Retries=5 install -y --no-install-recommends python3 python3-venv libcairo2 libgl1 libegl1 libgles2 libglib2.0-0 libgomp1 && break; \
+      [ "$i" = 5 ] && exit 1; sleep $((i * 5)); \
+    done && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 # GarmentCode's environment (numpy below 2): the pattern and the box mesh.

@@ -281,6 +281,27 @@ jobs:
 
       # The cache is the release workflow's own per-service scope, so a build here starts from what main last built.
       - name: Build ${{ matrix.service }}
+        id: build
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: false
+          build-args: ${{ matrix.build_args }}
+          secrets: |
+            gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
+            node_auth_token=${{ secrets.GH_PACKAGES_TOKEN }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+      # A base-image pull from mirror.gcr.io or Docker Hub can answer 429 or fail auth: one more attempt after a pause, from the layers the first kept.
+      - name: Wait before the second build attempt
+        if: steps.build.outcome == 'failure'
+        run: sleep 60
+
+      - name: Build ${{ matrix.service }} (second attempt)
+        if: steps.build.outcome == 'failure'
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -312,6 +333,9 @@ jobs:
 
       - name: Check deploy images
         run: make check-deploy-registry
+
+      - name: Check installs retry
+        run: make check-apt-retry
 
       - name: Check deploy jobs hold the Cloud Run write lock
         run: python3 .github/scripts/check-deploy-lock.py
@@ -687,7 +711,7 @@ jobs:
           cache-dependency-path: api/segmentation/requirements.txt
 
       - name: Install system libraries (as in the Dockerfile)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0 libegl1 libgles2
+        run: $GITHUB_WORKSPACE/scripts/apt-install.sh libgl1 libglib2.0-0 libegl1 libgles2
 
       - name: Install dependencies
         run: pip install -r requirements.txt pytest pytest-asyncio pytest-cov ruff
@@ -821,7 +845,7 @@ jobs:
           cache-dependency-path: api/media/requirements.txt
 
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        run: $GITHUB_WORKSPACE/scripts/apt-install.sh ffmpeg
 
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
