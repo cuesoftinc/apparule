@@ -191,6 +191,10 @@ def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_p
         (_reading(summary="An ivory mermaid gown with a lace bodice"), ["one-pieces"]),
         # Staging a602b93e: a kente cloth over a wrapped skirt came back as a cloth over grey shorts when drawn as a top then a bottom.
         (_reading(design=set_of_two, summary="A traditional West African two-piece set consisting of a wrapped skirt and a shoulder-draped cloth."), ["one-pieces"]),
+        # Staging a602b93e, a couple: the main wearer's reading came back as "a long sleeveless open-front top" (sells top), and the woman got a vest over her own
+        # grey shorts. A post with a picture of the other sex is a couple's outfit, whatever the one reading says.
+        (_reading(sells="top", summary="A long sleeveless open-front top", wearer_pictures=["female"]), ["one-pieces"]),
+        (_reading(sells="outfit", summary="A cream suit of a blazer and wide trousers", wearer_pictures=["male"]), ["one-pieces"]),
         # ...but a head-tie or a short sash beside a blouse and skirt leaves a set a top then a bottom (3418d664 and the gele-and-ipele aso-oke sets).
         (
             _reading(design=set_of_two, summary="A two-piece set consisting of a short-sleeved blouse and a long pencil skirt made from Sanyan and etu aso-oke fabric."),
@@ -210,7 +214,7 @@ def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_p
         assert [c[2] for c in rig.provider.calls] == expected, reading
         assert [r[2]["status"] for r in rig.results()] == ["ready"]
         # a cloth over the torso takes the shopper's own clothes off first; a gown and the other kinds are drawn as before (staging Kemi lost her flare)
-        clears = "shoulder-draped" in str(reading)
+        clears = "shoulder-draped" in str(reading) or "wearer_pictures" in str(reading)
         assert rig.provider.options == [{"segmentation_free": False} if clears else None] * len(expected)
         if len(expected) == 2:
             assert rig.provider.calls[1][0] != rig.provider.calls[0][0]  # the second piece is drawn on what the first made, not on the shopper's own picture
