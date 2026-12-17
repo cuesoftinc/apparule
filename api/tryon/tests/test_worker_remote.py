@@ -125,22 +125,22 @@ def test_two_starts_at_once_for_one_request_make_one_execution():
     assert len(found) == 2 and len(run_calls(session)) == 1
 
 
-def test_a_list_that_cannot_be_read_never_starts_blind():
-    session = FakeSession({}, list_status=503)
+def test_a_list_the_account_may_not_read_never_starts_blind():
+    session = FakeSession({}, list_status=403)
     with pytest.raises(StageError, match="Listing"):
         jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
     assert not run_calls(session)
 
 
-def test_a_server_error_on_the_list_is_tried_again_before_the_garment_fails():
+def test_a_server_error_on_the_list_is_tried_again_then_skipped_so_the_garment_still_draws():
     # Staging 17 Dec: "Listing the apparule-tryon-drape job executions failed (HTTP 500)" failed four garments for one odd answer from the admin API.
     session = FakeSession({}, list_flaky=2)
     execution = jobs_with(session).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
     assert execution.short == "e1" and len(run_calls(session)) == 1
-    stuck = FakeSession({}, list_flaky=3)
-    with pytest.raises(StageError, match="HTTP 500"):
-        jobs_with(stuck).start("j", {"TRYON_JOB_REQUEST": "a"}, 60)
-    assert not run_calls(stuck)
+    # A list that keeps failing with a 5xx must not stop the garment: the job starts without the duplicate check.
+    stuck = FakeSession({}, list_flaky=99)
+    assert jobs_with(stuck).start("j", {"TRYON_JOB_REQUEST": "a"}, 60).short == "e1"
+    assert len(run_calls(stuck)) == 1
 
 
 def test_a_refused_start_is_a_stage_error_with_the_status():

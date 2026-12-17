@@ -112,7 +112,7 @@ class RunJobs:
             return execution
 
     def _find_running(self, job: str, env: dict[str, str]) -> Execution | None:
-        """An execution of `job` that has not ended and carries every variable of `env`; a list that cannot be read is an error, never a reason to start blind."""
+        """An execution of `job` that has not ended and carries every variable of `env`; a list the server cannot answer (4xx) is an error; one it keeps failing with a 5xx is skipped (None), since the list only guards against a duplicate."""
         wanted = dict(env)
         token = ""
         for _ in range(MAX_LIST_PAGES):
@@ -123,6 +123,9 @@ class RunJobs:
                     break
                 log.warning("listing job executions answered %s; trying again", resp.status_code, extra={"job": job, "attempt": attempt + 1})
                 self._sleep(2.0 * (attempt + 1))
+            if resp.status_code >= 500:  # Staging 17 Dec: the runtime account got a steady 500 here for hours while every drape waited on it
+                log.warning("listing job executions failed; starting without the duplicate check", extra={"job": job, "status": resp.status_code, "detail": resp.text[-300:]})
+                return None
             if resp.status_code >= 300:
                 log.warning("listing job executions failed", extra={"job": job, "status": resp.status_code, "detail": resp.text[-300:]})
                 raise StageError(f"Listing the {job} job executions failed (HTTP {resp.status_code})", resp.text[-300:])
