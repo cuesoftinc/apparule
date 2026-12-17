@@ -69,6 +69,10 @@ const SKIP = [
   // Site metadata (tab titles, the description) and the TEST_MODE sign-in stub.
   "app/manifest.ts",
   "post-metadata.ts",
+  "event-metadata.ts",
+  // The link cards are drawn images in English, like the default card.
+  "app/og/",
+  "lib/og/",
   "auth/test-mode-provider.ts",
   // Number, unit and relative-time forms (English behind isEnglish(), Intl
   // otherwise) and the server-log wording of the client-address check.

@@ -26,7 +26,6 @@ vi.mock("./SharedProfile", () => ({
 }));
 
 import SharedProfilePage, { generateMetadata } from "./page";
-import { publicAsset } from "@/lib/public-asset";
 
 const params = (username: string) => ({
   params: Promise.resolve({ username }),
@@ -56,15 +55,22 @@ describe("/u/{username} metadata", () => {
     expect(m.openGraph).toMatchObject({
       type: "profile",
       url: "https://apparule.com/u/ibukun.o.dairo",
-      images: [{ url: "https://cdn.example/ibukun.jpg", alt: "Ibukun Dairo" }],
+      images: [
+        {
+          url: "https://apparule.com/og/u/ibukun.o.dairo",
+          alt: "Ibukun Dairo",
+          width: 1200,
+          height: 630,
+        },
+      ],
     });
     expect(m.twitter).toMatchObject({
-      card: "summary",
+      card: "summary_large_image",
       title: "Ibukun Dairo (@ibukun.o.dairo) on Apparule",
     });
   });
 
-  it("falls back to the link card and the site line with no picture or bio", async () => {
+  it("names its drawn card, which falls back to the site's own, with no picture or bio", async () => {
     repoGet.mockResolvedValue({
       username: "ada",
       displayName: "ada",
@@ -75,7 +81,7 @@ describe("/u/{username} metadata", () => {
     expect(m.title).toBe("@ada on Apparule");
     expect(m.description).toMatch(/3D body/);
     expect(m.openGraph).toMatchObject({
-      images: [{ url: publicAsset("/og-image.png") }],
+      images: [{ url: "https://apparule.com/og/u/ada" }],
     });
   });
 

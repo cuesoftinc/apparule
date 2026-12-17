@@ -10,9 +10,6 @@ import { isOpenSourceEdition } from "@/lib/edition";
 export const OPEN_SOURCE_URL = "https://apparule.cuesoft.io";
 export const COMMERCIAL_URL = "https://apparule.com";
 
-// apparule.com is not serving yet: robots.txt refuses crawlers there until this is true.
-export const COMMERCIAL_LIVE = false;
-
 /** NEXT_PUBLIC_SITE_URL (build-time) overrides the edition's origin, for a self-hosted deployment on its own host. */
 export function siteUrl(): string {
   const override = process.env.NEXT_PUBLIC_SITE_URL?.trim();
@@ -55,9 +52,4 @@ export function languageUrls(
     ),
     "x-default": resolve(path, DEFAULT_LOCALE),
   };
-}
-
-/** Whether this deployment invites crawlers. */
-export function isSiteLive(): boolean {
-  return isOpenSourceEdition() || COMMERCIAL_LIVE;
 }

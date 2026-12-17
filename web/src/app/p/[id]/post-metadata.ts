@@ -1,7 +1,7 @@
 // The link preview of /p/{post_id}: OpenGraph and Twitter tags drawn from the
 // post, so a shared link shows the look, its designer and its caption.
 import type { Metadata } from "next";
-import { SITE_NAME, TWITTER_HANDLE } from "@/data/seo";
+import { SITE_NAME, TWITTER_HANDLE, cardImage } from "@/data/seo";
 import { DEFAULT_LOCALE, type Locale } from "@/i18n/config";
 import { absoluteUrl, languageUrls, localePath } from "@/lib/site";
 import type { PostPreview } from "@/models/repositories/post-preview-repo";
@@ -26,6 +26,7 @@ export function postMetadata(
   id: string,
   post: PostPreview,
   locale: Locale = DEFAULT_LOCALE,
+  kind: "p" | "r" = "p",
 ): Metadata {
   const path = `/p/${id}`;
   const own = localePath(path, locale);
@@ -34,20 +35,10 @@ export function postMetadata(
   const description =
     clip(post.caption ?? "") || tNow("A look by {name}.", { name: name });
   const cover = post.media?.[0];
-  const imageUrl = cover?.url || post.playback?.poster_url || null;
   const alt =
     cover?.alt_text?.trim() || tNow("A look by {name}", { name: name });
-  const images = imageUrl
-    ? [
-        {
-          url: imageUrl,
-          alt,
-          ...(cover?.url && cover.width && cover.height
-            ? { width: cover.width, height: cover.height }
-            : {}),
-        },
-      ]
-    : undefined;
+  // The card is drawn at /og/{p|r}/{id} from the post as a visitor reads it, so a tag never holds a signed media address.
+  const images = [cardImage(kind, id, alt)];
   return {
     title,
     description,
@@ -59,15 +50,15 @@ export function postMetadata(
       title,
       description,
       url: absoluteUrl(own),
-      ...(images ? { images } : {}),
+      images,
     },
     twitter: {
-      card: images ? "summary_large_image" : "summary",
+      card: "summary_large_image",
       site: TWITTER_HANDLE,
       creator: TWITTER_HANDLE,
       title,
       description,
-      ...(images ? { images: [{ url: images[0].url, alt }] } : {}),
+      images: [{ url: images[0].url, alt }],
     },
   };
 }

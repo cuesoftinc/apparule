@@ -672,31 +672,44 @@ Discoverability layer (per-product values only):
   `NEXT_PUBLIC_SITE_URL` when set. Every canonical, sitemap entry, card url,
   JSON-LD url, `/p/{post_id}` card url, `/{username}` profile address and
   `/llms.txt` link is built from it.
-- **`src/app/sitemap.ts`** — public marketing routes only: `/` and
-  `/docs/api`. No `/dashboard/*`, no `/signin`; `/p/{post_id}` permalinks
-  are runtime content, not build-time sitemap entries.
-- **`src/app/robots.ts`** — on the live host: allow `/`, disallow
-  `/dashboard` and `/api`, name the sitemap. Any other host (staging,
-  previews, localhost) and the commercial edition until `COMMERCIAL_LIVE` is
-  true get `Disallow: /`; an unresolvable host is served the live rules.
+- **`src/lib/seo-routes.json`** — the one table of every `page.tsx` route:
+  public (static or dynamic), redirect, or private. `robots.ts` fences off the
+  private ones, the sitemap lists the public ones, and
+  `scripts/check-seo.mjs` (`npm run check:seo`, in `lint`) fails on a route in
+  none of them, a public page without title, description, canonical and card
+  metadata or with a noindex, and a private page without a noindex. Its
+  `--self-test` plants each of those and requires a catch.
+- **`src/app/sitemap.ts`** — the static public pages (every language with
+  hreflang), plus, on apparule.com, every public profile (`/u`), look and Reel
+  (`/p`, a Reel's canonical) and event (`/e`) from `GET /api/v1/public/index`
+  (one cached read; an older or failing API leaves the static pages). The
+  open-source edition lists static pages only. No `/dashboard/*`, no `/signin`.
+- **`src/app/robots.ts`** — on the deployment's own host (either edition):
+  allow `/`, disallow the private routes of the table, name the sitemap. Any
+  other host (staging, previews, localhost) gets `Disallow: /` and
+  `src/proxy.ts` adds `X-Robots-Tag: noindex, nofollow` to every page there; an
+  unresolvable host is served the live rules. apparule.com does not wait for
+  the App Store link (owner, 17 Dec 2026, superseding spec C85 decision 3): a
+  store badge without a listing URL is the Coming soon picture, never a dead
+  link, and the structured data names only stores that have a URL.
 - **Canonical** — root layout sets `metadataBase` from `siteUrl()` and
   `alternates.canonical = "./"`, so every route emits its own path as the
   canonical URL; the landing, `/signin` and `/docs/api` set theirs from
   `pageMetadata` (`src/data/seo.ts`).
 - **og/twitter card** — `public/og-image.png` (commercial) and
-  `public/og-image-open-source.png`, 1200×628, rendered by `web/tools/og-card/render.mjs` (`make og`; its fonts, logos and
+  `public/og-image-open-source.png`, 1200×630, rendered by `web/tools/og-card/render.mjs` (`make og`; its fonts, logos and
   both manifests live there, kept apart from the web app's own `node_modules`),
   in the landing's own type (Space Grotesk headline, Plus Jakarta Sans eyebrow,
   lead and button): the violet field, the white wordmark, the landing's round
   white Get the App button with the violet label and a look photo off the right
   edge (top right, the open-source card carries the CueLABS lockup and the
   commercial card the Cuesoft mark). The copy is the landing hero's. `twitter:card = summary_large_image`, its image
-  mirrored from `openGraph.images`; `/p/{post_id}` keeps the post's own image.
+  mirrored from `openGraph.images`. A public profile, look, Reel and event name their own card, `/og/{u|p|r|e}/{id}` (`src/app/og`, drawn with next/og from the visitor read, so no signed media address sits in a tag; 404 for what is not public).
 - **`/llms.txt`** — `src/app/llms.txt/route.ts`, text from `src/lib/llms.ts`
   in the landing's words: the product summary, the pages (the open-source
   edition adds Developers, Self-Host, Community and FAQ, the repository and
   the Discord), About Cuesoft, contact and the estate.
-- **Structured data** — `src/data/structured-data.ts`: `SoftwareSourceCode`
+- **Structured data** — `src/data/structured-data.ts`: `MobileApplication` (Play listing, plus the App Store once it has a URL) and `WebSite` (no SearchAction: the site has no search) on apparule.com; `SoftwareSourceCode`
   (repository, MIT licence, author CueLABS™) on the open-source edition,
   `SoftwareApplication` on the commercial one, and the Cuesoft `Organization`.
 - **Icons**, `src/app/favicon.ico` (16/32/48 PNG-in-ICO),
@@ -717,7 +730,7 @@ Discoverability layer (per-product values only):
   not-found use it, so both deployments show the same logo.
 - **Lock** — `web/e2e/seo.spec.ts` asserts
   sitemap 200 + exact route set, robots policy + sitemap reference,
-  `/llms.txt`, canonical on `/`, og:image resolves 200 at 1200×628, twitter
+  `/llms.txt`, canonical on `/`, og:image resolves 200 at 1200×630, twitter
   card, and the served favicon's sha256 equals apparule's mark while
   differing from both siblings'; the unit tests (`src/app/metadata.test.ts`,
   `robots.test.ts`, `sitemap.test.ts`, `src/lib/llms.test.ts`,

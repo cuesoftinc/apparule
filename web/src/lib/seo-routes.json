@@ -1,0 +1,29 @@
+{
+  "_": "Every page.tsx route is listed once. public: crawlable, with title, description, canonical and a card; the static ones are in the sitemap and the dynamic ones are listed from the API (src/app/sitemap.ts). redirect: sends the visitor on and carries nothing of its own. private: behind sign-in or machine-only, disallowed in robots.txt and noindex (a prefix covers its children). scripts/check-seo.mjs fails when a route is in none of these.",
+  "public": {
+    "static": [
+      "/",
+      "/support",
+      "/privacy",
+      "/delete-account",
+      "/child-safety",
+      "/docs/api"
+    ],
+    "dynamic": ["/u/[username]", "/p/[id]", "/reels/[id]", "/e/[id]"]
+  },
+  "redirect": ["/[username]"],
+  "private": [
+    "/dashboard",
+    "/api",
+    "/signin",
+    "/auth",
+    "/dev",
+    "/orders",
+    "/ads",
+    "/client-consent",
+    "/client-copy",
+    "/parent-consent",
+    "/press",
+    "/stories"
+  ]
+}

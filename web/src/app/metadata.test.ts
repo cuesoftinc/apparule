@@ -82,11 +82,11 @@ describe.each(EDITIONS)("the $name edition", (site) => {
     });
   });
 
-  it("publishes one 1200 by 628 card, alt text included, and mirrors it to twitter", () => {
+  it("publishes one 1200 by 630 card, alt text included, and mirrors it to twitter", () => {
     setup();
     const layout = layoutMetadata();
     expect(layout.openGraph).toMatchObject({
-      images: [{ url: site.card, width: 1200, height: 628 }],
+      images: [{ url: site.card, width: 1200, height: 630 }],
     });
     const [image] = (layout.openGraph as { images: { alt: string }[] }).images;
     expect(image.alt).toMatch(/^Apparule/);
@@ -125,7 +125,7 @@ describe.each(EDITIONS)("the $name edition", (site) => {
         url: path === "/" ? site.origin : `${site.origin}${path}`,
         siteName: "Apparule",
         locale: "en_GB",
-        images: [{ url: site.card, width: 1200, height: 628 }],
+        images: [{ url: site.card, width: 1200, height: 630 }],
       });
       expect(meta.twitter, path).toMatchObject({
         card: "summary_large_image",

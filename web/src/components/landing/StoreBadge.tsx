@@ -10,9 +10,10 @@ import { BADGE_FULL_WIDTH, BADGE_WIDTH } from "./small-variants";
 // plain picture (no pointer, hover, press or focus) until its listing URL is
 // set in STORE_URLS (gaps log: website-landing: store badges). With a URL it
 // is a link whose hover, pressed and focus strokes are drawn outside the box
-// (D7). apparule.com does not launch until both URLs are set (spec C85
-// decision 3; StoreBadge.test.tsx fails while COMMERCIAL_LIVE is on with a
-// URL missing).
+// (D7). Search and sharing do not wait for a listing (owner, 17 Dec 2026,
+// superseding spec C85 decision 3): a store without a URL shows the Coming
+// soon picture, never a dead link, while the other store stays a live link
+// (StoreBadge.test.tsx).
 export const STORE_URLS: Record<"appStore" | "googlePlay", string | null> = {
   appStore: null,
   googlePlay:
@@ -109,6 +110,7 @@ export function StoreBadge({
       <span className={clsx("relative inline-flex", className)}>
         <span
           role="img"
+          aria-disabled="true"
           tabIndex={0}
           aria-label={tNow("{store}, coming soon", { store: LABEL[store] })}
           data-display=""

@@ -6,7 +6,7 @@ import {
   SITE_DESCRIPTION,
   SITE_NAME,
   TWITTER_HANDLE,
-  ogImage,
+  cardImage,
   pageMetadata,
 } from "@/data/seo";
 import { tNow } from "@/i18n/marker";
@@ -44,10 +44,8 @@ export function profileMetadata(
       : `${preview.displayName} (@${preview.username})`;
   const title = tNow("{name} on Apparule", { name });
   const description = clip(preview.bio) || SITE_DESCRIPTION;
-  // No picture: the deployment's own link card, as every other page shows.
-  const images = preview.avatarUrl
-    ? [{ url: preview.avatarUrl, alt: preview.displayName }]
-    : [ogImage()];
+  // The profile's own card (name, bio, picture), drawn at /og/u/{username}; it falls back to the site's card itself.
+  const images = [cardImage("u", preview.username, preview.displayName)];
   return {
     title,
     description,
@@ -63,7 +61,7 @@ export function profileMetadata(
       images,
     },
     twitter: {
-      card: "summary",
+      card: "summary_large_image",
       site: TWITTER_HANDLE,
       creator: TWITTER_HANDLE,
       title,

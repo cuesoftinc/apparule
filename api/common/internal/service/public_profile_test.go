@@ -1,7 +1,12 @@
 package service_test
 
 import (
+	"context"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 // A profile and its looks read without a session, for accounts anyone may
@@ -168,5 +173,65 @@ func TestBlocksStillApplyToASignedInReaderOfAProfile(t *testing.T) {
 		if st, b := g.call(t, nil, "GET", path, nil); st != 200 {
 			t.Errorf("a reader who is not signed in reads %s: %d %v", path, st, b)
 		}
+	}
+}
+
+// The sitemap index names every address anyone may open and no other: a private account, its looks and a draft
+// event stay out, and a reader with no session gets the same answer a signed-in one does.
+func TestPublicIndexListsWhatAnyoneMayOpen(t *testing.T) {
+	g := glueSetup(t)
+	ada := g.maker(t, "ada")
+	kemi := g.maker(t, "kemi")
+	open := g.post(t, ada, "ankara dress", 3)
+	g.postMedia(t, open)
+	closed := g.post(t, kemi, "aso oke cape", 2)
+	g.postMedia(t, closed)
+	g.exec(t, `UPDATE account SET is_private = true WHERE id = $1`, kemi.AccountID)
+
+	st, b := g.call(t, nil, "GET", "/public/index", nil)
+	if st != 200 {
+		t.Fatalf("anonymous index: %d %v", st, b)
+	}
+	keys := func(list string) map[string]bool {
+		out := map[string]bool{}
+		items, _ := b[list].([]any)
+		for _, it := range items {
+			out[it.(map[string]any)["key"].(string)] = true
+		}
+		return out
+	}
+	if profiles := keys("profiles"); !profiles[ada.Username] || profiles[kemi.Username] {
+		t.Fatalf("profiles: %v", b["profiles"])
+	}
+	if posts := keys("posts"); !posts[open] || posts[closed] {
+		t.Fatalf("posts: %v", b["posts"])
+	}
+	if _, ok := b["events"].([]any); !ok {
+		t.Fatalf("events must be a list: %v", b)
+	}
+
+	// An organiser's event follows its organiser's account, and a minor's pages are never offered to a crawler.
+	event := func(host *service.Principal, title string) string {
+		var id string
+		g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `INSERT INTO event (organiser_id, created_by, kind, title, starts_at, ends_at, timezone, online, status)
+				VALUES ($1, $1, 'launch', $2, now() + interval '1 day', now() + interval '2 days', 'UTC', true, 'published') RETURNING id::text`,
+				host.AccountID, title).Scan(&id)
+		})
+		return id
+	}
+	sam := g.person(t, "sam")
+	openEvent, closedEvent := event(sam, "Open launch"), event(kemi, "Private launch")
+	minorEvent := event(g.person(t, "teen"), "Minor launch")
+	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE username = 'teen'`)
+	_, b = g.call(t, nil, "GET", "/public/index", nil)
+	events := keys("events")
+	if !events[openEvent] || events[closedEvent] || events[minorEvent] {
+		t.Fatalf("events: %v", b["events"])
+	}
+	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, ada.AccountID)
+	_, b = g.call(t, nil, "GET", "/public/index", nil)
+	if keys("profiles")[ada.Username] || keys("posts")[open] {
+		t.Fatalf("a minor is listed: %v", b)
 	}
 }

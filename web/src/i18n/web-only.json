@@ -17197,5 +17197,12 @@
     "pt": "Tenta novamente mais tarde.",
     "sw": "Jaribu tena baadaye.",
     "ar": "حاول مرة أخرى لاحقًا."
+  },
+  "webOpenEvent": {
+    "en": "Open Event",
+    "fr": "Ouvrir l’événement",
+    "pt": "Abrir evento",
+    "sw": "Fungua tukio",
+    "ar": "فتح الحدث"
   }
 }

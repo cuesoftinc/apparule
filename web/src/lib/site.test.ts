@@ -4,7 +4,6 @@ import {
   COMMERCIAL_URL,
   OPEN_SOURCE_URL,
   absoluteUrl,
-  isSiteLive,
   siteHost,
   siteUrl,
 } from "./site";
@@ -48,14 +47,5 @@ describe("absoluteUrl", () => {
     expect(absoluteUrl()).toBe("https://apparule.cuesoft.io");
     expect(absoluteUrl("/")).toBe("https://apparule.cuesoft.io");
     expect(absoluteUrl("/p/abc")).toBe("https://apparule.cuesoft.io/p/abc");
-  });
-});
-
-describe("isSiteLive", () => {
-  it("is true on the open-source edition and false on the commercial one until launch", () => {
-    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
-    expect(isSiteLive()).toBe(true);
-    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    expect(isSiteLive()).toBe(false);
   });
 });

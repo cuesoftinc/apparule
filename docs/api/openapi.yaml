@@ -485,6 +485,15 @@ paths:
         "401": { description: "unauthenticated | token_expired (a credential was sent and is not valid)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: not_found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "rate_limited (Retry-After); an anonymous reader only", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/public/index:
+    get:
+      tags: [social]
+      summary: "The addresses a crawler may list: usernames, looks, Reels and events anyone may open"
+      description: "Needs no session and answers the same to everyone. Each list is newest first and holds at most 5000 entries of {key, kind (posts only: image, reel, replay), at}: a profile's key is its username, a post's and an event's its id. Only accounts and items an anonymous reader may open are listed. Cached for five minutes; counts against the same per-address limit as the reads above."
+      security: []
+      responses:
+        "200": { description: "{profiles, posts, events}" }
+        "429": { description: "rate_limited (Retry-After); an anonymous reader only", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/comments/{id}:
     delete: { tags: [social], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Delete a comment with its replies (its author or the post owner), responses: { "204": { description: OK }, "403": { description: forbidden }, "404": { description: not_found } } }
   /api/v1/comments/{id}/like:
