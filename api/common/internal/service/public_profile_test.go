@@ -1,7 +1,12 @@
 package service_test
 
 import (
+	"context"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
 
 // A profile and its looks read without a session, for accounts anyone may
@@ -203,5 +208,30 @@ func TestPublicIndexListsWhatAnyoneMayOpen(t *testing.T) {
 	}
 	if _, ok := b["events"].([]any); !ok {
 		t.Fatalf("events must be a list: %v", b)
+	}
+
+	// An organiser's event follows its organiser's account, and a minor's pages are never offered to a crawler.
+	event := func(host *service.Principal, title string) string {
+		var id string
+		g.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `INSERT INTO event (organiser_id, created_by, kind, title, starts_at, ends_at, timezone, online, status)
+				VALUES ($1, $1, 'launch', $2, now() + interval '1 day', now() + interval '2 days', 'UTC', true, 'published') RETURNING id::text`,
+				host.AccountID, title).Scan(&id)
+		})
+		return id
+	}
+	sam := g.person(t, "sam")
+	openEvent, closedEvent := event(sam, "Open launch"), event(kemi, "Private launch")
+	minorEvent := event(g.person(t, "teen"), "Minor launch")
+	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE username = 'teen'`)
+	_, b = g.call(t, nil, "GET", "/public/index", nil)
+	events := keys("events")
+	if !events[openEvent] || events[closedEvent] || events[minorEvent] {
+		t.Fatalf("events: %v", b["events"])
+	}
+	g.exec(t, `UPDATE account SET age_band = '13_17' WHERE id = $1`, ada.AccountID)
+	_, b = g.call(t, nil, "GET", "/public/index", nil)
+	if keys("profiles")[ada.Username] || keys("posts")[open] {
+		t.Fatalf("a minor is listed: %v", b)
 	}
 }
