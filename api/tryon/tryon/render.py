@@ -343,6 +343,12 @@ BODY_CLOTH = re.compile(
 SMALL_CLOTH = re.compile(r"\b(gele|geles|turban|head[- ]?(tie|wrap|scarf|cloth)|headwrap|headscarf|ipele|sash|scarf|scarves|fascinator)\b", re.I)
 
 
+def covers_torso(design: dict | None) -> bool:
+    """The reading says an outer cloth is worn over the torso and down past the waist (kente over a wrapped skirt), not a gele or a short sash."""
+    summary = str(design.get("summary") or "") if isinstance(design, dict) else ""
+    return bool(BODY_CLOTH.search(summary)) and not SMALL_CLOTH.search(summary)
+
+
 def category_passes(design: dict | None) -> list[str]:
     """The provider categories to draw a garment with, in order; each pass dresses the picture the one before made.
 
@@ -362,7 +368,7 @@ def category_passes(design: dict | None) -> list[str]:
     pieces = reading.get("pieces")
     roles = {p.get("role") for p in pieces if isinstance(p, dict)} if isinstance(pieces, list) else set()
     summary = str(design.get("summary") or "")
-    if BODY_CLOTH.search(summary) and not SMALL_CLOTH.search(summary):  # a cloth over a skirt is one outfit: split in two, the cloth covers both and FASHN draws grey shorts
+    if covers_torso(design):  # a cloth over a skirt is one outfit: split in two, the cloth covers both and FASHN draws grey shorts
         return ["one-pieces"]
     if {"top", "bottom"} <= roles or SET_WORDS.search(summary):
         return ["tops", "bottoms"]

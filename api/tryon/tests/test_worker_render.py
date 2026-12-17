@@ -209,8 +209,9 @@ def test_the_provider_is_told_what_kind_of_garment_it_draws_and_a_set_is_drawn_p
         rig.deliver(message)
         assert [c[2] for c in rig.provider.calls] == expected, reading
         assert [r[2]["status"] for r in rig.results()] == ["ready"]
-        # a one-piece takes the shopper's own clothes off first; the other kinds are drawn as before
-        assert rig.provider.options == [{"segmentation_free": False} if expected == ["one-pieces"] else None] * len(expected)
+        # a cloth over the torso takes the shopper's own clothes off first; a gown and the other kinds are drawn as before (staging Kemi lost her flare)
+        clears = "shoulder-draped" in str(reading)
+        assert rig.provider.options == [{"segmentation_free": False} if clears else None] * len(expected)
         if len(expected) == 2:
             assert rig.provider.calls[1][0] != rig.provider.calls[0][0]  # the second piece is drawn on what the first made, not on the shopper's own picture
 
