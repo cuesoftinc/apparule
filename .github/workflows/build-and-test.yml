@@ -45,13 +45,22 @@ jobs:
       audit_python: ${{ steps.scope.outputs.audit_python }}
       audit_node: ${{ steps.scope.outputs.audit_node }}
       helm: ${{ steps.scope.outputs.helm }}
+      version_bump: ${{ steps.scope.outputs.version_bump }}
     steps:
-      # A push to main compares with the commit before it, which needs the repository; a pull request reads the file list from the API.
+      # A push to main compares with the commit before it, which needs the repository; a pull request reads the file list from the API
+      # and checks out only the version-bump script.
       - name: Checkout
         if: github.event_name == 'push'
         uses: actions/checkout@v7
         with:
           fetch-depth: 2
+
+      - name: Checkout the version-bump script
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/is-version-bump.sh
+          sparse-checkout-cone-mode: false
 
       # Each filter lists the job's own folder, what its tests and scripts read outside it, and this workflow.
       - name: Detect changes
@@ -186,22 +195,47 @@ jobs:
 
       # A manual run runs every job. A push to main runs every job but the web browser suites, which run when web_e2e changed (a server-only hotfix skips them).
       # A pull request whose file count is 3000 or more, or unreadable, may have a truncated file list: every output is true.
+      # A release bump changes only version numbers and the changelog (scripts/is-version-bump.sh): every output is false and no image builds.
+      # The release workflow still runs on its push to main, because the production gate reads that staging run.
       - name: Resolve what runs
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           FILTER: ${{ toJSON(steps.filter.outputs) }}
           CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
         run: |
           all=false
+          bump=false
           if [ "$EVENT" != pull_request ]; then
             all=true
           elif ! [[ "$CHANGED_FILES" =~ ^[0-9]+$ ]] || [ "$CHANGED_FILES" -ge 3000 ]; then
             echo "::notice::Changed-file count is '$CHANGED_FILES'; running every job"
             all=true
           fi
+          if [ "$EVENT" = pull_request ] && [ "$all" = false ]; then
+            if gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | "diff --git a/\(.previous_filename // .filename) b/\(.filename)", (if .patch == null or .status != "modified" then "Binary files differ" else .patch end)' | scripts/is-version-bump.sh; then
+              bump=true
+            fi
+          elif [ "$EVENT" = push ]; then
+            if git diff --no-renames -U0 "$BEFORE" "$SHA" | scripts/is-version-bump.sh; then
+              bump=true
+            fi
+          fi
+          echo "version_bump=$bump" >> "$GITHUB_OUTPUT"
+          if [ "$bump" = true ]; then
+            echo "::notice::Version bump only (is-version-bump.sh): every build and test job is skipped"
+          else
+            echo "::notice::Not a version-bump-only change (is-version-bump.sh); jobs run by what changed"
+          fi
           for name in common uploads realtime segmentation body3d moderation commerce media tryon web web_e2e compose_journey mobile terraform never_log env_reads audit_go audit_python audit_node helm; do
-            if [ "$all" = true ] && ! { [ "$EVENT" = push ] && [ "$name" = web_e2e ]; }; then
+            if [ "$bump" = true ]; then
+              value=false
+            elif [ "$all" = true ] && ! { [ "$EVENT" = push ] && [ "$name" = web_e2e ]; }; then
               value=true
             else
               value=$(echo "$FILTER" | jq -r --arg name "$name" '.[$name] // "true"')
@@ -213,7 +247,8 @@ jobs:
   # whose Dockerfile or inputs the pull request changes, plus common when only this workflow changes.
   image-plan:
     name: images · which a pull request builds
-    if: github.event_name == 'pull_request'
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.version_bump != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -316,6 +351,8 @@ jobs:
 
   release-identity:
     name: release · DD_VERSION and Artifact Registry on every deploy
+    needs: changes
+    if: needs.changes.outputs.version_bump != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -355,8 +392,13 @@ jobs:
       - name: Test the api test-job check
         run: make test-check-api-test-jobs
 
+      - name: Test the version-bump check
+        run: make test-version-bump
+
   credential-scripts:
     name: scripts · no secret in a command's arguments
+    needs: changes
+    if: needs.changes.outputs.version_bump != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -374,6 +416,8 @@ jobs:
 
   public-host:
     name: links · apparule.com is the public host
+    needs: changes
+    if: needs.changes.outputs.version_bump != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -633,6 +677,8 @@ jobs:
   uploads-video-sandbox:
     name: api/uploads · video sandbox (real ffmpeg under bubblewrap)
     # Ubuntu 26.04 refuses the nested-mount control the check needs.
+    needs: changes
+    if: needs.changes.outputs.version_bump != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
