@@ -172,12 +172,54 @@ const HASHED_PUBLIC_ASSETS = hashedPublicAssetRules(
   JSON.parse(readFileSync("./src/lib/public-asset-hashes.json", "utf8")),
 );
 
+// Crawl headers, from the config and not from a proxy: a proxy (middleware) made App Hosting stop serving web/public
+// (every /brand, /landing and /og-image.png answered 404 on staging), while config headers are what it already honours.
+//
+// A host that is not this deployment's own public one (staging, previews) is noindex, and is not stored by a shared cache
+// so a spoofed X-Forwarded-Host cannot leave noindex in front of the real host. The host is read as src/lib/crawl-host.ts
+// does: the first X-Forwarded-Host, with no header meaning the live host (fail open). The open-source edition's own
+// profiles, looks, Reels, events and their cards are never indexed (staging test data lives on that host).
+const ownHost = (): string => {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (site) return new URL(site).host;
+  return process.env.NEXT_PUBLIC_EDITION === "open-source"
+    ? "apparule.cuesoft.io"
+    : "apparule.com";
+};
+const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+export function crawlHeaderRules() {
+  const own = ownHost().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return [
+    {
+      // Pages only: the framework's files and the link cards (/og) carry their own cache rules.
+      source: "/((?!_next/|og/).*)",
+      has: [
+        {
+          type: "header" as const,
+          key: "x-forwarded-host",
+          value: `(?!${own}(?:,|:\\d+|$)).+`,
+        },
+      ],
+      headers: [NOINDEX, { key: "Cache-Control", value: "private, no-store" }],
+    },
+    ...(process.env.NEXT_PUBLIC_EDITION === "open-source"
+      ? [
+          {
+            source: "/:kind(u|p|reels|e|og)/:path*",
+            headers: [NOINDEX],
+          },
+        ]
+      : []),
+  ];
+}
+
 // `*.dev.tsx` / `*.dev.ts` under src/app are routes only in `next dev`.
 export default function config(phase: string): NextConfig {
   const pageExtensions = ["tsx", "ts", "jsx", "js"];
   const development = phase === PHASE_DEVELOPMENT_SERVER;
   const headers: NextConfig["headers"] = async () => [
     { source: "/:path*", headers: securityHeaders(development) },
+    ...crawlHeaderRules(),
     ...(development ? [] : HASHED_PUBLIC_ASSETS),
   ];
   return development
