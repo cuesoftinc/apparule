@@ -58,8 +58,9 @@ func actorAccount(a *model.Actor) any {
 	return a.AccountID
 }
 
-// ListNotifications lists the account's rows of kinds, newest first.
-func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int, upTo time.Time) ([]model.Notification, error) {
+// ListNotifications lists the account's rows of kinds, newest first; clean is applied to every
+// display name before it is shown (links are stripped from a name).
+func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds []string, offset, limit int, upTo time.Time, clean func(string) string) ([]model.Notification, error) {
 	rows, err := tx.Query(ctx, `SELECT n.id, n.account_id, n.kind, n.payload_ref, n.text, n.params, n.actor, n.thumb_key, n.read_at, n.created_at,
 			coalesce(aa.display_name, ''), coalesce(ad.display_name, '')
 		FROM notification n
@@ -86,7 +87,7 @@ func ListNotifications(ctx context.Context, tx pgx.Tx, accountID string, kinds [
 		if len(actor) > 0 {
 			n.Actor = &model.Actor{}
 			_ = json.Unmarshal(actor, n.Actor)
-			n.Actor.ShowName(&n.Text, accountName, designerName)
+			n.Actor.ShowName(&n.Text, clean(accountName), clean(designerName))
 		}
 		return &n, nil
 	})

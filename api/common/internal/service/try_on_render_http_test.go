@@ -294,7 +294,7 @@ func TestReviewAccountRenderLimitsAreWider(t *testing.T) {
 	e.vaultSession(t, e.viewer, "")
 	e.s.Config.TryOn.RendersPerPostHour = 1
 	e.s.Config.TryOn.RendersPerDay = 1
-	e.viewer.ReviewAccount = true
+	e.exec(t, `UPDATE account SET review_account = true, google_sub = NULL, apple_sub = NULL WHERE id = $1`, e.viewer.AccountID)
 	for _, fabric := range []string{"ankara", "lace"} {
 		if r := e.render(t, e.viewer, map[string]any{"fabric_id": fabric}); r.Status != 202 {
 			t.Fatalf("review account render %s: %d %s", fabric, r.Status, r.Raw)
