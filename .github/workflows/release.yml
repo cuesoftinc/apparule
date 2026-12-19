@@ -56,8 +56,19 @@ env:
     ]
 
 jobs:
+  guard:
+    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main
+    permissions:
+      checks: read
+      contents: read
+    with:
+      ci-checks: |
+        CI done
+        gate · tested tree
+
   changes:
     name: images · changes
+    needs: guard
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -264,8 +275,8 @@ jobs:
 
   images:
     name: images · build + push
-    needs: [changes, build]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.build.result) }}
+    needs: [guard, changes, build]
+    if: ${{ needs.guard.result == 'success' && !cancelled() && needs.changes.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.build.result) }}
     runs-on: ubuntu-latest
     environment: Sandbox
     permissions:
@@ -339,8 +350,8 @@ jobs:
   # Docker Hub does not hold, which is a build whose Docker Hub push failed.
   dockerhub:
     name: images · reconcile Docker Hub (best effort)
-    needs: [changes, images]
-    if: ${{ !cancelled() && needs.images.result == 'success' }}
+    needs: [guard, changes, images]
+    if: ${{ needs.guard.result == 'success' && !cancelled() && needs.images.result == 'success' }}
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -412,8 +423,8 @@ jobs:
   # would pass having recorded no staging-digests for production to promote.
   deploy:
     name: deploy · Cloud Run (Sandbox)
-    needs: images
-    if: ${{ !cancelled() && needs.images.result == 'success' }}
+    needs: [guard, images]
+    if: ${{ needs.guard.result == 'success' && !cancelled() && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     environment: Sandbox
     permissions:

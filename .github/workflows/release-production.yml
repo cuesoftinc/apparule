@@ -32,8 +32,19 @@ env:
   STAGING_IMAGES_PROJECT: sandbox-e306a
 
 jobs:
+  guard:
+    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main
+    permissions:
+      checks: read
+      contents: read
+    with:
+      ci-checks: |
+        CI done
+        gate · tested tree
+
   changes:
     name: production · changes since the last release
+    needs: guard
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
