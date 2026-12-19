@@ -40,8 +40,10 @@ Keys the prod flavor file carries:
   `FIREBASE_API_KEY` is the API key of the platform being built: each app
   registration has its own key. The Android store build takes the repository
   variable `FIREBASE_API_KEY`; the iOS store build takes `FIREBASE_API_KEY_IOS`
-  and writes it as `FIREBASE_API_KEY`. A local iOS build exports the iOS key as
-  `FIREBASE_API_KEY` before `make mobile-store-env` (an exported value wins).
+  and writes it as `FIREBASE_API_KEY`. A local iOS build exports the iOS key
+  (the iOS app's settings in the Firebase console) as `FIREBASE_API_KEY` before
+  `make mobile-store-env` (an exported value wins over Doppler, which holds the
+  Android key).
 
 The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
 prod build made without `API_URL` cannot sign anyone in.

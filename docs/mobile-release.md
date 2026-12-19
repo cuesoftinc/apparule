@@ -24,7 +24,8 @@ the preflight refuses a store build missing any of them, since push would be off
 `FIREBASE_API_KEY` is the key of the platform being built, since each app
 registration has its own: the iOS store workflow passes the repository variable
 `FIREBASE_API_KEY_IOS` as `FIREBASE_API_KEY`, and a local iOS build exports the
-iOS key as `FIREBASE_API_KEY` first. The values live in
+iOS key (the iOS app's settings in the Firebase console) as `FIREBASE_API_KEY`
+first, since Doppler holds the Android key. The values live in
 the Doppler project `apparule-mobile` (configs `stg` and `prd`), which holds only
 public values (`DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`, `DD_ENV`, `DD_SITE`) and no
 server secret; cuesoft-iac writes it. The script reads each key by name with
