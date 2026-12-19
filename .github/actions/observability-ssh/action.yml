@@ -1,0 +1,33 @@
+name: observability-ssh
+description: >-
+  Fetch the private Go module github.com/cuesoftinc/observability over SSH with the repository's read-only deploy key
+  (secret OBSERVABILITY_DEPLOY_KEY), so this public repository holds no personal access token. Loads the key into an
+  ssh-agent (SSH_AUTH_SOCK, which docker build's `ssh: default` forwards) and points git at it through the environment.
+inputs:
+  key:
+    description: The private half of the read-only deploy key on cuesoftinc/observability.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Load the observability deploy key
+      shell: bash
+      env:
+        KEY: ${{ inputs.key }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KEY" ]; then echo "::error::OBSERVABILITY_DEPLOY_KEY is empty"; exit 1; fi
+        # GitHub's published ed25519 host key (api.github.com/meta), pinned rather than learned on first use.
+        known_hosts="$RUNNER_TEMP/github_known_hosts"
+        echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$known_hosts"
+        sock="$RUNNER_TEMP/observability-agent.sock"
+        ssh-agent -a "$sock" > /dev/null
+        printf '%s\n' "$KEY" | SSH_AUTH_SOCK="$sock" ssh-add - 2> /dev/null
+        {
+          echo "SSH_AUTH_SOCK=$sock"
+          echo "GIT_CONFIG_COUNT=2"
+          echo "GIT_CONFIG_KEY_0=url.ssh://git@github.com/cuesoftinc/observability.insteadOf"
+          echo "GIT_CONFIG_VALUE_0=https://github.com/cuesoftinc/observability"
+          echo "GIT_CONFIG_KEY_1=core.sshCommand"
+          echo "GIT_CONFIG_VALUE_1=ssh -o UserKnownHostsFile=$known_hosts -o StrictHostKeyChecking=yes"
+        } >> "$GITHUB_ENV"

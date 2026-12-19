@@ -567,12 +567,15 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-# Private packages (the Cuesoft observability libraries) are fetched at build time with the GitHub token: `export GH_PACKAGES_TOKEN=$(gh auth token)` (the Makefile does).
+# Private packages (the Cuesoft observability libraries) are fetched at build time with a GitHub token:
+# `export GH_PACKAGES_TOKEN=$(gh auth token) NODE_AUTH_TOKEN=$GH_PACKAGES_TOKEN` (the Makefile does). CI sets
+# NODE_AUTH_TOKEN to its GITHUB_TOKEN, leaves GH_PACKAGES_TOKEN empty and fetches the Go module over SSH instead
+# (.github/compose/observability-ssh.yml).
 secrets:
   gh_token:
     environment: GH_PACKAGES_TOKEN
   node_auth_token:
-    environment: GH_PACKAGES_TOKEN
+    environment: NODE_AUTH_TOKEN
 
 volumes:
   apparule-postgres:

@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  packages: read # GITHUB_TOKEN reads the private @cuesoftinc npm packages (package grant, Manage Actions access)
 
 concurrency:
   group: build-and-test-${{ github.ref }}
@@ -313,6 +314,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Load the observability deploy key
+        uses: ./.github/actions/observability-ssh
+        with:
+          key: ${{ secrets.OBSERVABILITY_DEPLOY_KEY }}
+
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -326,9 +332,9 @@ jobs:
           file: ${{ matrix.file }}
           push: false
           build-args: ${{ matrix.build_args }}
+          ssh: default
           secrets: |
-            gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
-            node_auth_token=${{ secrets.GH_PACKAGES_TOKEN }}
+            node_auth_token=${{ github.token }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
@@ -345,9 +351,9 @@ jobs:
           file: ${{ matrix.file }}
           push: false
           build-args: ${{ matrix.build_args }}
+          ssh: default
           secrets: |
-            gh_token=${{ secrets.GH_PACKAGES_TOKEN }}
-            node_auth_token=${{ secrets.GH_PACKAGES_TOKEN }}
+            node_auth_token=${{ github.token }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
@@ -475,12 +481,14 @@ jobs:
     timeout-minutes: 15
     env:
       GOPRIVATE: github.com/cuesoftinc/*
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
-      GIT_CONFIG_VALUE_0: https://github.com/
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Load the observability deploy key
+        uses: ./.github/actions/observability-ssh
+        with:
+          key: ${{ secrets.OBSERVABILITY_DEPLOY_KEY }}
 
       - name: Setup Go
         uses: actions/setup-go@v7
@@ -524,7 +532,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -547,10 +555,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GOPRIVATE: github.com/cuesoftinc/*
-      # Private module access through git's environment config, so the token is never a process argument.
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
-      GIT_CONFIG_VALUE_0: https://github.com/
     defaults:
       run:
         working-directory: api/common
@@ -571,6 +575,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Load the observability deploy key
+        uses: ./.github/actions/observability-ssh
+        with:
+          key: ${{ secrets.OBSERVABILITY_DEPLOY_KEY }}
 
       - name: Test the API contract check
         working-directory: .
@@ -613,7 +622,7 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.uploads == 'true' }}
     runs-on: ubuntu-latest
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     defaults:
       run:
         working-directory: api/uploads
@@ -649,7 +658,7 @@ jobs:
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.realtime == 'true' }}
     runs-on: ubuntu-latest
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     defaults:
       run:
         working-directory: api/realtime
@@ -725,7 +734,7 @@ jobs:
       - name: Build the image and run the sandbox checks in it
         run: make check-video-sandbox SANDBOX_APPARMOR=unconfined
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
 
   moderation-decode-memory:
     name: api/moderation · decode memory of the longest clip (x86-64)
@@ -981,7 +990,7 @@ jobs:
       run:
         working-directory: web
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1014,7 +1023,7 @@ jobs:
       run:
         working-directory: web
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1112,12 +1121,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      # No token for Go: the common image fetches the observability module over SSH (overlay below).
+      GH_PACKAGES_TOKEN: ""
+      NODE_AUTH_TOKEN: ${{ github.token }}
+      COMPOSE_FILE: docker-compose.yml:.github/compose/observability-ssh.yml
       GOPRIVATE: github.com/cuesoftinc/*
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: url.https://x-access-token:${{ secrets.GH_PACKAGES_TOKEN }}@github.com/.insteadOf
-      GIT_CONFIG_VALUE_0: https://github.com/
       # The stack's own throwaway secrets; the Stripe and Paystack emulators stand in for both providers (docker-compose.yml).
       PAYSTACK_CURRENCIES: XOF
       STRIPE_SECRET_KEY: sk_test_local
@@ -1128,6 +1136,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Load the observability deploy key
+        uses: ./.github/actions/observability-ssh
+        with:
+          key: ${{ secrets.OBSERVABILITY_DEPLOY_KEY }}
 
       - name: Setup Go
         uses: actions/setup-go@v7
@@ -1208,7 +1221,7 @@ jobs:
       run:
         working-directory: web
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1265,7 +1278,7 @@ jobs:
       run:
         working-directory: web
     env:
-      NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+      NODE_AUTH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
