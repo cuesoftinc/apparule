@@ -1,0 +1,7 @@
+# CI overlay (COMPOSE_FILE=docker-compose.yml:.github/compose/observability-ssh.yml): the common image fetches the private
+# observability Go module over SSH with the agent the observability-ssh action loads. Not in docker-compose.yml itself,
+# because `ssh: [default]` fails a local build that has no SSH agent; locally the gh_token secret still works.
+services:
+  common:
+    build:
+      ssh: [default]

@@ -5,21 +5,30 @@
 # (Stripe's hosted Checkout for the local stack, compose only) and ./paystackemulator
 # (Paystack's payout, refund and bank-resolve calls for the local stack, compose only).
 # Build context = this directory (the contract is embedded from contract/).
-# Private module fetch: docker build --secret id=gh_token,env=GITHUB_TOKEN (the Datadog observability module is private).
+# Private module fetch (the observability module is private): CI forwards an SSH agent holding the read-only deploy key
+# (docker build --ssh default); a local build may instead pass a token with docker build --secret id=gh_token,env=GH_PACKAGES_TOKEN.
 # The three binaries Cloud Run starts are built with Orchestrion, so dd-trace-go instruments them at compile time;
 # the local emulators carry no tracing.
 # ---- build stage ----
 FROM mirror.gcr.io/library/golang:1.26-alpine AS builder
-RUN for i in 1 2 3 4 5; do apk add --no-cache git && break; [ "$i" = 5 ] && exit 1; sleep $((i * 5)); done
+RUN for i in 1 2 3 4 5; do apk add --no-cache git openssh-client && break; [ "$i" = 5 ] && exit 1; sleep $((i * 5)); done
 WORKDIR /app
 ENV GOPRIVATE=github.com/cuesoftinc/*
 COPY go.mod go.sum ./
-# The token reaches git only through the environment of this one command, so no layer holds it.
-RUN --mount=type=secret,id=gh_token sh -c ' \
-    if [ -f /run/secrets/gh_token ]; then \
+# The credential reaches git only through the environment of this one command, so no layer holds it. A non-empty token
+# wins (local builds); otherwise git goes over SSH to the forwarded agent, against GitHub's pinned ed25519 host key.
+RUN --mount=type=secret,id=gh_token --mount=type=ssh sh -c ' \
+    if [ -s /run/secrets/gh_token ]; then \
       export GIT_CONFIG_COUNT=1 \
         GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/gh_token)@github.com/.insteadOf" \
         GIT_CONFIG_VALUE_0="https://github.com/"; \
+    else \
+      echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /tmp/known_hosts; \
+      export GIT_CONFIG_COUNT=2 \
+        GIT_CONFIG_KEY_0="url.ssh://git@github.com/cuesoftinc/observability.insteadOf" \
+        GIT_CONFIG_VALUE_0="https://github.com/cuesoftinc/observability" \
+        GIT_CONFIG_KEY_1="core.sshCommand" \
+        GIT_CONFIG_VALUE_1="ssh -o UserKnownHostsFile=/tmp/known_hosts -o StrictHostKeyChecking=yes"; \
     fi; \
     go mod download && \
     go install github.com/DataDog/orchestrion'

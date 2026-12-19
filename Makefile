@@ -10,6 +10,7 @@ DEPLOYED_REF ?= origin/main
 # LIVE_PUBLIC_HOST is where a phone reaches MediaMTX (RTMP 1935, HLS 8888) on this machine; compose reads it from the environment.
 # Image builds fetch the private Cuesoft observability libraries with this token (compose build secrets gh_token and node_auth_token).
 export GH_PACKAGES_TOKEN ?= $(shell gh auth token 2>/dev/null)
+export NODE_AUTH_TOKEN ?= $(GH_PACKAGES_TOKEN)
 
 export LIVE_PUBLIC_HOST ?= $(shell ipconfig getifaddr en0 2>/dev/null || echo localhost)
 
