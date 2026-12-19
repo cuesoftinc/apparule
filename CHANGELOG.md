@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- iOS store builds carry the iOS app's Firebase API key instead of the Android app's (#933).
+
 ## [1.2.30] - 2026-12-19
 
 ### Added
