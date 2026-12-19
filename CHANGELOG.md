@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.30] - 2026-12-19
+
+### Added
+
+- llms.txt lists the App Store and Google Play listings, and Safari offers the iOS app with its Smart App Banner (#928).
+
+### Changed
+
+- Dependency updates for the app, web, uploads, realtime, common (Go), commerce, moderation and segmentation services (#916-#923, #927); moderation stays on tokenizers 0.x.
+- Pull request CI runs every job the push-only gate used to skip, with a check that fails when one is skipped again (#926).
+
 ## [1.2.29] - 2026-12-19
 
 ### Changed

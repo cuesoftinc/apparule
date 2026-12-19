@@ -1,6 +1,6 @@
 {
   "name": "apparule-api-realtime",
-  "version": "1.2.29",
+  "version": "1.2.30",
   "private": true,
   "description": "Thin WebSocket gateway: verifies the ws_ticket api/common signed, subscribes to Redis pub/sub for the connected account and forwards pointer-only pings.",
   "engines": {
