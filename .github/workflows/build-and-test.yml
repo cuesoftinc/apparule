@@ -410,6 +410,9 @@ jobs:
       - name: Check the iOS store release signs with the stored certificate, not per-run cloud signing
         run: make check-ios-signing
 
+      - name: Check no job is skipped on pull requests because the push-only gate is skipped
+        run: make check-skipped-needs
+
       - name: Run the credential scripts against stub curl, gcloud and psql
         run: make test-credential-scripts
 
@@ -435,7 +438,7 @@ jobs:
   never-log:
     name: logs · no never-log field in a log call
     needs: changes
-    if: needs.changes.outputs.never_log == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.never_log == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -451,7 +454,7 @@ jobs:
   env-reads:
     name: env · every env name a service reads is listed for Doppler
     needs: changes
-    if: needs.changes.outputs.env_reads == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.env_reads == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -467,7 +470,7 @@ jobs:
   audit-go:
     name: audit · govulncheck (api/common)
     needs: changes
-    if: needs.changes.outputs.audit_go == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.audit_go == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -496,7 +499,7 @@ jobs:
   audit-python:
     name: audit · pip-audit (api services)
     needs: changes
-    if: needs.changes.outputs.audit_python == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.audit_python == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -517,7 +520,7 @@ jobs:
   audit-node:
     name: audit · npm audit (web, uploads, realtime)
     needs: changes
-    if: needs.changes.outputs.audit_node == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.audit_node == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -540,7 +543,7 @@ jobs:
   common:
     name: api/common · vet + test + build
     needs: changes
-    if: needs.changes.outputs.common == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.common == 'true' }}
     runs-on: ubuntu-latest
     env:
       GOPRIVATE: github.com/cuesoftinc/*
@@ -607,7 +610,7 @@ jobs:
   uploads:
     name: api/uploads · typecheck + lint + test + build
     needs: changes
-    if: needs.changes.outputs.uploads == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.uploads == 'true' }}
     runs-on: ubuntu-latest
     env:
       NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
@@ -643,7 +646,7 @@ jobs:
   realtime:
     name: api/realtime · typecheck + lint + test + build
     needs: changes
-    if: needs.changes.outputs.realtime == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.realtime == 'true' }}
     runs-on: ubuntu-latest
     env:
       NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
@@ -727,7 +730,7 @@ jobs:
   moderation-decode-memory:
     name: api/moderation · decode memory of the longest clip (x86-64)
     needs: changes
-    if: needs.changes.outputs.moderation == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.moderation == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -742,7 +745,7 @@ jobs:
   segmentation:
     name: api/segmentation · lint + test
     needs: changes
-    if: needs.changes.outputs.segmentation == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.segmentation == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -776,7 +779,7 @@ jobs:
   body3d:
     name: api/segmentation/body3d · real-Anny export tests
     needs: changes
-    if: needs.changes.outputs.body3d == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.body3d == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -814,7 +817,7 @@ jobs:
   moderation:
     name: api/moderation · lint + test
     needs: changes
-    if: needs.changes.outputs.moderation == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.moderation == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -845,7 +848,7 @@ jobs:
   commerce:
     name: api/commerce · lint + test
     needs: changes
-    if: needs.changes.outputs.commerce == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.commerce == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -876,7 +879,7 @@ jobs:
   media:
     name: api/media · lint + test
     needs: changes
-    if: needs.changes.outputs.media == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.media == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -910,7 +913,7 @@ jobs:
   tryon:
     name: api/tryon · lint + test (${{ matrix.shard }})
     needs: changes
-    if: needs.changes.outputs.tryon == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.tryon == 'true' }}
     runs-on: ubuntu-latest
     # Each garment test drapes and measures a mesh on one core, minutes apiece: the suite is split by file so the shards run side by side.
     timeout-minutes: 45
@@ -972,7 +975,7 @@ jobs:
   web:
     name: web · lint + typecheck + unit
     needs: changes
-    if: needs.changes.outputs.web == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1005,7 +1008,7 @@ jobs:
   web-e2e:
     name: web · Playwright (TEST_MODE)
     needs: changes
-    if: needs.changes.outputs.web_e2e == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.web_e2e == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1105,7 +1108,7 @@ jobs:
   compose-journey:
     name: web · compose journey against the stack
     needs: changes
-    if: needs.changes.outputs.compose_journey == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.compose_journey == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -1199,7 +1202,7 @@ jobs:
   web-e2e-open-source:
     name: web · landing guards, open-source edition
     needs: changes
-    if: needs.changes.outputs.web_e2e == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.web_e2e == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1298,7 +1301,7 @@ jobs:
   mobile:
     name: mobile · format + codegen + analyze + test
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1360,7 +1363,7 @@ jobs:
   mobile-ios:
     name: mobile · iOS simulator build (dev flavor)
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.mobile == 'true' }}
     runs-on: macos-latest
     defaults:
       run:
@@ -1394,7 +1397,7 @@ jobs:
   terraform:
     name: deploy/terraform · fmt + validate
     needs: changes
-    if: needs.changes.outputs.terraform == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.terraform == 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -1418,7 +1421,7 @@ jobs:
   helm:
     name: deploy/helm · lint + template (values, local, video sandbox)
     needs: changes
-    if: needs.changes.outputs.helm == 'true'
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.helm == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
