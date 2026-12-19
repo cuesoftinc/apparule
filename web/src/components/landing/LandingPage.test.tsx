@@ -302,14 +302,10 @@ describe("landing clips", () => {
 });
 
 describe("StoreBadge", () => {
-  it("says it is coming, and is not a link, until the store listing URL is set", () => {
-    expect(STORE_URLS.appStore).toBeNull();
+  it("links both badges to their store listings", () => {
     render(<StoreBadge store="appStore" />);
     expect(
-      screen.getByRole("img", {
-        name: "Download on the App Store, coming soon",
-      }),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("link")).toBeNull();
+      screen.getByRole("link", { name: "Download on the App Store" }),
+    ).toHaveAttribute("href", "https://apps.apple.com/app/apparule/id6844109334");
   });
 });

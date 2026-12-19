@@ -123,7 +123,7 @@ test.describe("Landing — navigation and calls to action", () => {
     await expect(nav).toHaveAttribute("data-state", "top");
   });
 
-  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; a badge is a picture until its listing exists", async ({
+  test("Get the App scrolls to the badges; Join as a Designer goes to /signin; each badge links to its listing", async ({
     page,
   }) => {
     await open(page);
@@ -142,13 +142,13 @@ test.describe("Landing — navigation and calls to action", () => {
       "href",
       "https://play.google.com/store/apps/details?id=io.cuesoft.apparule",
     );
-    // the App Store has no listing yet: its badge is not a control
-    await expect(
-      page.getByRole("img", { name: "Download on the App Store" }),
-    ).toHaveCount(2);
+    // the App Store is listed too
     await expect(
       page.getByRole("link", { name: "Download on the App Store" }),
-    ).toHaveCount(0);
+    ).toHaveCount(2);
+    await expect(
+      page.getByRole("link", { name: "Download on the App Store" }).first(),
+    ).toHaveAttribute("href", "https://apps.apple.com/app/apparule/id6844109334");
     await page.goto("/");
     await page.getByRole("link", { name: "Join as a Designer" }).click();
     await page.waitForURL("**/signin");

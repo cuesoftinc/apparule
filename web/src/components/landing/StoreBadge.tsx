@@ -6,16 +6,15 @@ import { landingAsset } from "@/lib/public-asset";
 import { BADGE_FULL_WIDTH, BADGE_WIDTH } from "./small-variants";
 
 // Official store badge artwork (Figma Store Badge; never recoloured or
-// restyled). The app is not listed in either store yet, so a badge is a
-// plain picture (no pointer, hover, press or focus) until its listing URL is
-// set in STORE_URLS (gaps log: website-landing: store badges). With a URL it
+// restyled). A badge is a plain picture (no pointer, hover, press or focus)
+// until its listing URL is set in STORE_URLS (gaps log: website-landing: store badges). With a URL it
 // is a link whose hover, pressed and focus strokes are drawn outside the box
 // (D7). Search and sharing do not wait for a listing (owner, 17 Dec 2026,
 // superseding spec C85 decision 3): a store without a URL shows the Coming
 // soon picture, never a dead link, while the other store stays a live link
 // (StoreBadge.test.tsx).
 export const STORE_URLS: Record<"appStore" | "googlePlay", string | null> = {
-  appStore: null,
+  appStore: "https://apps.apple.com/app/apparule/id6844109334",
   googlePlay:
     "https://play.google.com/store/apps/details?id=io.cuesoft.apparule",
 };
