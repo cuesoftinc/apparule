@@ -306,6 +306,9 @@ describe("StoreBadge", () => {
     render(<StoreBadge store="appStore" />);
     expect(
       screen.getByRole("link", { name: "Download on the App Store" }),
-    ).toHaveAttribute("href", "https://apps.apple.com/app/apparule/id6844109334");
+    ).toHaveAttribute(
+      "href",
+      "https://apps.apple.com/app/apparule/id6844109334",
+    );
   });
 });

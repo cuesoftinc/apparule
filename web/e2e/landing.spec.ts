@@ -148,7 +148,10 @@ test.describe("Landing — navigation and calls to action", () => {
     ).toHaveCount(2);
     await expect(
       page.getByRole("link", { name: "Download on the App Store" }).first(),
-    ).toHaveAttribute("href", "https://apps.apple.com/app/apparule/id6844109334");
+    ).toHaveAttribute(
+      "href",
+      "https://apps.apple.com/app/apparule/id6844109334",
+    );
     await page.goto("/");
     await page.getByRole("link", { name: "Join as a Designer" }).click();
     await page.waitForURL("**/signin");
