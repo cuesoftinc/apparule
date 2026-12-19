@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.29] - 2026-12-19
+
+### Changed
+
+- The App Store badge on apparule.com links to the live iOS listing instead of showing Coming soon (#924).
+
 ## [1.2.28] - 2026-12-18
 
 ### Fixed
