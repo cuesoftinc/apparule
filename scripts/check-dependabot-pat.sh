@@ -43,8 +43,10 @@ if [[ "${1:-}" == "--self-test" ]]; then
     'all: ${{ secrets }}' \
     'secrets: inherit'; do
     printf 'env:\n  X: %s\n' "$line" >"$tmp/planted.yml"
-    if scan "$tmp" 2>/dev/null; then
-      echo "self-test: the check missed: $line" >&2
+    rc=0
+    scan "$tmp" 2>/dev/null || rc=$?
+    if ((rc != 3)); then
+      echo "self-test: the check missed (exit $rc): $line" >&2
       exit 1
     fi
   done
