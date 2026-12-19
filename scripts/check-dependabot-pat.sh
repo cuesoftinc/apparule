@@ -11,11 +11,18 @@
 #   scripts/check-dependabot-pat.sh --self-test plant each pattern and require a failure
 set -euo pipefail
 
-pattern='secrets\.GH_PACKAGES_TOKEN|secrets\[[^]]*GH_PACKAGES_TOKEN|toJSON\(\s*secrets\s*\)'
+# Case-insensitive, as workflow expressions are. Any secrets[...] index is flagged (format() can build the name),
+# as is passing the whole context: toJSON(secrets), a bare ${{ secrets }} and `secrets: inherit`, which hands a
+# called (possibly remote, unscanned) workflow every secret of a Dependabot-triggered run.
+pattern='secrets\.gh_packages_token|secrets\s*\[|tojson\(\s*secrets\s*\)|\{\{\s*secrets\s*\}\}|secrets:\s*inherit'
 
 scan() {
-  local hits
-  hits="$(grep -rnE "$pattern" "$@" --include='*.yml' --include='*.yaml' 2>/dev/null || true)"
+  local hits rc=0
+  hits="$(grep -rniE "$pattern" "$@" --include='*.yml' --include='*.yaml')" || rc=$?
+  if ((rc > 1)); then
+    echo "check-dependabot-pat: could not read $*" >&2
+    return 2
+  fi
   if [[ -n "$hits" ]]; then
     printf '%s\n' "$hits" >&2
     echo "A workflow can read GH_PACKAGES_TOKEN, which apparule holds for Dependabot registries only. Use GITHUB_TOKEN or OBSERVABILITY_DEPLOY_KEY." >&2
@@ -26,7 +33,15 @@ scan() {
 if [[ "${1:-}" == "--self-test" ]]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
-  for line in 'token: ${{ secrets.GH_PACKAGES_TOKEN }}' "token: \${{ secrets['GH_PACKAGES_TOKEN'] }}" 'all: ${{ toJSON(secrets) }}'; do
+  for line in \
+    'token: ${{ secrets.GH_PACKAGES_TOKEN }}' \
+    'token: ${{ secrets.gh_packages_token }}' \
+    "token: \${{ secrets['GH_PACKAGES_TOKEN'] }}" \
+    "token: \${{ secrets[format('GH_{0}', 'PACKAGES_TOKEN')] }}" \
+    'all: ${{ toJSON(secrets) }}' \
+    'all: ${{ toJson(secrets) }}' \
+    'all: ${{ secrets }}' \
+    'secrets: inherit'; do
     printf 'env:\n  X: %s\n' "$line" >"$tmp/planted.yml"
     if scan "$tmp" 2>/dev/null; then
       echo "self-test: the check missed: $line" >&2
