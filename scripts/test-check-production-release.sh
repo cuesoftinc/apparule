@@ -113,10 +113,14 @@ open(p, "w").write(s)
 PY
 case_ "staging that deploys api-common before api-tryon fails" 3 "prove it ready before it deploys api-common"
 # A staging run that built nothing still deploys and records its digests, and a run that did not fails.
-fresh; edit .github/workflows/release.yml "    if: \${{ !cancelled() && needs.images.result == 'success' }}"$'\n'"    runs-on: ubuntu-latest"$'\n'"    environment: Sandbox"$'\n'"    permissions:"$'\n'"      contents: read"$'\n'"      id-token: write # Workload Identity Federation: no JSON keys"$'\n'"    env:"$'\n'"      REGION:" "    runs-on: ubuntu-latest"$'\n'"    environment: Sandbox"$'\n'"    permissions:"$'\n'"      contents: read"$'\n'"      id-token: write # Workload Identity Federation: no JSON keys"$'\n'"    env:"$'\n'"      REGION:"
+fresh; edit .github/workflows/release.yml "    if: \${{ needs.guard.result == 'success' && !cancelled() && needs.images.result == 'success' }}"$'\n'"    runs-on: ubuntu-latest"$'\n'"    environment: Sandbox"$'\n'"    permissions:"$'\n'"      contents: read"$'\n'"      id-token: write # Workload Identity Federation: no JSON keys"$'\n'"    env:"$'\n'"      REGION:" "    runs-on: ubuntu-latest"$'\n'"    environment: Sandbox"$'\n'"    permissions:"$'\n'"      contents: read"$'\n'"      id-token: write # Workload Identity Federation: no JSON keys"$'\n'"    env:"$'\n'"      REGION:"
 case_ "staging deploy job without the status check fails" 3 "so a run that built nothing would skip it and record no staging-digests"
 fresh; edit .github/workflows/release.yml '[ "$DEPLOY_RESULT" = success ]' 'true'
 case_ "staging without the recorded guard fails" 3 "has no recorded job that fails the run unless the deploy job succeeded"
+fresh; edit .github/workflows/release-production.yml "    needs: guard"$'\n'"    if:" "    if:"
+case_ "production changes job that does not wait for the release guard fails" 3 "does not run the org release guard first"
+fresh; edit .github/workflows/mobile-ios-store.yml "    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main" "    uses: ./.github/workflows/noop.yml"
+case_ "store workflow without the org release guard fails" 3 "does not run the org release guard first"
 
 total=$((passed + failed))
 echo "ran $total production release check cases, $failed failed"

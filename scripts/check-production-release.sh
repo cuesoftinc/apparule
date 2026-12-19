@@ -31,13 +31,13 @@ triggers=$(sed -nE 's/^  ([a-z_]+):.*/\1/p' <<<"$on_block" | sort -u | tr '\n' '
 [ "$triggers" = "release " ] || problem "triggers on '${triggers% }', not the release event alone"
 grep -qE '^    types: \[released\]$' <<<"$on_block" || problem "release trigger is not types: [released]"
 
-# Every job carries exactly one if:, the release-tag guard: the changes job alone, the skipped job with the changes job's
+# Every job carries exactly one if:, the release-tag guard: the guard and changes jobs alone, the skipped job with the changes job's
 # no-change verdict, every other job with its change verdict. Only the deploy job holds credentials, in Production.
 # shellcheck disable=SC2016 # literal text the workflow must hold
 tag_guard='github.event_name == '"'release'"' && startsWith(github.ref, '"'refs/tags/v'"')'
 guard_for() { # job name, the changes output a verdict reads (the workflow's part)
   case $1 in
-    changes) echo "    if: \${{ ${tag_guard} }}" ;;
+    changes | guard) echo "    if: \${{ ${tag_guard} }}" ;;
     skipped) echo "    if: \${{ ${tag_guard} && needs.changes.outputs.$2 != 'true' }}" ;;
     *) echo "    if: \${{ ${tag_guard} && needs.changes.outputs.$2 == 'true' }}" ;;
   esac
@@ -70,6 +70,15 @@ done < <(awk '/^jobs:/ { inside = 1; next } inside' "$prod")
 close_job
 [ "$jobs" -gt 0 ] || problem "has no jobs"
 [ "$guarded" -eq "$jobs" ] || problem "$guarded of $jobs jobs carry the release-tag if: guard"
+
+# The org release guard (cuesoftinc/.github release-guard.yml) runs first: it refuses a release whose commit CI did not pass or
+# that is not on main, and the changes job, which every other job needs, waits for it.
+release_guard_ok() { # file
+  awk '/^  guard:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$1" |
+    grep -qxF '    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main' &&
+    awk '/^  changes:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$1" | grep -qxF '    needs: guard'
+}
+release_guard_ok "$prod" || problem "does not run the org release guard first, with the changes job needing it"
 { grep -qE '^  changes:$' "$prod" && grep -qE '^  skipped:$' "$prod"; } ||
   problem "has no changes job deciding the deploy and no skipped job showing a deploy it skipped"
 # shellcheck disable=SC2016 # literal text the workflow must hold
@@ -208,8 +217,8 @@ ready_at=$(awk -F'\t' '$1 == "deploy" && $3 ~ /A/ { print $2; exit }' <<<"$stagi
 # build job would otherwise skip it, and the run would pass with no staging-digests), and a final job fails the run if it did not.
 deploy_if=$(awk '/^  deploy:$/ { inside = 1; next } inside && /^  [a-z-]+:$/ { exit } inside && /^    if:/ { print }' "$staging")
 # shellcheck disable=SC2016 # literal text the workflow must hold
-[ "$deploy_if" = '    if: ${{ !cancelled() && needs.images.result == '"'success'"' }}' ] ||
-  problem_in "$staging" "deploy job's if: is not !cancelled() && needs.images.result == 'success', so a run that built nothing would skip it and record no staging-digests"
+[ "$deploy_if" = '    if: ${{ needs.guard.result == '"'success'"' && !cancelled() && needs.images.result == '"'success'"' }}' ] ||
+  problem_in "$staging" "deploy job's if: is not needs.guard.result == 'success' && !cancelled() && needs.images.result == 'success', so a run that built nothing would skip it and record no staging-digests, or an untested commit would deploy"
 recorded_job=$(awk '/^  recorded:$/ { inside = 1; next } inside && /^  [a-z-]+:$/ { exit } inside { print }' "$staging")
 { grep -qE '^    needs: \[images, deploy\]$' <<<"$recorded_job" && grep -qE "^    if: \\$\{\{ always\(\) && needs.images.result == 'success' \}\}$" <<<"$recorded_job" &&
   grep -qF 'DEPLOY_RESULT: ${{ needs.deploy.result }}' <<<"$recorded_job" && grep -qF '[ "$DEPLOY_RESULT" = success ]' <<<"$recorded_job"; } ||
@@ -291,7 +300,7 @@ environments_of() {
 
 # The two store workflows are the other workflows allowed an environment: Store, which admits only v* tags and holds the
 # signing keys and store credentials. They run only on a published release: the release event alone, no manual trigger,
-# exactly the changes, skipped and release jobs, each with its exact release-tag guard (the release job and the skipped job
+# exactly the guard, changes, skipped and release jobs, each with its exact release-tag guard (the release job and the skipped job
 # on the changes job's verdict), the changes job gating the tag before it compares, every checkout the gated commit, only the
 # release job in Store and the only one reading a secret, and nothing allowed to continue on error.
 store_workflows=".github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml"
@@ -312,8 +321,9 @@ check_store_workflow() {
       store_problem "job $job's if: is not its exact release-tag guard: $(guard_for "$job" mobile)"
     fi
   done < <(awk '/^jobs:/ { inside = 1; next } inside' "$file")
-  [ "$job_names" = "changes skipped release " ] || store_problem "has jobs '${job_names% }', not changes, skipped and release"
-  [ "$(grep -cE '^    if:' "$file")" -eq 3 ] || store_problem "does not give each of its 3 jobs exactly one if:"
+  [ "$job_names" = "guard changes skipped release " ] || store_problem "has jobs '${job_names% }', not guard, changes, skipped and release"
+  [ "$(grep -cE '^    if:' "$file")" -eq 4 ] || store_problem "does not give each of its 4 jobs exactly one if:"
+  release_guard_ok "$file" || store_problem "does not run the org release guard first, with the changes job needing it"
   environments=$(environments_of "$file" | wc -l | tr -d ' ')
   [ "$environments" -eq 1 ] && grep -qxF '    environment: Store' "$file" &&
     [ "$(awk '/^  [a-z][a-z0-9_-]*:$/ { job = $1 } /^    environment: Store$/ { print job }' "$file")" = "release:" ] ||
