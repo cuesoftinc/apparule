@@ -19,11 +19,11 @@
     "check:observability": "bash ../../scripts/check-observability-node.sh ."
   },
   "dependencies": {
-    "@cuesoftinc/observability-core": "2.25.0",
-    "@cuesoftinc/observability-node": "2.25.0",
-    "dd-trace": "^5.133.0",
-    "ioredis": "^6.1.1",
-    "ws": "^8.23.2"
+    "@cuesoftinc/observability-core": "2.25.2",
+    "@cuesoftinc/observability-node": "2.25.2",
+    "dd-trace": "^6.30.0",
+    "ioredis": "^6.2.0",
+    "ws": "^8.23.3"
   },
   "devDependencies": {
     "@eslint/js": "^10",
@@ -32,10 +32,10 @@
     "@types/ws": "^8.18.1",
     "eslint": "^10",
     "jest": "^30.5.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "ts-jest": "^29.4.15",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.76.0"
   },
   "jest": {
     "testEnvironment": "node",
