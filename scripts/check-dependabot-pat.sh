@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Fail (exit 3) when a workflow or composite action can read GH_PACKAGES_TOKEN.
+#
+# apparule is public. The org-admin PAT is held here only as a Dependabot secret,
+# for the dependabot.yml registries (owner decision, 20 Dec 2026; cuesoft-iac
+# scripts/rotate-github-pat.ts PUBLIC_DEPENDABOT_EXCEPTIONS). Dependabot-triggered
+# workflow runs can read the Dependabot store, so the exception is safe only while no
+# workflow names the secret or dumps the whole secrets context.
+#
+#   scripts/check-dependabot-pat.sh             scan .github/workflows and .github/actions
+#   scripts/check-dependabot-pat.sh --self-test plant each pattern and require a failure
+set -euo pipefail
+
+pattern='secrets\.GH_PACKAGES_TOKEN|secrets\[[^]]*GH_PACKAGES_TOKEN|toJSON\(\s*secrets\s*\)'
+
+scan() {
+  local hits
+  hits="$(grep -rnE "$pattern" "$@" --include='*.yml' --include='*.yaml' 2>/dev/null || true)"
+  if [[ -n "$hits" ]]; then
+    printf '%s\n' "$hits" >&2
+    echo "A workflow can read GH_PACKAGES_TOKEN, which apparule holds for Dependabot registries only. Use GITHUB_TOKEN or OBSERVABILITY_DEPLOY_KEY." >&2
+    return 3
+  fi
+}
+
+if [[ "${1:-}" == "--self-test" ]]; then
+  tmp="$(mktemp -d)"
+  trap 'rm -rf "$tmp"' EXIT
+  for line in 'token: ${{ secrets.GH_PACKAGES_TOKEN }}' "token: \${{ secrets['GH_PACKAGES_TOKEN'] }}" 'all: ${{ toJSON(secrets) }}'; do
+    printf 'env:\n  X: %s\n' "$line" >"$tmp/planted.yml"
+    if scan "$tmp" 2>/dev/null; then
+      echo "self-test: the check missed: $line" >&2
+      exit 1
+    fi
+  done
+  printf 'env:\n  X: ${{ secrets.GITHUB_TOKEN }}\n' >"$tmp/planted.yml"
+  scan "$tmp"
+  echo "self-test: ok"
+  exit 0
+fi
+
+# dependabot.yml is the one intended reader, so only workflows and composite actions are scanned.
+scan .github/workflows .github/actions

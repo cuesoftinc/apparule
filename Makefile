@@ -33,7 +33,7 @@ SEED_SANDBOX_ENV = SEED_TARGET=sandbox SEED_GCP_PROJECT=sandbox-e306a SEED_IMAGE
 	SEED_MODE=$(if $(filter sandbox,$(CONFIRM)),write,dry-run) $(if $(filter sandbox,$(CONFIRM)),SEED_CONFIRM=write-sandbox-e306a)
 .PHONY: help selfhost-up helm-selfhost apple-issuer up down build rebuild logs ps restart clean iap-storekit iap-sync iap-status local-env mint-session test-compose tf-init tf-plan tf-apply tf-destroy \
         test-ads-redis seed-images seed-reels-fetch seed-reels seed-local seed-sandbox seed-sandbox-remove review-account-production post-tags-backfill garment3d-backfill gen-currencies check-currencies email-header email-golden deps-up ticketkey run-common jobs sandbox-migrate-preflight run-uploads run-moderation run-moderation-model up-moderation-model up-measure up-stripe-emulator run-segmentation run-commerce run-web run-mobile brand-assets store-graphics mobile-store-env mobile-store-preflight mobile-ios-archive mobile-ios-upload mobile-ios-release mobile-android-bundle mobile-android-upload mobile-android-release mobile-datadog-symbols og og-check runway-poster runway-scrub runway-film landing-media-upload ankara-print \
-        test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry check-apt-retry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args check-ios-signing test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-api-test-jobs test-check-api-test-jobs check-skipped-needs check-public-host test-public-host-check check-never-log test-never-log-check check-env-reads test-env-reads-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm check-decode-memory gate-time-image gate-time-clips measure-gate-time verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
+        test-common-short check-dd-version check-observability check-python-telemetry-parity check-deploy-registry check-apt-retry test-deploy-scripts check-production-release test-production-release-scripts check-secret-args check-dependabot-pat check-ios-signing test-credential-scripts check-prod-settings test-check-prod-settings check-api-contract test-check-api-contract check-api-test-jobs test-check-api-test-jobs check-skipped-needs check-public-host test-public-host-check check-never-log test-never-log-check check-env-reads test-env-reads-check test-dependency-audit verify verify-common verify-uploads verify-realtime check-video-sandbox seccomp-profile check-seccomp-profile check-helm check-decode-memory gate-time-image gate-time-clips measure-gate-time verify-moderation verify-segmentation verify-commerce verify-media check-video-pipeline verify-web \
         benchmark benchmark-synth benchmark-test golden-qc anny-fit-features anny-fit-train anny-fit-figure anny-fit-probe \
         body3d-assets body3d-export body3d-sample body3d-review verify-body3d \
         dataset-validation dataset-validation-fast dataset-validation-report dataset-validation-photos \
@@ -334,6 +334,10 @@ check-skipped-needs: ## Fail (exit 3) when a build-and-test job below the push-o
 
 check-ios-signing: ## Fail (exit 3) when the iOS store release can sign through cloud-managed signing, which mints a certificate per run until Apple's cap
 	@scripts/check-ios-signing.sh
+
+check-dependabot-pat: ## Fail (exit 3) when a workflow can read GH_PACKAGES_TOKEN, held here for Dependabot registries only
+	@scripts/check-dependabot-pat.sh --self-test
+	@scripts/check-dependabot-pat.sh
 
 check-secret-args: ## Fail (exit 3) when a script, Makefile, workflow or process call in JS, TS, Python or Dart passes a token, password or key as a command argument
 	@python3 scripts/check-secret-args.py
