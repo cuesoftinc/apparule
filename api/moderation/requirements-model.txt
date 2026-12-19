@@ -2,7 +2,7 @@
 # CPU index first (see Dockerfile); the dev and CI installs do not need any of this.
 torch==2.15.0
 transformers==5.27.1
-tokenizers==0.23.3
+tokenizers==1.0.0
 safetensors==0.8.0
 huggingface-hub==2.7.0
 pillow==13.0.0
