@@ -20,6 +20,7 @@ import {
   SITE_DESCRIPTION,
   SITE_NAME,
 } from "@/data/seo";
+import { STORE_URLS } from "@/components/landing/StoreBadge";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { absoluteUrl, siteUrl } from "@/lib/site";
 import {
@@ -45,6 +46,20 @@ const lowerFirst = (text: string) =>
 
 const section = (heading: string, lines: readonly string[]) =>
   [`## ${heading}`, "", ...lines, ""].join("\n");
+
+// The apps on their stores, each once it has a listing (the commercial edition only; the open-source edition self-hosts).
+function storeLinks(): Entry[] {
+  const stores: Entry[] = [];
+  if (STORE_URLS.appStore)
+    stores.push([
+      "App Store",
+      STORE_URLS.appStore,
+      "Apparule for iPhone and iPad",
+    ]);
+  if (STORE_URLS.googlePlay)
+    stores.push(["Google Play", STORE_URLS.googlePlay, "Apparule for Android"]);
+  return stores;
+}
 
 function pages(): Entry[] {
   const common: Entry[] = [
@@ -226,6 +241,9 @@ export function llmsTxt(): string {
   return [
     ...summary,
     section("Pages", list(pages())),
+    ...(!openSource && storeLinks().length
+      ? [section("Get the App", list(storeLinks()))]
+      : []),
     ...(openSource ? [section("Open Source", list(openSourceLinks()))] : []),
     section(
       "Help",

@@ -31,3 +31,15 @@ describe("the root layout and the language provider", () => {
     expect(layout).toContain("suppressHydrationWarning");
   });
 });
+
+describe("the Smart App Banner", () => {
+  it("offers the iOS app on the commercial site and not on the open-source edition", async () => {
+    const { vi } = await import("vitest");
+    const { generateMetadata } = await import("./layout");
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    expect(generateMetadata().itunes).toEqual({ appId: "6844109334" });
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    expect(generateMetadata().itunes).toBeUndefined();
+    vi.unstubAllEnvs();
+  });
+});

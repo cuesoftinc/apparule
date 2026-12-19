@@ -22,6 +22,7 @@ import {
   twitter,
 } from "@/data/seo";
 import { structuredData } from "@/data/structured-data";
+import { STORE_URLS } from "@/components/landing/StoreBadge";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { siteUrl } from "@/lib/site";
 
@@ -107,6 +108,10 @@ export function generateMetadata(): Metadata {
     },
     openGraph: openGraph("/", SITE_TITLE, SITE_DESCRIPTION),
     twitter: twitter(SITE_TITLE, SITE_DESCRIPTION),
+    // Safari's Smart App Banner offers the iOS app on the commercial site once it is listed.
+    ...(!isOpenSourceEdition() && STORE_URLS.appStore
+      ? { itunes: { appId: STORE_URLS.appStore.split("/id").pop() as string } }
+      : {}),
   };
 }
 
