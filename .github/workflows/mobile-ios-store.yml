@@ -15,7 +15,8 @@
 #   IOS_DISTRIBUTION_P12_PASSWORD   that .p12's password
 #   IOS_APP_STORE_PROFILE_BASE64    the "Apparule iOS App Store" provisioning profile for io.cuesoft.apparule, base64 (renew before it expires)
 # Repository variables (public): DD_APPLICATION_ID, DD_CLIENT_TOKEN (optional Datadog RUM; off without both) and
-#   FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
+#   FIREBASE_API_KEY_IOS, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
+#   FIREBASE_API_KEY_IOS is the iOS app's Firebase API key and reaches the build as FIREBASE_API_KEY; FIREBASE_API_KEY is the Android app's key.
 name: mobile-ios-store
 
 on:
@@ -127,16 +128,20 @@ jobs:
           echo "BUILD_NAME=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$((4000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
+      # The iOS build carries the iOS app's key under the name the app reads. Refused here when it is empty, so the script
+      # never falls back to another source for it.
       - name: Write the prod environment file and refuse a build that carries dev switches
         env:
           DD_APPLICATION_ID: ${{ vars.DD_APPLICATION_ID }}
           DD_CLIENT_TOKEN: ${{ vars.DD_CLIENT_TOKEN }}
-          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY_IOS }}
           FIREBASE_APP_ID_ANDROID: ${{ vars.FIREBASE_APP_ID_ANDROID }}
           FIREBASE_APP_ID_IOS: ${{ vars.FIREBASE_APP_ID_IOS }}
           FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
           FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
-        run: make mobile-store-env mobile-store-preflight
+        run: |
+          [ -n "$FIREBASE_API_KEY" ] || { echo "the repository variable FIREBASE_API_KEY_IOS is empty" >&2; exit 1; }
+          make mobile-store-env mobile-store-preflight
 
       - name: Install the stored distribution certificate and App Store profile
         working-directory: mobile/flutter

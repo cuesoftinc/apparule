@@ -11,6 +11,7 @@
 #   APPARULE_ANDROID_KEYSTORE_PASSWORD, APPARULE_ANDROID_KEY_ALIAS, APPARULE_ANDROID_KEY_PASSWORD  its passwords and alias, same source
 # Repository variables (public): DD_APPLICATION_ID, DD_CLIENT_TOKEN (optional Datadog RUM; off without both) and
 #   FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
+#   FIREBASE_API_KEY is the Android app's Firebase API key; the iOS store workflow passes FIREBASE_API_KEY_IOS in its place.
 name: mobile-android-store
 
 on:
