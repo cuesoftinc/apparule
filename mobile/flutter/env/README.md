@@ -37,6 +37,11 @@ Keys the prod flavor file carries:
   platform's app id set, the app registers the phone for push; with any
   missing, push is off for that platform, and a store build refuses to build. `make mobile-store-env` reads each
   key from the Doppler project `apparule-mobile` like the Datadog pair.
+  `FIREBASE_API_KEY` is the API key of the platform being built: each app
+  registration has its own key. The Android store build takes the repository
+  variable `FIREBASE_API_KEY`; the iOS store build takes `FIREBASE_API_KEY_IOS`
+  and writes it as `FIREBASE_API_KEY`. A local iOS build exports the iOS key as
+  `FIREBASE_API_KEY` before `make mobile-store-env` (an exported value wins).
 
 The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
 prod build made without `API_URL` cannot sign anyone in.
