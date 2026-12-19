@@ -87,6 +87,20 @@ describe("llms.txt, edition by edition", () => {
     expect(commercial).toContain("a product of Cuesoft Inc.");
   });
 
+  it("lists the App Store and Google Play listings on the commercial edition only", () => {
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
+    const commercial = llmsTxt();
+    expect(commercial).toContain("## Get the App");
+    expect(commercial).toContain(
+      "(https://apps.apple.com/app/apparule/id6844109334)",
+    );
+    expect(commercial).toContain(
+      "(https://play.google.com/store/apps/details?id=io.cuesoft.apparule)",
+    );
+    vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
+    expect(llmsTxt()).not.toContain("## Get the App");
+  });
+
   it("follows NEXT_PUBLIC_SITE_URL", () => {
     vi.stubEnv("NEXT_PUBLIC_EDITION", "open-source");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://atelier.example");
