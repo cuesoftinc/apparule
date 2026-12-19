@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   guard:
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
     uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main
     permissions:
       checks: read
