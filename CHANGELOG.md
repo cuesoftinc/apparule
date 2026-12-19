@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.30] - 2026-12-19
+
+### Changed
+
+- Dependency updates for the realtime, uploads and web services, common (Go), commerce, moderation and segmentation services and the app; realtime moves to dd-trace 6 like uploads (#916-#923, #927).
+
 ## [1.2.29] - 2026-12-19
 
 ### Changed
