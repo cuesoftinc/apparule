@@ -8,7 +8,8 @@ umask 077
 # Unset, each is read by name from the Doppler project apparule-mobile, which holds public values only. Never `doppler secrets download`
 # or `doppler run`, and never a config that holds server secrets: preflight.sh fails on both.
 # The Firebase project values push needs (public too) join the file one by one, each only when set; check_prod_env.dart then refuses a store build missing any.
-for key in DD_APPLICATION_ID DD_CLIENT_TOKEN FIREBASE_API_KEY FIREBASE_PROJECT_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_APP_ID_IOS FIREBASE_APP_ID_ANDROID; do
+# FIREBASE_API_KEY is the Android app's key and FIREBASE_API_KEY_IOS the iOS app's; both go in the file and the app picks its platform's.
+for key in DD_APPLICATION_ID DD_CLIENT_TOKEN FIREBASE_API_KEY FIREBASE_API_KEY_IOS FIREBASE_PROJECT_ID FIREBASE_MESSAGING_SENDER_ID FIREBASE_APP_ID_IOS FIREBASE_APP_ID_ANDROID; do
   if [ -z "${!key:-}" ] && command -v doppler >/dev/null 2>&1; then
     value=$(doppler secrets get "$key" --project apparule-mobile --config "${APPARULE_MOBILE_DOPPLER_CONFIG:-prd}" --plain 2>/dev/null) || value=""
     export "$key=$value"
@@ -19,7 +20,7 @@ if [ -n "${DD_APPLICATION_ID:-}" ] && [ -n "${DD_CLIENT_TOKEN:-}" ]; then
   datadog=$(printf ',\n  "DD_APPLICATION_ID": "%s",\n  "DD_CLIENT_TOKEN": "%s"' "$DD_APPLICATION_ID" "$DD_CLIENT_TOKEN")
 fi
 firebase=""
-for key in FIREBASE_API_KEY FIREBASE_APP_ID_ANDROID FIREBASE_APP_ID_IOS FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
+for key in FIREBASE_API_KEY FIREBASE_API_KEY_IOS FIREBASE_APP_ID_ANDROID FIREBASE_APP_ID_IOS FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID; do
   if [ -n "${!key:-}" ]; then
     firebase="$firebase$(printf ',\n  "%s": "%s"' "$key" "${!key}")"
   fi

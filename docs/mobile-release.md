@@ -18,9 +18,12 @@
 `make mobile-store-env` writes `env/prod.json` with `API_URL` and
 `APPARULE_PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER`, and the Datadog RUM pair
 `DD_APPLICATION_ID` and `DD_CLIENT_TOKEN` when both are known, and the Firebase
-project values push needs (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`,
-`FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`);
-the preflight refuses a store build missing any of them, since push would be off. The values live in
+project values push needs (`FIREBASE_API_KEY`, `FIREBASE_API_KEY_IOS`,
+`FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`,
+`FIREBASE_APP_ID_ANDROID`); the preflight refuses a store build missing any of
+them, since push would be off. Each app registration has its own API key:
+`FIREBASE_API_KEY` is the Android app's and `FIREBASE_API_KEY_IOS` the iOS
+app's, both go in the file, and the app uses its platform's. The values live in
 the Doppler project `apparule-mobile` (configs `stg` and `prd`), which holds only
 public values (`DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`, `DD_ENV`, `DD_SITE`) and no
 server secret; cuesoft-iac writes it. The script reads each key by name with
@@ -105,7 +108,7 @@ is not synced to GitHub; the stack publishes only named keys from it, the store 
 | Store environment secrets | `APPARULE_ANDROID_KEYSTORE_BASE64`, `APPARULE_ANDROID_KEYSTORE_PASSWORD`, `APPARULE_ANDROID_KEY_ALIAS`, `APPARULE_ANDROID_KEY_PASSWORD`         | the Android upload keystore, its passwords and alias, from Doppler `apparule` `ci`                                          |
 | Store environment secrets | `ASC_KEY_P8`, `ASC_KEY_ID`, `ASC_ISSUER_ID`                                                                                                   | the App Store Connect API key text, its id and issuer, from Doppler `apparule` `ci`                                         |
 | Store environment secrets | `PLAY_WORKLOAD_IDENTITY_PROVIDER`, `PLAY_SERVICE_ACCOUNT`                                                                                     | the Workload Identity provider that trusts this repo and the `apparule-mobile-play@apparule-website.iam.gserviceaccount.com` account it impersonates |
-| Repository variables      | `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`                    | public push values; the build is refused without them                                                                       |
+| Repository variables      | `FIREBASE_API_KEY` (Android), `FIREBASE_API_KEY_IOS`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID` | public push values; the build is refused without them. The app uses its platform's API key |
 | Repository variables      | `DD_APPLICATION_ID`, `DD_CLIENT_TOKEN`                                                                                                        | public Datadog RUM values, optional; RUM stays off without both                                                             |
 
 Still the owner's: the Play Console account with the app created, the upload keystore

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Each platform registers for push with its own Firebase app's API key: store builds carry both keys and the iOS app no longer sends the Android key (#933).
+
 ## [1.2.30] - 2026-12-19
 
 ### Added

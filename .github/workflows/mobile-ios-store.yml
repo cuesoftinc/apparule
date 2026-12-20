@@ -15,7 +15,8 @@
 #   IOS_DISTRIBUTION_P12_PASSWORD   that .p12's password
 #   IOS_APP_STORE_PROFILE_BASE64    the "Apparule iOS App Store" provisioning profile for io.cuesoft.apparule, base64 (renew before it expires)
 # Repository variables (public): DD_APPLICATION_ID, DD_CLIENT_TOKEN (optional Datadog RUM; off without both) and
-#   FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
+#   FIREBASE_API_KEY, FIREBASE_API_KEY_IOS, FIREBASE_PROJECT_ID, FIREBASE_MESSAGING_SENDER_ID, FIREBASE_APP_ID_IOS, FIREBASE_APP_ID_ANDROID (push; the build is refused without them).
+#   FIREBASE_API_KEY is the Android app's Firebase API key and FIREBASE_API_KEY_IOS the iOS app's; the app uses its platform's.
 name: mobile-ios-store
 
 on:
@@ -132,6 +133,7 @@ jobs:
           DD_APPLICATION_ID: ${{ vars.DD_APPLICATION_ID }}
           DD_CLIENT_TOKEN: ${{ vars.DD_CLIENT_TOKEN }}
           FIREBASE_API_KEY: ${{ vars.FIREBASE_API_KEY }}
+          FIREBASE_API_KEY_IOS: ${{ vars.FIREBASE_API_KEY_IOS }}
           FIREBASE_APP_ID_ANDROID: ${{ vars.FIREBASE_APP_ID_ANDROID }}
           FIREBASE_APP_ID_IOS: ${{ vars.FIREBASE_APP_ID_IOS }}
           FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}

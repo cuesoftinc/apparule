@@ -31,7 +31,7 @@ class PushServiceFirebase implements PushService {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
         options: FirebaseOptions(
-          apiKey: _config.apiKey,
+          apiKey: _config.apiKeyFor(ios: _ios),
           appId: _config.appIdFor(ios: _ios),
           messagingSenderId: _config.senderId,
           projectId: _config.projectId,
