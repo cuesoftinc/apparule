@@ -32,7 +32,8 @@ mkdir -p "$(dirname "$REVIEW_CODE_FILE")" "$(dirname "$OUT")"
 LOG=$OUT.log
 
 command -v ffmpeg >/dev/null || [ "$CAPTURE" = none ] || { echo "ffmpeg is not installed"; exit 2; }
-[ -f env/prod.json ] || tool/store/write_prod_env.sh
+# A file written before the per-platform keys has no iOS key; regenerate it rather than record with iOS push off.
+grep -q '"FIREBASE_API_KEY_IOS"' env/prod.json 2>/dev/null || tool/store/write_prod_env.sh
 REVIEW_EMAIL=$(doppler secrets get REVIEW_SIGNIN_EMAIL -p apparule -c prd --plain 2>/dev/null) || REVIEW_EMAIL=""
 [ -n "$REVIEW_EMAIL" ] || { echo "REVIEW_SIGNIN_EMAIL is not readable from Doppler apparule/prd"; exit 2; }
 [ "${NEW_EMAIL:l}" != "${REVIEW_EMAIL:l}" ] || { echo "new-email must not be the review account: the run deletes it"; exit 2; }

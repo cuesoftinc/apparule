@@ -39,7 +39,7 @@ Keys the prod flavor file carries:
   key from the Doppler project `apparule-mobile` like the Datadog pair.
   Each app registration has its own API key, restricted to that app:
   `FIREBASE_API_KEY` is the Android app's and `FIREBASE_API_KEY_IOS` the iOS
-  app's (also required in the prod flavor). Both go in the file and the app
+  app's. Both go in the file and the app
   uses its platform's, so an iOS build never sends the Android key.
 
 The prod entrypoint (`lib/main.dart`) runs the real API auth repository, so a
