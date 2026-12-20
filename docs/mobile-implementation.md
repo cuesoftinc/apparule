@@ -89,10 +89,10 @@ unauthorized independent of this doc (roadmap.md).
   handling.
 - **Firebase per flavor (push only; auth rides the API, §9)**: each flavor
   has its own Firebase project and app registrations (iOS and Android). The
-  app starts Firebase from five public values in the flavor's env file
-  (`FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`,
-  `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`, env/README.md;
-  `FIREBASE_API_KEY` is the key of the platform being built), so no
+  app starts Firebase from public values in the flavor's env file
+  (`FIREBASE_API_KEY` and `FIREBASE_API_KEY_IOS`, each platform taking its own
+  app's key, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`,
+  `FIREBASE_APP_ID_IOS`, `FIREBASE_APP_ID_ANDROID`, env/README.md), so no
   `google-services.json`, plist or generated options file is committed; with a
   value missing, push is off. After sign-in the app asks permission and
   registers the token with `POST /me/devices`; sign-out drops it first

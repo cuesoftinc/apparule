@@ -27,6 +27,7 @@ const Map<String, StoreDefine> appDefines = <String, StoreDefine>{
   'DD_APPLICATION_ID': StoreDefine.optional,
   'DD_CLIENT_TOKEN': StoreDefine.optional,
   'FIREBASE_API_KEY': StoreDefine.required,
+  'FIREBASE_API_KEY_IOS': StoreDefine.required,
   'FIREBASE_APP_ID_ANDROID': StoreDefine.required,
   'FIREBASE_APP_ID_IOS': StoreDefine.required,
   'FIREBASE_MESSAGING_SENDER_ID': StoreDefine.required,

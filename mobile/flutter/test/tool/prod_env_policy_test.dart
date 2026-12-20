@@ -9,6 +9,7 @@ import '../../tool/store/prod_env_policy.dart';
 void main() {
   const firebase = <String, Object?>{
     'FIREBASE_API_KEY': 'public-key',
+    'FIREBASE_API_KEY_IOS': 'public-ios-key',
     'FIREBASE_PROJECT_ID': 'apparule-prod',
     'FIREBASE_MESSAGING_SENDER_ID': '1234567890',
     'FIREBASE_APP_ID_IOS': '1:1234567890:ios:abc',
