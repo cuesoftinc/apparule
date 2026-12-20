@@ -413,6 +413,9 @@ jobs:
       - name: Check scripts pass no secret as an argument
         run: make check-secret-args
 
+      - name: Check no workflow can read the Dependabot-only GH_PACKAGES_TOKEN
+        run: make check-dependabot-pat
+
       - name: Check the iOS store release signs with the stored certificate, not per-run cloud signing
         run: make check-ios-signing
 

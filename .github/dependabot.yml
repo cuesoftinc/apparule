@@ -1,10 +1,24 @@
 version: 2
-# No registries and no token (owner, 19 Dec 2026). The private @cuesoftinc npm packages grant this repository Read
-# (Manage Actions access) and cuesoftinc/observability is on the organization's Dependabot private-repository list,
-# so Dependabot authenticates to both with its own GITHUB_TOKEN.
+# Owner decision, 20 Dec 2026: Dependabot reads the private @cuesoftinc npm packages and the private
+# cuesoftinc/observability Go module with the org PAT, held ONLY as the Dependabot secret GH_PACKAGES_TOKEN
+# (cuesoft-iac scripts/rotate-github-pat.ts writes it from Doppler admin/ci). Its own GITHUB_TOKEN got 401 from
+# npm.pkg.github.com and 404 on the Go module. Actions stay PAT-free: `make check-dependabot-pat` fails the build
+# if any workflow can read the secret.
+registries:
+  github-packages:
+    type: npm-registry
+    url: https://npm.pkg.github.com
+    token: ${{secrets.GH_PACKAGES_TOKEN}}
+  cuesoft-github:
+    type: git
+    url: https://github.com
+    username: x-access-token
+    password: ${{secrets.GH_PACKAGES_TOKEN}}
 updates:
   - package-ecosystem: gomod
     directory: /api/common
+    registries:
+      - cuesoft-github
     schedule:
       interval: weekly
     groups:
@@ -37,6 +51,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /api/uploads
+    registries:
+      - github-packages
     schedule:
       interval: weekly
     groups:
@@ -54,6 +70,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /api/realtime
+    registries:
+      - github-packages
     schedule:
       interval: weekly
     groups:
@@ -67,6 +85,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /web
+    registries:
+      - github-packages
     schedule:
       interval: weekly
     groups:
