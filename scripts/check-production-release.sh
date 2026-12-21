@@ -75,7 +75,7 @@ close_job
 # that is not on main, and the changes job, which every other job needs, waits for it.
 release_guard_ok() { # file
   awk '/^  guard:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$1" |
-    grep -qxF '    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main' &&
+    grep -qxE '    uses: cuesoftinc/\.github/\.github/workflows/release-guard\.yml@(main|v[0-9]+(\.[0-9]+){0,2})' &&
     awk '/^  changes:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$1" | grep -qxF '    needs: guard'
 }
 release_guard_ok "$prod" || problem "does not run the org release guard first, with the changes job needing it"
