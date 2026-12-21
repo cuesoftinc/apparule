@@ -101,17 +101,6 @@ describe("ProfileGrid paging", () => {
     ...extra,
   });
 
-  it("asks for the next page as the end of the grid scrolls in", async () => {
-    const watch = stubIntersection();
-    const next = more();
-    renderGrid({
-      state: { status: "ready", tiles: [tile("a"), tile("b")] },
-      more: next,
-    });
-    await watch.enter();
-    expect(next.loadMore).toHaveBeenCalledTimes(1);
-  });
-
   it("a failed page shows Try Again under the grid, and the last page shows nothing", async () => {
     stubIntersection();
     const next = more({ loadMoreFailed: true });

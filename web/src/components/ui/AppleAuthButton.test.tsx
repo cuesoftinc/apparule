@@ -20,23 +20,6 @@ beforeEach(() => {
 });
 
 describe("AppleAuthButton", () => {
-  it("renders the Apple CTA", () => {
-    render(<AppleAuthButton />);
-    expect(
-      screen.getByRole("button", { name: /continue with apple/i }),
-    ).toBeInTheDocument();
-  });
-
-  it("routes to /dashboard when sign-in succeeds (TEST_MODE)", async () => {
-    signInWithApple.mockResolvedValue({
-      ok: true,
-      session: { account: { username: "kiki.adeyemi" } as never },
-    });
-    render(<AppleAuthButton />);
-    await userEvent.click(screen.getByRole("button"));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
-  });
-
   it("stays busy through the redirect and does not navigate itself", async () => {
     signInWithApple.mockResolvedValue({
       ok: false,

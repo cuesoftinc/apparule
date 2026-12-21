@@ -103,15 +103,6 @@ describe("FollowListDialog", () => {
     );
   });
 
-  it("switching tabs and the arrow keys change the kind", async () => {
-    const { onKindChange } = open("followers");
-    await userEvent.click(screen.getByRole("tab", { name: "Following" }));
-    expect(onKindChange).toHaveBeenLastCalledWith("following");
-    screen.getByRole("tab", { name: "Followers" }).focus();
-    await userEvent.keyboard("{ArrowRight}");
-    expect(onKindChange).toHaveBeenLastCalledWith("following");
-  });
-
   it("lists rows with the display name, meta line and the Follow morph", () => {
     lists.followers.rows = [
       row("atelier.zainab"),

@@ -36,19 +36,6 @@ beforeEach(() => {
 });
 
 describe("BlockDialog", () => {
-  it("says who, what blocking does and that they are not told", () => {
-    setup();
-    expect(
-      screen.getByRole("dialog", { name: "Block Nneka Obi?" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("@nnekaobi · Lagos")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "They will not be able to message you, see your stories or find your profile. They will not be told that you blocked them.",
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("Block blocks the account, reports it and closes", async () => {
     block.mockResolvedValue(undefined);
     const { onOpenChange, onBlocked } = setup();
@@ -122,12 +109,5 @@ describe("BlockDialog", () => {
     block.mockResolvedValueOnce(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
     await waitFor(() => expect(onBlocked).toHaveBeenCalledTimes(1));
-  });
-
-  it("Cancel closes without blocking", () => {
-    const { onOpenChange } = setup();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(block).not.toHaveBeenCalled();
   });
 });

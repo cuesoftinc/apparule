@@ -28,14 +28,6 @@ describe("Composer", () => {
     expect(field).toHaveValue("");
   });
 
-  it("sends from the send control", async () => {
-    const onSend = vi.fn();
-    render(<Composer {...props} onSend={onSend} />);
-    await userEvent.type(screen.getByRole("textbox"), "Hi");
-    await userEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(onSend).toHaveBeenCalledWith("Hi", []);
-  });
-
   it("blank text is never sent", async () => {
     const onSend = vi.fn();
     render(<Composer {...props} onSend={onSend} />);

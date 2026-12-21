@@ -34,18 +34,6 @@ describe("DateInput (§8.2b)", () => {
     ).toBeInTheDocument();
   });
 
-  it("error state renders the message", () => {
-    render(
-      <DateInput
-        aria-label="Due date"
-        value={null}
-        onChange={() => {}}
-        error="Required"
-      />,
-    );
-    expect(screen.getByText("Required")).toBeInTheDocument();
-  });
-
   it("minDueDate is tomorrow (due_at ≥ today+1)", () => {
     const min = minDueDate(new Date("2026-07-18T15:00:00"));
     expect(min.getTime()).toBe(

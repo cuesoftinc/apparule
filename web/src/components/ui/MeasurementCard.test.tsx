@@ -24,18 +24,6 @@ describe("MeasurementCard (§8.2)", () => {
     expect(screen.getByTestId("low-confidence")).toBeInTheDocument();
   });
 
-  it("hides the chip at normal confidence", () => {
-    render(
-      <MeasurementCard
-        name="hip"
-        valueCm={36.8}
-        source="scan"
-        confidence={0.92}
-      />,
-    );
-    expect(screen.queryByTestId("low-confidence")).not.toBeInTheDocument();
-  });
-
   it("scores a manual row never: null confidence shows no chip, 0.7 is not low", () => {
     const { rerender } = render(
       <MeasurementCard

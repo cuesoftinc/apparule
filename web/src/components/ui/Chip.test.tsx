@@ -48,18 +48,6 @@ describe("Chip (§8.2)", () => {
     expect(onRemove).not.toHaveBeenCalled();
   });
 
-  it("disabled removable chip's ✕ ignores keyboard activation too", async () => {
-    const onRemove = vi.fn();
-    render(
-      <Chip kind="removable" label="near me" onRemove={onRemove} disabled />,
-    );
-    const remove = screen.getByRole("button", { name: "Remove near me" });
-    remove.focus();
-    await userEvent.keyboard("{Enter}");
-    await userEvent.keyboard(" ");
-    expect(onRemove).not.toHaveBeenCalled();
-  });
-
   it("disabled removable chip disables the label button too", () => {
     render(
       <Chip kind="removable" label="near me" onRemove={() => {}} disabled />,

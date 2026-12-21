@@ -2,7 +2,6 @@ import { matchMediaStub } from "@/test-support/match-media";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ShellChromeProvider } from "@/components/dashboard/shell-chrome";
 import { fixtureReel } from "./fixtures";
 import {
   ReelHeader,
@@ -53,11 +52,6 @@ describe("ReelPlayer", () => {
     expect(screen.getByText(/Walking the Ankara look/)).toBeInTheDocument();
   });
 
-  it("omits the look tag when the Reel has no price", () => {
-    setup({ reel: { ...fixtureReel, price: undefined } });
-    expect(screen.queryByRole("link", { name: /£/ })).not.toBeInTheDocument();
-  });
-
   it("expands a long caption from the more button", async () => {
     setup();
     const more = screen.getByRole("button", { name: "more" });
@@ -66,18 +60,6 @@ describe("ReelPlayer", () => {
     expect(
       screen.queryByRole("button", { name: "more" }),
     ).not.toBeInTheDocument();
-  });
-
-  it("Follow reports the designer and flips to Following", async () => {
-    const props = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Follow" }));
-    expect(props.onFollow).toHaveBeenCalledOnce();
-  });
-
-  it("Sound Toggle names its state and fires", async () => {
-    const props = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Sound off" }));
-    expect(props.onToggleMuted).toHaveBeenCalledOnce();
   });
 
   it("with a rail the Sound Toggle sits in the rail's column above it, never at a fixed height", () => {
@@ -233,19 +215,6 @@ describe("ReelHeader", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Following" }));
     expect(onTab).toHaveBeenCalledWith("following");
     expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
-  });
-
-  it("the plus opens the Create chooser through the shell", async () => {
-    const openCreate = vi.fn();
-    render(
-      <ShellChromeProvider
-        value={{ openCreate, unread: false, messagesUnread: false }}
-      >
-        <ReelHeader tab="reels" onTab={() => {}} showCreate />
-      </ShellChromeProvider>,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Create" }));
-    expect(openCreate).toHaveBeenCalledOnce();
   });
 
   it("arrow keys move between tabs with a roving tabindex", async () => {

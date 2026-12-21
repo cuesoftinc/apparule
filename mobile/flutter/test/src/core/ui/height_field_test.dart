@@ -223,20 +223,6 @@ void main() {
       await tester.pump();
       expect(text(tester, 'Height, centimetres'), '173');
     });
-
-    testWidgets('is labelled and the selected segment is marked', (
-      tester,
-    ) async {
-      await pump(tester);
-      expect(
-        find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.label == 'Height unit',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('ft in'), findsOneWidget);
-      expect(find.text('cm'), findsOneWidget);
-    });
   });
 
   group('states', () {

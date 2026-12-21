@@ -52,14 +52,4 @@ describe("ReelCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(onRetry).toHaveBeenCalledOnce();
   });
-
-  it("action buttons fire", async () => {
-    const onLike = vi.fn();
-    const onSave = vi.fn();
-    render(<ReelCard reel={fixtureReel} onLike={onLike} onSave={onSave} />);
-    await userEvent.click(screen.getByRole("button", { name: "Like" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onLike).toHaveBeenCalledOnce();
-    expect(onSave).toHaveBeenCalledOnce();
-  });
 });

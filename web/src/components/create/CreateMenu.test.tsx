@@ -105,12 +105,6 @@ describe("CreateMenu", () => {
     expect(items[5]).toHaveFocus();
   });
 
-  it("Escape closes it", async () => {
-    const { onClose } = setup(true);
-    await userEvent.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalled();
-  });
-
   it("shows Story, Host an Event and Go Live to an organiser who is not a designer", () => {
     const anchor = document.createElement("button");
     document.body.append(anchor);

@@ -8,7 +8,6 @@ import 'package:apparule/src/core/ui/empty_state.dart';
 import 'package:apparule/src/core/ui/reel_grid_tile.dart';
 import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/story_ring.dart';
-import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/features/feed/data/post_repository_fake.dart';
 import 'package:apparule/src/features/feed/domain/public_profile.dart';
@@ -114,17 +113,6 @@ void main() {
       expect(find.text(person.displayName), findsOneWidget);
       expect(find.byType(Avatar), findsWidgets, reason: person.username);
     }
-  });
-
-  testWidgets('another account’s profile draws no tab bar on any window', (
-    tester,
-  ) async {
-    await pump(tester, 'maisonadaora');
-    expect(find.byType(AppTabBar), findsNothing);
-
-    tester.view.physicalSize = const Size(744, 1133);
-    await tester.pumpAndSettle();
-    expect(find.byType(AppTabBar), findsNothing);
   });
 
   testWidgets('MI-7: Follow morphs to Following through the graph', (

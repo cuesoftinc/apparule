@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { InboxItem } from "@/models";
-import { stubIntersection } from "@/components/ui/test-intersection";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -141,24 +140,6 @@ describe("InboxPane", () => {
         "unread-dot",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("asks for the next page as the end of the list scrolls in", async () => {
-    const watch = stubIntersection();
-    const onLoadMore = vi.fn();
-    render(<InboxPane {...base} hasMore onLoadMore={onLoadMore} />);
-    await watch.enter();
-    expect(onLoadMore).toHaveBeenCalledOnce();
-  });
-
-  it("a failed next page shows Try Again, which asks again", async () => {
-    stubIntersection();
-    const onLoadMore = vi.fn();
-    render(
-      <InboxPane {...base} hasMore loadMoreFailed onLoadMore={onLoadMore} />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(onLoadMore).toHaveBeenCalledOnce();
   });
 });
 

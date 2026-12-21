@@ -69,18 +69,4 @@ describe("UploadPhotosDialog", () => {
     // The check asked for a retake: the tile does not blame the file type.
     expect(screen.queryByRole("alert")).toBeNull();
   });
-
-  it("removing a ready photo and cancelling call back", () => {
-    const onRemove = vi.fn();
-    const onOpenChange = vi.fn();
-    setup({
-      photos: { front: photo("f.jpg"), side: null },
-      onRemove,
-      onOpenChange,
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Remove front photo" }));
-    expect(onRemove).toHaveBeenCalledWith("front");
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
 });

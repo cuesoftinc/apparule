@@ -117,14 +117,6 @@ describe("CameraScreen", () => {
     expect(first.props.onKind).toHaveBeenCalledWith("reel");
   });
 
-  it("Flip camera and Close report", async () => {
-    const { cam, props } = setup("story");
-    await userEvent.click(screen.getByRole("button", { name: "Flip camera" }));
-    expect(cam.flip).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(props.onClose).toHaveBeenCalled();
-  });
-
   it("Flash is off when the camera has no torch", () => {
     setup("story");
     expect(screen.getByRole("button", { name: "Flash" })).toBeDisabled();

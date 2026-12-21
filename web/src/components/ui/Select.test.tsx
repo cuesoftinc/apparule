@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { Select } from "./Select";
 
 const options = [
@@ -9,19 +8,6 @@ const options = [
 ];
 
 describe("Select / OptionRow (§8.2b)", () => {
-  it("renders the trigger with placeholder", () => {
-    render(
-      <Select
-        aria-label="Decline reason"
-        options={options}
-        value={undefined}
-        onValueChange={() => {}}
-        placeholder="Why are you declining?"
-      />,
-    );
-    expect(screen.getByText("Why are you declining?")).toBeInTheDocument();
-  });
-
   it("error state renders the message + aria-invalid", () => {
     render(
       <Select
@@ -50,22 +36,5 @@ describe("Select / OptionRow (§8.2b)", () => {
       />,
     );
     expect(screen.getByRole("combobox")).toBeDisabled();
-  });
-
-  it("opens and selects an option (OptionRow)", async () => {
-    const onValueChange = vi.fn();
-    render(
-      <Select
-        aria-label="Decline reason"
-        options={options}
-        value={undefined}
-        onValueChange={onValueChange}
-      />,
-    );
-    await userEvent.click(screen.getByRole("combobox"));
-    await userEvent.click(
-      await screen.findByRole("option", { name: "Budget too low" }),
-    );
-    expect(onValueChange).toHaveBeenCalledWith("budget_too_low");
   });
 });

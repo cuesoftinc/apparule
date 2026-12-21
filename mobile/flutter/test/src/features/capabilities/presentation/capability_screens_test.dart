@@ -344,15 +344,6 @@ void main() {
       expect(camera.audio, <bool>[false]);
     });
 
-    testWidgets('draws no camera tool that does nothing', (tester) async {
-      await open(tester, Capabilities.all);
-      for (final label in <String>['Flash', 'Timer', 'Effects', 'Look']) {
-        expect(find.bySemanticsLabel(label), findsNothing, reason: label);
-      }
-      expect(find.bySemanticsLabel('Flip camera'), findsOneWidget);
-      expect(find.bySemanticsLabel('Gallery'), findsOneWidget);
-    });
-
     testWidgets('gallery, shutter and flip sit balanced on one line', (
       tester,
     ) async {

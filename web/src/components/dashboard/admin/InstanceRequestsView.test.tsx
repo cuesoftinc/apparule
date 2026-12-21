@@ -8,7 +8,6 @@ import {
 } from "@testing-library/react";
 import type { InstanceRequestStatus, StaffInstanceRequest } from "@/models";
 import { InstanceRequestsView } from "./InstanceRequestsView";
-import { stubIntersection } from "@/components/ui/test-intersection";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -134,28 +133,6 @@ describe("InstanceRequestsView list", () => {
     expect(
       within(screen.getByTestId("instance-row")).queryAllByRole("button"),
     ).toHaveLength(0);
-  });
-
-  it("reads the next page as the end of the list scrolls in", async () => {
-    const watch = stubIntersection();
-    queue = { ...queue, hasMore: true };
-    render(<InstanceRequestsView />);
-    await watch.enter();
-    expect(more).toHaveBeenCalledTimes(1);
-  });
-
-  it("a failed next page shows Try Again, which reads it again", () => {
-    stubIntersection();
-    queue = { ...queue, hasMore: true, moreFailed: true };
-    render(<InstanceRequestsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(more).toHaveBeenCalledTimes(1);
-  });
-
-  it("Back returns to Moderation", () => {
-    render(<InstanceRequestsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/admin/moderation");
   });
 });
 

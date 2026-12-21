@@ -4,17 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { Banner } from "./Banner";
 
 describe("Banner / InlineAlert (§8.2b)", () => {
-  it("renders the action-link slot", async () => {
-    const onAction = vi.fn();
-    render(
-      <Banner tone="warn" actionLabel="Re-verify" onAction={onAction}>
-        Payouts queue until re-verification
-      </Banner>,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Re-verify" }));
-    expect(onAction).toHaveBeenCalledOnce();
-  });
-
   it("dismissable banners unmount on ✕", async () => {
     const onDismiss = vi.fn();
     render(

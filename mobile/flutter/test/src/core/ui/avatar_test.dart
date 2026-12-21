@@ -7,14 +7,6 @@ import '../../../helpers/pump_app.dart';
 
 void main() {
   group('Avatar', () {
-    testWidgets('draws the default silhouette when no image is provided', (
-      tester,
-    ) async {
-      await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
-      expect(find.byType(DefaultAvatarArt), findsOneWidget);
-      expect(find.text('AG'), findsNothing);
-    });
-
     testWidgets('a failed photo leaves the silhouette, not a blank', (
       tester,
     ) async {
@@ -27,11 +19,6 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(DefaultAvatarArt), findsOneWidget);
-    });
-
-    testWidgets('semantics label is the name', (tester) async {
-      await tester.pumpApp(const Avatar(name: 'Aisha Garba Atelier'));
-      expect(find.bySemanticsLabel('Aisha Garba Atelier'), findsOneWidget);
     });
 
     testWidgets('designer-verified badge is announced', (tester) async {

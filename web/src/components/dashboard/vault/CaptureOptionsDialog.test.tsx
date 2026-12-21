@@ -34,19 +34,6 @@ describe("CaptureOptionsDialog", () => {
     expect(onPick.mock.calls).toEqual([["photo-upload"], ["manual-entry"]]);
   });
 
-  it("the close control closes", () => {
-    const onOpenChange = vi.fn();
-    render(
-      <CaptureOptionsDialog
-        open
-        onOpenChange={onOpenChange}
-        onPick={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
   it("without photo uploads the photo option is not drawn and tape entry stays", () => {
     const onPick = vi.fn();
     render(

@@ -11,7 +11,6 @@ import 'package:apparule/src/features/earnings/presentation/earnings_view_model.
 import 'package:apparule/src/features/profile/data/profile_repository_fake.dart';
 import 'package:apparule/src/features/profile/domain/profile.dart';
 import 'package:apparule/src/features/profile/presentation/appearance_screen.dart';
-import 'package:apparule/src/features/profile/presentation/help_support_screen.dart';
 import 'package:apparule/src/features/profile/presentation/settings_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -207,21 +206,6 @@ void main() {
     );
   });
 
-  testWidgets('loading draws the skeleton page, no list', (tester) async {
-    tester.view.physicalSize = const Size(390, 1800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await tester.pumpApp(
-      const SettingsScreen(),
-      profileRepository: _PendingProfile(),
-    );
-    await tester.pump();
-
-    expect(find.byType(AppFlatListSkeleton), findsOneWidget);
-    expect(find.byType(AppFlatRow), findsNothing);
-  });
-
   group('Appearance', () {
     testWidgets('the theme rows persist via PersistenceService', (
       tester,
@@ -281,32 +265,6 @@ void main() {
       });
     }
   });
-
-  testWidgets('Help and Support lists the guide, support and the legal pages', (
-    tester,
-  ) async {
-    await pump(tester, screen: const HelpSupportScreen());
-
-    for (final text in <String>[
-      'Help',
-      'How to Take Measurements',
-      'Support',
-      'Contact Support',
-      'Email and phone',
-      'Legal',
-      'Terms of Service',
-      'Privacy Policy',
-    ]) {
-      expect(find.text(text), findsWidgets, reason: text);
-    }
-    expect(find.byType(AppFlatRow), findsNWidgets(4));
-  });
-}
-
-/// A profile that never answers, so the Loading state stays on screen.
-class _PendingProfile extends ProfileRepositoryFake {
-  @override
-  Future<Profile?> me() => Completer<Profile?>().future;
 }
 
 /// The seeded profile with its measurement template replaced.

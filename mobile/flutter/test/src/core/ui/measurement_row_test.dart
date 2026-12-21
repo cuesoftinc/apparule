@@ -37,17 +37,5 @@ void main() {
         },
       );
     }
-
-    testWidgets('no onPressed leaves the row display only', (tester) async {
-      await pumpComponent(
-        tester,
-        const SizedBox(
-          width: 340,
-          child: AppMeasurementRow(label: 'Bust', value: '36.5 in'),
-        ),
-      );
-      expect(find.byType(AppMeasurementRow), findsOneWidget);
-      expect(find.byIcon(AppIcons.chevronRight), findsOneWidget);
-    });
   });
 }

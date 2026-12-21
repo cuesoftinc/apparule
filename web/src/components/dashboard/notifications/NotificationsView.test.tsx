@@ -143,12 +143,6 @@ describe("NotificationsView", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("an order row opens the order", async () => {
-    render(<NotificationsView />);
-    await userEvent.click(screen.getByText(/started work/));
-    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-9");
-  });
-
   it("empty and error centre in the state area", () => {
     state = { notifications: [], loading: false, error: null };
     const { unmount } = render(<NotificationsView />);

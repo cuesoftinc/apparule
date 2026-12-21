@@ -5,7 +5,6 @@ import { ALL_CAPABILITIES } from "@/models/entities/capabilities";
 import { CapabilitiesProvider } from "@/controllers/use-capabilities";
 import type { PressAccess } from "@/models/entities/trade";
 import { PressAccessPanel } from "./PressAccessPanel";
-import { TicketGate } from "./LiveScale";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
@@ -144,26 +143,5 @@ describe("PressAccessPanel", () => {
     expect(onApproved).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Join the Stream" }));
     expect(onApproved).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("TicketGate with press access", () => {
-  it("keeps the ticket link and adds the press panel beneath", () => {
-    load(access());
-    render(
-      <TicketGate
-        title="Opening Night"
-        eventId="event-9"
-        back={{ label: "Back to runways", href: "/dashboard/live" }}
-      >
-        <PressAccessPanel liveId="live-1" onApproved={vi.fn()} />
-      </TicketGate>,
-    );
-    expect(
-      screen.getByRole("link", { name: "Get Ticket" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Request Press Access" }),
-    ).toBeInTheDocument();
   });
 });

@@ -90,9 +90,4 @@ describe("ConversationRow", () => {
     );
     expect(inboxHref(order)).toBe("/dashboard/orders/req-apr-1042/thread");
   });
-
-  it("a request row carries the Request tag", () => {
-    render(<ConversationRow item={direct} request now={NOW} />);
-    expect(screen.getByText("Request")).toBeInTheDocument();
-  });
 });

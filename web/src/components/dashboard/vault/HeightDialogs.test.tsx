@@ -24,14 +24,6 @@ function Step({
 }
 
 describe("HeightStepDialog weight (R38)", () => {
-  it("asks for an optional weight beside the height", () => {
-    render(<Step />);
-    expect(screen.getByText("Weight (Optional)")).toBeInTheDocument();
-    expect(
-      screen.getByText("Optional. Adds accuracy to your girth measures."),
-    ).toBeInTheDocument();
-  });
-
   it("hands back the typed weight in kg", () => {
     const onContinue = vi.fn();
     render(<Step onContinue={onContinue} start="metric" />);

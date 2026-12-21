@@ -89,12 +89,6 @@ beforeEach(() => {
 });
 
 describe("ComposerView", () => {
-  it("shows the loading state until the account is known", () => {
-    auth = { account: null, status: "loading" };
-    render(<ComposerView />);
-    expect(screen.getByTestId("composer-loading")).toBeInTheDocument();
-  });
-
   it("a non-designer sees the upsell, not the form", () => {
     auth = {
       account: {

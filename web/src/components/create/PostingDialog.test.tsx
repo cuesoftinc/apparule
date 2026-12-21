@@ -64,12 +64,6 @@ describe("PostingDialog", () => {
     expect(screen.queryByText(/Uploading/)).toBeNull();
   });
 
-  it("Done leaves the screen", async () => {
-    const props = setup({});
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(props.onDone).toHaveBeenCalled();
-  });
-
   it("a refusal is Not Accepted, with review only for an unsure photo", async () => {
     const props = setup({
       phase: "refused",

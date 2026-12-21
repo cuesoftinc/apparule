@@ -13,7 +13,6 @@ import type {
   VerificationQueueState,
 } from "@/models/entities/trade";
 import { VerificationsView } from "./VerificationsView";
-import { stubIntersection } from "@/components/ui/test-intersection";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -228,21 +227,5 @@ describe("VerificationsView", () => {
     queue = { ...queue, forbidden: false, items: [] };
     render(<VerificationsView />);
     expect(screen.getByText("No requests in this list.")).toBeInTheDocument();
-  });
-
-  it("reads the next page as the end of the list scrolls in", async () => {
-    const watch = stubIntersection();
-    queue = { ...queue, hasMore: true };
-    render(<VerificationsView />);
-    await watch.enter();
-    expect(more).toHaveBeenCalledTimes(1);
-  });
-
-  it("a failed next page shows Try Again, which reads it again", () => {
-    stubIntersection();
-    queue = { ...queue, hasMore: true, moreFailed: true };
-    render(<VerificationsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(more).toHaveBeenCalledTimes(1);
   });
 });

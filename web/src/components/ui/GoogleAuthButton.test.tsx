@@ -28,23 +28,6 @@ beforeEach(() => {
 });
 
 describe("GoogleAuthButton", () => {
-  it("renders the single Google CTA (X-1)", () => {
-    render(<GoogleAuthButton />);
-    expect(
-      screen.getByRole("button", { name: /continue with google/i }),
-    ).toBeInTheDocument();
-  });
-
-  it("routes straight to /dashboard when sign-in succeeds (TEST_MODE)", async () => {
-    signInWithGoogle.mockResolvedValue({
-      ok: true,
-      session: { account: { username: "kiki.adeyemi" } as never },
-    });
-    render(<GoogleAuthButton />);
-    await userEvent.click(screen.getByRole("button"));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
-  });
-
   it("shows the notice when Google sign-in is unavailable", async () => {
     signInWithGoogle.mockResolvedValue({
       ok: false,

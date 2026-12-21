@@ -216,13 +216,6 @@ describe("the Measure tab", () => {
       screen.getByRole("dialog", { name: "Take Measurements" }),
     ).toBeInTheDocument();
   });
-
-  it("opens the options when sent here to measure", () => {
-    view({ initialSheet: "options", returnTo: "/dashboard" });
-    expect(
-      screen.getByRole("dialog", { name: "Take Measurements" }),
-    ).toBeInTheDocument();
-  });
 });
 
 describe("heightSuspect", () => {

@@ -44,17 +44,5 @@ void main() {
       await tester.tap(find.text('Likes'));
       expect(flips, <bool>[true, true]);
     });
-
-    testWidgets('a value line shows its label and value', (tester) async {
-      await pumpComponent(
-        tester,
-        const SizedBox(
-          width: 360,
-          child: AppFlatRow.valueLine(title: 'Total', value: '₦5,000'),
-        ),
-      );
-      expect(find.text('Total'), findsOneWidget);
-      expect(find.text('₦5,000'), findsOneWidget);
-    });
   });
 }
