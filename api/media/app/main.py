@@ -1,7 +1,9 @@
 """api/media: transcoding (system-design.md §4). No public ingress: HTTP
-serves /health, /ready, POST /internal/settle (common) and, with TRANSCODER=gcp, the Pub/Sub push /internal/transcoder/events;
+serves /health, /ready, POST /internal/settle (common), POST /internal/pubsub and, with TRANSCODER=gcp, the Transcoder's Pub/Sub push
+/internal/transcoder/events;
 in cloud it scales to zero (R75): common settles it after publishing a request and the consumer drains inside that call. The work arrives over Kafka on the shared
-bus's `cuelabs.requests` lane (consumer group `apparule-media`). It keeps no
+bus's `cuelabs.requests` lane (consumer group `apparule-media`); with BUS_DRIVER=pubsub (GCP) there is no consumer, no drain and no
+wake of common: a Pub/Sub push subscription posts each request to /internal/pubsub and results publish to apparule-results. It keeps no
 store: a job carries a pointer to the uploaded clip, and the answer
 (`apparule.media.transcode_result`) carries a pointer to the ladder. Live
 frames are sampled for the live provider (POST /internal/live/sample)."""
@@ -13,11 +15,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 import settle
+from app import push
 from app.config import get_settings
 from contract import Contract
 from health import router as health_router
 from kafka import topics
-from kafka.consumer import Consumer
+from kafka.consumer import Consumer, Dispatcher
 from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_all
 from live.endpoint import Sampling
@@ -56,9 +59,15 @@ async def lifespan(app: FastAPI):
     configure_logging(settings.log_level, "apparule-api-media")
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
-    producer = Producer(settings, contract, store)
-    waker = CommonWaker(settings.wake_common_url, settings.on_cloud_run)
-    results = SettlingProducer(producer, waker)
+    pubsub = settings.bus_driver == "pubsub"
+    if pubsub:
+        from kafka.pubsub import PubSubProducer  # keeps the Pub/Sub client out of Kafka runs
+
+        producer = PubSubProducer(settings, contract, store)
+        results = producer  # common reads results by push: nothing to settle
+    else:
+        producer = Producer(settings, contract, store)
+        results = SettlingProducer(producer, CommonWaker(settings.wake_common_url, settings.on_cloud_run))
     gcp = None
     if settings.transcoder == "gcp":
         gcp = GcpTranscoder(settings, RestTranscoderApi(settings.transcoder_project, settings.transcoder_location), GcsBlobs(), store, results)
@@ -67,10 +76,21 @@ async def lifespan(app: FastAPI):
     worker = Worker(settings, store, results, gcp=gcp)
     log.info("starting", extra={"transcoder": settings.transcoder, "top_rung": settings.top_rung, "reel_max_seconds": settings.reel_max_seconds})
 
-    consumer = Consumer("media", {topics.TRANSCODE_REQUESTED: worker.on_request}, settings, contract, store, worker.on_failure, background=not settings.on_cloud_run)
+    if pubsub:
+        # No consumer and nothing to drain: Pub/Sub pushes each request to /internal/pubsub; /internal/settle stays as a route.
+        async def run_settle(budget: float) -> dict:
+            return {"caught_up": True}
 
-    async def run_settle(budget: float) -> dict:
-        return {"caught_up": await consumer.drain(budget)}
+        consumer = None
+        if not settings.internal_audience or not settings.pubsub_push_invoker_list:
+            log.error("INTERNAL_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every push will be refused")
+        dispatcher = Dispatcher({topics.TRANSCODE_REQUESTED: worker.on_request}, contract, store, worker.on_failure)
+        app.include_router(push.router([dispatcher], settings.internal_audience, settings.pubsub_push_invoker_list))
+    else:
+        consumer = Consumer("media", {topics.TRANSCODE_REQUESTED: worker.on_request}, settings, contract, store, worker.on_failure, background=not settings.on_cloud_run)
+
+        async def run_settle(budget: float) -> dict:
+            return {"caught_up": await consumer.drain(budget)}
 
     app.include_router(settle.router(run_settle, settings.internal_audience, settings.invokers))
     # The live provider asks for one window of frame sampling at a time (live/endpoint.py).
@@ -84,29 +104,37 @@ async def lifespan(app: FastAPI):
         default_window=settings.live_sample_window_seconds,
     )
     app.include_router(live_router(sampling, settings.internal_audience, settings.invokers))
-    # A powered-off or slow-to-answer broker (the free Aiven plan sleeps) holds the start instead of failing it.
-    gate = BrokerGate()
-    restore_connects = gate.install()
+    if pubsub:
+        await producer.start()
+        app.state.ready = lambda: True
+        restore_connects = None
+    else:
+        # A powered-off or slow-to-answer broker (the free Aiven plan sleeps) holds the start instead of failing it.
+        gate = BrokerGate()
+        restore_connects = gate.install()
 
-    async def brokers_ready(until: float) -> bool:
-        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
+        async def brokers_ready(until: float) -> bool:
+            return await gate.wait_for_brokers(settings.kafka_broker_list, until)
 
     try:
-        deadline = time.monotonic() + BUDGET_SECONDS
-        await connect_all([("producer", producer.start), ("consumer", consumer.start)], deadline, ready=brokers_ready)
-        app.state.consumers = [consumer]
-        if settings.on_cloud_run:
-            # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
-            started = time.monotonic()
-            caught_up = await consumer.drain(START_DRAIN_SECONDS)
-            log.info("drained at start", extra={"step": "settle", "caught_up": caught_up, "ms": round((time.monotonic() - started) * 1000)})
+        if consumer is not None:
+            deadline = time.monotonic() + BUDGET_SECONDS
+            await connect_all([("producer", producer.start), ("consumer", consumer.start)], deadline, ready=brokers_ready)
+            app.state.consumers = [consumer]
+            if settings.on_cloud_run:
+                # A cold start has CPU until the port opens; the settle that started it may already have been given up by common.
+                started = time.monotonic()
+                caught_up = await consumer.drain(START_DRAIN_SECONDS)
+                log.info("drained at start", extra={"step": "settle", "caught_up": caught_up, "ms": round((time.monotonic() - started) * 1000)})
         try:
             yield
         finally:
-            await consumer.stop()
+            if consumer is not None:
+                await consumer.stop()
             await producer.stop()
     finally:
-        restore_connects()
+        if restore_connects is not None:
+            restore_connects()
 
 
 app = FastAPI(title="apparule-api-media", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
