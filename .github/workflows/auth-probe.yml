@@ -1,40 +1,20 @@
-# Proves this repository's Production deployer's WIF provider behaves (cuesoft-iac D11 binds deploys to main and v*
-# tags), deploying nothing. The jobs live in cuesoftinc/.github (auth-probe.yml). No secrets are passed: the provider and
-# deployer are identifiers, given as inputs; the environment gates the run.
-#   mode environment: authenticates through the Production environment; dispatch on a v* tag (must pass) or a branch
-#     (refused by the environment's rule, before WIF).
-#   mode refusal: no environment; asks the provider for a token directly; dispatch on a feature branch, where the
-#     provider's condition must reject the exchange.
+# Proves the deployers' WIF provider refuses a token to anything but the refs that may deploy (cuesoft-iac D11 binds
+# deploys to main and v* release tags), deploying nothing. Dispatch it from a feature branch: the provider's condition
+# must reject the token exchange at Google's STS. Refusal only: in this repository only release-production.yml may name
+# the production environment or project (scripts/check-production-release.sh), so the production tag pass is the next
+# release itself. The job is cuesoftinc/.github's auth-probe.yml; the provider is named by project number only.
 name: auth-probe
 
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: environment (through Production) or refusal (no environment; run from a feature branch)
-        required: true
-        type: choice
-        options: [environment, refusal]
-        default: environment
 
 permissions:
   contents: read
   id-token: write
 
 jobs:
-  # release-guard: exempt-job probe it deploys nothing: it only authenticates and makes one read-only call
-  probe:
-    if: inputs.mode == 'environment'
-    uses: cuesoftinc/.github/.github/workflows/auth-probe.yml@main
-    with:
-      environment: Production
-      provider: projects/413934040673/locations/global/workloadIdentityPools/github/providers/github-actions
-      service-account: apparule-deploy@apparule-website.iam.gserviceaccount.com
-
   # release-guard: exempt-job refused it deploys nothing: it proves the provider refuses a token
   refused:
-    if: inputs.mode == 'refusal'
     uses: cuesoftinc/.github/.github/workflows/auth-probe.yml@main
     with:
       provider: projects/413934040673/locations/global/workloadIdentityPools/github/providers/github-actions
-      service-account: apparule-deploy@apparule-website.iam.gserviceaccount.com
