@@ -14,8 +14,8 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 )
 
-// Readiness reports whether the instance can serve: Postgres reachable,
-// consumers running.
+// Readiness reports whether the instance can serve: Postgres reachable and,
+// on kafka, consumers running.
 type Readiness func(ctx context.Context) error
 
 // Routes is every route pattern the API serves behind the session, for the
@@ -33,7 +33,14 @@ func Routes(h *handler.Handlers) []string {
 // Parent Approval screen needs. Every other route refuses it.
 func ParentOpen(pattern string) bool { return parentOpen[pattern] }
 
-func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle) http.Handler {
+// Internal is an extra service-to-service route, guarded by its own caller
+// check: the Pub/Sub push endpoints.
+type Internal struct {
+	Pattern string // "POST /internal/pubsub/uploads"
+	Handler http.Handler
+}
+
+func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, ready Readiness, jobs *handler.Jobs, settle *handler.Settle, internal ...Internal) http.Handler {
 	api := http.NewServeMux()
 	for pattern, fn := range apiRoutes(h) {
 		if check := refusal(pattern, CapabilityOf(pattern)); check != nil {
@@ -103,6 +110,9 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	// once common has handled what is waiting (S-14).
 	if settle != nil {
 		root.Handle("POST /internal/settle", settle.Guard(http.HandlerFunc(settle.Handle)))
+	}
+	for _, route := range internal {
+		root.Handle(route.Pattern, route.Handler)
 	}
 	// api/realtime asks who may see a typing frame; only its own account may.
 	if h.RealtimeGuard != nil {

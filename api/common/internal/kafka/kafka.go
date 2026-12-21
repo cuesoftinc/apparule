@@ -109,6 +109,9 @@ var TopicFor = map[string]string{
 	EventSocialPostTagRequested: TopicRequests,
 }
 
+// EnvelopeVersion is what every producer sends (the schema_version attribute of a Pub/Sub message).
+const EnvelopeVersion = envelopeVersion
+
 // Producers send envelopeVersion; consumers accept supportedMajor only.
 const (
 	envelopeVersion = "1.0"
@@ -165,11 +168,84 @@ func dialer(cfg config.Kafka) (*kgo.Dialer, *kgo.Transport, error) {
 	return d, t, nil
 }
 
-// Producer publishes envelopes; only the outbox publisher uses it.
-type Producer struct {
-	writer   *kgo.Writer
+// Message is a built, validated envelope addressed to a lane, whichever bus
+// sends it. Value is the envelope's JSON; Key keeps the messages of one subject
+// in order (the Kafka partition key, the Pub/Sub ordering key).
+type Message struct {
+	Event     string
+	Topic     string // the lane: TopicUploads, TopicRequests or TopicResults
+	Key       string
+	RequestID string
+	Value     []byte
+}
+
+// Sender is what the outbox publisher and the live provider need of a bus
+// driver: build a message, then send a batch and return once the bus has
+// accepted every one (mark-after-ack).
+type Sender interface {
+	Message(ctx context.Context, event, key, requestID string, data json.RawMessage) (Message, error)
+	Write(ctx context.Context, msgs ...Message) error
+}
+
+// WriteErrors is the outcome of a Write that failed: one entry per message, in
+// the order sent, nil for a message the bus accepted.
+type WriteErrors []error
+
+func (w WriteErrors) Error() string {
+	var first error
+	n := 0
+	for _, err := range w {
+		if err != nil {
+			n++
+			if first == nil {
+				first = err
+			}
+		}
+	}
+	return fmt.Sprintf("%d of %d messages failed: %v", n, len(w), first)
+}
+
+// Unwrap lets errors.Is and errors.As see each message's error.
+func (w WriteErrors) Unwrap() []error { return w }
+
+// permanentError marks a bus refusal that sending the message again will not change.
+type permanentError struct{ error }
+
+func (p permanentError) Unwrap() error { return p.error }
+
+// MarkPermanent says the bus refused a message for a reason that will not change
+// (too large, malformed); any other failure is the bus or the network being
+// away, and the row waits in the outbox.
+func MarkPermanent(err error) error {
+	if err == nil {
+		return nil
+	}
+	return permanentError{err}
+}
+
+// IsPermanent reports whether err was marked by MarkPermanent.
+func IsPermanent(err error) bool {
+	var p permanentError
+	return errors.As(err, &p)
+}
+
+// Builder turns an event into a Message: it validates the data against its
+// schema, writes the claim-check object and addresses the envelope to its
+// lane. Every driver's producer embeds it, so the bytes on the bus are the same.
+type Builder struct {
 	contract *Contract
 	blobs    Blobs
+}
+
+func NewBuilder(contract *Contract, blobs Blobs) *Builder {
+	return &Builder{contract: contract, blobs: blobs}
+}
+
+// Producer publishes envelopes to Kafka; only the outbox publisher and the live
+// provider use it.
+type Producer struct {
+	*Builder
+	writer *kgo.Writer
 }
 
 func NewProducer(cfg config.Kafka, contract *Contract, blobs Blobs) (*Producer, error) {
@@ -178,6 +254,7 @@ func NewProducer(cfg config.Kafka, contract *Contract, blobs Blobs) (*Producer, 
 		return nil, err
 	}
 	return &Producer{
+		Builder: NewBuilder(contract, blobs),
 		writer: &kgo.Writer{
 			Addr:         kgo.TCP(cfg.Brokers...),
 			Balancer:     &kgo.Hash{},
@@ -185,8 +262,6 @@ func NewProducer(cfg config.Kafka, contract *Contract, blobs Blobs) (*Producer, 
 			Transport:    transport,
 			BatchTimeout: 20 * time.Millisecond,
 		},
-		contract: contract,
-		blobs:    blobs,
 	}, nil
 }
 
@@ -203,29 +278,29 @@ func (p *Producer) Warm(ctx context.Context) error {
 // The data goes to compute/ in storage and the message carries the pointer:
 // every product can read the lanes (shared-messaging.md rule 3). requestID
 // is the piece of work the message belongs to, kept on re-send.
-func (p *Producer) Message(ctx context.Context, event, key, requestID string, data json.RawMessage) (kgo.Message, error) {
+func (p *Builder) Message(ctx context.Context, event, key, requestID string, data json.RawMessage) (Message, error) {
 	topic, ok := TopicFor[event]
 	if !ok {
-		return kgo.Message{}, fmt.Errorf("%w: no topic for event %s", ErrContract, event)
+		return Message{}, fmt.Errorf("%w: no topic for event %s", ErrContract, event)
 	}
 	if err := p.contract.Validate(event, data); err != nil {
-		return kgo.Message{}, fmt.Errorf("%w: %s: %v", ErrContract, event, err)
+		return Message{}, fmt.Errorf("%w: %s: %v", ErrContract, event, err)
 	}
 	env := Envelope{Type: event, Version: envelopeVersion, ID: uuid.NewString(), ProducedAt: time.Now().UTC().Format(time.RFC3339Nano),
 		RequestID: requestID}
 	objKey := fmt.Sprintf("%s/%s.json", payloadPrefix(p.blobs.Prefix(), event), env.ID)
 	if err := p.blobs.Put(ctx, objKey, data, "application/json"); err != nil {
-		return kgo.Message{}, err
+		return Message{}, err
 	}
 	env.DataRef = &ObjectRef{Bucket: p.blobs.Bucket(), Key: objKey, Size: int64(len(data)), ContentType: "application/json"}
 	raw, err := json.Marshal(env)
 	if err != nil {
-		return kgo.Message{}, err
+		return Message{}, err
 	}
 	if err := p.contract.Validate("envelope", raw); err != nil {
-		return kgo.Message{}, fmt.Errorf("%w: envelope: %v", ErrContract, err)
+		return Message{}, fmt.Errorf("%w: envelope: %v", ErrContract, err)
 	}
-	return kgo.Message{Topic: topic, Key: []byte(key), Value: raw}, nil
+	return Message{Event: event, Topic: topic, Key: key, RequestID: requestID, Value: raw}, nil
 }
 
 // payloadPrefix is where an event's payload object waits: the live lane has its own folder, so the live
@@ -237,8 +312,35 @@ func payloadPrefix(root, event string) string {
 	return root + "/compute"
 }
 
-func (p *Producer) Write(ctx context.Context, msgs ...kgo.Message) error {
-	return p.writer.WriteMessages(ctx, msgs...)
+// Write sends the batch and returns once the brokers acknowledged all of it.
+// A failure is a WriteErrors naming each message's outcome, with the refusals
+// that sending again cannot cure marked permanent.
+func (p *Producer) Write(ctx context.Context, msgs ...Message) error {
+	out := make([]kgo.Message, len(msgs))
+	for i, m := range msgs {
+		out[i] = kgo.Message{Topic: m.Topic, Key: []byte(m.Key), Value: m.Value}
+	}
+	return fromKafkaErrors(p.writer.WriteMessages(ctx, out...))
+}
+
+// fromKafkaErrors turns the writer's per-message errors into WriteErrors.
+func fromKafkaErrors(err error) error {
+	var werrs kgo.WriteErrors
+	if !errors.As(err, &werrs) {
+		return err
+	}
+	out := make(WriteErrors, len(werrs))
+	for i, werr := range werrs {
+		out[i] = werr
+		var ke kgo.Error
+		if errors.As(werr, &ke) {
+			switch ke {
+			case kgo.MessageSizeTooLarge, kgo.InvalidMessage, kgo.InvalidMessageSize, kgo.InvalidRecord:
+				out[i] = MarkPermanent(werr)
+			}
+		}
+	}
+	return out
 }
 
 // Handler processes one validated payload. An error is retried a few times
@@ -266,6 +368,10 @@ type DeadLetter func(ctx context.Context, m DeadMessage) error
 // ErrUnstorable marks a DeadLetter failure that retrying cannot cure, such as
 // a value the database refuses.
 var ErrUnstorable = errors.New("message cannot be stored")
+
+// SetBackoff sets the wait before a handler's second attempt (doubling for the
+// third); tests use it to keep the three attempts short.
+func (c *Consumer) SetBackoff(d time.Duration) { c.backoff = d }
 
 // SetDeadLetter sets where a message that can never be handled is kept.
 func (c *Consumer) SetDeadLetter(d DeadLetter) { c.dead = d }
@@ -351,6 +457,13 @@ func NewConsumer(cfg config.Kafka, group, topic string, handlers map[string]Hand
 	}
 	c.caughtUp = c.CaughtUp
 	return c, nil
+}
+
+// NewRouter is a Consumer with no broker client: it only handles the messages
+// handed to Process, which is all the Pub/Sub push front end needs.
+func NewRouter(topic string, handlers map[string]Handler, failures map[string]Failure, contract *Contract, blobs Blobs) *Consumer {
+	return &Consumer{topic: topic, handlers: handlers, failures: failures, contract: contract, blobs: blobs,
+		attempts: handlerAttempts, backoff: retryBackoff}
 }
 
 // Topic is the topic the consumer reads.
@@ -544,16 +657,25 @@ func (c *Consumer) WaitCaughtUp(ctx context.Context, max time.Duration) error {
 	}
 }
 
-// process handles one message and reports whether its offset may be
-// committed; false only when ctx ended before the work finished.
+// process handles one message read from Kafka; see Process.
 func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
+	return c.Process(ctx, raw, "offset", offset)
+}
+
+// Process handles one message and reports whether it may be committed (Kafka)
+// or acknowledged (Pub/Sub push): false only when ctx ended before the work
+// finished, so the bus redelivers it. The Kafka loop and the push handler are
+// two front ends over it, so a message is opened, retried, recorded and
+// dead-lettered the same way on both buses. attrs are extra log attributes
+// naming where the message came from (offset, message id).
+func (c *Consumer) Process(ctx context.Context, raw []byte, attrs ...any) bool {
 	env, err := c.unwrap(raw)
 	if errors.Is(err, errNotOurs) {
 		return true // another product's event, or one this service doesn't handle
 	}
 	if err != nil {
 		// Can never succeed; never log the payload (never-log list).
-		slog.Error("dead-lettering invalid message", "topic", c.topic, "offset", offset, "error", err)
+		slog.Error("dead-lettering invalid message", with(attrs, "topic", c.topic, "error", err)...)
 		return c.keep(ctx, DeadMessage{Topic: c.topic, Event: typeOf(raw), Envelope: raw, Cause: err, Attempts: 1})
 	}
 	ctx = WithRequestID(ctx, env.RequestID)
@@ -561,7 +683,7 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 	for attempt := 1; ; attempt++ {
 		data, err = c.load(ctx, env)
 		if errors.Is(err, ErrContract) {
-			slog.Error("dead-lettering invalid message", "topic", c.topic, "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", err)
+			slog.Error("dead-lettering invalid message", with(attrs, "topic", c.topic, "event", env.Type, "request_id", env.RequestID, "error", err)...)
 			return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Envelope: raw, Cause: err, Attempts: attempt})
 		}
 		if err == nil {
@@ -575,21 +697,24 @@ func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
 		if attempt >= c.attempts {
 			break
 		}
-		slog.Warn("handler failed; retrying", "topic", c.topic, "event", env.Type, "offset", offset, "request_id", env.RequestID,
-			"attempt", attempt, "error", err)
+		slog.Warn("handler failed; retrying", with(attrs, "topic", c.topic, "event", env.Type, "request_id", env.RequestID,
+			"attempt", attempt, "error", err)...)
 		if !sleep(ctx, c.backoff<<(attempt-1)) {
 			return false
 		}
 	}
-	slog.Error("handler kept failing; dead-lettered and skipped", "topic", c.topic, "event", env.Type, "offset", offset,
-		"request_id", env.RequestID, "attempts", c.attempts, "error", err)
+	slog.Error("handler kept failing; dead-lettered and skipped", with(attrs, "topic", c.topic, "event", env.Type,
+		"request_id", env.RequestID, "attempts", c.attempts, "error", err)...)
 	if fail := c.failures[env.Type]; fail != nil && data != nil {
 		if ferr := fail(ctx, data, err); ferr != nil {
-			slog.Error("recording the failure failed", "event", env.Type, "offset", offset, "request_id", env.RequestID, "error", ferr)
+			slog.Error("recording the failure failed", with(attrs, "event", env.Type, "request_id", env.RequestID, "error", ferr)...)
 		}
 	}
 	return c.keep(ctx, DeadMessage{Topic: c.topic, Event: env.Type, RequestID: env.RequestID, Envelope: raw, Cause: err, Attempts: c.attempts})
 }
+
+// with puts a message's origin attributes (offset, message id) after the log's own.
+func with(origin []any, own ...any) []any { return append(own, origin...) }
 
 const (
 	keepAttemptsMax = 10

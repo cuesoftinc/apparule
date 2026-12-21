@@ -1,5 +1,5 @@
 import type { Config } from "../config/config";
-import type { KafkaProducerService } from "../kafka/kafka-producer.service";
+import type { BusProducer } from "../kafka/bus-producer";
 import type { WakeService } from "../kafka/wake.service";
 import type { StorageService } from "../storage/storage.service";
 import type { TicketClaims } from "../ticket/ticket.service";
@@ -51,7 +51,7 @@ describe("GateService media kind", () => {
     } as Pick<Config, "moderation">,
     client,
     {} as StorageService,
-    {} as KafkaProducerService,
+    {} as BusProducer,
     {} as WakeService,
   );
   const image = (media?: CleanedImage["media"]): CleanedImage => ({
@@ -108,7 +108,7 @@ describe("GateService upload pause", () => {
         recorded.push(event.outcome);
         return Promise.resolve();
       },
-    } as unknown as KafkaProducerService,
+    } as unknown as BusProducer,
     {} as WakeService,
   );
   const photo: CleanedImage = { data: Buffer.from("x"), width: 1, height: 1 };
@@ -230,7 +230,7 @@ describe("GateService one account's turn at the gate", () => {
           recorded.push(event.outcome);
           return Promise.resolve();
         },
-      } as unknown as KafkaProducerService,
+      } as unknown as BusProducer,
       { common: () => Promise.resolve() } as unknown as WakeService,
     );
   const photo: CleanedImage = { data: Buffer.from("x"), width: 1, height: 1 };

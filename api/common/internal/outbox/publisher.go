@@ -1,6 +1,6 @@
 // Package outbox publishes rows written by business transactions (§6.6).
 // Every instance can publish; a short lease keeps them off each other's rows,
-// and a row is marked published only after Kafka acknowledged it. Where CPU
+// and a row is marked published only after the bus (Kafka or Pub/Sub) acknowledged it. Where CPU
 // is always allocated the publisher runs in a loop (Run); on request-based
 // CPU (S-14) the server calls Flush inside the request or settle that needs
 // the rows sent, and Flush then settles the services that consume what it
@@ -9,7 +9,6 @@ package outbox
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"sort"
@@ -17,7 +16,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	kgo "github.com/segmentio/kafka-go"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
@@ -33,11 +31,8 @@ const (
 	markAttempts   = 3
 )
 
-// Sender is the part of kafka.Producer the publisher uses.
-type Sender interface {
-	Message(ctx context.Context, event, key, requestID string, data json.RawMessage) (kgo.Message, error)
-	Write(ctx context.Context, msgs ...kgo.Message) error
-}
+// Sender is the part of a bus driver's producer the publisher uses (Kafka or Pub/Sub).
+type Sender = kafka.Sender
 
 type Publisher struct {
 	DB       *repository.DB
@@ -152,7 +147,7 @@ func (p *Publisher) publishBatch(ctx context.Context) (int, map[string]int, erro
 		}
 	}
 	for event, count := range perEvent {
-		slog.Info("published to Kafka", "step", "outbox", "event", event, "topic", kafka.TopicFor[event], "messages", count)
+		slog.Info("published to the bus", "step", "outbox", "event", event, "topic", kafka.TopicFor[event], "messages", count)
 	}
 	return len(out.sent) + len(out.parked), perEvent, sendErr
 }
@@ -206,21 +201,6 @@ func (o outcome) retry(rows []repository.OutboxRow) []repository.OutboxRow {
 	return out
 }
 
-// permanent says a broker refused this message for a reason that will not
-// change by sending it again; any other failure is the broker or the network
-// being away, and the row waits in the queue.
-func permanent(err error) bool {
-	var ke kgo.Error
-	if !errors.As(err, &ke) {
-		return false
-	}
-	switch ke {
-	case kgo.MessageSizeTooLarge, kgo.InvalidMessage, kgo.InvalidMessageSize, kgo.InvalidRecord:
-		return true
-	}
-	return false
-}
-
 // send builds and writes the leased rows within the lease. A crash before the
 // mark re-sends after the lease; the consumers are idempotent by request_id
 // (system-design.md §9.2). A row that fails its schema, or that the broker
@@ -230,7 +210,7 @@ func (p *Publisher) send(ctx context.Context, rows []repository.OutboxRow) (outc
 	ctx, cancel := context.WithTimeout(ctx, sendBudget)
 	defer cancel()
 	var out outcome
-	msgs := make([]kgo.Message, 0, len(rows))
+	msgs := make([]kafka.Message, 0, len(rows))
 	owners := make([]repository.OutboxRow, 0, len(rows))
 	for _, row := range rows {
 		msg, err := p.Producer.Message(ctx, row.Event, row.Key, row.RequestID, row.Payload)
@@ -255,7 +235,7 @@ func (p *Publisher) send(ctx context.Context, rows []repository.OutboxRow) (outc
 		}
 		return out, nil
 	}
-	var werrs kgo.WriteErrors
+	var werrs kafka.WriteErrors
 	if !errors.As(err, &werrs) || len(werrs) != len(msgs) {
 		return out, err
 	}
@@ -264,7 +244,7 @@ func (p *Publisher) send(ctx context.Context, rows []repository.OutboxRow) (outc
 		switch {
 		case werr == nil:
 			out.sent = append(out.sent, owners[i].ID)
-		case permanent(werr):
+		case kafka.IsPermanent(werr):
 			slog.Error("broker refused an outbox row for good; parked", "id", owners[i].ID, "event", owners[i].Event, "error", werr)
 			out.parked = append(out.parked, parked{id: owners[i].ID, cause: werr.Error()})
 		case first == nil:

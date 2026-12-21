@@ -5,7 +5,7 @@ import { assertVideoAvailable } from "../capability/capability";
 import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
 import { detect } from "../filetype/filetype";
-import { KafkaProducerService } from "../kafka/kafka-producer.service";
+import { BUS_PRODUCER, type BusProducer } from "../kafka/bus-producer";
 import { CAPTURE_UPLOADED, MEDIA_UPLOADED } from "../kafka/topics";
 import { ACCEPTED_SETTLE_WAIT_MS, WakeService } from "../kafka/wake.service";
 import { VIDEO_TARGETS } from "../moderation/gate-kind";
@@ -66,7 +66,7 @@ export class UploadService {
 
   constructor(
     private readonly storage: StorageService,
-    private readonly kafka: KafkaProducerService,
+    @Inject(BUS_PRODUCER) private readonly bus: BusProducer,
     private readonly wake: WakeService,
     private readonly gate: GateService,
     @Inject(CONFIG)
@@ -146,7 +146,7 @@ export class UploadService {
     await this.gate.record(decision);
     try {
       if (capture) {
-        await this.kafka.send(CAPTURE_UPLOADED, ticket.target.id, {
+        await this.bus.send(CAPTURE_UPLOADED, ticket.target.id, {
           ticket_id: ticket.jti,
           account_id: ticket.account_id,
           session_id: ticket.target.id,
@@ -155,7 +155,7 @@ export class UploadService {
           ),
         });
       } else {
-        await this.kafka.send(MEDIA_UPLOADED, ticket.target.id, {
+        await this.bus.send(MEDIA_UPLOADED, ticket.target.id, {
           ticket_id: ticket.jti,
           account_id: ticket.account_id,
           target: ticket.target,
@@ -165,7 +165,7 @@ export class UploadService {
     } catch (error) {
       // The images stay in tmp/; the bucket's 24 h lifecycle rule removes them.
       this.logger.error({
-        message: "kafka publish failed",
+        message: "bus publish failed",
         ticket: ticket.jti,
         error: (error as Error).message,
       });
@@ -271,7 +271,7 @@ export class UploadService {
     await this.gate.record(decision);
     if (coverDecision) await this.gate.record(coverDecision);
     try {
-      await this.kafka.send(MEDIA_UPLOADED, ticket.target.id, {
+      await this.bus.send(MEDIA_UPLOADED, ticket.target.id, {
         ticket_id: ticket.jti,
         account_id: ticket.account_id,
         target: ticket.target,
@@ -279,7 +279,7 @@ export class UploadService {
       });
     } catch (error) {
       this.logger.error({
-        message: "kafka publish failed",
+        message: "bus publish failed",
         ticket: ticket.jti,
         error: (error as Error).message,
       });

@@ -3,7 +3,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { Inject } from "@nestjs/common";
 import { CONFIG, type Config } from "../config/config";
 import { ApiError } from "../errors/api-error";
-import { KafkaProducerService } from "../kafka/kafka-producer.service";
+import { BUS_PRODUCER, type BusProducer } from "../kafka/bus-producer";
 import { MODERATION_DECIDED } from "../kafka/topics";
 import { WakeService } from "../kafka/wake.service";
 import { StorageService, type StoredObject } from "../storage/storage.service";
@@ -79,7 +79,7 @@ export class GateService {
     @Inject(CONFIG) config: Pick<Config, "moderation">,
     private readonly client: ModerationClient,
     private readonly storage: StorageService,
-    private readonly kafka: KafkaProducerService,
+    @Inject(BUS_PRODUCER) private readonly bus: BusProducer,
     private readonly wake: WakeService,
   ) {
     this.retentionMs = config.moderation.reviewRetentionHours * 3_600_000;
@@ -212,10 +212,10 @@ export class GateService {
   /** Publishes the decision for common's audit record. */
   async record(event: DecidedEvent): Promise<void> {
     try {
-      await this.kafka.send(MODERATION_DECIDED, event.target.id, event);
+      await this.bus.send(MODERATION_DECIDED, event.target.id, event);
     } catch (error) {
       this.logger.error({
-        message: "kafka publish failed",
+        message: "bus publish failed",
         ticket: event.ticket_id,
         error: (error as Error).message,
       });

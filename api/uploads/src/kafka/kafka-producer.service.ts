@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   Inject,
   Injectable,
@@ -10,10 +10,11 @@ import { Kafka, type KafkaConfig, Partitioners, type Producer } from "kafkajs";
 import { CONFIG, type Config } from "../config/config";
 import { ContractService } from "../contract/contract.service";
 import { StorageService } from "../storage/storage.service";
+import type { BusProducer } from "./bus-producer";
+import { buildEnvelope } from "./envelope";
 import { UPLOADS_TOPIC } from "./topics";
 
-/** `<major>.<minor>` (envelope.schema.json); consumers reject another major. */
-export const ENVELOPE_VERSION = "1.0";
+export { ENVELOPE_VERSION } from "./envelope";
 
 const KAFKA_RETRY_MS = 2_000;
 
@@ -49,7 +50,9 @@ export function kafkaClientConfig(kafka: Config["kafka"]): KafkaConfig {
  * (docs/system-design.md §5.3; the bucket's 24 h tmp/ lifecycle removes it).
  */
 @Injectable()
-export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
+export class KafkaProducerService
+  implements BusProducer, OnModuleInit, OnModuleDestroy
+{
   private readonly logger = new Logger(KafkaProducerService.name);
   private readonly producer: Producer;
   private connected = false;
@@ -90,6 +93,10 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
     return this.connected;
   }
 
+  get isReady(): boolean {
+    return this.connected;
+  }
+
   /** Every upload is a request to common, so it gets its own request_id. */
   async send(
     event: string,
@@ -97,24 +104,13 @@ export class KafkaProducerService implements OnModuleInit, OnModuleDestroy {
     data: object,
     requestId: string = randomUUID(),
   ): Promise<void> {
-    this.contract.validateData(event, data);
-    const id = randomUUID();
-    const body = Buffer.from(JSON.stringify(data));
-    const dataRef = await this.storage.store(
-      `${this.storage.prefix}/tmp/claims/${id}.json`,
-      body,
-      "application/json",
-      createHash("sha256").update(body).digest("hex"),
+    const envelope = await buildEnvelope(
+      this.contract,
+      this.storage,
+      event,
+      data,
+      requestId,
     );
-    const envelope = {
-      type: event,
-      version: ENVELOPE_VERSION,
-      id,
-      produced_at: new Date().toISOString(),
-      request_id: requestId,
-      data_ref: dataRef,
-    };
-    this.contract.validateEnvelope(envelope);
     await this.connect();
     await this.producer.send({
       topic: UPLOADS_TOPIC,

@@ -28,3 +28,10 @@ deviations:
   - id: EX-1
     reason: common signs its own HS256 session JWT (JWT_SECRET) and seals the session cookie (SESSION_SECRET) after a Google OAuth code flow instead of verifying Firebase ID tokens (docs/flows/auth.md)
     expires:
+  - id: hosted-bus-pubsub
+    reason: >-
+      Owner ruling 2026-12-21 (D4): hosted Apparule on GCP runs Google Pub/Sub
+      (BUS_DRIVER=pubsub, per-product topics apparule-uploads/-requests/-results,
+      push subscriptions, try-on by streaming pull); self-host (compose, Helm) keeps
+      Kafka (BUS_DRIVER=kafka, the default). kafka stays active; see docs/decisions.md X-12.
+    expires:

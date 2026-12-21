@@ -1,4 +1,4 @@
-"""/health (process up), /version (the release) and /ready (every consumer for this pool running)."""
+"""/health (process up), /version (the release) and /ready (every consumer for this pool running; on pubsub, the publisher is up)."""
 
 import os
 
@@ -25,6 +25,10 @@ def version() -> dict:
 
 @router.get("/ready")
 def ready(request: Request) -> JSONResponse:
+    # BUS_DRIVER=pubsub: set by the lifespan once the publisher is up (there is no consumer to wait for).
+    is_ready = getattr(request.app.state, "ready", None)
+    if is_ready is not None:
+        return JSONResponse({"status": "ready"}) if is_ready() else JSONResponse({"status": "not_ready"}, status_code=503)
     consumers = getattr(request.app.state, "consumers", [])
     if consumers and all(c.running for c in consumers):
         return JSONResponse({"status": "ready"})
