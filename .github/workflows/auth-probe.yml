@@ -1,0 +1,20 @@
+# Proves the deployers' WIF provider refuses a token to anything but the refs that may deploy (cuesoft-iac D11 binds
+# deploys to main and v* release tags), deploying nothing. Dispatch it from a feature branch: the provider's condition
+# must reject the token exchange at Google's STS. Refusal only: in this repository only release-production.yml may name
+# the production environment or project (scripts/check-production-release.sh), so the production tag pass is the next
+# release itself. The job is cuesoftinc/.github's auth-probe.yml; the provider is named by project number only.
+name: auth-probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  # release-guard: exempt-job refused it deploys nothing: it proves the provider refuses a token
+  refused:
+    uses: cuesoftinc/.github/.github/workflows/auth-probe.yml@main
+    with:
+      provider: projects/413934040673/locations/global/workloadIdentityPools/github/providers/github-actions
