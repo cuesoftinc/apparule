@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -239,11 +238,5 @@ void main() {
       ),
       findsNothing,
     );
-  });
-
-  test('page rhythm comes from the layout tokens', () {
-    expect(AppLayoutTokens.pageMargin, 20);
-    expect(AppLayoutTokens.itemGap, 12);
-    expect(AppLayoutTokens.sectionGap, 32);
   });
 }

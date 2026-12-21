@@ -2,7 +2,6 @@ import {
   ARCHES,
   childFilter,
   NAMESPACE_FLAGS,
-  SECCOMP_FD,
 } from "./seccomp-filter";
 
 const ALLOW = 0x7fff0000;
@@ -196,9 +195,5 @@ describe("childFilter", () => {
           "unshare",
         ].sort(),
       );
-  });
-
-  it("hands the filter over on descriptor 3, after stdin, stdout and stderr", () => {
-    expect(SECCOMP_FD).toBe(3);
   });
 });

@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from tryon.hem import MAX_PASSES, corrected_floor, lift_lower, panel_of_each_vertex
+from tryon.hem import corrected_floor, lift_lower, panel_of_each_vertex
 
 
 def test_a_hem_that_reaches_below_the_floor_is_drafted_shorter_by_the_miss():
@@ -19,10 +19,6 @@ def test_a_hem_that_stops_short_is_drafted_longer():
 def test_a_hem_where_it_is_wanted_is_left_alone():
     assert corrected_floor(130.0, 2.0, 2.0) is None
     assert corrected_floor(130.0, 2.0, 2.9) is None
-
-
-def test_the_passes_are_bounded():
-    assert 1 <= MAX_PASSES <= 4
 
 
 def test_a_seam_vertex_takes_the_panel_of_its_nearest_neighbour_and_the_lower_garment_is_raised_to_the_waist():

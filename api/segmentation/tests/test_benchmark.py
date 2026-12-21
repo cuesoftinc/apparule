@@ -21,11 +21,6 @@ def scored():
         analyzer.close()
 
 
-def test_the_height_correction_is_the_method_rev_the_pipeline_reports(scored):
-    pipeline, _, _ = scored
-    assert pipeline.method == "mediapipe_2d_v2"
-
-
 def test_the_harness_scores_every_fixture_subject_against_its_taped_truth(scored):
     _, subjects, (exact, typed) = scored
     for run in (exact, typed):

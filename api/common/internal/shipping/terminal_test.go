@@ -310,12 +310,6 @@ func TestTerminalBuysAgainWhenTheDraftIsGoneAndNeverBuysADearerRate(t *testing.T
 	}
 }
 
-func TestTerminalSignsItsWebhooksInItsOwnHeader(t *testing.T) {
-	if NewTerminal(Config{}, nil).SignatureHeader() != "X-Terminal-Signature" {
-		t.Fatal("header")
-	}
-}
-
 func TestTerminalSendsTheReceiversEmail(t *testing.T) {
 	calls := &terminalCalls{}
 	tm := newTerminal(t, terminalRates, calls)

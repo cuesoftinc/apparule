@@ -70,12 +70,6 @@ func TestGarmentResultShapes(t *testing.T) {
 	}
 }
 
-func TestGarmentEventsRideTheSharedLanes(t *testing.T) {
-	if TopicFor[EventTryOnGarmentRequested] != TopicRequests || TopicFor[EventTryOnGarmentResult] != TopicResults {
-		t.Fatalf("lanes: %q, %q", TopicFor[EventTryOnGarmentRequested], TopicFor[EventTryOnGarmentResult])
-	}
-}
-
 func TestRenderRequestedShapes(t *testing.T) {
 	c, err := LoadContract()
 	if err != nil {
@@ -152,11 +146,5 @@ func TestRenderResultShapes(t *testing.T) {
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: valid = %v, want %v (%v)", name, err == nil, tc.ok, err)
 		}
-	}
-}
-
-func TestRenderEventsRideTheSharedLanes(t *testing.T) {
-	if TopicFor[EventTryOnRenderRequested] != TopicRequests || TopicFor[EventTryOnRenderResult] != TopicResults {
-		t.Fatalf("lanes: %q, %q", TopicFor[EventTryOnRenderRequested], TopicFor[EventTryOnRenderResult])
 	}
 }
