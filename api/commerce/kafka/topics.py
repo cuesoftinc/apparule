@@ -36,3 +36,16 @@ TOPIC_FOR = {
     ADS_REFUND_REQUESTED: TOPIC_REQUESTS,
     ADS_CAMPAIGN_STATE: TOPIC_RESULTS,
 }
+
+# On Pub/Sub (BUS_DRIVER=pubsub) each lane is one topic per product, <PUBSUB_TOPIC_PREFIX>-<suffix>: Pub/Sub names cannot hold
+# dots. The Kafka lane names above still identify the lane inside the service (envelope.unwrap).
+PUBSUB_SUFFIX = {
+    TOPIC_UPLOADS: "uploads",
+    TOPIC_REQUESTS: "requests",
+    TOPIC_RESULTS: "results",
+}
+
+
+def pubsub_topic_id(prefix: str, event: str) -> str:
+    """The Pub/Sub topic id an event is published to."""
+    return f"{prefix}-{PUBSUB_SUFFIX[TOPIC_FOR[event]]}"
