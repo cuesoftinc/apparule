@@ -2,7 +2,7 @@
 
 Pose QC and body measurements (Python, port 8081; docs/system-design.md §4,
 §6.1). Formerly `api/measure`. No public ingress: HTTP serves only `/health`
-and `/ready`, and the work arrives over Kafka.
+and `/ready`, and the work arrives over Kafka. `BUS_DRIVER=pubsub` (GCP) replaces Kafka with Pub/Sub push: no `KAFKA_*`, consumer, drain or settle of common; two push subscriptions (`capture.ready`, `body.mesh_requested`) post to the one `POST /internal/pubsub` (Google ID token for `INTERNAL_AUDIENCE` from `PUBSUB_PUSH_INVOKERS`), and results publish to `<PUBSUB_TOPIC_PREFIX>-results` (project `PUBSUB_PROJECT`, else `GOOGLE_CLOUD_PROJECT`). A body build runs inside its push, so give the service a request timeout of at least 600 s.
 
 1. Consume `apparule.capture.ready` from the shared bus's `cuelabs.requests`
    lane (consumer group `apparule-segmentation`). It points at both pose

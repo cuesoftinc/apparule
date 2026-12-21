@@ -1,7 +1,9 @@
 """api/segmentation: pose QC and measurements (system-design.md §4).
 
-No public ingress. HTTP serves only /health and /ready; the work arrives over
-Kafka as capture.ready and leaves as capture.measured; a body build arrives as
+No public ingress. HTTP serves /health, /ready, POST /internal/settle and POST /internal/pubsub. BUS_DRIVER picks how the work
+arrives: Kafka (default; compose, Helm, self-host) or Pub/Sub push (GCP: no consumer, no drain, no broker, no settle of common;
+every push is handled inside its request, on one path for capture.ready and body.mesh_requested). Over Kafka the work arrives
+as capture.ready and leaves as capture.measured; a body build arrives as
 body.mesh_requested and leaves as body.mesh_result. In cloud the service
 scales to zero on request-based CPU (S-14): common settles it after publishing
 for it and at the end of every captures pass, and it handles what is waiting
@@ -19,13 +21,14 @@ from fastapi import FastAPI
 
 import settle
 from anny_fit.mesh import BodyMesher
+from app import push
 from app.config import QC, get_settings
 from body_build import BodyBuilds
 from contract import Contract
 from estimators import build_pipeline
 from health import router as health_router
 from kafka import topics
-from kafka.consumer import Consumer
+from kafka.consumer import Consumer, Dispatcher
 from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_with_retry
 from pose.detector import PoseAnalyzer
@@ -53,10 +56,17 @@ async def lifespan(app: FastAPI):
 
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
-    producer = Producer(settings, contract, store)
+    pubsub = settings.bus_driver == "pubsub"
+    if pubsub:
+        from kafka.pubsub import PubSubProducer  # keeps the Pub/Sub client out of Kafka runs
+
+        producer = PubSubProducer(settings, contract, store)
+    else:
+        producer = Producer(settings, contract, store)
     analyzer = PoseAnalyzer(settings.pose_model_path, settings.segmentation_model_path)
     pipeline = build_pipeline(settings.measure_method, store, analyzer, threads=settings.model_threads)
-    waker = CommonWaker(settings.wake_common_url, settings.on_cloud_run)
+    # On pubsub common reads results by push: no URL, so settle() never calls it.
+    waker = CommonWaker("" if pubsub else settings.wake_common_url, settings.on_cloud_run)
     await asyncio.to_thread(pipeline.warm)  # a missing model or body asset stops the start, not the first capture
 
     def request_of(msg: dict, request_id: str | None) -> str:
@@ -89,6 +99,29 @@ async def lifespan(app: FastAPI):
 
     # Body builds run for minutes: their own group and consumer, so a build never holds the capture pool's lane (a capture keeps its capacity).
     bodies = BodyBuilds(BodyMesher(), producer, waker, store, settings.storage_prefix)
+    if pubsub:
+        # No consumer and nothing to drain: Pub/Sub pushes each message to /internal/pubsub (capture.ready and body.mesh_requested
+        # are two subscriptions on the one route), and /internal/settle stays as a route that answers at once.
+        async def run_settle(budget: float) -> dict:
+            return {"caught_up": True}
+
+        if not settings.internal_audience or not settings.pubsub_push_invoker_list:
+            log.error("INTERNAL_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every push will be refused")
+        dispatchers = [
+            Dispatcher({topics.CAPTURE_READY: on_capture_ready}, contract, store, on_failure),
+            Dispatcher({topics.BODY_MESH_REQUESTED: bodies.on_requested}, contract, store, bodies.on_failure),
+        ]
+        app.include_router(push.router(dispatchers, settings.internal_audience, settings.pubsub_push_invoker_list))
+        app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
+        await producer.start()
+        app.state.ready = lambda: True
+        try:
+            yield
+        finally:
+            await producer.stop()
+            analyzer.close()
+        return
+
     consumer = Consumer("capture", {topics.CAPTURE_READY: on_capture_ready}, settings, contract, store, on_failure, background=not settings.on_cloud_run)
     body_consumer = Consumer(
         "body",

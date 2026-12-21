@@ -1,7 +1,9 @@
 """api/commerce: money decisions and notification delivery (system-design.md §4).
 
-No public ingress. HTTP serves only /health and /ready; the work arrives over
-Kafka. Money (S-6): Paystack events, payouts, refunds, bank-account
+No public ingress. HTTP serves /health, /ready, POST /internal/settle and
+POST /internal/pubsub. BUS_DRIVER picks how the work arrives: Kafka (default;
+compose, Helm, self-host) or Pub/Sub push (GCP: no consumer, no drain, no
+broker; every push is handled inside its request). Money (S-6): Paystack events, payouts, refunds, bank-account
 verification and reconciliation, each answered with apparule.payments.outcome.
 Notify (S-7): push and email for every notification row common writes.
 Without a Paystack secret it runs notify-only (self-host, §10.2). In cloud it
@@ -19,11 +21,12 @@ from fastapi import FastAPI
 import payouts
 import reconcile
 import settle
+from app import push
 from app.config import get_settings
 from contract import Contract
 from health import router as health_router
 from kafka import topics
-from kafka.consumer import Consumer
+from kafka.consumer import Consumer, Dispatcher
 from kafka.producer import Producer
 from kafka.startup import BUDGET_SECONDS, BrokerGate, connect_all
 from notify import Notifier, composer
@@ -48,7 +51,13 @@ async def lifespan(app: FastAPI):
     configure_logging(settings.log_level, "apparule-api-commerce")
     contract = Contract(settings.contract_dir)
     store = from_settings(settings)
-    producer = Producer(settings, contract, store)
+    pubsub = settings.bus_driver == "pubsub"
+    if pubsub:
+        from kafka.pubsub import PubSubProducer  # keeps the Pub/Sub client out of Kafka runs
+
+        producer = PubSubProducer(settings, contract, store)
+    else:
+        producer = Producer(settings, contract, store)
     fcm = FCM(settings.google_cloud_project) if settings.google_cloud_project else None
     brevo = Brevo(settings.brevo_api_key, settings.brevo_from_email, settings.brevo_from_name) if settings.brevo_api_key else None
     notifier = Notifier(fcm, brevo, composer(settings.contract_dir, settings.web_url), settings.social_window_seconds)
@@ -134,35 +143,53 @@ async def lifespan(app: FastAPI):
         key = outcome.get("request_id") or outcome.get("designer_id") or ""
         await send(outcome, key, event.removeprefix("apparule."), time.monotonic(), request_id)
 
-    consumer = Consumer("commerce", handlers, settings, contract, store, on_failure, background=not settings.on_cloud_run)
+    if pubsub:
+        # No consumer, no broker and nothing to drain: Pub/Sub pushes each message to /internal/pubsub. /internal/settle stays for the
+        # Cloud Scheduler job that calls it every minute, and only sends the push summaries whose window closed.
+        async def run_settle(budget: float) -> dict:
+            return {"caught_up": True, "summaries": await notifier.flush_due()}
 
-    async def run_settle(budget: float) -> dict:
-        """Drain what is waiting, then send the push summaries whose window closed."""
-        caught_up = await consumer.drain(budget * 0.8)
-        return {"caught_up": caught_up, "summaries": await notifier.flush_due()}
+        if not settings.internal_audience or not settings.pubsub_push_invoker_list:
+            log.error("INTERNAL_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every push will be refused")
+        app.include_router(push.router([Dispatcher(handlers, contract, store, on_failure)], settings.internal_audience, settings.pubsub_push_invoker_list))
+        app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
+        consumer = None
+        restore_connects = None
+        await producer.start()
+        app.state.ready = lambda: True
+    else:
+        consumer = Consumer("commerce", handlers, settings, contract, store, on_failure, background=not settings.on_cloud_run)
 
-    app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
-    gate = BrokerGate()
-    restore_connects = gate.install()
+        async def run_settle(budget: float) -> dict:
+            """Drain what is waiting, then send the push summaries whose window closed."""
+            caught_up = await consumer.drain(budget * 0.8)
+            return {"caught_up": caught_up, "summaries": await notifier.flush_due()}
 
-    async def brokers_ready(until: float) -> bool:
-        return await gate.wait_for_brokers(settings.kafka_broker_list, until)
+        app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
+        gate = BrokerGate()
+        restore_connects = gate.install()
+
+        async def brokers_ready(until: float) -> bool:
+            return await gate.wait_for_brokers(settings.kafka_broker_list, until)
 
     try:
-        deadline = time.monotonic() + BUDGET_SECONDS
-        await connect_all([("producer", producer.start), ("consumer", consumer.start)], deadline, ready=brokers_ready)
-        app.state.consumers = [consumer]
+        if consumer is not None:
+            deadline = time.monotonic() + BUDGET_SECONDS
+            await connect_all([("producer", producer.start), ("consumer", consumer.start)], deadline, ready=brokers_ready)
+            app.state.consumers = [consumer]
         try:
             yield
         finally:
-            await consumer.stop()
+            if consumer is not None:
+                await consumer.stop()
             await producer.stop()
             await notifier.aclose()
             for client in (paystack, stripe, fcm, brevo):
                 if client is not None:
                     await client.aclose()
     finally:
-        restore_connects()
+        if restore_connects is not None:
+            restore_connects()
 
 
 app = FastAPI(title="apparule-api-commerce", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

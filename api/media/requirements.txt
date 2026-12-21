@@ -9,3 +9,4 @@ google-cloud-storage==3.17.1
 google-auth==2.63.1
 minio==7.2.20
 httpx==0.28.1
+google-cloud-pubsub==2.44.1
