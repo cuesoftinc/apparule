@@ -114,8 +114,11 @@ describe("loadConfig: the bus driver", () => {
 
   it("falls back to GOOGLE_CLOUD_PROJECT and requires a project on pubsub", () => {
     expect(
-      loadConfig({ ...noKafka, BUS_DRIVER: "pubsub", GOOGLE_CLOUD_PROJECT: "g" })
-        .bus.project,
+      loadConfig({
+        ...noKafka,
+        BUS_DRIVER: "pubsub",
+        GOOGLE_CLOUD_PROJECT: "g",
+      }).bus.project,
     ).toBe("g");
     expect(() => loadConfig({ ...noKafka, BUS_DRIVER: "pubsub" })).toThrow(
       /PUBSUB_PROJECT/,

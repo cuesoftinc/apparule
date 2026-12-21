@@ -14,7 +14,12 @@ const contract = {
 } as unknown as ContractService;
 const storage = {
   prefix: "apparule/test",
-  store: async (key: string, data: Buffer, contentType: string, sha256: string) => ({
+  store: async (
+    key: string,
+    data: Buffer,
+    contentType: string,
+    sha256: string,
+  ) => ({
     bucket: "b",
     key,
     size: data.length,
@@ -23,7 +28,11 @@ const storage = {
   }),
 } as unknown as StorageService;
 
-const bus = { driver: "pubsub" as const, project: "p", topicPrefix: "apparule" };
+const bus = {
+  driver: "pubsub" as const,
+  project: "p",
+  topicPrefix: "apparule",
+};
 
 const fakeTopic = (publish: PublishTopic["publishMessage"]) => ({
   publishMessage: jest.fn(publish),
@@ -117,7 +126,10 @@ describeEmulator("PubSubProducerService against the emulator", () => {
   it("delivers the envelope, attributes and ordering key", async () => {
     const received = new Promise<Message>((resolve, reject) => {
       const subscription = client.subscription(`${prefix}-pull`);
-      const timer = setTimeout(() => reject(new Error("no message in 15 s")), 15_000);
+      const timer = setTimeout(
+        () => reject(new Error("no message in 15 s")),
+        15_000,
+      );
       subscription.once("message", (message: Message) => {
         message.ack();
         clearTimeout(timer);
