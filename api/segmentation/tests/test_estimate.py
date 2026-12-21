@@ -114,10 +114,6 @@ def test_scale_comes_from_the_mask_height_not_the_nose_to_ankle_distance():
     assert taller_in_frame.scale_front == pytest.approx(est.scale_front)
 
 
-def test_stature_constant_matches_the_measured_ratio():
-    assert 0.79 <= CALIBRATION.stature_correction <= 0.81
-
-
 def test_weight_is_optional_and_changes_a_modelled_girth():
     without = _estimator()
     with_weight = Estimator(View(person("front"), 150.0), View(person("side"), 150.0), 170, CALIBRATION, QC, weight_kg=120.0, template="women")

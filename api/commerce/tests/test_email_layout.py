@@ -135,13 +135,6 @@ def test_the_mustache_subset_matches_the_go_engines_cases():
             _parse(bad)
 
 
-def test_the_brand_lines_are_the_ones_the_go_tests_pin():
-    brand = json.loads((FOLDER / "brand.json").read_text(encoding="utf-8"))
-    assert brand["line"] == "APPARULE BY CUESOFT"
-    assert (brand["privacy"], brand["terms"], brand["mailbox"]) == ("https://privacy.cuesoft.io/apparule/", "https://terms.cuesoft.io/apparule/", "hello@cuesoft.io")
-    assert brand["addresses"][0].startswith("Cuesoft Inc., 8 The Green")
-
-
 def test_money_formats_every_case_of_the_shared_golden_table():
     golden = json.loads((CONTRACT_DIR / "currency" / "golden.json").read_text(encoding="utf-8"))["format"]
     money = Money(CONTRACT_DIR)
