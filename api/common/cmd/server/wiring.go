@@ -103,8 +103,14 @@ func assembleSettle(in settleParts) *settleWiring {
 		return cfg.Wake.Commerce // every other request goes to commerce
 	}
 	w := &settleWiring{onRequest: cfg.OnCloudRun, publisher: in.publisher, lanes: in.lanes, db: in.db}
-	w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor, SendOnly: sendOnlyEvent}
-	w.settle = wireSettle(w.onRequest, in.setWake, w.dispatcher, drainAll(in.lanes), in.publisher.Flush)
+	if cfg.BusDriver == config.DriverPubSub {
+		// Pub/Sub pushes what is waiting: there are no consumers to drain and none to wake, so a settle only
+		// publishes the outbox (a row is marked settled at publish, since no wake will confirm it).
+		w.settle = flushOnlySettler(in.publisher.Flush)
+	} else {
+		w.dispatcher = &wake.Dispatcher{Waker: wake.New(), Ledger: in.ledger, BaseFor: wakeFor, SendOnly: sendOnlyEvent}
+		w.settle = wireSettle(w.onRequest, in.setWake, w.dispatcher, drainAll(in.lanes), in.publisher.Flush)
+	}
 	w.jobs = &handler.Jobs{
 		Run: in.app.Jobs(false, func(ctx context.Context) {
 			if !w.settle.run(ctx) {
@@ -178,8 +184,8 @@ func (w *settleWiring) flushOutbox(ctx context.Context) {
 
 // handler is the HTTP API: the router with the jobs, the settle and the readiness behind it, and, where CPU
 // is allocated only during a request, the outbox published before every response.
-func (w *settleWiring) handler(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string) http.Handler {
-	api := router.New(h, sso, auth, corsOrigins, w.ready, w.jobs, w.settles)
+func (w *settleWiring) handler(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) http.Handler, corsOrigins []string, internal ...router.Internal) http.Handler {
+	api := router.New(h, sso, auth, corsOrigins, w.ready, w.jobs, w.settles, internal...)
 	if w.onRequest {
 		api = flushBeforeResponse(api, w.flushOutbox)
 		api = flushTracesBeforeResponse(api, flushTracer)
@@ -199,7 +205,7 @@ func (w *settleWiring) start(ctx context.Context, g *errgroup.Group) {
 	}
 }
 
-// warmer is a part that can open its connections ahead of the first request: kafka.Consumer.
+// warmer is a part that can open its connections ahead of the first request: kafka.Consumer and kafka.Producer.
 type warmer interface {
 	Warm(ctx context.Context) error
 }
@@ -246,13 +252,16 @@ func (w *settleWiring) holdUntilWarm(ctx context.Context, steps map[string]func(
 	}()
 }
 
-// warmSteps names what to open: the pool, the producer and every consumer that can.
+// warmSteps names what to open: the pool, the producer where it has connections to open (Kafka; Pub/Sub dials on
+// its first publish) and every consumer that can.
 func warmSteps(db interface {
 	Warm(context.Context, int) error
-}, producer warmer, lanes []lane) map[string]func(context.Context) error {
+}, producer any, lanes []lane) map[string]func(context.Context) error {
 	steps := map[string]func(context.Context) error{
 		"database": func(ctx context.Context) error { return db.Warm(ctx, warmDBConns) },
-		"producer": producer.Warm,
+	}
+	if wp, ok := producer.(warmer); ok {
+		steps["producer"] = wp.Warm
 	}
 	for _, l := range lanes {
 		if wl, ok := l.(warmer); ok {

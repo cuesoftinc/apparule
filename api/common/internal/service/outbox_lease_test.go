@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	kgo "github.com/segmentio/kafka-go"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/outbox"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/wake"
@@ -25,19 +25,19 @@ type sender struct {
 	calls int
 }
 
-func (s *sender) Message(_ context.Context, event, key, requestID string, data json.RawMessage) (kgo.Message, error) {
+func (s *sender) Message(_ context.Context, event, key, requestID string, data json.RawMessage) (kafka.Message, error) {
 	s.held("message")
-	return kgo.Message{Topic: event, Key: []byte(key), Value: data}, nil
+	return kafka.Message{Topic: event, Key: key, Value: data}, nil
 }
 
-func (s *sender) Write(_ context.Context, msgs ...kgo.Message) error {
+func (s *sender) Write(_ context.Context, msgs ...kafka.Message) error {
 	s.held("write")
 	s.calls++
 	if s.fail != nil {
 		return s.fail
 	}
 	for _, m := range msgs {
-		s.sent = append(s.sent, string(m.Key))
+		s.sent = append(s.sent, m.Key)
 	}
 	return nil
 }
