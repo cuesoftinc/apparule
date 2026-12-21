@@ -295,39 +295,6 @@ void main() {
       expect(find.textContaining('₦'), findsWidgets);
     }, variant: _android);
 
-    testWidgets('an empty Ads Manager offers Boost a Look', (tester) async {
-      await _open(tester, '/ads', persona: ViewerPersona.shopper);
-      expect(find.text('Boost a Look'), findsOneWidget);
-    }, variant: _android);
-
-    testWidgets('a running campaign offers Add Budget', (tester) async {
-      await _open(tester, '/ads/cmp-adaora-mermaid');
-      expect(find.text('Add Budget'), findsOneWidget);
-    }, variant: _android);
-
-    testWidgets('an unpaid approved ad offers Pay', (tester) async {
-      final ads = AdsRepositoryFake(viewer: ViewerPersona.designer.username);
-      final made = await ads.create(_adire);
-      await _open(tester, '/ads/${made.id}/review', ads: ads);
-      expect(find.textContaining('Pay ₦'), findsOneWidget);
-    }, variant: _android);
-
-    testWidgets('the buy routes open their screens', (tester) async {
-      for (final (path, shown) in <(String, String)>[
-        ('/ads/new', 'Choose What to Promote'),
-        ('/ads/cmp-adaora-mermaid/add-budget', 'Add Budget'),
-        ('/ads/receipts', 'Ad Receipts'),
-      ]) {
-        await _open(tester, path);
-        expect(find.text(shown), findsWidgets, reason: path);
-        expect(
-          find.text('Boosting posts isn’t available'),
-          findsNothing,
-          reason: path,
-        );
-      }
-    }, variant: _android);
-
     testWidgets('Settings lists Ads with budgets and receipts', (
       tester,
     ) async {

@@ -26,22 +26,6 @@ void main() {
       expect(changes, <String>['38.5']);
     });
 
-    testWidgets('unit suffix and helper line render', (tester) async {
-      await pumpComponent(
-        tester,
-        const SizedBox(
-          width: 320,
-          child: AppTextField(
-            label: 'Bust',
-            unit: 'in',
-            helperText: 'Around the fullest part',
-          ),
-        ),
-      );
-      expect(find.text('in'), findsOneWidget);
-      expect(find.text('Around the fullest part'), findsOneWidget);
-    });
-
     testWidgets('obscureText hides the value', (tester) async {
       await pumpComponent(
         tester,

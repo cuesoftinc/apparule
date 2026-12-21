@@ -74,28 +74,6 @@ void main() {
     expect(tabs.width, greaterThan(800));
   });
 
-  testWidgets('renders the header: handle, identity, counts off the lists, '
-      'Edit Profile beside Share Profile', (tester) async {
-    await pump(tester);
-
-    expect(find.text('@temi.adeyemi'), findsOneWidget);
-    expect(find.text('Temitope Adeyemi'), findsOneWidget);
-    expect(
-      find.text(
-        'Lagos girl who lives in ankara and lace. Saving looks for owambe '
-        'season.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Looks'), findsOneWidget);
-    expect(find.text('Followers'), findsOneWidget);
-    expect(find.text('Following'), findsOneWidget);
-    // A shopper's Looks are the saved ones: the count is the grid's.
-    expect(find.text('2'), findsWidgets);
-    expect(find.text('Edit Profile'), findsOneWidget);
-    expect(find.text('Share Profile'), findsOneWidget);
-  });
-
   testWidgets('an item under review puts a banner over the header', (
     tester,
   ) async {

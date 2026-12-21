@@ -216,14 +216,6 @@ describe("default", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Post p1");
   });
 
-  it("a chip tap hands the next filters to the controller", async () => {
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Ankara" }));
-    expect(base.setFilters).toHaveBeenCalledWith(
-      expect.objectContaining({ category: "ankara", fitsYou: false }),
-    );
-  });
-
   it("the city chip becomes Near Me and retitles the grid", () => {
     exploreMock.mockReturnValue({
       ...base,

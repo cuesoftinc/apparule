@@ -18,15 +18,6 @@ describe("Switch (§8.2b)", () => {
     );
   });
 
-  it("toggles via click", async () => {
-    const onChange = vi.fn();
-    render(
-      <Switch checked={false} onCheckedChange={onChange} aria-label="Quotes" />,
-    );
-    await userEvent.click(screen.getByRole("switch"));
-    expect(onChange).toHaveBeenCalledWith(true);
-  });
-
   it("disabled blocks toggling", async () => {
     const onChange = vi.fn();
     render(

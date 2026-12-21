@@ -32,10 +32,4 @@ describe("moderationRepo under review", () => {
       reason: "",
     });
   });
-
-  it("lists the caller's held items", async () => {
-    apiFetch.mockResolvedValue({ items: [] });
-    await moderationRepo.underReview();
-    expect(apiFetch).toHaveBeenCalledWith("/v1/me/under-review");
-  });
 });

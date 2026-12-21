@@ -66,14 +66,6 @@ describe("DeleteAccountPane", () => {
     ).toBeEnabled();
   });
 
-  it("Keep My Account returns to Account and Data", async () => {
-    render(<DeleteAccountPane />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Keep My Account" }),
-    );
-    expect(push).toHaveBeenCalledWith("/dashboard/settings/account");
-  });
-
   it("the confirm step arms only on the exact word DELETE", async () => {
     render(<DeleteAccountPane />);
     await userEvent.click(

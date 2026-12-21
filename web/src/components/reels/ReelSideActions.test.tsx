@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { fixtureReel } from "./fixtures";
 import { ReelSideActions } from "./ReelSideActions";
 import { ReelNavigation } from "./ReelNavigation";
@@ -24,21 +23,6 @@ describe("ReelSideActions", () => {
     expect(screen.getByText("214")).toBeInTheDocument();
     expect(screen.getByText("96")).toBeInTheDocument();
     expect(screen.getByText("471")).toBeInTheDocument();
-  });
-
-  it("shows the save count under Save", () => {
-    setup();
-    expect(screen.getByText("52")).toBeInTheDocument();
-  });
-
-  it("each control fires its handler", async () => {
-    const h = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Like" }));
-    await userEvent.click(screen.getByRole("button", { name: "Comment" }));
-    await userEvent.click(screen.getByRole("button", { name: "Repost" }));
-    await userEvent.click(screen.getByRole("button", { name: "Share" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    for (const fn of Object.values(h)) expect(fn).toHaveBeenCalledOnce();
   });
 
   it("names and presses the on states", () => {
@@ -102,17 +86,5 @@ describe("ReelNavigation", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Next Reel" })).toBeDisabled();
-  });
-
-  it("fires on click", async () => {
-    const onPrev = vi.fn();
-    const onNext = vi.fn();
-    render(<ReelNavigation canPrev canNext onPrev={onPrev} onNext={onNext} />);
-    await userEvent.click(screen.getByRole("button", { name: "Next Reel" }));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Previous Reel" }),
-    );
-    expect(onNext).toHaveBeenCalledOnce();
-    expect(onPrev).toHaveBeenCalledOnce();
   });
 });

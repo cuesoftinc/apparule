@@ -118,12 +118,6 @@ describe("StoryViewerDialog", () => {
     );
   });
 
-  it("the look tag opens that post", async () => {
-    const h = open();
-    await userEvent.click(await screen.findByText("Teal Kaftan · £72"));
-    expect(h.onOpenLook).toHaveBeenCalledWith("post-1");
-  });
-
   it("Next steps through the stories, then to the next account", async () => {
     const h = open();
     await screen.findByTestId("story-card");

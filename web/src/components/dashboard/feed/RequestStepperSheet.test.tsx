@@ -172,15 +172,6 @@ describe("RequestStepperSheet", () => {
     expect(state.next).toHaveBeenCalledOnce();
   });
 
-  it("step 1 marks an aging snapshot Aging", () => {
-    show(
-      stepper({
-        sessions: [{ ...fixtureSession, created_at: daysAgo(45) }],
-      }),
-    );
-    expect(screen.getByText("Aging")).toBeInTheDocument();
-  });
-
   it("step 1 warns about a snapshot over 90 days old", () => {
     show(
       stepper({

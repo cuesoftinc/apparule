@@ -61,14 +61,6 @@ describe("UnderReviewView", () => {
     ).toHaveAttribute("target", "_blank");
   });
 
-  it("Back to Profile and the back arrow go to the own profile", () => {
-    render(<UnderReviewView postId="post-review-1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Back to Profile" }));
-    expect(push).toHaveBeenLastCalledWith("/dashboard/kiki.adeyemi");
-    fireEvent.click(screen.getByRole("button", { name: "Back to profile" }));
-    expect(push).toHaveBeenCalledTimes(2);
-  });
-
   it("anyone but the owner sees no access", () => {
     state = { review: null, loading: false, error: false, forbidden: true };
     render(<UnderReviewView postId="post-review-1" />);

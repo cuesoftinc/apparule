@@ -70,27 +70,6 @@ describe("ProfileHeader (Figma Profile Header)", () => {
     expect(onFollowing).toHaveBeenCalledTimes(1);
   });
 
-  it("the ring follows the kind: Own Add, Unseen or Seen", () => {
-    const { container, rerender } = render(
-      <ProfileHeader
-        name="Ibukun"
-        avatarSrc={null}
-        ring="own-add"
-        stats={stats()}
-      />,
-    );
-    expect(container.querySelector('[data-kind="own-add"]')).not.toBeNull();
-    rerender(
-      <ProfileHeader
-        name="Zainab"
-        avatarSrc={null}
-        ring="unseen"
-        stats={stats()}
-      />,
-    );
-    expect(container.querySelector('[data-kind="unseen"]')).not.toBeNull();
-  });
-
   it("the own avatar is a button that opens the story creator", async () => {
     const onAvatar = vi.fn();
     render(

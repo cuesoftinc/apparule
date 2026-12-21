@@ -25,12 +25,4 @@ describe("UserRow (§8.2b, MI-7)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Following" }));
     expect(onFollowingTap).toHaveBeenCalledOnce();
   });
-
-  it("renders meta line + avatar sizes 32/44", () => {
-    const { container } = render(
-      <UserRow username="tunde.o" meta="Agbada · Lagos" avatarSize={32} />,
-    );
-    expect(screen.getByText("Agbada · Lagos")).toBeInTheDocument();
-    expect(container.querySelector('[data-size="32"]')).not.toBeNull();
-  });
 });

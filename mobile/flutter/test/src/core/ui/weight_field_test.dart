@@ -40,13 +40,6 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('starts empty and optional', (tester) async {
-    await pump(tester);
-    expect(find.text('Weight (Optional)'), findsOneWidget);
-    expect(find.textContaining('Optional. Adds accuracy'), findsOneWidget);
-    expect(find.text('kg'), findsOneWidget);
-  });
-
   testWidgets('typing kilograms reports canonical kg', (tester) async {
     await pump(tester);
     await tester.enterText(find.byType(TextField), '68.5');

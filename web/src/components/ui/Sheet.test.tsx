@@ -5,26 +5,6 @@ import { useState } from "react";
 import { Sheet } from "./Sheet";
 
 describe("Sheet (§8.2)", () => {
-  it("renders title + body when open", () => {
-    render(
-      <Sheet open onOpenChange={() => {}} title="Request this outfit">
-        <p>Body</p>
-      </Sheet>,
-    );
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("Request this outfit")).toBeInTheDocument();
-    expect(screen.getByText("Body")).toBeInTheDocument();
-  });
-
-  it("stays unmounted when closed", () => {
-    render(
-      <Sheet open={false} onOpenChange={() => {}} title="Hidden">
-        <p>Body</p>
-      </Sheet>,
-    );
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-
   it("renders the MI-10 stepper header with progress", () => {
     render(
       <Sheet
@@ -81,17 +61,6 @@ describe("Sheet (§8.2)", () => {
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
-  });
-
-  it("close affordance fires onOpenChange(false)", async () => {
-    const onOpenChange = vi.fn();
-    render(
-      <Sheet open onOpenChange={onOpenChange} title="Request">
-        <p>Body</p>
-      </Sheet>,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   // Owner rule: a click or tap outside a sheet closes it, at every size.

@@ -532,12 +532,6 @@ describe("EditProfilePane", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the profile address on this deployment's own host", () => {
-    vi.stubEnv("NEXT_PUBLIC_EDITION", "");
-    render(<EditProfilePane />);
-    expect(screen.getByText("apparule.com/kiki.adeyemi")).toBeInTheDocument();
-  });
-
   it("saves only what changed", async () => {
     render(<EditProfilePane />);
     const save = screen.getByRole("button", { name: "Save Changes" });

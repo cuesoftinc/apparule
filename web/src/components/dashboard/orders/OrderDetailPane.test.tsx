@@ -348,11 +348,6 @@ describe("OrderDetailPane", () => {
     expect(api.setStatus).toHaveBeenCalledWith("shipped", "GIG-1");
   });
 
-  it("a finished order draws no actions", () => {
-    show(orderApi(orderAt("refunded")));
-    expect(screen.queryByTestId(/order-action-/)).toBeNull();
-  });
-
   it("no access explains who can see an order and leads back", async () => {
     show(orderApi(null, { error: "nope", noAccess: true }));
     expect(screen.getByText("You can’t view this order")).toBeInTheDocument();
@@ -377,14 +372,6 @@ describe("OrderDetailPane", () => {
     expect(screen.queryByText("You can’t view this order")).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: "Back to Orders" }),
-    );
-    expect(push).toHaveBeenCalledWith("/dashboard/orders");
-  });
-
-  it("the back arrow returns to the list", async () => {
-    show(orderApi(orderAt("paid")));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to orders" }),
     );
     expect(push).toHaveBeenCalledWith("/dashboard/orders");
   });
@@ -455,12 +442,5 @@ describe("OrderDetailPane", () => {
       "href",
       "/dashboard/orders/req-1/details",
     );
-  });
-
-  it("a requested order offers Message to both sides", () => {
-    show(orderApi(orderAt("requested")));
-    expect(
-      screen.getByRole("button", { name: "Message Designer" }),
-    ).toBeInTheDocument();
   });
 });

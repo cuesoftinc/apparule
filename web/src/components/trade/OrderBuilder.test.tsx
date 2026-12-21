@@ -219,10 +219,4 @@ describe("OrderBuilder", () => {
       ),
     ).toBeInTheDocument();
   });
-
-  it("exports the line sheet", () => {
-    render(<OrderBuilder username="amara" data={collection()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Export Line Sheet" }));
-    expect(buying.exportLineSheet).toHaveBeenCalledTimes(1);
-  });
 });

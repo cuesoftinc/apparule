@@ -31,15 +31,6 @@ const pane = () =>
   );
 
 describe("the language rows of Appearance", () => {
-  it("save each pick on the account", async () => {
-    pane();
-    fireEvent.click(screen.getByRole("radio", { name: "Français" }));
-    expect(setLanguage).toHaveBeenLastCalledWith("fr");
-    fireEvent.click(screen.getByRole("radio", { name: "العربية" }));
-    expect(setLanguage).toHaveBeenLastCalledWith("ar");
-    expect(setLanguage).toHaveBeenCalledTimes(2);
-  });
-
   it("save the browser's language when the pick goes back to the device", async () => {
     pane();
     fireEvent.click(screen.getByRole("radio", { name: "Kiswahili" }));

@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_platform.dart';
 import 'package:apparule/src/core/ui/button.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,14 +63,6 @@ void main() {
         alignment: Alignment.topLeft,
       );
       expect(tester.getSize(find.byType(Button)).width, 400);
-    });
-
-    testWidgets('icon draws before the label', (tester) async {
-      await pumpComponent(
-        tester,
-        const Button(label: 'Continue', icon: AppIcons.check, onPressed: _noop),
-      );
-      expect(find.byIcon(AppIcons.check), findsOneWidget);
     });
   });
 }

@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { EstimateCard } from "./EstimateCard";
 import { fixtureEstimate } from "./fixtures";
 
@@ -36,20 +35,6 @@ describe("EstimateCard", () => {
     expect(screen.getByText("Under 1,000")).toBeInTheDocument();
   });
 
-  it("works out nothing while estimating and says so to a screen reader", () => {
-    render(
-      <EstimateCard
-        state={{ status: "loading" }}
-        currency="NGN"
-        budgetMinor={1}
-      />,
-    );
-    expect(
-      screen.getByRole("status", { name: "Estimating" }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Reach")).not.toBeInTheDocument();
-  });
-
   it("a budget under the minimum shows zeros and the least it needs", () => {
     render(
       <EstimateCard
@@ -64,19 +49,5 @@ describe("EstimateCard", () => {
     expect(
       screen.getByText("Add at least ₦12,500 to extend your ad."),
     ).toBeInTheDocument();
-  });
-
-  it("a failed estimate offers to try again", async () => {
-    const retry = vi.fn();
-    render(
-      <EstimateCard
-        state={{ status: "error" }}
-        currency="NGN"
-        budgetMinor={1_250_000}
-        onRetry={retry}
-      />,
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(retry).toHaveBeenCalledOnce();
   });
 });

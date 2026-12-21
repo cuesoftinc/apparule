@@ -119,9 +119,11 @@ jobs:
               - *contract
               - 'api/uploads/**'
               - 'deploy/helm/files/seccomp/**'
+              - 'scripts/*test-assertions*'
             realtime:
               - *workflow
               - 'api/realtime/**'
+              - 'scripts/*test-assertions*'
             segmentation:
               - *workflow
               - *contract
@@ -167,6 +169,7 @@ jobs:
               - 'mobile/flutter/lib/**'
               - 'mobile/flutter/assets/**'
               - 'mobile/flutter/tool/landing_clips.sh'
+              - 'scripts/*test-assertions*'
             web_e2e:
               - *workflow
               - *contract
@@ -183,6 +186,7 @@ jobs:
             mobile:
               - *workflow
               - 'mobile/**'
+              - 'scripts/*test-assertions*'
             terraform:
               - *workflow
               - 'deploy/terraform/**'
@@ -1420,6 +1424,13 @@ jobs:
       # GlobalKeys a provider shares across stacked routes (N223).
       - name: No context used after its widget is gone
         run: dart run tool/check_context_after_await.dart
+
+      # A test must check something our code decides: a presence-only or
+      # mock-call-only test fails here unless scripts/test-assertions-baseline.json
+      # lists it with a reason (the web and api packages run the same check in
+      # their lint).
+      - name: No test that checks nothing
+        run: dart run tool/check_test_assertions.dart
 
       # The store preflight's sample-data scan, run on every change so a fake
       # outside a _fake.dart file fails here instead of at a store release.

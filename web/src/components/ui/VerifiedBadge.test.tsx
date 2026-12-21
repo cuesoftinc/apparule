@@ -3,7 +3,6 @@ import { render, screen } from "@testing-library/react";
 import { Avatar } from "./Avatar";
 import { CommentRow } from "./CommentRow";
 import { fixtureComment } from "./fixtures";
-import { ProfileHeader } from "./ProfileHeader";
 import { RoleBadges } from "./VerifiedBadge";
 
 describe("RoleBadges (R122)", () => {
@@ -70,26 +69,5 @@ describe("badges by names", () => {
     expect(
       screen.getByRole("link", { name: "Verified Press" }),
     ).toHaveAttribute("href", `/press/${fixtureComment.author.username}`);
-  });
-
-  it("shows no badge by an ordinary comment author", () => {
-    render(<CommentRow comment={fixtureComment} />);
-    expect(screen.queryByTestId("role-badges")).toBeNull();
-  });
-
-  it("shows the badge beside the profile name", () => {
-    render(
-      <ProfileHeader
-        name="Ada Obi"
-        badges={
-          <RoleBadges person={{ username: "ada.o", buyer_verified: true }} />
-        }
-        avatarSrc={null}
-        ring="unseen"
-        stats={[]}
-      />,
-    );
-    expect(screen.getByText("Ada Obi")).toBeInTheDocument();
-    expect(screen.getByTestId("buyer-badge")).toBeInTheDocument();
   });
 });

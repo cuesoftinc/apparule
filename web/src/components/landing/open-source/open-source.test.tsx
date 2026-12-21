@@ -26,7 +26,6 @@ import { FaqSection } from "./FaqSection";
 import { FinalCallSection } from "./FinalCallSection";
 import { OpenSourceSections } from "./OpenSourceSections";
 import { SelfHostSection } from "./SelfHostSection";
-import { keepDash } from "./dash";
 import {
   COMMUNITY,
   FAQ,
@@ -154,26 +153,6 @@ describe("DevelopersSection", () => {
 });
 
 describe("SelfHostSection", () => {
-  it("renders the pitch, the tabbed snippet, what ships and the guide link", () => {
-    render(<SelfHostSection />);
-    expect(
-      screen.getByRole("heading", { name: keepDash(SELF_HOST.title) }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("tablist", { name: "Install method" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/cd apparule && APPARULE_TRIAL=1 make selfhost-up/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Helm" })).toBeInTheDocument();
-    expect(screen.getByText("common")).toBeInTheDocument();
-    expect(screen.getByText("segmentation")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /read the self-host guide/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("architecture-diagram")).toBeInTheDocument();
-  });
-
   it("fires self_host_click on the guide handoff", () => {
     render(<SelfHostSection />);
     const link = screen.getByRole("link", {
@@ -233,15 +212,6 @@ describe("FaqSection", () => {
     expect(names()).toContain("faq_open");
     await userEvent.click(second);
     expect(second).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("renders all five questions", () => {
-    render(<FaqSection />);
-    expect(
-      screen.getByText(/±0.8 in of a professional tape measure/),
-    ).toBeInTheDocument();
-    for (const item of FAQ.items)
-      expect(screen.getByText(item.question)).toBeInTheDocument();
   });
 
   it("a #faq-n deep link opens the matching row", async () => {

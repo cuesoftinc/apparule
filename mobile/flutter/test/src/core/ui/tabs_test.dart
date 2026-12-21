@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/tabs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,24 +26,6 @@ void main() {
 
       await tester.tap(find.text('310 following'));
       expect(picked, 1);
-    });
-
-    testWidgets('icon cells carry semantic labels', (tester) async {
-      await tester.pumpApp(
-        AppTabs(
-          items: const <AppTabItem>[
-            AppTabItem.icon(AppIcons.grid, semanticLabel: 'Posts'),
-            AppTabItem.icon(AppIcons.bookmark, semanticLabel: 'Saved looks'),
-          ],
-          selected: 1,
-          onSelect: (_) {},
-        ),
-      );
-
-      expect(find.byIcon(AppIcons.grid), findsOneWidget);
-      expect(find.byIcon(AppIcons.bookmark), findsOneWidget);
-      expect(find.bySemanticsLabel('Posts'), findsOneWidget);
-      expect(find.bySemanticsLabel('Saved looks'), findsOneWidget);
     });
 
     testWidgets('the strip is 48 high, the feed row 44 with 10 px sides', (

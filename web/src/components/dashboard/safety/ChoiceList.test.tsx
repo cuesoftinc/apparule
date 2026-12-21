@@ -60,18 +60,4 @@ describe("ChoiceList", () => {
     fireEvent.keyDown(last, { key: "ArrowUp" });
     expect(onChange).toHaveBeenLastCalledWith("b");
   });
-
-  it("a click picks the row", () => {
-    const onChange = vi.fn();
-    render(
-      <ChoiceList
-        label="Reason"
-        choices={CHOICES}
-        value={null}
-        onChange={onChange}
-      />,
-    );
-    fireEvent.click(screen.getByRole("radio", { name: "Spam or scam" }));
-    expect(onChange).toHaveBeenCalledWith("b");
-  });
 });

@@ -175,17 +175,6 @@ describe("LiveViewerScreen", () => {
     );
   });
 
-  it("a heart goes to the API", async () => {
-    const user = userEvent.setup();
-    renderScreen();
-    await screen.findByTestId("live-card");
-    const hearts = screen.getAllByRole("button", { name: "Send a heart" });
-    await user.click(hearts[hearts.length - 1]);
-    expect(react).toHaveBeenCalledWith("live-1", "heart");
-    await user.click(screen.getByRole("button", { name: "Send fire" }));
-    expect(react).toHaveBeenCalledWith("live-1", "fire");
-  });
-
   it("the pinned look shows its price and opens the post", async () => {
     get.mockResolvedValue(
       stream({

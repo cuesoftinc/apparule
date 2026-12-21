@@ -554,10 +554,4 @@ void main() {
       expect(find.byType(TryOnPhotoStage), findsNothing);
     });
   });
-
-  testWidgets('a picture has no share action', (tester) async {
-    await _pump(tester, TryOnRepositoryFake());
-    expect(find.textContaining('Share'), findsNothing);
-    expect(find.byTooltip('Share'), findsNothing);
-  });
 }

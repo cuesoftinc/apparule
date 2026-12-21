@@ -23,7 +23,7 @@ vi.mock("@/controllers/use-shared-post", () => ({
         },
 }));
 
-import { ChatBubble, DateDivider, TypingBubble } from "./ChatBubble";
+import { ChatBubble } from "./ChatBubble";
 
 const base: ChatMessage = {
   id: "m1",
@@ -429,19 +429,5 @@ describe("ChatBubble swipe to reply", () => {
     expect(reply).toHaveFocus();
     await userEvent.keyboard("{Enter}");
     expect(onReply).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("TypingBubble and DateDivider", () => {
-  it("the typing bubble is a labelled status with three dots", () => {
-    render(<TypingBubble name="Nneka Obi" />);
-    expect(
-      screen.getByRole("status", { name: "Nneka Obi is typing" }),
-    ).toBeInTheDocument();
-  });
-
-  it("the divider shows the day", () => {
-    render(<DateDivider label="Today" />);
-    expect(screen.getByText("Today")).toBeInTheDocument();
   });
 });

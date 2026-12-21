@@ -50,18 +50,6 @@ describe("Apparule Privacy", () => {
     expect(text()).toContain("cuesoft inc.");
   });
 
-  it("answers what is collected, who sees a snapshot, the retention and the rights", () => {
-    render(<PrivacyPage />);
-    for (const name of [
-      PRIVACY_PAGE.collected.title,
-      PRIVACY_PAGE.photos.sees.title,
-      PRIVACY_PAGE.photos.retention.title,
-      PRIVACY_PAGE.rights.title,
-    ]) {
-      expect(screen.getByRole("heading", { name })).toBeInTheDocument();
-    }
-  });
-
   it("keeps the notice's own wording for what it promises", () => {
     render(<PrivacyPage />);
     const page = text();

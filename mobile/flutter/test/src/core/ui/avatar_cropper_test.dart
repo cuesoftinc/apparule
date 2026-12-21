@@ -367,17 +367,6 @@ void main() {
       return result;
     }
 
-    testWidgets('has Cancel and Choose either side of Move and Scale', (
-      tester,
-    ) async {
-      await openPage(tester);
-
-      expect(find.text('Cancel'), findsOneWidget);
-      expect(find.text('Move and Scale'), findsOneWidget);
-      expect(find.text('Choose'), findsOneWidget);
-      expect(find.text('Drag to move and pinch to zoom.'), findsOneWidget);
-    });
-
     testWidgets('Cancel closes it with no file', (tester) async {
       final result = await openPage(tester);
 

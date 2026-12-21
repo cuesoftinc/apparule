@@ -73,15 +73,6 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(StoryAdPage)));
   }
 
-  testWidgets('draws the Sponsored chip, the headline and the call to action', (
-    tester,
-  ) async {
-    await pump(tester, _Ads());
-    expect(find.text('Sponsored'), findsWidgets);
-    expect(find.text('Agbada made for you'), findsOneWidget);
-    expect(find.text('View Profile'), findsOneWidget);
-  });
-
   for (final mode in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
     for (final width in <double>[320, 393, 600, 1024]) {
       testWidgets('the Sponsored chip shows in ${mode.name} at $width', (

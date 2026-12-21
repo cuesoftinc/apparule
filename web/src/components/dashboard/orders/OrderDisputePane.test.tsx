@@ -76,12 +76,4 @@ describe("OrderDisputePane", () => {
     );
     expect(push).not.toHaveBeenCalled();
   });
-
-  it("the back arrow returns to the order", async () => {
-    show(orderApi(orderAt("paid")));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to order" }),
-    );
-    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1");
-  });
 });

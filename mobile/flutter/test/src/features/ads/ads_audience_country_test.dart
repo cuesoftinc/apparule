@@ -204,11 +204,5 @@ void main() {
       await tester.pumpAndSettle();
       expect(ads.sent.single.audience.toJson()['regions'], isEmpty);
     });
-
-    testWidgets("opens on the account's own country", (tester) async {
-      await toAudience(tester, 'GH');
-      expect(find.text('Ghana'), findsOneWidget);
-      expect(find.text('Everywhere'), findsNothing);
-    });
   });
 }
