@@ -9,6 +9,8 @@ says whether it caught up. What is cut off waits for the next pass.
 Callers are checked here as well as by Cloud Run IAM: the Google ID token
 api/common sends for INTERNAL_AUDIENCE (this service's URL), from one of
 INTERNAL_INVOKERS. With either unset every call is refused.
+
+On BUS_DRIVER=pubsub there is no consumer: the route stays but drains nothing (main.py), and Pub/Sub pushes to POST /internal/pubsub (app/push.py).
 """
 
 import asyncio

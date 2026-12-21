@@ -11,6 +11,7 @@ google-auth==2.63.7
 minio==7.2.20
 httpx==0.29.0
 requests==2.34.2
+google-cloud-pubsub==2.44.1
 mediapipe==1.4.0
 opencv-python-headless==5.1.0.95
 numpy==2.5.5
