@@ -163,7 +163,7 @@ class Config:
                 raise ConfigError(f"{name} must not be negative")
             return value
 
-        bus = get("BUS_DRIVER", "kafka")
+        bus = get("BUS_DRIVER", "kafka").strip() or "kafka"
         if bus not in ("kafka", "pubsub"):
             raise ConfigError("BUS_DRIVER must be kafka or pubsub")
         project = get("PUBSUB_PROJECT") or get("GOOGLE_CLOUD_PROJECT")

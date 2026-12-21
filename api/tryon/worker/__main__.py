@@ -135,11 +135,16 @@ async def run(config: Config) -> None:
     loop.set_default_executor(ThreadPoolExecutor(max_workers=concurrency + 16, thread_name_prefix="tryon"))  # one thread waits on each drape
     consumer = PubSubConsumer(config, dispatcher, activity, concurrency) if pubsub else Consumer(config, dispatcher, activity, concurrency)
     settle = settle_on_pubsub(consumer) if pubsub else settle_with(consumer, loop, activity, config.settle_budget)
+    stop = asyncio.Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, stop.set)
     doorbell = doorbell_check = None
     if pubsub:
 
         def doorbell() -> None:
             """A push means work was published: restart the pull loop if it is not running and count the push as activity, so the worker does not leave first."""
+            if stop.is_set():  # leaving (idle exit or SIGTERM): 503, so Pub/Sub rings again and a fresh instance pulls
+                raise RuntimeError("worker is stopping")
             with activity.holding():
                 consumer.ensure_running()
 
@@ -149,9 +154,6 @@ async def run(config: Config) -> None:
     fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
     authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
     server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle, lambda: check_balance(provider), doorbell, doorbell_check)
-    stop = asyncio.Event()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, stop.set)
     if pubsub:
         # No broker to wait for, no keepalive settles to common (results reach it by push) and no wake of it.
         await producer.start()

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     # /internal/settle). pubsub: Google Pub/Sub on GCP (publisher only; Pub/Sub pushes work to POST /internal/pubsub).
     # Anything else fails at startup.
     bus_driver: Literal["kafka", "pubsub"] = "kafka"
+
+    @field_validator("bus_driver", mode="before")
+    @classmethod
+    def _blank_driver_is_kafka(cls, value: object) -> object:
+        """A blank BUS_DRIVER (set but empty) means the default, as in api/common and api/uploads."""
+        return "kafka" if isinstance(value, str) and not value.strip() else value
 
     # Kafka: required only when bus_driver is kafka.
     kafka_brokers: str = ""

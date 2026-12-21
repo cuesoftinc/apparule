@@ -469,3 +469,11 @@ async def test_the_pull_loop_restarts_on_the_doorbell_after_it_ended():
             assert consumer.running
         finally:
             await consumer.stop()
+
+
+def test_a_doorbell_while_the_worker_is_leaving_is_refused_so_pubsub_rings_again():
+    """Idle exit or SIGTERM has begun: a 204 here would ack the doorbell while the instance goes, stranding the request."""
+    consumer = PubSubConsumer(Config.from_env(PUSH), Spy(), subscriber=SimpleNamespace())
+    consumer.begin_stop()
+    with pytest.raises(RuntimeError, match="stopping"):
+        consumer.ensure_running()

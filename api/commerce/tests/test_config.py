@@ -11,8 +11,15 @@ BASE = {"STORAGE_BUCKET": "bucket", "STORAGE_PREFIX": "apparule/test"}
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch):
     for name in (
-        "BUS_DRIVER", "KAFKA_BROKERS", "KAFKA_USERNAME", "KAFKA_PASSWORD", "KAFKA_SSL_CA", "PUBSUB_PROJECT",
-        "PUBSUB_TOPIC_PREFIX", "PUBSUB_PUSH_INVOKERS", "GOOGLE_CLOUD_PROJECT",
+        "BUS_DRIVER",
+        "KAFKA_BROKERS",
+        "KAFKA_USERNAME",
+        "KAFKA_PASSWORD",
+        "KAFKA_SSL_CA",
+        "PUBSUB_PROJECT",
+        "PUBSUB_TOPIC_PREFIX",
+        "PUBSUB_PUSH_INVOKERS",
+        "GOOGLE_CLOUD_PROJECT",
     ):
         monkeypatch.delenv(name, raising=False)
     for name, value in BASE.items():
@@ -53,14 +60,21 @@ def test_pubsub_needs_a_project(monkeypatch):
 
 def test_pubsub_push_invokers_are_a_comma_separated_list(monkeypatch):
     s = settings(
-        monkeypatch, BUS_DRIVER="pubsub", PUBSUB_PROJECT="p", PUBSUB_PUSH_INVOKERS="a@p.iam.gserviceaccount.com, b@p.iam.gserviceaccount.com,",
+        monkeypatch,
+        BUS_DRIVER="pubsub",
+        PUBSUB_PROJECT="p",
+        PUBSUB_PUSH_INVOKERS="a@p.iam.gserviceaccount.com, b@p.iam.gserviceaccount.com,",
         PUBSUB_TOPIC_PREFIX="apparule-stg",
     )
     assert s.pubsub_push_invoker_list == ["a@p.iam.gserviceaccount.com", "b@p.iam.gserviceaccount.com"]
     assert s.pubsub_topic_prefix == "apparule-stg"
 
 
-@pytest.mark.parametrize("driver", ["rabbitmq", "Kafka", "", "pubsub "])
+@pytest.mark.parametrize("driver", ["rabbitmq", "Kafka", "pubsub "])
 def test_an_unknown_driver_fails_at_startup(monkeypatch, driver):
     with pytest.raises(ValidationError, match="bus_driver"):
         settings(monkeypatch, BUS_DRIVER=driver, KAFKA_BROKERS="a:9092", PUBSUB_PROJECT="p")
+
+
+def test_a_blank_driver_is_kafka(monkeypatch):
+    assert settings(monkeypatch, BUS_DRIVER="", KAFKA_BROKERS="a:9092").bus_driver == "kafka"

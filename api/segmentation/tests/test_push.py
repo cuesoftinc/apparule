@@ -166,8 +166,6 @@ def test_without_auth_settings_every_push_is_refused(pool):
     assert pool.client(invokers=()).post("/internal/pubsub", json=push_body(example("capture.ready")), headers=AUTH).status_code == 503
 
 
-
-
 # -- the app wired for BUS_DRIVER=pubsub ---------------------------------------------------------
 
 
@@ -184,7 +182,9 @@ async def test_on_pubsub_the_app_has_no_consumer_no_drain_and_no_wake(monkeypatc
     monkeypatch.delenv("KAFKA_BROKERS", raising=False)
     monkeypatch.setenv("BUS_DRIVER", "pubsub")
     monkeypatch.setenv("PUBSUB_PROJECT", "apparule-test")
-    settings = Settings(_env_file=None, contract_dir=str(CONTRACT_DIR), internal_audience=AUDIENCE, internal_invokers=COMMON, pubsub_push_invokers=INVOKER, wake_common_url="https://common.example")
+    settings = Settings(
+        _env_file=None, contract_dir=str(CONTRACT_DIR), internal_audience=AUDIENCE, internal_invokers=COMMON, pubsub_push_invokers=INVOKER, wake_common_url="https://common.example"
+    )
     events, waker_bases = [], []
 
     class Producer:
@@ -242,4 +242,3 @@ async def test_on_pubsub_the_app_has_no_consumer_no_drain_and_no_wake(monkeypatc
         assert settled.status_code == 200 and settled.json()["caught_up"] is True
     assert waker_bases == [""]
     assert events == ["started", ("sent", topics.CAPTURE_MEASURED, message["data"]["session_id"], message["request_id"]), "stopped"]
-

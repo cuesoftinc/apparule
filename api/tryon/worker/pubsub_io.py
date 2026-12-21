@@ -117,6 +117,7 @@ class PubSubConsumer:
         self._tasks: set[asyncio.Task] = set()
         self._supervisor: asyncio.Task | None = None
         self.running = False
+        self._stopping = False
 
     async def start(self) -> None:
         self._loop = asyncio.get_running_loop()
@@ -126,6 +127,8 @@ class PubSubConsumer:
     def ensure_running(self) -> bool:
         """Starts the streaming pull when it is not running (boot, doorbell, supervisor); answers whether it started one. Safe to call from any thread."""
         with self._lock:
+            if self._stopping:  # leaving: refuse, so a doorbell answers 503 and Pub/Sub rings a fresh instance
+                raise RuntimeError("pull loop is stopping")
             if self._loop is None:  # a doorbell before start(): start() runs the loop itself
                 return False
             if self._future is not None and not self._future.done():
@@ -153,12 +156,20 @@ class PubSubConsumer:
     async def _supervise(self) -> None:
         while True:
             await asyncio.sleep(SUPERVISE_SECONDS)
+            if self._stopping:
+                return
             try:
                 self.ensure_running()
             except Exception as exc:  # noqa: BLE001  tried again next round
                 log.error("pull loop could not start", extra={"error": type(exc).__name__})
 
+    def begin_stop(self) -> None:
+        """Marks the worker as leaving: from now on ensure_running refuses (doorbells answer 503). Safe from any thread."""
+        with self._lock:
+            self._stopping = True
+
     async def stop(self) -> None:
+        self.begin_stop()
         self.running = False
         if self._supervisor:
             self._supervisor.cancel()
