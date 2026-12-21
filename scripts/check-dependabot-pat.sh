@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fail (exit 3) when a workflow or composite action can read GH_PACKAGES_TOKEN.
+# Fail (exit 3) when a workflow or composite action can read GH_PACKAGES_TOKEN or GH_REPOS_READ_TOKEN.
 #
 # apparule is public. The org-admin PAT is held here only as a Dependabot secret,
 # for the dependabot.yml registries (owner decision, 20 Dec 2026; cuesoft-iac
@@ -14,7 +14,7 @@ set -euo pipefail
 # Case-insensitive, as workflow expressions are. Any secrets[...] index is flagged (format() can build the name),
 # as is passing the whole context: toJSON(secrets), a bare ${{ secrets }} and `secrets: inherit`, which hands a
 # called (possibly remote, unscanned) workflow every secret of a Dependabot-triggered run.
-pattern='secrets\.gh_packages_token|secrets\s*\[|tojson\(\s*secrets\s*\)|\{\{\s*secrets\s*\}\}|secrets:\s*inherit'
+pattern='secrets\.gh_packages_token|secrets\.gh_repos_read_token|secrets\s*\[|tojson\(\s*secrets\s*\)|\{\{\s*secrets\s*\}\}|secrets:\s*inherit'
 
 scan() {
   local hits rc=0
@@ -36,6 +36,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   for line in \
     'token: ${{ secrets.GH_PACKAGES_TOKEN }}' \
     'token: ${{ secrets.gh_packages_token }}' \
+    'token: ${{ secrets.GH_REPOS_READ_TOKEN }}' \
     "token: \${{ secrets['GH_PACKAGES_TOKEN'] }}" \
     "token: \${{ secrets[format('GH_{0}', 'PACKAGES_TOKEN')] }}" \
     'all: ${{ toJSON(secrets) }}' \

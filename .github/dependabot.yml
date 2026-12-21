@@ -1,7 +1,8 @@
 version: 2
-# Owner decision, 20 Dec 2026: Dependabot reads the private @cuesoftinc npm packages and the private
-# cuesoftinc/observability Go module with the org PAT, held ONLY as the Dependabot secret GH_PACKAGES_TOKEN
-# (cuesoft-iac scripts/rotate-github-pat.ts writes it from Doppler admin/ci). Its own GITHUB_TOKEN got 401 from
+# Owner decision, 20 Dec 2026, narrowed 21 Dec: Dependabot reads the private @cuesoftinc npm packages with a
+# read:packages-only token (GH_PACKAGES_TOKEN) and the private cuesoftinc/observability Go module with a fine-grained
+# contents-read token (GH_REPOS_READ_TOKEN), both held ONLY as Dependabot secrets (cuesoft-iac
+# scripts/rotate-github-pat.ts --swap writes them from Doppler admin/ci; docs/github-tokens.md there). Its own GITHUB_TOKEN got 401 from
 # npm.pkg.github.com and 404 on the Go module. Actions stay PAT-free: `make check-dependabot-pat` fails the build
 # if any workflow can read the secret.
 registries:
@@ -13,7 +14,7 @@ registries:
     type: git
     url: https://github.com
     username: x-access-token
-    password: ${{secrets.GH_PACKAGES_TOKEN}}
+    password: ${{secrets.GH_REPOS_READ_TOKEN}}
 updates:
   - package-ecosystem: gomod
     directory: /api/common
