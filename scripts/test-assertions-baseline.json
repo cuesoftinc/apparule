@@ -15,6 +15,11 @@
     "reason": "A send failure (not a timeout) still warns 'settle failed'; the other branch of the same catch, not covered by the timeout test"
   },
   {
+    "file": "mobile/flutter/test/smoke_test.dart",
+    "test": "boot smoke: the app builds to the five-tab shell over fakes",
+    "reason": "Boots main_dev's exact composition with the real PersistenceService; boot_flow_test uses an in-memory store, so only this catches a broken DI wiring or a hang in the real persistence path"
+  },
+  {
     "file": "mobile/flutter/test/src/adaptive/ipad_fixes_test.dart",
     "test": "Messages on an expanded window asks to pick a conversation",
     "reason": "Expanded-window layout gate: the pick-a-conversation pane shows only on wide windows (portrait sibling asserts it absent)"
@@ -31,7 +36,7 @@
   },
   {
     "file": "mobile/flutter/test/src/app/boot_flow_test.dart",
-    "test": "cold start > a launch past the onboarding restores nothing and lands on C1 — with the boot frame, never a tab-shell or C1 flash, while restoring",
+    "test": "cold start > a launch past the onboarding restores nothing and lands on C1 \u2014 with the boot frame, never a tab-shell or C1 flash, while restoring",
     "reason": "Restore gate: boot frame shows, never a sign-in or tab-shell flash, then sign-in once no session restored (auth/session)"
   },
   {
@@ -51,7 +56,7 @@
   },
   {
     "file": "mobile/flutter/test/src/app/signed_in_shell_test.dart",
-    "test": "another person’s profile is an internal page: no tab bar",
+    "test": "another person\u2019s profile is an internal page: no tab bar",
     "reason": "Route gate: another person's profile is an internal page with no tab bar"
   },
   {
@@ -191,22 +196,22 @@
   },
   {
     "file": "mobile/flutter/test/src/core/ui/payment_box_test.dart",
-    "test": "PaymentBox > prop-contract (CLASS 3): null handler ⇒ no control > quiet CTAs hide without onAction — no dead Edit quote / View payout / dispute buttons (D06/D42)",
+    "test": "PaymentBox > prop-contract (CLASS 3): null handler \u21d2 no control > quiet CTAs hide without onAction \u2014 no dead Edit quote / View payout / dispute buttons (D06/D42)",
     "reason": "No dead Edit quote, View payout or dispute CTA without onAction (handler-presence gate across state and role)"
   },
   {
     "file": "mobile/flutter/test/src/core/ui/payment_box_test.dart",
-    "test": "PaymentBox > prop-contract (CLASS 3): null handler ⇒ no control > the pay CTA hides without onPay…",
+    "test": "PaymentBox > prop-contract (CLASS 3): null handler \u21d2 no control > the pay CTA hides without onPay\u2026",
     "reason": "Pay CTA hidden without onPay (handler-presence gate)"
   },
   {
     "file": "mobile/flutter/test/src/core/ui/payment_box_test.dart",
-    "test": "PaymentBox > prop-contract (CLASS 3): null handler ⇒ no control > …but the paying spinner renders regardless — loading is state, not an affordance (D07)",
+    "test": "PaymentBox > prop-contract (CLASS 3): null handler \u21d2 no control > \u2026but the paying spinner renders regardless \u2014 loading is state, not an affordance (D07)",
     "reason": "Paying state renders the loading Button even with no handler (state gate)"
   },
   {
     "file": "mobile/flutter/test/src/core/ui/post_card_test.dart",
-    "test": "PostCard > prop-contract (CLASS 3): null handler ⇒ no control > no onOverflow ⇒ no ⋯ control announced or tappable (D23)",
+    "test": "PostCard > prop-contract (CLASS 3): null handler \u21d2 no control > no onOverflow \u21d2 no \u22ef control announced or tappable (D23)",
     "reason": "No more-options control without onOverflow (handler gate)"
   },
   {
@@ -251,7 +256,7 @@
   },
   {
     "file": "mobile/flutter/test/src/core/ui/role_badge_test.dart",
-    "test": "live chat shows the marks by a verified commenter’s name",
+    "test": "live chat shows the marks by a verified commenter\u2019s name",
     "reason": "Live chat shows press and buyer marks for a verified commenter (conditional)"
   },
   {
@@ -261,7 +266,7 @@
   },
   {
     "file": "mobile/flutter/test/src/core/ui/transaction_row_test.dart",
-    "test": "TransactionRow > credits read +, debits keep the − from formatMoney",
+    "test": "TransactionRow > credits read +, debits keep the \u2212 from formatMoney",
     "reason": "Signed amounts, formatMoney output and derived labels (Escrow Held, 10% fee line) computed by TransactionRow (money formatting)"
   },
   {
@@ -731,7 +736,7 @@
   },
   {
     "file": "mobile/flutter/test/src/features/feed/presentation/post_detail_screen_test.dart",
-    "test": "a post the engine refuses shows Post · No Access",
+    "test": "a post the engine refuses shows Post \u00b7 No Access",
     "reason": "Post the engine refuses shows the not-available state with no retry (error branch)"
   },
   {
@@ -1291,7 +1296,7 @@
   },
   {
     "file": "mobile/flutter/test/src/features/safety/presentation/under_review_screen_test.dart",
-    "test": "Under Review (${variant.name}) > an item that is not the viewer’s is No Access",
+    "test": "Under Review (${variant.name}) > an item that is not the viewer\u2019s is No Access",
     "reason": "An item that is not the viewer's shows No Access, not the review banner (access branch)"
   },
   {
@@ -1321,7 +1326,7 @@
   },
   {
     "file": "mobile/flutter/test/src/features/tryon/presentation/try_on_photo_test.dart",
-    "test": "the Rendering… skeleton is the picture's rectangle > the previous picture shows at once, before the request",
+    "test": "the Rendering\u2026 skeleton is the picture's rectangle > the previous picture shows at once, before the request",
     "reason": "Previous try-on picture shows at once instead of the Rendering skeleton before the request (our state choice)"
   },
   {
@@ -1371,27 +1376,27 @@
   },
   {
     "file": "mobile/flutter/test/src/routing/router_test.dart",
-    "test": "C6 capture routing (mobile-implementation.md §10) > /capture, /capture/guide, /capture/manual and /vault deep links resolve their screens",
+    "test": "C6 capture routing (mobile-implementation.md \u00a710) > /capture, /capture/guide, /capture/manual and /vault deep links resolve their screens",
     "reason": "Capture, guide, manual-entry and vault deep links each resolve their own screen (route table wiring; only test of these routes)"
   },
   {
     "file": "mobile/flutter/test/src/routing/router_test.dart",
-    "test": "auth redirect (mobile-implementation.md §5, live at the cutover) > a restored account that has not answered meets the age step first",
+    "test": "auth redirect (mobile-implementation.md \u00a75, live at the cutover) > a restored account that has not answered meets the age step first",
     "reason": "A restored account that has not answered meets the age step first and cannot reach Home (age gate in the router)"
   },
   {
     "file": "mobile/flutter/test/src/routing/router_test.dart",
-    "test": "auth redirect (mobile-implementation.md §5, live at the cutover) > a signed-in user never sees /signin",
+    "test": "auth redirect (mobile-implementation.md \u00a75, live at the cutover) > a signed-in user never sees /signin",
     "reason": "A signed-in user is redirected away from /signin (auth redirect)"
   },
   {
     "file": "mobile/flutter/test/src/routing/router_test.dart",
-    "test": "auth redirect (mobile-implementation.md §5, live at the cutover) > sign-out re-evaluates the redirect back to /signin",
+    "test": "auth redirect (mobile-implementation.md \u00a75, live at the cutover) > sign-out re-evaluates the redirect back to /signin",
     "reason": "Sign-out re-evaluates the redirect back to sign-in (session change redirect)"
   },
   {
     "file": "mobile/flutter/test/src/routing/router_test.dart",
-    "test": "auth redirect (mobile-implementation.md §5, live at the cutover) > unauthenticated boot gates every route behind /signin",
+    "test": "auth redirect (mobile-implementation.md \u00a75, live at the cutover) > unauthenticated boot gates every route behind /signin",
     "reason": "Unauthenticated boot sends every route to sign-in (auth redirect)"
   },
   {
@@ -1456,12 +1461,12 @@
   },
   {
     "file": "web/src/auth/SignInGate.test.tsx",
-    "test": "SignInGate (flows/auth.md §2) > signed_in never follows another site",
+    "test": "SignInGate (flows/auth.md \u00a72) > signed_in never follows another site",
     "reason": "Signed-in visitor with an off-site redirectTo goes to /dashboard (open-redirect guard in the gate; return-path.test covers only the pure function)"
   },
   {
     "file": "web/src/auth/SignInGate.test.tsx",
-    "test": "SignInGate (flows/auth.md §2) > signed_in replaces to the same-site path it was given",
+    "test": "SignInGate (flows/auth.md \u00a72) > signed_in replaces to the same-site path it was given",
     "reason": "Signed-in visitor is replaced to the same-site redirectTo it was given, not always the dashboard (target from safeReturnPath(redirectTo))"
   },
   {
@@ -1886,17 +1891,17 @@
   },
   {
     "file": "web/src/components/dashboard/feed/FeedView.test.tsx",
-    "test": "FeedView — Figma states > a shared story link opens that account's stories at once",
+    "test": "FeedView \u2014 Figma states > a shared story link opens that account's stories at once",
     "reason": "initialStory seeds the open story so a shared story link opens the viewer at once"
   },
   {
     "file": "web/src/components/dashboard/feed/FeedView.test.tsx",
-    "test": "FeedView — Figma states > caught up (follows designers, nothing new): divider then Suggested Looks",
+    "test": "FeedView \u2014 Figma states > caught up (follows designers, nothing new): divider then Suggested Looks",
     "reason": "Following feed for someone who follows people draws the caught-up divider and Suggested Looks, not the follow prompt (followsSomeone branch)"
   },
   {
     "file": "web/src/components/dashboard/feed/FeedView.test.tsx",
-    "test": "FeedView — Figma states > error: Couldn't load your feed with Try Again; the freshness card steps aside",
+    "test": "FeedView \u2014 Figma states > error: Couldn't load your feed with Try Again; the freshness card steps aside",
     "reason": "Feed error branch shows the feed error state with Try Again; PostList has no test of it"
   },
   {
@@ -2081,7 +2086,7 @@
   },
   {
     "file": "web/src/components/dashboard/messages/ChatBubble.test.tsx",
-    "test": "ChatBubble > a sending bubble reads Sending… and offers no actions",
+    "test": "ChatBubble > a sending bubble reads Sending\u2026 and offers no actions",
     "reason": "Sending state shows the Sending delivery line and offers no Message options (actionable gate)"
   },
   {
@@ -3281,27 +3286,27 @@
   },
   {
     "file": "web/src/components/ui/AddressFieldset.test.tsx",
-    "test": "AddressFieldset (§8.2) > delivery context renders the full frozen-per-order address form",
+    "test": "AddressFieldset (\u00a78.2) > delivery context renders the full frozen-per-order address form",
     "reason": "Context gate: the delivery context draws the recipient, phone and address fields the profile context hides"
   },
   {
     "file": "web/src/components/ui/AddressFieldset.test.tsx",
-    "test": "AddressFieldset (§8.2) > profile-location context renders the near-me explainer instead",
+    "test": "AddressFieldset (\u00a78.2) > profile-location context renders the near-me explainer instead",
     "reason": "Context gate: profile-location draws the near-me explainer and no delivery fields"
   },
   {
     "file": "web/src/components/ui/AddressFieldset.test.tsx",
-    "test": "AddressFieldset (§8.2) > propagates field edits via onChange",
+    "test": "AddressFieldset (\u00a78.2) > propagates field edits via onChange",
     "reason": "Request shape: typing in a field emits the merged address with recipient_name set from the input"
   },
   {
     "file": "web/src/components/ui/AppBar.test.tsx",
-    "test": "AppBar (§8.2b) > root: wordmark + trailing action slot, no back chevron",
+    "test": "AppBar (\u00a78.2b) > root: wordmark + trailing action slot, no back chevron",
     "reason": "Kind gate: root draws the wordmark image and trailing slot instead of the centred title and back chevron"
   },
   {
     "file": "web/src/components/ui/AppBar.test.tsx",
-    "test": "AppBar (§8.2b) > sub: chevron-left fires onBack",
+    "test": "AppBar (\u00a78.2b) > sub: chevron-left fires onBack",
     "reason": "Gate kind !== root and onBack: the sub bar draws the Back chevron and it reaches onBack; no other test covers the chevron"
   },
   {
@@ -3311,22 +3316,22 @@
   },
   {
     "file": "web/src/components/ui/Avatar.test.tsx",
-    "test": "Avatar (§8.2) > keeps the silhouette under the picture, so a slow or missing one is never a blank disc",
+    "test": "Avatar (\u00a78.2) > keeps the silhouette under the picture, so a slow or missing one is never a blank disc",
     "reason": "Src branch: the silhouette stays under the photo so a slow image is never a blank disc"
   },
   {
     "file": "web/src/components/ui/Avatar.test.tsx",
-    "test": "Avatar (§8.2) > shows the designer-verified badge",
+    "test": "Avatar (\u00a78.2) > shows the designer-verified badge",
     "reason": "Conditional verified flag draws the designer-verified badge"
   },
   {
     "file": "web/src/components/ui/Banner.test.tsx",
-    "test": "Banner / InlineAlert (§8.2b) > persistent banners render no dismiss affordance",
+    "test": "Banner / InlineAlert (\u00a78.2b) > persistent banners render no dismiss affordance",
     "reason": "Gate: a banner not marked dismissable draws no Dismiss control"
   },
   {
     "file": "web/src/components/ui/Button.test.tsx",
-    "test": "Button (§8.2) > disabled state blocks clicks",
+    "test": "Button (\u00a78.2) > disabled state blocks clicks",
     "reason": "isDisabled = disabled || loading: dropping the disabled prop would let clicks through; the loading test does not cover it"
   },
   {
@@ -3341,12 +3346,12 @@
   },
   {
     "file": "web/src/components/ui/CaptureOverlay.test.tsx",
-    "test": "CaptureOverlay (§8.2b) > countdown: renders the CountdownRing at the current tick",
+    "test": "CaptureOverlay (\u00a78.2b) > countdown: renders the CountdownRing at the current tick",
     "reason": "Guide gate: guide=countdown draws the CountdownRing at the given tick (timer named Capturing in 2)"
   },
   {
     "file": "web/src/components/ui/Chip.test.tsx",
-    "test": "Chip (§8.2) > removable chip fires onRemove from the ✕ affordance only",
+    "test": "Chip (\u00a78.2) > removable chip fires onRemove from the \u2715 affordance only",
     "reason": "The remove button stops propagation so onClick is not fired, and onRemove only from the X (our handler logic)"
   },
   {
@@ -3381,17 +3386,17 @@
   },
   {
     "file": "web/src/components/ui/DateInput.test.tsx",
-    "test": "DateInput (§8.2b) > renders placeholder then the picked date",
+    "test": "DateInput (\u00a78.2b) > renders placeholder then the picked date",
     "reason": "Empty versus filled and format computed by our code: placeholder when null, then the date as 10 Aug 2026"
   },
   {
     "file": "web/src/components/ui/DateInput.test.tsx",
-    "test": "DateInput (§8.2b) > soft-warns when the value is before softMinDate (turnaround rule)",
+    "test": "DateInput (\u00a78.2b) > soft-warns when the value is before softMinDate (turnaround rule)",
     "reason": "Conditional soft warning when the value is before softMinDate (isBefore computed)"
   },
   {
     "file": "web/src/components/ui/EarningsSummary.test.tsx",
-    "test": "EarningsSummary + TransactionRow (§8.2b) > payout rows carry the provider ref; fee lines render negative",
+    "test": "EarningsSummary + TransactionRow (\u00a78.2b) > payout rows carry the provider ref; fee lines render negative",
     "reason": "Money formatting and conditionals: provider ref shown on payouts and fee lines render negative with minus sign"
   },
   {
@@ -3406,17 +3411,17 @@
   },
   {
     "file": "web/src/components/ui/FormRow.test.tsx",
-    "test": "FormRow (§8.2) > error replaces helper",
+    "test": "FormRow (\u00a78.2) > error replaces helper",
     "reason": "Error ternary: an error replaces the helper line"
   },
   {
     "file": "web/src/components/ui/FormRow.test.tsx",
-    "test": "FormRow (§8.2) > renders label + helper",
+    "test": "FormRow (\u00a78.2) > renders label + helper",
     "reason": "Helper else-branch: with no error the helper line is drawn (error ternary); the other test only covers the error side"
   },
   {
     "file": "web/src/components/ui/GridTile.test.tsx",
-    "test": "GridTile (§8.2b) > corner badge renders only for carousels",
+    "test": "GridTile (\u00a78.2b) > corner badge renders only for carousels",
     "reason": "Conditional carousel flag draws the corner badge only for carousels"
   },
   {
@@ -3501,27 +3506,27 @@
   },
   {
     "file": "web/src/components/ui/Input.test.tsx",
-    "test": "Input (§8.2 + §8.2b kinds) > currency kind shows the ₦ prefix and no ISO code",
+    "test": "Input (\u00a78.2 + \u00a78.2b kinds) > currency kind shows the \u20a6 prefix and no ISO code",
     "reason": "Currency formatting: the prefix is the naira symbol and the ISO code is not drawn"
   },
   {
     "file": "web/src/components/ui/Input.test.tsx",
-    "test": "Input (§8.2 + §8.2b kinds) > currency kind takes the symbol of the given currency",
+    "test": "Input (\u00a78.2 + \u00a78.2b kinds) > currency kind takes the symbol of the given currency",
     "reason": "Currency formatting: the prefix follows the given currency (pound sign for GBP), not a fixed naira"
   },
   {
     "file": "web/src/components/ui/Input.test.tsx",
-    "test": "Input (§8.2 + §8.2b kinds) > numeric kind flips cm/in via the unit toggle (MI-13)",
+    "test": "Input (\u00a78.2 + \u00a78.2b kinds) > numeric kind flips cm/in via the unit toggle (MI-13)",
     "reason": "Toggle branch: from cm it asks for inches (computed next unit)"
   },
   {
     "file": "web/src/components/ui/Input.test.tsx",
-    "test": "Input (§8.2 + §8.2b kinds) > textarea kind counts down from 500 (0–500 counter)",
+    "test": "Input (\u00a78.2 + \u00a78.2b kinds) > textarea kind counts down from 500 (0\u2013500 counter)",
     "reason": "Computed counter: the textarea shows length over the 500 default max"
   },
   {
     "file": "web/src/components/ui/Input.test.tsx",
-    "test": "Input (§8.2 + §8.2b kinds) > the toggle flips back to cm from the inches default (A-9)",
+    "test": "Input (\u00a78.2 + \u00a78.2b kinds) > the toggle flips back to cm from the inches default (A-9)",
     "reason": "Toggle branch: from in it asks for cm (computed next unit)"
   },
   {
@@ -3541,77 +3546,77 @@
   },
   {
     "file": "web/src/components/ui/ManualMeasureRow.test.tsx",
-    "test": "ManualMeasureRow (§8.2, MI-13) > numeric field converts inches back to cm",
+    "test": "ManualMeasureRow (\u00a78.2, MI-13) > numeric field converts inches back to cm",
     "reason": "numeric field in inches converts typed value back to cm (10 in to 25.4 cm); computed argument"
   },
   {
     "file": "web/src/components/ui/ManualMeasureRow.test.tsx",
-    "test": "ManualMeasureRow (§8.2, MI-13) > slider drives the cm value",
+    "test": "ManualMeasureRow (\u00a78.2, MI-13) > slider drives the cm value",
     "reason": "slider change converts the string value with Number and sends it as the cm value; only test of the slider path"
   },
   {
     "file": "web/src/components/ui/MeasurementCard.test.tsx",
-    "test": "MeasurementCard (§8.2) > renders a sparkline only with history",
+    "test": "MeasurementCard (\u00a78.2) > renders a sparkline only with history",
     "reason": "sparkline drawn only when history has more than one point (conditional render)"
   },
   {
     "file": "web/src/components/ui/MeasurementCard.test.tsx",
-    "test": "MeasurementCard (§8.2) > renders cm when the unit toggle flips (cm stays available)",
+    "test": "MeasurementCard (\u00a78.2) > renders cm when the unit toggle flips (cm stays available)",
     "reason": "explicit cm unit reaches formatCm so 50.8 stays 50.8 cm instead of the inch default"
   },
   {
     "file": "web/src/components/ui/MeasurementCard.test.tsx",
-    "test": "MeasurementCard (§8.2) > renders name, tabular value (inches by default, A-9), and source chip",
+    "test": "MeasurementCard (\u00a78.2) > renders name, tabular value (inches by default, A-9), and source chip",
     "reason": "default unit is inches: 42.5 cm is formatted 16.7 in; computed display value and source chip choice"
   },
   {
     "file": "web/src/components/ui/MeasurementCard.test.tsx",
-    "test": "MeasurementCard (§8.2) > scores a manual row never: null confidence shows no chip, 0.7 is not low",
+    "test": "MeasurementCard (\u00a78.2) > scores a manual row never: null confidence shows no chip, 0.7 is not low",
     "reason": "null confidence and exactly 0.7 show no chip (boundary of the confidence gate)"
   },
   {
     "file": "web/src/components/ui/MeasurementCard.test.tsx",
-    "test": "MeasurementCard (§8.2) > shows the low-confidence chip under 0.7",
+    "test": "MeasurementCard (\u00a78.2) > shows the low-confidence chip under 0.7",
     "reason": "low-confidence chip appears under 0.7 (threshold gate)"
   },
   {
     "file": "web/src/components/ui/MediaDropzone.test.tsx",
-    "test": "MediaDropzone (§8.2b) > drop calls onFiles",
+    "test": "MediaDropzone (\u00a78.2b) > drop calls onFiles",
     "reason": "drop handler turns dataTransfer.files into an array for onFiles; only test of the drop path"
   },
   {
     "file": "web/src/components/ui/MediaDropzone.test.tsx",
-    "test": "MediaDropzone (§8.2b) > file picks call onFiles",
+    "test": "MediaDropzone (\u00a78.2b) > file picks call onFiles",
     "reason": "file picker turns the input FileList into an array for onFiles; only test of the picker path"
   },
   {
     "file": "web/src/components/ui/MediaDropzone.test.tsx",
-    "test": "MediaDropzone (§8.2b) > uploading shows tabular progress",
+    "test": "MediaDropzone (\u00a78.2b) > uploading shows tabular progress",
     "reason": "uploading progress 0.6 is rounded and shown as 60% (computed label)"
   },
   {
     "file": "web/src/components/ui/MediaDropzone.test.tsx",
-    "test": "MediaUploadTile (§8.2b) > alt indicator flips when alt text exists",
+    "test": "MediaUploadTile (\u00a78.2b) > alt indicator flips when alt text exists",
     "reason": "alt indicator label flips to Edit alt text when altText exists (ternary on altText)"
   },
   {
     "file": "web/src/components/ui/NavRail.test.tsx",
-    "test": "NavRail (§8.2b) > collapsed rail shows glyphs only, labels stay in the accessible names",
+    "test": "NavRail (\u00a78.2b) > collapsed rail shows glyphs only, labels stay in the accessible names",
     "reason": "collapsed rail draws no label text and keeps labels as aria-labels (expanded gate)"
   },
   {
     "file": "web/src/components/ui/NotificationRow.test.tsx",
-    "test": "NotificationRow (§8.2b) > names the sender by display name, never the raw handle",
+    "test": "NotificationRow (\u00a78.2b) > names the sender by display name, never the raw handle",
     "reason": "actorName prefers display_name over the raw handle and strips the name from the text; our fallback and slice logic"
   },
   {
     "file": "web/src/components/ui/NotificationRow.test.tsx",
-    "test": "NotificationRow (§8.2b) > read rows drop the dot",
+    "test": "NotificationRow (\u00a78.2b) > read rows drop the dot",
     "reason": "read notification (read_at set) drops the unread dot (read gate)"
   },
   {
     "file": "web/src/components/ui/NotificationRow.test.tsx",
-    "test": "NotificationRow (§8.2b) > unread rows carry the dot + emphasis",
+    "test": "NotificationRow (\u00a78.2b) > unread rows carry the dot + emphasis",
     "reason": "unread dot shown when read_at is null; the positive half of the read gate (negative at :34)"
   },
   {
@@ -3646,27 +3651,27 @@
   },
   {
     "file": "web/src/components/ui/PostCard.test.tsx",
-    "test": "PostCard (§3 anatomy + §8.2) > CTA axis: without onRequest there is no request button",
+    "test": "PostCard (\u00a73 anatomy + \u00a78.2) > CTA axis: without onRequest there is no request button",
     "reason": "without onRequest the Request This Outfit button is not drawn (CTA gate)"
   },
   {
     "file": "web/src/components/ui/PostCard.test.tsx",
-    "test": "PostCard (§3 anatomy + §8.2) > double-tap never unlikes (MI-1 optimistic like only)",
+    "test": "PostCard (\u00a73 anatomy + \u00a78.2) > double-tap never unlikes (MI-1 optimistic like only)",
     "reason": "double-tap calls onToggleLike only when the post is not already liked (never unlikes)"
   },
   {
     "file": "web/src/components/ui/PostCard.test.tsx",
-    "test": "PostCard (§3 anatomy + §8.2) > media axis: carousel dots for multi-image posts only",
+    "test": "PostCard (\u00a73 anatomy + \u00a78.2) > media axis: carousel dots for multi-image posts only",
     "reason": "carousel dots drawn only when the post has more than one media item (conditional render)"
   },
   {
     "file": "web/src/components/ui/PostCard.test.tsx",
-    "test": "PostCard (§3 anatomy + §8.2) > skeleton state renders the placeholder card (MI-19)",
+    "test": "PostCard (\u00a73 anatomy + \u00a78.2) > skeleton state renders the placeholder card (MI-19)",
     "reason": "skeleton prop returns the placeholder card instead of the post card (early-return gate)"
   },
   {
     "file": "web/src/components/ui/PostCard.test.tsx",
-    "test": "PostCard (§3 anatomy + §8.2) > without authorHref the card stays inert (marketing mocks, gallery)",
+    "test": "PostCard (\u00a73 anatomy + \u00a78.2) > without authorHref the card stays inert (marketing mocks, gallery)",
     "reason": "without authorHref the header and caption draw no link (entity-link gate)"
   },
   {
@@ -3696,22 +3701,22 @@
   },
   {
     "file": "web/src/components/ui/SessionRow.test.tsx",
-    "test": "SessionRow (§8.2b) > history context: F2-9 export affordances fire per format",
+    "test": "SessionRow (\u00a78.2b) > history context: F2-9 export affordances fire per format",
     "reason": "each export button sends its own format (csv or pdf) to onExport"
   },
   {
     "file": "web/src/components/ui/SessionRow.test.tsx",
-    "test": "SessionRow (§8.2b) > omits the export affordance when no handler is wired (picker rows)",
+    "test": "SessionRow (\u00a78.2b) > omits the export affordance when no handler is wired (picker rows)",
     "reason": "no export controls without an onExport handler (gate)"
   },
   {
     "file": "web/src/components/ui/SessionRow.test.tsx",
-    "test": "SessionRow (§8.2b) > picker marks an aging session with the Aging badge",
+    "test": "SessionRow (\u00a78.2b) > picker marks an aging session with the Aging badge",
     "reason": "picker context shows the Aging badge from freshnessOf of the session age (computed status, picker-only)"
   },
   {
     "file": "web/src/components/ui/TabBar.test.tsx",
-    "test": "TabBar (§8.2) > Orders badge: none by default",
+    "test": "TabBar (\u00a78.2) > Orders badge: none by default",
     "reason": "no Orders badge unless ordersBadge is given (badge gate negative; positive at :49)"
   },
   {
@@ -3721,62 +3726,62 @@
   },
   {
     "file": "web/src/components/ui/ThreadBubble.test.tsx",
-    "test": "ThreadBubble (§8.2b as built) > a sending or failed bubble offers no reply",
+    "test": "ThreadBubble (\u00a78.2b as built) > a sending or failed bubble offers no reply",
     "reason": "sending or failed bubble offers no Reply control (replyable state gate)"
   },
   {
     "file": "web/src/components/ui/ThreadBubble.test.tsx",
-    "test": "ThreadBubble (§8.2b as built) > a sent bubble swiped toward the start, or the Reply control, replies",
+    "test": "ThreadBubble (\u00a78.2b as built) > a sent bubble swiped toward the start, or the Reply control, replies",
     "reason": "swipe-to-reply and the Reply control; use-swipe-to-reply has no test of its own, so only test of the swipe distance logic"
   },
   {
     "file": "web/src/components/ui/ThreadBubble.test.tsx",
-    "test": "ThreadBubble (§8.2b as built) > content axis: text / image / typing",
+    "test": "ThreadBubble (\u00a78.2b as built) > content axis: text / image / typing",
     "reason": "content axis chooses the text, image or typing body (content branches)"
   },
   {
     "file": "web/src/components/ui/ThreadBubble.test.tsx",
-    "test": "ThreadBubble (§8.2b as built) > renders a per-bubble timestamp — bare time today, dated when older (B3 frame)",
+    "test": "ThreadBubble (\u00a78.2b as built) > renders a per-bubble timestamp \u2014 bare time today, dated when older (B3 frame)",
     "reason": "timestamp is bare time for today and dated for older messages (isSameLocalDay branch)"
   },
   {
     "file": "web/src/components/ui/ThreadBubble.test.tsx",
-    "test": "ThreadBubble (§8.2b as built) > timestamp waits for delivery and never applies to typing",
+    "test": "ThreadBubble (\u00a78.2b as built) > timestamp waits for delivery and never applies to typing",
     "reason": "timestamp is drawn only once sent and never for typing (showTimestamp gate)"
   },
   {
     "file": "web/src/components/ui/ThreadBubble.test.tsx",
-    "test": "ThreadBubble (§8.2b as built) > typing has no send-state axis (as built)",
+    "test": "ThreadBubble (\u00a78.2b as built) > typing has no send-state axis (as built)",
     "reason": "typing bubble omits data-state even when state=failed (our condition)"
   },
   {
     "file": "web/src/components/ui/Toast.test.tsx",
-    "test": "Toast (§8.2) > a re-render with a new onDismiss does not restart the timer",
+    "test": "Toast (\u00a78.2) > a re-render with a new onDismiss does not restart the timer",
     "reason": "new onDismiss identity does not restart the timer (dismissRef logic)"
   },
   {
     "file": "web/src/components/ui/Toast.test.tsx",
-    "test": "Toast (§8.2) > a toast with an action stays until 6s",
+    "test": "Toast (\u00a78.2) > a toast with an action stays until 6s",
     "reason": "toast with a link or action waits 6000 ms before dismissing (hasAction delay branch)"
   },
   {
     "file": "web/src/components/ui/Toast.test.tsx",
-    "test": "Toast (§8.2) > auto-dismisses after 3s by default",
+    "test": "Toast (\u00a78.2) > auto-dismisses after 3s by default",
     "reason": "default auto-dismiss delay is 3000 ms (delay constant and effect)"
   },
   {
     "file": "web/src/components/ui/Toast.test.tsx",
-    "test": "Toast (§8.2) > error+retry re-toasts with a Retry action (MI-18)",
+    "test": "Toast (\u00a78.2) > error+retry re-toasts with a Retry action (MI-18)",
     "reason": "Retry action shown only for an error toast with onRetry and wired to it"
   },
   {
     "file": "web/src/components/ui/UserRow.test.tsx",
-    "test": "UserRow (§8.2b, MI-7) > Follow fires onFollow (gradient CTA)",
+    "test": "UserRow (\u00a78.2b, MI-7) > Follow fires onFollow (gradient CTA)",
     "reason": "trailing=follow draws Follow wired to onFollow (trailing branch picks the handler)"
   },
   {
     "file": "web/src/components/ui/UserRow.test.tsx",
-    "test": "UserRow (§8.2b, MI-7) > Following routes to the confirm path, never direct unfollow (MI-7)",
+    "test": "UserRow (\u00a78.2b, MI-7) > Following routes to the confirm path, never direct unfollow (MI-7)",
     "reason": "trailing=following draws Following wired to onFollowingTap, not onFollow (handler chosen per trailing)"
   },
   {
