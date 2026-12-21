@@ -32,6 +32,7 @@ class Gate:
 @pytest.mark.parametrize("method", ["mediapipe_2d_v2", "anny_fit_v1"])
 async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, method):
     settings = SimpleNamespace(
+        bus_driver="kafka",
         measure_method=method,
         log_level="INFO",
         pose_model_path="p",
@@ -66,6 +67,7 @@ async def test_lifespan_builds_the_named_estimator_and_warms_it(monkeypatch, met
 
 async def test_every_result_sent_settles_common_after_it_is_sent(monkeypatch):
     settings = SimpleNamespace(
+        bus_driver="kafka",
         measure_method="mediapipe_2d_v2",
         log_level="INFO",
         pose_model_path="p",
