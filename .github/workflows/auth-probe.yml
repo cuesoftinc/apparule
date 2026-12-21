@@ -1,6 +1,6 @@
 # Proves this repository's Production deployer's WIF provider behaves (cuesoft-iac D11 binds deploys to main and v*
-# tags), deploying nothing. The jobs live in cuesoftinc/.github (auth-probe.yml). No secrets are passed: the probe job
-# declares the environment itself and reads that environment's WIF identifiers there.
+# tags), deploying nothing. The jobs live in cuesoftinc/.github (auth-probe.yml). No secrets are passed: the provider and
+# deployer are identifiers, given as inputs; the environment gates the run.
 #   mode environment: authenticates through the Production environment; dispatch on a v* tag (must pass) or a branch
 #     (refused by the environment's rule, before WIF).
 #   mode refusal: no environment; asks the provider for a token directly; dispatch on a feature branch, where the
@@ -28,6 +28,8 @@ jobs:
     uses: cuesoftinc/.github/.github/workflows/auth-probe.yml@main
     with:
       environment: Production
+      provider: projects/413934040673/locations/global/workloadIdentityPools/github/providers/github-actions
+      service-account: apparule-deploy@apparule-website.iam.gserviceaccount.com
 
   # release-guard: exempt-job refused it deploys nothing: it proves the provider refuses a token
   refused:
