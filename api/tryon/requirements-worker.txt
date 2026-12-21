@@ -1,6 +1,7 @@
 # The Kafka worker (`python -m worker`) on top of the library; install into a venv, never into the repo.
 -r requirements.txt
 aiokafka==0.15.0
+google-cloud-pubsub==2.44.1
 jsonschema==4.26.0
 referencing==0.37.0
 ddtrace==4.17.2
