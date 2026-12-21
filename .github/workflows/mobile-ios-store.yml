@@ -38,6 +38,7 @@ jobs:
       checks: read
       contents: read
     with:
+      sha: ${{ github.sha }}
       ci-checks: |
         CI done
         gate · tested tree
@@ -58,7 +59,7 @@ jobs:
       - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.guard.outputs.sha }}
           fetch-depth: 0
 
       - name: Check the release is a vX.Y.Z tag on main
@@ -92,7 +93,7 @@ jobs:
 
   release:
     name: mobile · iOS archive to TestFlight
-    needs: changes
+    needs: [guard, changes]
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
     runs-on: xcode-27
     environment: Store
@@ -102,7 +103,7 @@ jobs:
       - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.guard.outputs.sha }}
 
       # The Xcode 27 image is GitHub's standard hosted label (arm64). macos-latest is Xcode 26.6, whose package graph
       # crashes the archive (INTERNAL ERROR: Unable to load workspace, IDESPMWorkspaceDelegate); local releases archive on Xcode 27.

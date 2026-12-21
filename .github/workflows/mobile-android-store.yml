@@ -33,6 +33,7 @@ jobs:
       checks: read
       contents: read
     with:
+      sha: ${{ github.sha }}
       ci-checks: |
         CI done
         gate · tested tree
@@ -53,7 +54,7 @@ jobs:
       - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.guard.outputs.sha }}
           fetch-depth: 0
 
       - name: Check the release is a vX.Y.Z tag on main
@@ -87,7 +88,7 @@ jobs:
 
   release:
     name: mobile · Android bundle to Google Play
-    needs: changes
+    needs: [guard, changes]
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-latest
     environment: Store
@@ -100,7 +101,7 @@ jobs:
       - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.guard.outputs.sha }}
 
       - name: Setup Java
         uses: actions/setup-java@v6
