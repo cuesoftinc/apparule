@@ -109,6 +109,9 @@ var TopicFor = map[string]string{
 	EventSocialPostTagRequested: TopicRequests,
 }
 
+// EnvelopeVersion is what every producer sends (the schema_version attribute of a Pub/Sub message).
+const EnvelopeVersion = envelopeVersion
+
 // Producers send envelopeVersion; consumers accept supportedMajor only.
 const (
 	envelopeVersion = "1.0"
