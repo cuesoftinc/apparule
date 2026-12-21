@@ -38,6 +38,7 @@ jobs:
       checks: read
       contents: read
     with:
+      sha: ${{ github.sha }}
       ci-checks: |
         CI done
         gate · tested tree
@@ -92,7 +93,7 @@ jobs:
 
   release:
     name: mobile · iOS archive to TestFlight
-    needs: changes
+    needs: [guard, changes]
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
     runs-on: xcode-27
     environment: Store
