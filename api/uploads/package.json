@@ -11,12 +11,13 @@
     "start": "node dist/main.js",
     "dev": "tsc -p tsconfig.build.json && node --env-file=.env dist/main.js",
     "typecheck": "tsc --noEmit",
-    "lint": "npm run prettier:check && eslint . && npm run check:observability",
+    "lint": "npm run prettier:check && eslint . && npm run check:observability && npm run check:test-assertions",
     "prettier:cli": "prettier \"**/*.{ts,tsx,js,jsx,mjs,cjs}\"",
     "prettier:check": "npm run prettier:cli -- -l",
     "prettier:fix": "npm run prettier:cli -- --write",
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "check:test-assertions": "node ../../scripts/check-test-assertions.mjs api/uploads",
     "check:observability": "bash ../../scripts/check-observability-node.sh ."
   },
   "dependencies": {
