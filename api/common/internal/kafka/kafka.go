@@ -369,6 +369,10 @@ type DeadLetter func(ctx context.Context, m DeadMessage) error
 // a value the database refuses.
 var ErrUnstorable = errors.New("message cannot be stored")
 
+// SetBackoff sets the wait before a handler's second attempt (doubling for the
+// third); tests use it to keep the three attempts short.
+func (c *Consumer) SetBackoff(d time.Duration) { c.backoff = d }
+
 // SetDeadLetter sets where a message that can never be handled is kept.
 func (c *Consumer) SetDeadLetter(d DeadLetter) { c.dead = d }
 

@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
-
-	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 // maxPushBody bounds a push request: envelopes are a pointer plus a few
@@ -81,13 +79,12 @@ func (p *Push) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ctx, queued := repository.WithQueued(r.Context())
-	if !p.Processor.Process(ctx, body.Message.Data, "message_id", body.Message.MessageID,
+	if !p.Processor.Process(r.Context(), body.Message.Data, "message_id", body.Message.MessageID,
 		"subscription", body.Subscription, "delivery_attempt", body.DeliveryAttempt) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	if p.Flush != nil && queued.Any() {
+	if p.Flush != nil {
 		fctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), flushTimeout)
 		p.Flush(fctx)
 		cancel()
