@@ -55,6 +55,17 @@ class SettlingProducer:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Runs the service, then drops the routes it added (push, settle), so a second start never serves the first one's closures."""
+    base = len(app.router.routes)
+    try:
+        async with _serve(app):
+            yield
+    finally:
+        del app.router.routes[base:]
+
+
+@asynccontextmanager
+async def _serve(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level, "apparule-api-media")
     contract = Contract(settings.contract_dir)
