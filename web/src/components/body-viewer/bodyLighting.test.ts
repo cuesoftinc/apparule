@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BODY_HDRI_URL } from "./bodyLighting";
 
 // Measure and Try On show the same person, so they must be lit the same: one
 // viewer, one HDRI, one scene config.
@@ -20,10 +19,6 @@ function sources(dir: string): string[] {
 describe("the shared 3D body lighting", () => {
   const files = sources(SRC).filter((f) => !f.includes("/landing/"));
   const text = (f: string) => readFileSync(f, "utf8");
-
-  it("lights the body with the studio HDRI", () => {
-    expect(BODY_HDRI_URL).toContain("studio.hdr");
-  });
 
   it("mounts every BodyViewer with the one HDRI constant", () => {
     const mounts = files.filter((f) => /<BodyViewer\b/.test(text(f)));

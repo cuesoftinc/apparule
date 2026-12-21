@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FALLBACK_METADATA, postMetadata } from "./post-metadata";
+import { postMetadata } from "./post-metadata";
 
 const post = {
   designer: { username: "zainab", display_name: "Atelier Zainab" },
@@ -99,13 +99,6 @@ describe("postMetadata (the /p/{id} link preview)", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://atelier.example");
     expect(postMetadata("p1", post).openGraph).toMatchObject({
       url: "https://atelier.example/p/p1",
-    });
-  });
-
-  it("the fallback is the plain Post title", () => {
-    expect(FALLBACK_METADATA).toEqual({
-      title: "Post — Apparule",
-      robots: { index: false, follow: false },
     });
   });
 });

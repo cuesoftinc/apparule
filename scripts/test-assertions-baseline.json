@@ -80,6 +80,11 @@
     "reason": "PaneBack gate: a back inside a detail pane suppresses the header back arrow"
   },
   {
+    "file": "mobile/flutter/test/src/core/ui/app_screen_header_test.dart",
+    "test": "nothing is drawn over the body: no fade, no blur",
+    "reason": "Absence check on a design rule AppScreen owns: no ShaderMask fade or BackdropFilter blur over the body; adding either breaks it, nothing else checks it"
+  },
+  {
     "file": "mobile/flutter/test/src/core/ui/avatar_test.dart",
     "test": "Avatar > a failed photo leaves the silhouette, not a blank",
     "reason": "errorBuilder and frameBuilder leave the silhouette when the photo fails, never a blank circle (error branch)"

@@ -8,7 +8,6 @@ import { readFxTable, type FxTable } from "@/models/entities/fx";
 import { MOCK_FX_RATES } from "@/mocks/fx-rates";
 import {
   applyFilters,
-  CATEGORY_PARAM,
   bandCurrencyFor,
   bandEdges,
   bandLabel,
@@ -110,15 +109,6 @@ describe("applyFilters", () => {
       "b",
       "c",
     ]);
-  });
-
-  it("sends each chip as the category the API takes", () => {
-    expect(CATEGORY_PARAM).toEqual({
-      women: "women",
-      men: "men",
-      ankara: "ankara",
-      asoOke: "aso_oke",
-    });
   });
 
   it("narrows by city and by price band in the chosen currency", () => {

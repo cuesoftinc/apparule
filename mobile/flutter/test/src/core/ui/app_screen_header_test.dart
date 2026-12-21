@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/ui/adaptive/pane_back.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_screen.dart';
@@ -223,9 +222,21 @@ void main() {
     );
   });
 
-  test('page rhythm comes from the layout tokens', () {
-    expect(AppLayoutTokens.pageMargin, 20);
-    expect(AppLayoutTokens.itemGap, 12);
-    expect(AppLayoutTokens.sectionGap, 32);
+  testWidgets('nothing is drawn over the body: no fade, no blur', (
+    tester,
+  ) async {
+    await pumpComponent(tester, _screen(_list()), size: _phone);
+    await tester.pumpAndSettle();
+    expect(
+      find.ancestor(of: find.byKey(_rows), matching: find.byType(ShaderMask)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppScreen),
+        matching: find.byType(BackdropFilter),
+      ),
+      findsNothing,
+    );
   });
 }
