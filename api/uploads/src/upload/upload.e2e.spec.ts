@@ -9,7 +9,7 @@ import { CONFIG, type Config } from "../config/config";
 import { ContractService } from "../contract/contract.service";
 import { ApiError } from "../errors/api-error";
 import { ErrorFilter } from "../errors/error.filter";
-import { KafkaProducerService } from "../kafka/kafka-producer.service";
+import { BUS_PRODUCER } from "../kafka/bus-producer";
 import { ModerationClient } from "../moderation/moderation.client";
 import type { GateKind, GateOutcome, Verdict } from "../moderation/verdict";
 import { StorageService, type StoredObject } from "../storage/storage.service";
@@ -43,6 +43,7 @@ interface Sent {
 const config: Config = {
   port: 0,
   corsOrigins: ["http://localhost:3000"],
+  bus: { driver: "kafka", project: "", topicPrefix: "apparule" },
   kafka: { brokers: ["unused:9092"], username: "", password: "", sslCa: "" },
   storage: {
     driver: "s3",
@@ -182,9 +183,9 @@ describe("POST /api/v1/uploads", () => {
         },
         ready: async () => undefined,
       })
-      .overrideProvider(KafkaProducerService)
+      .overrideProvider(BUS_PRODUCER)
       .useValue({
-        isConnected: true,
+        isReady: true,
         // Validate exactly as the real producer does.
         send: async (
           topic: string,

@@ -87,3 +87,44 @@ describe("loadConfig: the upload gate", () => {
     ).toThrow(/REVIEW_RETENTION_HOURS/);
   });
 });
+
+describe("loadConfig: the bus driver", () => {
+  const { KAFKA_BROKERS: _brokers, ...noKafka } = base;
+
+  it("defaults to kafka and still requires KAFKA_BROKERS there", () => {
+    expect(loadConfig(base).bus.driver).toBe("kafka");
+    expect(() => loadConfig(noKafka)).toThrow(/KAFKA_BROKERS/);
+  });
+
+  it("starts on pubsub with no KAFKA_* and no wake URL", () => {
+    const config = loadConfig({
+      ...noKafka,
+      BUS_DRIVER: "pubsub",
+      PUBSUB_PROJECT: "sandbox",
+      WAKE_COMMON_URL: "https://common",
+    });
+    expect(config.bus).toEqual({
+      driver: "pubsub",
+      project: "sandbox",
+      topicPrefix: "apparule",
+    });
+    expect(config.kafka.brokers).toEqual([]);
+    expect(config.wakeCommonUrl).toBe("");
+  });
+
+  it("falls back to GOOGLE_CLOUD_PROJECT and requires a project on pubsub", () => {
+    expect(
+      loadConfig({ ...noKafka, BUS_DRIVER: "pubsub", GOOGLE_CLOUD_PROJECT: "g" })
+        .bus.project,
+    ).toBe("g");
+    expect(() => loadConfig({ ...noKafka, BUS_DRIVER: "pubsub" })).toThrow(
+      /PUBSUB_PROJECT/,
+    );
+  });
+
+  it("rejects an unknown driver", () => {
+    expect(() => loadConfig({ ...base, BUS_DRIVER: "nats" })).toThrow(
+      /BUS_DRIVER/,
+    );
+  });
+});

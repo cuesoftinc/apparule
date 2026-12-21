@@ -7,6 +7,18 @@
 export interface Config {
   port: number;
   corsOrigins: string[];
+  /**
+   * Which bus carries the upload events (BUS_DRIVER, default kafka). Only the
+   * chosen driver's settings are read: a Pub/Sub deployment needs no KAFKA_*.
+   */
+  bus: {
+    driver: "kafka" | "pubsub";
+    /** PUBSUB_PROJECT, else GOOGLE_CLOUD_PROJECT; empty on kafka. */
+    project: string;
+    /** PUBSUB_TOPIC_PREFIX: topics are <prefix>-uploads and so on. */
+    topicPrefix: string;
+  };
+  /** Empty brokers on pubsub: no Kafka client is built. */
   kafka: {
     brokers: string[];
     username: string;
@@ -29,7 +41,8 @@ export interface Config {
   contractDir: string;
   /**
    * api/common's base URL, settled after each upload event (scale to zero,
-   * shared-messaging.md). Empty where common always runs.
+   * shared-messaging.md). Empty where common always runs, and on pubsub, where
+   * a push subscription delivers the event to common.
    */
   wakeCommonUrl: string;
   /** True on Cloud Run: calls to common and moderation carry this service's ID token. */
@@ -127,9 +140,38 @@ export const parsePublicKeys = (raw: string): Map<string, Buffer> => {
   return keys;
 };
 
+const BUS_DRIVERS = ["kafka", "pubsub"] as const;
+const DEFAULT_TOPIC_PREFIX = "apparule";
+/** A Pub/Sub topic id starts with a letter and holds letters, digits and -_.~+% (we add "-uploads"). */
+const TOPIC_PREFIX = /^[A-Za-z][A-Za-z0-9_.~+%-]{2,200}$/;
+
+/** Reads the chosen bus driver's settings only; unknown drivers and missing settings go to `missing`. */
+const loadBus = (env: NodeJS.ProcessEnv, missing: string[]): Config["bus"] => {
+  const name = env.BUS_DRIVER?.trim() || "kafka";
+  const driver = BUS_DRIVERS.find((d) => d === name);
+  if (!driver) {
+    missing.push(`BUS_DRIVER (${BUS_DRIVERS.join("|")}), got "${name}"`);
+    return { driver: "kafka", project: "", topicPrefix: DEFAULT_TOPIC_PREFIX };
+  }
+  if (driver === "kafka") {
+    return { driver, project: "", topicPrefix: DEFAULT_TOPIC_PREFIX };
+  }
+  const project =
+    env.PUBSUB_PROJECT?.trim() || env.GOOGLE_CLOUD_PROJECT?.trim() || "";
+  if (!project) missing.push("PUBSUB_PROJECT (or GOOGLE_CLOUD_PROJECT)");
+  const topicPrefix = env.PUBSUB_TOPIC_PREFIX?.trim() || DEFAULT_TOPIC_PREFIX;
+  if (!TOPIC_PREFIX.test(topicPrefix))
+    missing.push(
+      `PUBSUB_TOPIC_PREFIX ("${topicPrefix}" is not a valid topic id prefix)`,
+    );
+  return { driver, project, topicPrefix };
+};
+
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
   const missing: string[] = [];
-  const brokers = required(env, "KAFKA_BROKERS", missing);
+  const bus = loadBus(env, missing);
+  const onKafka = bus.driver === "kafka";
+  const brokers = onKafka ? required(env, "KAFKA_BROKERS", missing) : "";
   const bucket = required(env, "STORAGE_BUCKET", missing);
   const prefix = required(env, "STORAGE_PREFIX", missing);
   const keys = required(env, "UPLOAD_TICKET_PUBLIC_KEYS", missing);
@@ -157,14 +199,15 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
       .split(",")
       .map((o) => o.trim())
       .filter(Boolean),
+    bus,
     kafka: {
       brokers: brokers
         .split(",")
         .map((b) => b.trim())
         .filter(Boolean),
-      username: env.KAFKA_USERNAME ?? "",
-      password: env.KAFKA_PASSWORD ?? "",
-      sslCa: env.KAFKA_SSL_CA ?? "",
+      username: onKafka ? (env.KAFKA_USERNAME ?? "") : "",
+      password: onKafka ? (env.KAFKA_PASSWORD ?? "") : "",
+      sslCa: onKafka ? (env.KAFKA_SSL_CA ?? "") : "",
     },
     storage: {
       driver,
@@ -177,7 +220,7 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): Config => {
     },
     ticketPublicKeys: parsePublicKeys(keys),
     contractDir: env.CONTRACT_DIR ?? "contract",
-    wakeCommonUrl: (env.WAKE_COMMON_URL ?? "").trim(),
+    wakeCommonUrl: onKafka ? (env.WAKE_COMMON_URL ?? "").trim() : "",
     onCloudRun: (env.K_SERVICE ?? "") !== "",
     capabilities: {
       uploadsImages: moderationUrl !== "",
