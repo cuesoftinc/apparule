@@ -89,7 +89,7 @@ describe("loadConfig: the upload gate", () => {
 });
 
 describe("loadConfig: the bus driver", () => {
-  const { KAFKA_BROKERS: _brokers, ...noKafka } = base;
+  const noKafka: NodeJS.ProcessEnv = { ...base, KAFKA_BROKERS: undefined };
 
   it("defaults to kafka and still requires KAFKA_BROKERS there", () => {
     expect(loadConfig(base).bus.driver).toBe("kafka");
