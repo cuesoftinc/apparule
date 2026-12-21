@@ -659,7 +659,7 @@ func (c *Consumer) WaitCaughtUp(ctx context.Context, max time.Duration) error {
 
 // process handles one message read from Kafka; see Process.
 func (c *Consumer) process(ctx context.Context, offset int64, raw []byte) bool {
-	return c.Process(ctx, raw)
+	return c.Process(ctx, raw, "offset", offset)
 }
 
 // Process handles one message and reports whether it may be committed (Kafka)
