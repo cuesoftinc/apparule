@@ -607,9 +607,17 @@ jobs:
       - name: Check observability
         run: go tool observability-check
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (unit + Postgres integration), with statement coverage
         run: go test -coverprofile=coverage.out ./...
         env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
 
       - name: Coverage floor (api/common/coverage-floor.txt)
@@ -649,8 +657,17 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (validate against api/common/contract), with coverage and its floor
         run: npm run test:coverage
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
       - name: Build
         run: npm run build
@@ -785,8 +802,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (validate against api/common/contract), with coverage and its floor (.coveragerc)
         run: pytest --cov
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   body3d:
     name: api/segmentation/body3d · real-Anny export tests
@@ -885,8 +911,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (validate against api/common/contract), with coverage and its floor (.coveragerc)
         run: pytest --cov
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   media:
     name: api/media · lint + test
@@ -919,8 +954,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (ffmpeg makes real ladders; validate against api/common/contract)
         run: pytest
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   tryon:
     name: api/tryon · lint + test (${{ matrix.shard }})
@@ -981,8 +1025,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (numpy mannequin, no Anny, no assets; validate against api/common/contract)
         run: pytest -v -o faulthandler_timeout=600 ${{ matrix.args }}
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   web:
     name: web · lint + typecheck + unit
