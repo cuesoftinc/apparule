@@ -126,6 +126,8 @@ class PubSubConsumer:
     def ensure_running(self) -> bool:
         """Starts the streaming pull when it is not running (boot, doorbell, supervisor); answers whether it started one. Safe to call from any thread."""
         with self._lock:
+            if self._loop is None:  # a doorbell before start(): start() runs the loop itself
+                return False
             if self._future is not None and not self._future.done():
                 return False
             if self._subscriber is None:
