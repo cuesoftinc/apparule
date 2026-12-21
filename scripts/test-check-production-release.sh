@@ -119,7 +119,7 @@ fresh; edit .github/workflows/release.yml '[ "$DEPLOY_RESULT" = success ]' 'true
 case_ "staging without the recorded guard fails" 3 "has no recorded job that fails the run unless the deploy job succeeded"
 fresh; edit .github/workflows/release-production.yml "    needs: guard"$'\n'"    if:" "    if:"
 case_ "production changes job that does not wait for the release guard fails" 3 "does not run the org release guard first"
-fresh; edit .github/workflows/mobile-ios-store.yml "    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@main" "    uses: ./.github/workflows/noop.yml"
+fresh; edit .github/workflows/mobile-ios-store.yml "    uses: cuesoftinc/.github/.github/workflows/release-guard.yml@v1" "    uses: ./.github/workflows/noop.yml"
 case_ "store workflow without the org release guard fails" 3 "does not run the org release guard first"
 
 total=$((passed + failed))
