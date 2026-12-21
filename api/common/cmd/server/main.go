@@ -1,9 +1,13 @@
-// Command server is api/common: the HTTP API, the Kafka consumers and the
-// outbox publisher in one process (system-design.md §4). In cloud it scales
-// to zero on request-based CPU (S-14): it publishes the outbox before a
-// response, settles segmentation and commerce in turn (shared-messaging.md),
-// and drains its own consumers inside POST /internal/settle, which Cloud
-// Scheduler's captures job and uploads call. Cloud Scheduler calls
+// Command server is api/common: the HTTP API, the message consumers and the
+// outbox publisher in one process (system-design.md §4). BUS_DRIVER picks the
+// bus. On kafka (default) it scales to zero on request-based CPU (S-14): it
+// publishes the outbox before a response, settles segmentation and commerce
+// in turn (shared-messaging.md), and drains its own consumers inside
+// POST /internal/settle, which Cloud Scheduler's captures job and uploads
+// call. On pubsub there are no consumer loops, drains or wakes: Pub/Sub pushes
+// each message to POST /internal/pubsub/{uploads|results|requests}, the
+// handler publishes the outbox rows it queued before it answers, and
+// /internal/settle only publishes the outbox. Cloud Scheduler calls
 // POST /internal/jobs/{name} on it.
 package main
 
@@ -28,6 +32,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/bus"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
@@ -36,6 +41,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
 	"github.com/cuesoftinc/apparule/api/common/internal/ratelimit"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/router"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	_ "github.com/cuesoftinc/apparule/api/common/internal/tracerlog"
 	"github.com/cuesoftinc/apparule/api/common/migrations"
@@ -104,7 +110,7 @@ func run() error {
 		return err
 	}
 
-	producer, err := kafka.NewProducer(cfg.Kafka, a.Contract, a.Store)
+	producer, err := bus.NewProducer(ctx, cfg, a.Contract, a.Store)
 	if err != nil {
 		return err
 	}
@@ -112,13 +118,21 @@ func run() error {
 	s := a.Services
 	consumers, failures := a.Consumers()
 	var running []lane
+	routers := map[string]*kafka.Consumer{} // pubsub: the same routine without a broker client
 	for topic, handlers := range consumers {
-		c, err := kafka.NewConsumer(cfg.Kafka, "apparule-common", topic, handlers, failures, a.Contract, a.Store)
-		if err != nil {
-			return err
+		switch cfg.BusDriver {
+		case config.DriverKafka:
+			c, err := kafka.NewConsumer(cfg.Kafka, "apparule-common", topic, handlers, failures, a.Contract, a.Store)
+			if err != nil {
+				return err
+			}
+			c.SetDeadLetter(keepDeadMessage(a.DB))
+			running = append(running, c)
+		case config.DriverPubSub:
+			r := kafka.NewRouter(topic, handlers, failures, a.Contract, a.Store)
+			r.SetDeadLetter(keepDeadMessage(a.DB))
+			routers[topic] = r
 		}
-		c.SetDeadLetter(keepDeadMessage(a.DB))
-		running = append(running, c)
 	}
 
 	ssoStore := ratelimit.NewSSOStore(a.Limiter)
@@ -130,13 +144,17 @@ func run() error {
 		sso.WithApple(a.Apple)
 	}
 	parts := newSettleWiring(cfg, a.DB, producer, running, a)
-	if cfg.OnCloudRun {
-		s.SettleLive = liveSettle(running)
+	if cfg.OnCloudRun && cfg.BusDriver == config.DriverKafka {
+		s.SettleLive = liveSettle(running) // on pubsub the live provider's answers are pushed
 	}
 	if cfg.OnCloudRun {
 		parts.holdUntilWarm(ctx, warmSteps(a.DB, producer, running))
 	}
-	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins), ReadHeaderTimeout: 10 * time.Second}
+	var internal []router.Internal
+	if cfg.BusDriver == config.DriverPubSub {
+		internal = pushRoutes(handler.NewGoogleVerifier(), cfg.SchedulerAudience, cfg.PushInvokers, routers, bus.NewSlots(cfg.PushConcurrency), parts.flushOutbox)
+	}
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, internal...), ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)
 	parts.start(gctx, g)
@@ -153,7 +171,7 @@ func run() error {
 		defer cancel()
 		return srv.Shutdown(shutdown)
 	})
-	// Consumers return only when gctx ends: a failing message is retried,
+	// Consumers (kafka) return only when gctx ends: a failing message is retried,
 	// recorded and committed, never a reason to take the HTTP API down.
 	return g.Wait()
 }
