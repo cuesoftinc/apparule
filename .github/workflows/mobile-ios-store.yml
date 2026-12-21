@@ -59,7 +59,7 @@ jobs:
       - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.guard.outputs.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Check the release is a vX.Y.Z tag on main
@@ -103,7 +103,7 @@ jobs:
       - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.guard.outputs.sha }}
+          ref: ${{ github.sha }}
 
       # The Xcode 27 image is GitHub's standard hosted label (arm64). macos-latest is Xcode 26.6, whose package graph
       # crashes the archive (INTERNAL ERROR: Unable to load workspace, IDESPMWorkspaceDelegate); local releases archive on Xcode 27.
