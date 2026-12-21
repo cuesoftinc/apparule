@@ -1,8 +1,4 @@
-import {
-  ARCHES,
-  childFilter,
-  NAMESPACE_FLAGS,
-} from "./seccomp-filter";
+import { ARCHES, childFilter, NAMESPACE_FLAGS } from "./seccomp-filter";
 
 const ALLOW = 0x7fff0000;
 const EPERM = 0x00050001;

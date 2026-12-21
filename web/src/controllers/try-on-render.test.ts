@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { RenderAnswer } from "@/models";
-import {
-  PROVIDER_UNAVAILABLE,
-  failureOf,
-  runRender,
-} from "./try-on-render";
+import { PROVIDER_UNAVAILABLE, failureOf, runRender } from "./try-on-render";
 
 const ready: RenderAnswer = {
   status: "ready",
