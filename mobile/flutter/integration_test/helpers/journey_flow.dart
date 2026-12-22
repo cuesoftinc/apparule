@@ -8,6 +8,8 @@ import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
+import 'package:apparule/src/core/ui/try_on_pill.dart';
+import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
@@ -617,27 +619,50 @@ class _Journey {
   }
 
   Future<String> _tryOn() async {
-    final pill = find.text('Try On').hitTestable();
-    Future<bool> search() async {
-      for (var i = 0; i < 8; i++) {
-        if (await exists($, pill, const Duration(seconds: 2))) return true;
-        await scrollDown($, env, by: 700);
+    final viewer = await _read(signedInViewerProvider.future);
+    // A Reel draws Try On as a pill, a feed post as an icon. A customer
+    // orders another account's look, so an own post's icon is passed over.
+    final offer = find.byElementPredicate((element) {
+      final widget = element.widget;
+      if (widget is TryOnPill) return true;
+      if (widget is! AppTapArea || widget.semanticLabel != 'Try on') {
+        return false;
+      }
+      final card = element.findAncestorWidgetOfExactType<PostFeedCard>();
+      return card != null && !viewer.owns(card.post.designer.username);
+    }).hitTestable();
+    Future<bool> search(int tries, Future<void> Function() further) async {
+      for (var i = 0; i < tries; i++) {
+        if (await exists($, offer, const Duration(seconds: 2))) return true;
+        await further();
       }
       return false;
     }
 
     await _tab('Reels');
-    var found = await search();
+    var found = await search(8, () => scrollDown($, env, by: 700));
     if (!found) {
       await _tab('Home');
       await tapText($, env, 'For You');
-      found = await search();
+      // Short drags: a long fling can carry a card's icons past the screen.
+      final feed = find
+          .descendant(
+            of: find.byType(HomeScreen),
+            matching: find.byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            ),
+          )
+          .first;
+      found = await search(24, () async {
+        await $.tester.drag(feed, const Offset(0, -300));
+        await pause($, env);
+      });
     }
     if (!found) {
       throw JourneyFailure('no Reel or For You post offers Try On');
     }
     await pause($, env, 2);
-    await $.tester.tap(pill.first);
+    await $.tester.tap(offer.first);
     await $.tester.pump(const Duration(milliseconds: 400));
 
     final screen = find.byType(TryOnScreen);
