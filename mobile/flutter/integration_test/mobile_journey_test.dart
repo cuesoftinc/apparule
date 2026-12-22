@@ -17,7 +17,8 @@ import 'helpers/review_flow.dart';
 /// `.github/workflows/mobile-journey.yml`), driven by
 /// `test_driver/mobile_journey_driver.dart` through `tool/mobile_journey.sh`.
 /// The sign-in address and code are handed over at run time, never compiled
-/// in. It places no order and deletes no account.
+/// in. It places no order and deletes no account; the measurement set and the
+/// try-on pictures it makes, it deletes.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   registerReviewExtensions();
@@ -47,6 +48,6 @@ void main() {
       );
       semantics.dispose();
     },
-    timeout: const Timeout(Duration(minutes: 16)),
+    timeout: const Timeout(Duration(minutes: 19)),
   );
 }

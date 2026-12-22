@@ -59,8 +59,9 @@ class JourneyHost {
 
   /// Holds the screen still while the host captures it. A screen that shows the
   /// address or the code is never captured, and a capture is thrown away when
-  /// the screen came to show one meanwhile.
-  Future<void> shot(PatrolTester $, String name) async {
+  /// the screen came to show one meanwhile. Null once the screenshot is taken,
+  /// otherwise why there is none.
+  Future<String?> shot(PatrolTester $, String name) async {
     // The system keyboard is outside the widget tree and may suggest what was
     // typed, so it goes before anything is captured.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -70,10 +71,10 @@ class JourneyHost {
     } while (watch.elapsed < const Duration(seconds: 1) ||
         ($.tester.view.viewInsets.bottom > 0 &&
             watch.elapsed < const Duration(seconds: 6)));
-    if ($.tester.view.viewInsets.bottom > 0 || screenShowsSecret()) {
-      report(name, 'NOT TESTED', 'screenshot withheld');
-      return;
+    if ($.tester.view.viewInsets.bottom > 0) {
+      return 'was withheld: the keyboard stayed open';
     }
+    if (screenShowsSecret()) return _withheld;
     final id = '${++_shots}';
     _pending = <String, String>{'id': id, 'name': name};
     final wait = Stopwatch()..start();
@@ -81,12 +82,14 @@ class JourneyHost {
       await $.tester.pump(const Duration(milliseconds: 200));
     }
     _pending = null;
-    if (_taken != id) {
-      report(name, 'FAIL', 'the host took no screenshot');
-      return;
-    }
-    _verdicts[id] = screenShowsSecret() ? 'discard' : 'keep';
+    if (_taken != id) return 'was not taken by the host';
+    final secret = screenShowsSecret();
+    _verdicts[id] = secret ? 'discard' : 'keep';
+    return secret ? _withheld : null;
   }
+
+  static const String _withheld =
+      'was withheld: the screen may show the sign-in address or code';
 }
 
 /// [text] with the sign-in address and code taken out.

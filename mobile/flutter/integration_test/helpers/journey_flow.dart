@@ -16,13 +16,17 @@ import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/feed/presentation/post_feed_card.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_screen.dart';
 import 'package:apparule/src/features/measurements/presentation/manual_entry_view_model.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_tab_screen.dart';
+import 'package:apparule/src/features/measurements/presentation/vault_actions.dart';
 import 'package:apparule/src/features/measurements/presentation/vault_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
+import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_view_model.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -52,6 +56,13 @@ class JourneyFailure implements Exception {
   String toString() => message;
 }
 
+/// A step that had nothing to exercise: reported as such, never as passed.
+class _NotTested implements Exception {
+  _NotTested(this.reason);
+
+  final String reason;
+}
+
 /// What the app says on screen when something went wrong. A failure quotes
 /// only these, never the screen's own text.
 const List<String> _appErrors = <String>[
@@ -71,14 +82,15 @@ const List<String> _appErrors = <String>[
   '3D try on isn’t ready yet',
 ];
 
-/// Every step of the journey in order. A step that cannot reach its screen
-/// fails; the steps after it are not run, except signing out.
+/// Every step of the journey in order. A step that cannot reach its screen, or
+/// whose screenshot cannot be taken, fails; the steps after it are not run,
+/// except deleting what the run saved and signing out.
 /// [signInConfigured] and [shoot] are the host's, so the steps can also run
-/// without one.
+/// without one; [shoot] answers why it took no screenshot, or null.
 Future<void> runJourney(
   PatrolTester $, {
   required Future<bool> Function() signInConfigured,
-  required Future<void> Function(String name) shoot,
+  required Future<String?> Function(String name) shoot,
   required void Function(String step, String status, [String detail]) report,
 }) async {
   final journey = _Journey($, signInConfigured, shoot, report);
@@ -90,7 +102,12 @@ Future<void> runJourney(
   report(
     '3D body drawing',
     'NOT TESTED',
-    'only that the app received the fitted model or the picture',
+    'only that the app received the fitted model',
+  );
+  report(
+    'photo consent',
+    'NOT TESTED',
+    'the run answers Not Now, so no photo is sent anywhere',
   );
   report(
     'Submit Request',
@@ -106,13 +123,19 @@ class _Journey {
 
   final PatrolTester $;
   final Future<bool> Function() _signInConfigured;
-  final Future<void> Function(String name) _shoot;
+  final Future<String?> Function(String name) _shoot;
   final void Function(String step, String status, [String detail]) _report;
 
   ReviewFlowEnv get env => journeyEnv;
 
   bool _signedIn = false;
   String? _failed;
+
+  /// Set once the run may have saved a measurement set.
+  bool _typed = false;
+
+  /// The post whose try-on picture, if any, this run asked for.
+  String? _pictureAsked;
 
   Future<void> run() async {
     await _step('onboarding', _onboarding);
@@ -121,9 +144,10 @@ class _Journey {
     await _step('home feed with pictures', _home);
     await _step('open a post', _openPost);
     await _step('search', _search);
-    await _step('measurements on file', _measurements);
+    await _step('manual measurement entry', _measurements);
     await _step('start a try-on', _tryOn);
     await _step('order request, last screen', _order);
+    await _cleanUp();
     if (_signedIn) {
       // Run even after a failed step, so no session is left behind.
       await _step('sign out', _signOut, always: true);
@@ -131,6 +155,73 @@ class _Journey {
       _report('sign out', 'NOT RUN', 'never signed in');
     }
     if (_failed != null) fail('The journey failed at "$_failed"');
+  }
+
+  /// Deletes what this run made, whatever happened to its steps.
+  Future<void> _cleanUp() async {
+    if (_typed || _pictureAsked != null) {
+      // Leaving Try On stops it asking for the picture again.
+      try {
+        await _toTabs();
+      } on Object {
+        // The deletes need no particular screen.
+      }
+    }
+    const set = 'delete the measurement set this run saved';
+    if (_typed) {
+      await _step(set, _deleteSet, always: true);
+    } else {
+      _report(set, 'NOT RUN', 'this run saved none');
+    }
+    const pictures = 'delete the try-on pictures this run asked for';
+    if (_pictureAsked != null) {
+      await _step(pictures, _deletePictures, always: true);
+    } else {
+      _report(pictures, 'NOT RUN', 'this run asked for none');
+    }
+  }
+
+  Future<String> _deleteSet() async {
+    // The run types a set only into an empty vault: a manual one is its own.
+    Future<List<MeasurementSession>> mine() async => <MeasurementSession>[
+      for (final saved in await _savedSets())
+        if (saved.method == 'manual') saved,
+    ];
+    var found = await mine();
+    if (found.isEmpty) {
+      // A save that failed here may still be on its way.
+      await pause($, env, 20);
+      found = await mine();
+    }
+    if (found.isEmpty) return 'nothing had reached the vault';
+    final actions = _container().read(vaultActionsProvider.notifier);
+    for (final saved in found) {
+      await actions
+          .deleteSession(saved.id)
+          .timeout(const Duration(seconds: 45));
+    }
+    if ((await mine()).isNotEmpty) {
+      throw JourneyFailure('the measurement set is still in the vault');
+    }
+    return 'deleted, the way the app deletes one';
+  }
+
+  Future<String> _deletePictures() async {
+    final repository = _container().read(tryOnRepositoryProvider);
+    final postId = _pictureAsked!;
+    await repository.deleteRender(postId).timeout(const Duration(seconds: 45));
+    final look = await repository
+        .look(postId)
+        .timeout(const Duration(seconds: 45));
+    if (look.render != null) {
+      throw JourneyFailure('a try-on picture is still stored');
+    }
+    return '';
+  }
+
+  Future<void> _take(String name) async {
+    final why = await _shoot(name);
+    if (why != null) throw JourneyFailure('the screenshot $name $why');
   }
 
   Future<void> _step(
@@ -145,10 +236,14 @@ class _Journey {
     step(name);
     try {
       _report(name, 'PASS', await body());
+    } on _NotTested catch (skipped) {
+      _report(name, 'NOT TESTED', skipped.reason);
     } on Object catch (error) {
       _failed ??= name;
       _report(name, 'FAIL', _why(error));
-      await _shoot('failed-${name.replaceAll(RegExp('[^a-z0-9]+'), '-')}');
+      final shot = 'failed-${name.replaceAll(RegExp('[^a-z0-9]+'), '-')}';
+      final why = await _shoot(shot);
+      if (why != null) _report(shot, 'NOT TESTED', 'the screenshot $why');
     }
   }
 
@@ -183,17 +278,37 @@ class _Journey {
 
   bool _shown(Finder finder) => finder.evaluate().isNotEmpty;
 
-  Future<T> _read<T>(Finder screen, ProviderListenable<Future<T>> what) async {
-    final container = ProviderScope.containerOf(
-      $.tester.element(screen.first),
-      listen: false,
-    );
-    final subscription = container.listen(what, (_, _) {});
+  /// The app's providers, read from outside any one screen.
+  ProviderContainer _container() => ProviderScope.containerOf(
+    $.tester.element(find.byType(Navigator).first),
+    listen: false,
+  );
+
+  Future<T> _read<T>(ProviderListenable<Future<T>> what) async {
+    final subscription = _container().listen(what, (_, _) {});
     try {
       return await subscription.read().timeout(const Duration(seconds: 45));
     } finally {
       subscription.close();
     }
+  }
+
+  /// The saved measurement sets, as the server has them now.
+  Future<List<MeasurementSession>> _savedSets() {
+    _container().invalidate(vaultViewModelProvider);
+    return _read(vaultViewModelProvider.future);
+  }
+
+  /// Not Now to the photo question, if it is asked: the run never agrees to a
+  /// photo going to the try-on provider.
+  Future<void> _declinePhoto([
+    Duration wait = const Duration(seconds: 4),
+  ]) async {
+    if (!await exists($, find.text('Use Your Photo').hitTestable(), wait)) {
+      return;
+    }
+    await tapText($, env, 'Not Now');
+    await pause($, env);
   }
 
   Future<void> _tap(Finder finder, String what) async {
@@ -237,7 +352,7 @@ class _Journey {
 
   Future<String> _onboarding() async {
     await _until('onboarding', () => _shown(find.text('Next')));
-    await _shoot('01-onboarding');
+    await _take('01-onboarding');
     await skipOnboarding($, env);
     return '';
   }
@@ -250,7 +365,7 @@ class _Journey {
           _shown(find.text('Continue')) &&
           _shown(find.byType(EditableText)),
     );
-    await _shoot('02-welcome');
+    await _take('02-welcome');
     return '';
   }
 
@@ -277,7 +392,7 @@ class _Journey {
       'the tab bar after sign-in',
       () => _shown(_tabButton('Reels')),
     );
-    await _shoot('03-signed-in');
+    await _take('03-signed-in');
     return '';
   }
 
@@ -296,13 +411,12 @@ class _Journey {
       const Duration(seconds: 60),
     );
     await pause($, env, 2);
-    await _shoot('04-home');
+    await _take('04-home');
     return 'a feed picture loaded from the network and was decoded';
   }
 
   Future<String> _openPost() async {
     final viewer = await _read(
-      find.byType(HomeScreen),
       signedInViewerProvider.future,
     );
     Element? card;
@@ -340,7 +454,7 @@ class _Journey {
               .evaluate()
               .any((e) => _picture(e) != null),
     );
-    await _shoot('05-post');
+    await _take('05-post');
     return '';
   }
 
@@ -372,22 +486,23 @@ class _Journey {
       ),
     );
     await pause($, env, 2);
-    await _shoot('06-search');
+    await _take('06-search');
     return "found the opened post's designer";
   }
 
-  /// Try On and ordering both need one saved measurement session. The account
-  /// keeps it, so it is typed only when the account has none.
+  /// Try On and ordering need one saved measurement set. The run types one
+  /// only when the account has none, and deletes it afterwards.
   Future<String> _measurements() async {
     await _tab('Measure');
-    await allowPhotoConsent($, env);
+    await _declinePhoto();
     final tab = find.byType(MeasureTabScreen);
     await _until('the Measure tab', () => _shown(tab));
-    final saved = await _read(tab, vaultViewModelProvider.future);
-    if (saved.isNotEmpty) {
+    if ((await _savedSets()).isNotEmpty) {
       await pause($, env, 2);
-      await _shoot('07-measurements');
-      return 'already saved on the account';
+      await _take('07-measurements');
+      throw _NotTested(
+        'a set was already saved on the account, so none was typed',
+      );
     }
 
     await tapText($, env, 'Measure Now');
@@ -421,10 +536,15 @@ class _Journey {
       await $.tester.drag(values, const Offset(0, 500));
       await pause($, env);
     }
+    // From here a set may exist that the run has to delete.
+    _typed = true;
     await _tap(save.hitTestable(), 'Save to Vault');
     await _until('the save to finish', () => !_shown(screen));
+    if ((await _savedSets()).isEmpty) {
+      throw JourneyFailure('the saved set is not in the vault');
+    }
     await pause($, env, 2);
-    await _shoot('07-measurements');
+    await _take('07-measurements');
     return 'typed in by hand and saved to the account';
   }
 
@@ -433,7 +553,7 @@ class _Journey {
   /// list builds only what is near the screen, so the rows are scrolled to
   /// one by one.
   Future<Finder> _typeRows(Finder screen) async {
-    final template = await _read(screen, manualTemplateProvider.future);
+    final template = await _read(manualTemplateProvider.future);
     if (template == null) throw JourneyFailure('no measurement template');
     final list = find
         .descendant(of: screen, matching: find.byType(Scrollable))
@@ -500,47 +620,89 @@ class _Journey {
     final screen = find.byType(TryOnScreen);
     await _until('the Try On screen', () => _shown(screen));
     final postId = $.tester.widget<TryOnScreen>(screen).postId;
-    final container = ProviderScope.containerOf(
-      $.tester.element(screen),
-      listen: false,
-    );
+    final container = _container();
+    final provider = tryOnViewModelProvider(postId);
     final watch = Stopwatch()..start();
+    var lookRead = false;
+    var retried = false;
     late TryOnState state;
-    while (true) {
+    Future<void> look() async {
       await $.tester.pump(const Duration(milliseconds: 500));
-      // The first Try On of an account asks to use the shopper's photo.
-      await allowPhotoConsent($, env, wait: Duration.zero);
-      state = container.read(tryOnViewModelProvider(postId));
-      if (state.phase == TryOnPhase.ready ||
-          state.photo == TryOnPhotoPhase.ready) {
-        break;
+      // An account never asked about its photo is asked here.
+      await _declinePhoto(Duration.zero);
+      state = container.read(provider);
+      // The look as first read says what was stored before this run.
+      if (!lookRead && state.look != null) {
+        lookRead = true;
+        if (state.look!.render == null) _pictureAsked = postId;
       }
-      if (state.phase == TryOnPhase.failed ||
-          state.phase == TryOnPhase.notReady ||
+    }
+
+    // The 3D claim: only a fitted body counts.
+    while (true) {
+      await look();
+      if (state.phase == TryOnPhase.ready) break;
+      if (state.phase == TryOnPhase.notReady ||
           state.phase == TryOnPhase.noMeasurements) {
         throw JourneyFailure('try-on stopped at ${state.phase.name}');
       }
-      if (watch.elapsed > const Duration(minutes: 5)) {
-        throw JourneyFailure(
-          'no fitted body or picture in 5 minutes '
-          '(3D ${state.phase.name}, picture ${state.photo.name})',
-        );
+      final failed = state.phase == TryOnPhase.failed;
+      // The app gives up on a fit after 240 s; this bounds anything longer.
+      if (failed || watch.elapsed > const Duration(minutes: 5)) {
+        if (retried) {
+          throw JourneyFailure(
+            'no 3D fit after two tries (phase ${state.phase.name})',
+          );
+        }
+        retried = true;
+        watch.reset();
+        // What the screen's Try Again does.
+        container.read(provider.notifier).reload();
+        await $.tester.pump(const Duration(milliseconds: 500));
       }
     }
-    // The question can arrive after the 3D fit: answer it before moving on.
-    await allowPhotoConsent($, env, wait: const Duration(seconds: 6));
-    state = container.read(tryOnViewModelProvider(postId));
+
+    // The picture claim: only an image from the network, decoded and drawn.
+    bool drawn() =>
+        state.photo == TryOnPhotoPhase.ready &&
+        _picture($.tester.element(screen), under: TryOnPhotoStage) != null;
+    Future<void> settle() async {
+      final wait = Stopwatch()..start();
+      do {
+        await look();
+      } while (!drawn() &&
+          (state.photo == TryOnPhotoPhase.ready ||
+              state.photo == TryOnPhotoPhase.rendering) &&
+          wait.elapsed < const Duration(seconds: 60));
+    }
+
+    await settle();
+    if (state.photo == TryOnPhotoPhase.failed) {
+      // What the picture's own Try Again does; it could not be made or loaded.
+      container.read(provider.notifier).retryPhoto();
+      await settle();
+      if (state.photo == TryOnPhotoPhase.failed) {
+        throw JourneyFailure('the try-on picture failed twice');
+      }
+    }
+    final picture = drawn();
+    if (!picture && state.photo == TryOnPhotoPhase.ready) {
+      throw JourneyFailure('a try-on picture was ready but never loaded');
+    }
     await pause($, env, 2);
-    await _shoot('08-try-on');
-    if (state.photo != TryOnPhotoPhase.ready) {
+    await _take('08-try-on');
+    final fit = retried
+        ? 'the fitted 3D model arrived on the second try'
+        : 'the fitted 3D model arrived';
+    if (!picture) {
       _report(
         'photo-realistic try-on picture',
         'NOT TESTED',
-        'not finished when the journey moved on (${state.photo.name})',
+        'none was drawn (${state.photo.name})',
       );
-      return 'the fitted 3D model arrived';
+      return fit;
     }
-    return 'the picture arrived (3D ${state.phase.name})';
+    return '$fit, and the picture loaded and was decoded';
   }
 
   Future<String> _order() async {
@@ -617,7 +779,7 @@ class _Journey {
           _shown(inStepper(find.text('Submit Request'))),
     );
     await pause($, env, 2);
-    await _shoot('09-order-review');
+    await _take('09-order-review');
     return 'reached Submit Request, which is not tapped';
   }
 
@@ -630,7 +792,7 @@ class _Journey {
           _shown(find.byType(SignInScreen)) && !_shown(find.byType(AppTabBar)),
     );
     _signedIn = false;
-    await _shoot('10-signed-out');
+    await _take('10-signed-out');
     return '';
   }
 }
@@ -642,11 +804,11 @@ bool _remote(ImageProvider<Object> provider) {
       source is FallbackImage;
 }
 
-/// The element of a post's picture under [scope] that came from the network,
-/// has been decoded and is on the screen; null when there is none. Only the
-/// post's media counts, never an avatar; neither does a widget waiting for its
-/// bytes, a failed one or a bundled asset.
-Element? _picture(Element scope) {
+/// The element of a picture under [scope] that came from the network, has been
+/// decoded and is on the screen; null when there is none. Only what [under]
+/// draws counts (a post's media, never an avatar); neither does a widget
+/// waiting for its bytes, a failed one or a bundled asset.
+Element? _picture(Element scope, {Type under = PostCarousel}) {
   Element? found;
   bool decoded(Element element) {
     final widget = element.widget;
@@ -673,7 +835,7 @@ Element? _picture(Element scope) {
       }
     }
     element.visitChildren(
-      (child) => visit(child, media: media || widget is PostCarousel),
+      (child) => visit(child, media: media || widget.runtimeType == under),
     );
   }
 

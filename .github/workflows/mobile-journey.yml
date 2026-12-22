@@ -9,7 +9,8 @@
 #   JOURNEY_SIGNIN_EMAIL, JOURNEY_SIGNIN_CODE   its address and code; without them the run stops at the welcome screen
 #
 # The one account serves both phones, so the iOS job starts after the Android job has ended, and one run at a time
-# holds the account. Neither job depends on the other's result or data.
+# holds the account. Each job deletes the measurement set and the try-on pictures it made, so neither needs the
+# other's data.
 name: mobile-journey
 
 on:
@@ -29,25 +30,25 @@ jobs:
     name: mobile journey · Android emulator
     runs-on: ubuntu-latest
     environment: MobileJourney
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile/flutter
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Java
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
 
       - name: Setup Flutter (version pinned by .fvmrc)
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: mobile/flutter/.fvmrc
           cache: true
@@ -66,7 +67,7 @@ jobs:
 
       - name: Journey
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        timeout-minutes: 20
+        timeout-minutes: 25
         env:
           REVIEW_SIGNIN_EMAIL: ${{ secrets.JOURNEY_SIGNIN_EMAIL }}
           REVIEW_SIGNIN_CODE: ${{ secrets.JOURNEY_SIGNIN_CODE }}
@@ -98,7 +99,7 @@ jobs:
 
       - name: Upload the screenshots and report
         if: ${{ always() && steps.check.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-journey-android
           path: mobile/flutter/build/journey
@@ -112,18 +113,18 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: macos-latest
     environment: MobileJourney
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile/flutter
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Flutter (version pinned by .fvmrc)
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version-file: mobile/flutter/.fvmrc
           cache: true
@@ -135,7 +136,7 @@ jobs:
         run: tool/mobile_journey.sh build ios
 
       - name: Journey
-        timeout-minutes: 20
+        timeout-minutes: 25
         env:
           REVIEW_SIGNIN_EMAIL: ${{ secrets.JOURNEY_SIGNIN_EMAIL }}
           REVIEW_SIGNIN_CODE: ${{ secrets.JOURNEY_SIGNIN_CODE }}
@@ -161,7 +162,7 @@ jobs:
 
       - name: Upload the screenshots and report
         if: ${{ always() && steps.check.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mobile-journey-ios
           path: mobile/flutter/build/journey

@@ -130,7 +130,7 @@ Future<void> main() async {
   String? result;
   unawaited(
     driver
-        .requestData(null, timeout: const Duration(minutes: 17))
+        .requestData(null, timeout: const Duration(minutes: 20))
         .then<void>((value) => result = value)
         .catchError((Object _) {})
         .whenComplete(() => done = true),
@@ -169,8 +169,11 @@ Future<void> main() async {
         'The app raised errors outside the steps: '
         '${types.isEmpty ? 'no type named' : types.join(', ')}.';
   }
+  // A screenshot taken but never ruled on was not saved.
+  if (held.isNotEmpty) note = '$note A screenshot was not saved.'.trim();
   summarise(note);
-  stdout.writeln(jsonEncode(<String, bool>{'passed': response.allTestsPassed}));
+  final passed = response.allTestsPassed && !failed && held.isEmpty;
+  stdout.writeln(jsonEncode(<String, bool>{'passed': passed}));
   await driver.close();
-  exit(response.allTestsPassed && !failed ? 0 : 1);
+  exit(passed ? 0 : 1);
 }
