@@ -229,24 +229,62 @@ class PubSubConsumer:
             self._tasks.discard(task)
 
 
-DOORBELL_GRACE = 5.0  # seconds for the pull loop to lease the message the doorbell rang for before "not busy" means done
+DOORBELL_SETTLE = 15.0  # seconds the worker must stay idle, continuously, before a held doorbell answers 204: covers a cold stream's first lease and
+# the ack-to-next-delivery gap between two back-to-back drapes, when "not busy" does not yet mean "nothing to do"
+DOORBELL_HOLDERS = 2  # doorbells that hold at once; more would only take Cloud Run request slots (80) that /v1/fit needs
 
 
-def ring(consumer, activity, stop, hold: float, grace: float = DOORBELL_GRACE, poll: float = 2.0, clock=time.monotonic, sleep=time.sleep) -> None:
-    """One doorbell push: (re)starts the pull loop, then keeps the push open while the worker is busy, up to `hold` seconds.
+class _Holders:
+    def __init__(self, limit: int):
+        self._limit = limit
+        self._lock = threading.Lock()
+        self._open = 0
+
+    @contextlib.contextmanager
+    def take(self):
+        """Yields whether this doorbell holds: True for the first `limit` at once, False for the rest (they ring and answer at once)."""
+        with self._lock:
+            held = self._open < self._limit
+            if held:
+                self._open += 1
+        try:
+            yield held
+        finally:
+            if held:
+                with self._lock:
+                    self._open -= 1
+
+
+HOLDERS = _Holders(DOORBELL_HOLDERS)
+
+
+def ring(consumer, activity, stop, hold: float, settle: float = DOORBELL_SETTLE, poll: float = 2.0, clock=time.monotonic, sleep=time.sleep, holders: _Holders = HOLDERS) -> None:
+    """One doorbell push: (re)starts the pull loop, then keeps the push open until the worker has been idle for `settle` seconds in a row, up to `hold`.
 
     An open request is what keeps Cloud Run from retiring the instance mid-drape (the Kafka path pings api/common for this; on Pub/Sub nothing else
-    calls the worker while it works). Raises, so the push answers 503 and Pub/Sub rings again, when the worker is leaving or is still busy after
-    `hold`; returns (204, the doorbell is acked) only once the worker is idle."""
+    calls the worker while it works). Raises, so the push answers 503 and Pub/Sub rings again, when the worker is leaving (checked last, so a SIGTERM
+    that ends a drape never turns into a 204) or is still not settled after `hold`. Only `DOORBELL_HOLDERS` doorbells hold at once; the rest ring and
+    return, because the holders already keep a request open."""
     if stop.is_set():  # leaving (idle exit or SIGTERM): Pub/Sub rings again and a fresh instance pulls
         raise RuntimeError("worker is stopping")
-    with activity.holding():
+    with holders.take() as held, activity.holding():
         consumer.ensure_running()
+        if not held:
+            return
         deadline = clock() + hold
-        sleep(min(grace, hold))
-        while activity.busy:
+        idle_since = None
+        while True:
             if stop.is_set():
                 raise RuntimeError("worker is stopping")
-            if clock() >= deadline:
+            now = clock()
+            if activity.busy:
+                idle_since = None
+            elif idle_since is None:
+                idle_since = now
+            elif now - idle_since >= settle:
+                break
+            if now >= deadline:
                 raise RuntimeError("still working; ring again")
             sleep(poll)
+        if stop.is_set():
+            raise RuntimeError("worker is stopping")
