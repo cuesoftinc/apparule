@@ -83,6 +83,10 @@ class Config:
     pubsub_project: str = ""  # PUBSUB_PROJECT, else GOOGLE_CLOUD_PROJECT
     pubsub_topic_prefix: str = "apparule"  # PUBSUB_TOPIC_PREFIX: topics <prefix>-results and <prefix>-dead-letter
     pubsub_subscription: str = ""  # TRYON_PUBSUB_SUBSCRIPTION; empty = <prefix>-tryon-requests
+    # TRYON_DOORBELL_HOLD: seconds a doorbell push stays open while the worker is busy, so Cloud Run never retires the instance mid-drape (drapes run
+    # up to ~47 min, retirement comes ~15 min after the last request). Past it the doorbell answers 503 and Pub/Sub rings again. Keep it under the
+    # doorbell subscription's ack deadline (600) and the service's request timeout.
+    doorbell_hold: float = 540.0
     pubsub_push_invokers: str = ""  # PUBSUB_PUSH_INVOKERS: service accounts that may ring POST /internal/pubsub/doorbell (token audience TRYON_FIT_AUDIENCE)
     kafka_username: str = ""
     kafka_password: str = field(default="", repr=False)
@@ -228,6 +232,7 @@ class Config:
             pubsub_topic_prefix=prefix,
             pubsub_subscription=get("TRYON_PUBSUB_SUBSCRIPTION"),
             pubsub_push_invokers=get("PUBSUB_PUSH_INVOKERS"),
+            doorbell_hold=number("TRYON_DOORBELL_HOLD", 540.0),
             storage_bucket=get("STORAGE_BUCKET"),
             kafka_username=get("KAFKA_USERNAME"),
             kafka_password=env.get("KAFKA_PASSWORD", ""),

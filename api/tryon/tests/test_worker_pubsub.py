@@ -477,3 +477,120 @@ def test_a_doorbell_while_the_worker_is_leaving_is_refused_so_pubsub_rings_again
     consumer.begin_stop()
     with pytest.raises(RuntimeError, match="stopping"):
         consumer.ensure_running()
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+class _Loop:
+    def __init__(self):
+        self.rings = 0
+
+    def ensure_running(self):
+        self.rings += 1
+
+
+def _ring(activity, clock, events, stop=None, hold=540.0, holders=None):
+    """Runs ring() on a fake clock; events maps a second to a callable run when the clock reaches it."""
+    from worker.pubsub_io import _Holders, ring
+
+    stop = stop or asyncio.Event()
+
+    def sleep(seconds):
+        for _ in range(int(seconds)):
+            clock.now += 1
+            if clock.now in events:
+                events.pop(clock.now)()
+
+    ring(_Loop(), activity, stop, hold=hold, clock=clock, sleep=sleep, holders=holders or _Holders(2))
+    return clock.now
+
+
+def test_a_doorbell_stays_open_through_a_drape_and_answers_once_settled_idle():
+    from worker.idle import Activity
+
+    clock = _Clock()
+    activity = Activity(clock=clock)
+    activity.start()
+    assert _ring(activity, clock, {30: activity.finish}) >= 45  # 30 s drape, then 15 s settled idle
+
+
+def test_a_drape_that_starts_after_the_ring_is_still_held():
+    """A cold stream leases the first message seconds after the doorbell: not busy yet must not mean done."""
+    from worker.idle import Activity
+
+    clock = _Clock()
+    activity = Activity(clock=clock)
+    assert _ring(activity, clock, {8: activity.start, 100: activity.finish}) >= 115
+
+
+def test_the_gap_between_two_drapes_does_not_end_the_hold():
+    from worker.idle import Activity
+
+    clock = _Clock()
+    activity = Activity(clock=clock)
+    activity.start()
+    assert _ring(activity, clock, {20: activity.finish, 23: activity.start, 200: activity.finish}) >= 215
+
+
+def test_a_doorbell_not_settled_after_its_hold_is_refused_so_pubsub_rings_again():
+    from worker.idle import Activity
+
+    clock = _Clock()
+    activity = Activity(clock=clock)
+    activity.start()
+    with pytest.raises(RuntimeError, match="ring again"):
+        _ring(activity, clock, {})
+    assert clock.now >= 540
+
+
+def test_a_sigterm_that_ends_the_drape_is_a_503_not_a_204():
+    from worker.idle import Activity
+
+    clock, stop = _Clock(), asyncio.Event()
+    activity = Activity(clock=clock)
+    activity.start()
+
+    def sigterm():
+        stop.set()
+        activity.finish()  # the cancelled drape leaves working() and its message is nacked
+
+    with pytest.raises(RuntimeError, match="stopping"):
+        _ring(activity, clock, {10: sigterm}, stop=stop)
+
+
+def test_a_doorbell_while_leaving_is_refused_without_ringing():
+    from worker.idle import Activity
+    from worker.pubsub_io import _Holders, ring
+
+    loop, stop = _Loop(), asyncio.Event()
+    stop.set()
+    with pytest.raises(RuntimeError, match="stopping"):
+        ring(loop, Activity(), stop, hold=540, sleep=lambda s: None, holders=_Holders(2))
+    assert loop.rings == 0
+
+
+def test_only_two_doorbells_hold_and_the_rest_ring_and_answer_at_once():
+    from worker.idle import Activity
+    from worker.pubsub_io import _Holders, ring
+
+    holders, loop = _Holders(2), _Loop()
+    with holders.take(), holders.take():
+        ring(loop, Activity(), asyncio.Event(), hold=540, sleep=lambda s: pytest.fail("a third doorbell held"), holders=holders)
+    assert loop.rings == 1
+
+
+def test_a_doorbell_answered_by_the_holders_restarts_their_settle():
+    """A third doorbell answers at once while two hold; the holders must then stay open 15 s past it, as its message may not be leased yet."""
+    from worker.idle import Activity
+    from worker.pubsub_io import _Holders
+
+    clock, holders = _Clock(), _Holders(2)
+    activity = Activity(clock=clock)
+    holders.take().__enter__()  # the other holder
+    assert _ring(activity, clock, {14: holders.ring}, holders=holders) >= 29
