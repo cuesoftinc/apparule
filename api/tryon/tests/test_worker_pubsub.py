@@ -477,3 +477,65 @@ def test_a_doorbell_while_the_worker_is_leaving_is_refused_so_pubsub_rings_again
     consumer.begin_stop()
     with pytest.raises(RuntimeError, match="stopping"):
         consumer.ensure_running()
+
+
+class _Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+class _Loop:
+    def __init__(self):
+        self.rings = 0
+
+    def ensure_running(self):
+        self.rings += 1
+
+
+def test_a_doorbell_stays_open_while_a_drape_runs_and_answers_once_idle():
+    """An open push keeps Cloud Run from retiring the instance mid-drape (drapes run past its ~15 min idle window)."""
+    from worker.idle import Activity
+    from worker.pubsub_io import ring
+
+    clock, loop, stop = _Clock(), _Loop(), asyncio.Event()
+    activity = Activity(clock=clock)
+    activity.start()
+    waited = []
+
+    def sleep(seconds):
+        waited.append(seconds)
+        clock.sleep(seconds)
+        if clock.now >= 30:
+            activity.finish()
+
+    ring(loop, activity, stop, hold=540, clock=clock, sleep=sleep)
+    assert loop.rings == 1 and clock.now >= 30 and not activity.busy
+
+
+def test_a_doorbell_still_busy_after_its_hold_is_refused_so_pubsub_rings_again():
+    from worker.idle import Activity
+    from worker.pubsub_io import ring
+
+    clock, loop, stop = _Clock(), _Loop(), asyncio.Event()
+    activity = Activity(clock=clock)
+    activity.start()
+    with pytest.raises(RuntimeError, match="ring again"):
+        ring(loop, activity, stop, hold=540, clock=clock, sleep=clock.sleep)
+    assert clock.now >= 540
+
+
+def test_a_doorbell_while_leaving_is_refused_without_ringing():
+    from worker.idle import Activity
+    from worker.pubsub_io import ring
+
+    loop, stop = _Loop(), asyncio.Event()
+    stop.set()
+    with pytest.raises(RuntimeError, match="stopping"):
+        ring(loop, Activity(), stop, hold=540, sleep=lambda s: None)
+    assert loop.rings == 0

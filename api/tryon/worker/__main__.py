@@ -112,7 +112,7 @@ async def run(config: Config) -> None:
     contract = Contract(config.contract_dir)
     store = from_config(config)
     if pubsub:
-        from .pubsub_io import PubSubConsumer, PubSubProducer  # keeps the Pub/Sub client out of Kafka runs
+        from .pubsub_io import PubSubConsumer, PubSubProducer, ring  # keeps the Pub/Sub client out of Kafka runs
 
         sender = waker = None
         producer = PubSubProducer(config, contract, store)
@@ -143,10 +143,7 @@ async def run(config: Config) -> None:
 
         def doorbell() -> None:
             """A push means work was published: restart the pull loop if it is not running and count the push as activity, so the worker does not leave first."""
-            if stop.is_set():  # leaving (idle exit or SIGTERM): 503, so Pub/Sub rings again and a fresh instance pulls
-                raise RuntimeError("worker is stopping")
-            with activity.holding():
-                consumer.ensure_running()
+            ring(consumer, activity, stop, config.doorbell_hold)
 
         doorbell_check = oidc_checker(config.jobs.fit_audience, config.pubsub_push_invoker_list)
         if not (config.jobs.fit_audience and config.pubsub_push_invoker_list):

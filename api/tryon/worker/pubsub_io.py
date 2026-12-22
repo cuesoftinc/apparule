@@ -18,6 +18,7 @@ import contextlib
 import json
 import logging
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from google.cloud import pubsub_v1
@@ -226,3 +227,26 @@ class PubSubConsumer:
             return False
         finally:
             self._tasks.discard(task)
+
+
+DOORBELL_GRACE = 5.0  # seconds for the pull loop to lease the message the doorbell rang for before "not busy" means done
+
+
+def ring(consumer, activity, stop, hold: float, grace: float = DOORBELL_GRACE, poll: float = 2.0, clock=time.monotonic, sleep=time.sleep) -> None:
+    """One doorbell push: (re)starts the pull loop, then keeps the push open while the worker is busy, up to `hold` seconds.
+
+    An open request is what keeps Cloud Run from retiring the instance mid-drape (the Kafka path pings api/common for this; on Pub/Sub nothing else
+    calls the worker while it works). Raises, so the push answers 503 and Pub/Sub rings again, when the worker is leaving or is still busy after
+    `hold`; returns (204, the doorbell is acked) only once the worker is idle."""
+    if stop.is_set():  # leaving (idle exit or SIGTERM): Pub/Sub rings again and a fresh instance pulls
+        raise RuntimeError("worker is stopping")
+    with activity.holding():
+        consumer.ensure_running()
+        deadline = clock() + hold
+        sleep(min(grace, hold))
+        while activity.busy:
+            if stop.is_set():
+                raise RuntimeError("worker is stopping")
+            if clock() >= deadline:
+                raise RuntimeError("still working; ring again")
+            sleep(poll)
