@@ -1365,7 +1365,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// A reconcile request is answered with one mismatch per item.
 		if m.Kind != "mismatch" {
-			if first, err := s.firstResult(ctx, tx, kafka.EventPaymentsOutcome); err != nil || !first {
+			if first, err := s.firstOutcome(ctx, tx, m.OutcomeID); err != nil || !first {
 				return err
 			}
 		}
@@ -1571,6 +1571,21 @@ func (s *Services) firstResult(ctx context.Context, tx pgx.Tx, event string) (bo
 		return true, nil
 	}
 	return repository.ClaimResult(ctx, tx, id, event)
+}
+
+// firstOutcome claims one payment outcome. Commerce answers one request with
+// several outcomes (a dispute settled in part: refund_issued then
+// payout_released; an ad refund across charges: one per charge), so the claim
+// is per outcome within the request; a repeat of the same outcome is dropped.
+func (s *Services) firstOutcome(ctx context.Context, tx pgx.Tx, outcomeID string) (bool, error) {
+	id := kafka.RequestID(ctx)
+	if id == "" {
+		return true, nil
+	}
+	if outcomeID != "" {
+		id += "/" + outcomeID
+	}
+	return repository.ClaimResult(ctx, tx, id, kafka.EventPaymentsOutcome)
 }
 
 // OnPaymentOutcomeFailed keeps a decision common could not apply after

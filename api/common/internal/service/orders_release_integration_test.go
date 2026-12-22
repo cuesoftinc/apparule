@@ -73,7 +73,10 @@ func (r heldRig) outcome(t *testing.T, o map[string]any) {
 	t.Helper()
 	o["outcome_id"] = uuid.NewString()
 	o["request_id"] = r.id
-	r.e.deliver(t, kafka.EventPaymentsOutcome, o, r.e.s.OnPaymentOutcome)
+	// Commerce answers a transition under the transition message's request_id,
+	// and one transition can answer with several outcomes (a partial refund,
+	// then the payout), so every outcome here shares one envelope request_id.
+	r.e.deliverAs(t, kafka.EventPaymentsOutcome, "transition-"+r.id, o, r.e.s.OnPaymentOutcome)
 }
 
 func (r heldRig) escrowBalance(t *testing.T) (n int64) {
