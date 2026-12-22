@@ -1,6 +1,7 @@
 """A small Paystack API client: only the calls commerce makes (§6.3, §6.4,
 pages.md B8). A transfer carries our reference, which Paystack refuses to use
-twice. A refund has no such field, so refund() names itself with our key in
+twice, and a payout first looks that reference up, so a redelivered message
+reports the transfer already made instead of a refusal. A refund has no such field, so refund() names itself with our key in
 merchant_note and first looks for a refund already made under that key: a
 redelivered message (both buses deliver at least once) never refunds twice."""
 
@@ -17,9 +18,11 @@ log = logging.getLogger(__name__)
 class PaystackError(Exception):
     """Paystack refused the request (a definite no, not an outage)."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, code: str = ""):
         super().__init__(message)
         self.status = status
+        # Paystack's machine-readable reason, e.g. duplicate_transfer_reference.
+        self.code = code
 
 
 class PaystackUnavailable(Exception):
@@ -38,6 +41,10 @@ REFUND_LOOKUP_SECONDS = 90.0
 # A handler that refunds several charges starts no refund later than this after it began (ads.refund), so with one
 # lookup and one POST after it the handler ends well inside the ack deadline.
 REFUND_START_SECONDS = 120.0
+# One transfer lookup, and the one transfer POST, may take this long. A partial settlement runs its refund (lookup 90 s,
+# POST 20 s) and then the payout (lookup, POST, lookup again): about 110 + 30 + 25 + 30 s, inside the 300 s ack deadline.
+TRANSFER_LOOKUP_SECONDS = 30.0
+TRANSFER_POST_SECONDS = 25.0
 
 
 class Paystack:
@@ -64,7 +71,7 @@ class Paystack:
                 if response.status_code < 500:
                     body = response.json() if response.content else {}
                     if response.status_code >= 400 or body.get("status") is False:
-                        raise PaystackError(body.get("message", "refused"), response.status_code)
+                        raise PaystackError(body.get("message", "refused"), response.status_code, str(body.get("code") or ""))
                     return body if whole else (body.get("data") or {})
                 log.warning("paystack 5xx", extra={"path": path.split("?")[0], "status": response.status_code, "attempt": attempt + 1})
             if attempt + 1 < (attempts or self._retries):
@@ -81,10 +88,29 @@ class Paystack:
         return await self._call("POST", "/transferrecipient", json={"type": "nuban", "name": name, "account_number": account_number, "bank_code": bank_code, "currency": "NGN"})
 
     async def transfer(self, amount: int, recipient_code: str, reference: str, reason: str) -> dict:
-        return await self._call("POST", "/transfer", json={"source": "balance", "amount": amount, "recipient": recipient_code, "reference": reference, "reason": reason})
+        """One POST, never retried here: when it gets no answer (PaystackUnavailable) the transfer may have been made,
+        and the caller looks the reference up instead of posting again."""
+        body = {"source": "balance", "amount": amount, "recipient": recipient_code, "reference": reference, "reason": reason}
+        try:
+            return await asyncio.wait_for(self._call("POST", "/transfer", attempts=1, json=body), TRANSFER_POST_SECONDS)
+        except TimeoutError as exc:
+            raise PaystackUnavailable("/transfer: no answer in time") from exc
 
-    async def verify_transfer(self, reference: str) -> dict:
-        return await self._call("GET", f"/transfer/verify/{reference}")
+    async def find_transfer(self, reference: str) -> dict | None:
+        """The transfer made under our reference, or None when Paystack says there is none (404). Any other answer
+        means Paystack cannot say, which is PaystackUnavailable: the caller sends nothing on it."""
+        try:
+            found = await asyncio.wait_for(self._call("GET", f"/transfer/verify/{reference}", attempts=2), TRANSFER_LOOKUP_SECONDS)
+        except TimeoutError as exc:
+            raise PaystackUnavailable("/transfer/verify: no answer in time") from exc
+        except PaystackError as exc:
+            if exc.status == 404:
+                return None
+            raise PaystackUnavailable(f"/transfer/verify: {exc}") from exc
+        if not found:
+            # A 200 that names no transfer says nothing either way.
+            raise PaystackUnavailable("/transfer/verify: empty answer")
+        return found
 
     async def refund(self, transaction: str, amount: int, key: str, reference: str = "", known_refunded: int | None = None, post_by: float | None = None) -> dict:
         """Refunds `amount` of a transaction once per `key`. A refund already made

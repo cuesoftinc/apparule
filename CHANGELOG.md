@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A payout delivered again reports the transfer already made: commerce first looks Paystack up by the payout's reference and posts only when there is none, so a redelivered settlement no longer reports a failed payout for one that went out, and sends nothing when Paystack cannot say.
+
 ## [1.2.32] - 2026-12-22
 
 ### Added
