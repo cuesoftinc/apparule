@@ -238,9 +238,9 @@ class _Journey {
       _report(name, 'PASS', await body());
     } on _NotTested catch (skipped) {
       _report(name, 'NOT TESTED', skipped.reason);
-    } on Object catch (error) {
+    } on Object catch (error, stack) {
       _failed ??= name;
-      _report(name, 'FAIL', _why(error));
+      _report(name, 'FAIL', _why(error, stack));
       final shot = 'failed-${name.replaceAll(RegExp('[^a-z0-9]+'), '-')}';
       final why = await _shoot(shot);
       if (why != null) _report(shot, 'NOT TESTED', 'the screenshot $why');
@@ -248,10 +248,11 @@ class _Journey {
   }
 
   /// Never the error's own dump: a widget dump can carry what was typed.
-  String _why(Object error) {
+  String _why(Object error, StackTrace stack) {
     final what = switch (error) {
       JourneyFailure(:final message) => message,
       TimeoutException() => redacted(error.toString().split('\n').first),
+      Error() => _fault(error, stack),
       _ => 'unexpected ${error.runtimeType}',
     };
     final seen = <String>[
@@ -259,6 +260,24 @@ class _Journey {
         if (find.textContaining(message).evaluate().isNotEmpty) message,
     ];
     return seen.isEmpty ? what : '$what (the app says: ${seen.join('; ')})';
+  }
+
+  /// A programming error in a step: its message as far as the first widget
+  /// list or typed value, and the line of this file it came from.
+  String _fault(Error error, StackTrace stack) {
+    final said = switch (error) {
+      StateError(:final message) => message,
+      // An argument error prints the argument it was given.
+      ArgumentError(:final message) => '$message',
+      _ => '$error',
+    };
+    final line = redacted(
+      said.split(RegExp(r'\n|\[|TextEditingValue|┤')).first,
+    ).trim();
+    final frame = RegExp(r'journey_flow\.dart:\d+').firstMatch('$stack');
+    return 'unexpected ${error.runtimeType}: '
+        '${line.length > 160 ? line.substring(0, 160) : line}'
+        '${frame == null ? '' : ' (${frame[0]})'}';
   }
 
   Future<void> _until(
@@ -317,6 +336,16 @@ class _Journey {
     await pause($, env);
     await $.tester.tap(finder.first);
     await $.tester.pump(const Duration(milliseconds: 400));
+  }
+
+  /// Scrolls [list] until [target] is on screen: what a lazy list has off
+  /// screen is in no finder.
+  Future<void> _scrollTo(Finder list, Finder target, String what) async {
+    for (var i = 0; i < 30 && !_shown(target); i++) {
+      await $.tester.drag(list, const Offset(0, -200));
+      await pause($, env);
+    }
+    if (!_shown(target)) throw JourneyFailure('$what is not on the screen');
   }
 
   /// A tab bar button. The label alone is not enough: the profile has its own
@@ -563,11 +592,7 @@ class _Journey {
       final row = find.byWidgetPredicate(
         (w) => w is ManualMeasureRow && w.name == spec.name,
       );
-      for (var i = 0; i < 30 && !_shown(row); i++) {
-        await $.tester.drag(list, const Offset(0, -200));
-        await pause($, env);
-      }
-      if (!_shown(row)) throw JourneyFailure('manual entry is missing a row');
+      await _scrollTo(list, row, 'a manual entry row');
       final unit = $.tester.widget<ManualMeasureRow>(row).unit;
       final middle = (spec.min + spec.max) / 2;
       final shown = unit == MeasureUnit.inch ? middle / 2.54 : middle;
@@ -577,10 +602,8 @@ class _Journey {
       );
       await $.tester.ensureVisible(box);
       await $.tester.pump(const Duration(milliseconds: 200));
-      await typeSlowly($, env, box, shown.toStringAsFixed(1));
-      $.tester
-          .state<EditableTextState>(box)
-          .performAction(TextInputAction.done);
+      final typed = await typeSlowly($, env, box, shown.toStringAsFixed(1));
+      typed.performAction(TextInputAction.done);
       await $.tester.pump(const Duration(milliseconds: 200));
     }
     final entry = ProviderScope.containerOf(
@@ -735,8 +758,11 @@ class _Journey {
     );
     await _until(
       'the delivery step',
-      () => _shown(boxOf('Recipient Name')),
+      () => !_shown(inStepper(find.text('Pick a Measurement Snapshot'))),
     );
+    await pause($, env);
+    // The address is below the choices: on an iPhone, below the screen.
+    final form = inStepper(find.byType(Scrollable)).first;
     const delivery = <String, String>{
       'Recipient Name': 'Journey Test',
       'Address Line 1': '1 Test Street',
@@ -745,7 +771,7 @@ class _Journey {
       'Phone': '+2348000000000',
     };
     for (final MapEntry(:key, :value) in delivery.entries) {
-      await _until('the $key field', () => _shown(boxOf(key)));
+      await _scrollTo(form, boxOf(key), 'the $key field');
       await $.tester.ensureVisible(boxOf(key));
       final box = $.tester.widget<EditableText>(boxOf(key));
       if (box.controller.text.trim().isEmpty) {

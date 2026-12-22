@@ -160,16 +160,18 @@ Future<void> pause(
 
 /// Types through the field's editing state, one character per
 /// [ReviewFlowEnv.keyDelay], so
-/// the device shows it being typed.
-Future<void> typeSlowly(
+/// the device shows it being typed. The state is read before the tap and
+/// returned: after it the keyboard takes the bottom of the screen, and a row
+/// of a list there is in no finder until the app has scrolled it back.
+Future<EditableTextState> typeSlowly(
   PatrolTester $,
   ReviewFlowEnv env,
   Finder field,
   String text,
 ) async {
+  final state = $.tester.state<EditableTextState>(field.first);
   await $.tester.tap(field.first);
   await $.pump(const Duration(milliseconds: 300));
-  final state = $.tester.state<EditableTextState>(field.first);
   for (var i = 1; i <= text.length; i++) {
     state.updateEditingValue(
       TextEditingValue(
@@ -179,6 +181,7 @@ Future<void> typeSlowly(
     );
     await $.tester.pump(env.keyDelay);
   }
+  return state;
 }
 
 Future<void> tapText(PatrolTester $, ReviewFlowEnv env, String text) async {
