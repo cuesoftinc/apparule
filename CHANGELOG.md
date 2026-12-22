@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A payout delivered again reports the transfer already made: commerce first looks Paystack up by the payout's reference and posts only when there is none, so a redelivered settlement no longer reports a failed payout for one that went out, and sends nothing when Paystack cannot say.
 - A dispute settled in part pays the designer and books the payout: common claimed one payment outcome per message, so it kept the shopper's refund and dropped the payout that followed it under the same message; it now keeps the first decision of each kind (charge, payout, refund, recipient; each ad charge on its own) (#951).
 - A refund is made once however often its message is delivered: commerce first asks Paystack or Stripe for a refund already made under the order's key (Paystack refunds carry no key of their own, and Stripe forgets its keys after 24 hours), refunds nothing when the provider cannot say or shows refunds it cannot account for (`refund_unconfirmed`), and a Stripe payout first looks for a transfer already made for the order.
 - A spend batch delivered again no longer closes or reopens a campaign on stale totals: its state is dated by when the batch was taken.

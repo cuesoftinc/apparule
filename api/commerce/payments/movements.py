@@ -197,22 +197,29 @@ class Movements:
             # A Paystack recipient is a naira account and the transfer names no currency: sending a
             # dollar order's cents through it would pay the wrong amount. A human pays it.
             return failed("currency_mismatch")
+        reference = payout_reference(request_id, attempt)
         try:
-            transfer = await self._paystack.transfer(payout, recipient["recipient_code"], payout_reference(request_id, attempt), "Apparule payout")
-        except PaystackError as exc:
-            # A duplicate reference means this payout already went out; ask Paystack where it stands.
-            if "duplicate" not in str(exc).lower():
-                return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
-            transfer = await self._known_transfer(payout_reference(request_id, attempt))
+            # A redelivered message finds the transfer its first delivery made and reports that, never a refusal.
+            transfer = await self._paystack.find_transfer(reference)
+            if transfer is None:
+                try:
+                    transfer = await self._paystack.transfer(payout, recipient["recipient_code"], reference, "Apparule payout")
+                except PaystackError as exc:
+                    # A duplicate reference means the transfer went out (a concurrent delivery, or a retried POST that
+                    # Paystack had taken): report it as sent, with what Paystack says of it when it can say.
+                    if "duplicate" not in str(exc).lower():
+                        return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
+                    transfer = await self._sent_transfer(reference)
         except PaystackUnavailable:
             return failed("provider_error")
+        transfer = {**transfer, "transfer_code": transfer.get("transfer_code") or reference}
         status = _transfer_status(transfer)
         out = {
             "outcome_id": outcome_id("payout_released", source),
             "kind": "payout_released",
             "request_id": request_id,
             "transition_id": source,
-            "reference": payout_reference(request_id, attempt),
+            "reference": reference,
             "provider_ref": str(transfer.get("transfer_code", "")),
             "amount": money(payout, currency),
             "fee": money(fee, currency),
@@ -225,13 +232,12 @@ class Movements:
             log.error("money needs attention", extra={"request_id": request_id, "reason": "transfer_otp_required", "reference": out["reference"]})
         return out
 
-    async def _known_transfer(self, reference: str) -> dict:
-        """The transfer a duplicate reference names. When Paystack cannot say, it is not final."""
+    async def _sent_transfer(self, reference: str) -> dict:
+        """The transfer a duplicate reference names. When Paystack cannot say, it is sent but not final."""
         try:
-            transfer = await self._paystack.verify_transfer(reference)
-        except (PaystackError, PaystackUnavailable):
-            transfer = {}
-        return {**transfer, "transfer_code": transfer.get("transfer_code") or reference}
+            return await self._paystack.find_transfer(reference) or {}
+        except PaystackUnavailable:
+            return {}
 
     async def _stripe_payout(self, msg: dict, payout: int, fee: int, currency: str, account_id: str, failed, shipping: int = 0, insurance: int = 0) -> dict | None:
         """A designer in a Stripe Connect country is paid by a transfer to the

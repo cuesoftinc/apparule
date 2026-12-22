@@ -1,6 +1,7 @@
 """A small Paystack API client: only the calls commerce makes (§6.3, §6.4,
 pages.md B8). A transfer carries our reference, which Paystack refuses to use
-twice. A refund has no such field, so refund() names itself with our key in
+twice, and a payout first looks that reference up, so a redelivered message
+reports the transfer already made instead of a refusal. A refund has no such field, so refund() names itself with our key in
 merchant_note and first looks for a refund already made under that key: a
 redelivered message (both buses deliver at least once) never refunds twice."""
 
@@ -81,10 +82,18 @@ class Paystack:
         return await self._call("POST", "/transferrecipient", json={"type": "nuban", "name": name, "account_number": account_number, "bank_code": bank_code, "currency": "NGN"})
 
     async def transfer(self, amount: int, recipient_code: str, reference: str, reason: str) -> dict:
+        # Retrying is safe: Paystack refuses a reference it has seen, and the caller reads that refusal as sent.
         return await self._call("POST", "/transfer", json={"source": "balance", "amount": amount, "recipient": recipient_code, "reference": reference, "reason": reason})
 
-    async def verify_transfer(self, reference: str) -> dict:
-        return await self._call("GET", f"/transfer/verify/{reference}")
+    async def find_transfer(self, reference: str) -> dict | None:
+        """The transfer made under our reference, or None when Paystack says there is none (404). Any other answer
+        means Paystack cannot say, which is PaystackUnavailable: the caller sends nothing on it."""
+        try:
+            return await self._call("GET", f"/transfer/verify/{reference}")
+        except PaystackError as exc:
+            if exc.status == 404:
+                return None
+            raise PaystackUnavailable(f"/transfer/verify: {exc}") from exc
 
     async def refund(self, transaction: str, amount: int, key: str, reference: str = "", known_refunded: int | None = None, post_by: float | None = None) -> dict:
         """Refunds `amount` of a transaction once per `key`. A refund already made

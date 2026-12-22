@@ -114,6 +114,18 @@ func (e *emulator) refund(w http.ResponseWriter, r *http.Request) {
 	reply(w, http.StatusOK, true, "Refund has been queued for processing", rf)
 }
 
+// verifyTransfer answers as Paystack does: the transfer made under the reference, or 404 "Transfer not found".
+func (e *emulator) verifyTransfer(w http.ResponseWriter, r *http.Request) {
+	e.mu.Lock()
+	t, ok := e.transfers[r.PathValue("reference")]
+	e.mu.Unlock()
+	if !ok {
+		reply(w, http.StatusNotFound, false, "Transfer not found", nil)
+		return
+	}
+	reply(w, http.StatusOK, true, "Transfer retrieved", t)
+}
+
 func (e *emulator) listTransfers(w http.ResponseWriter, _ *http.Request) {
 	e.mu.Lock()
 	out := make([]map[string]any, 0, len(e.transfers))
@@ -161,6 +173,7 @@ func main() {
 	mux.HandleFunc("POST /transfer", e.guard(e.transfer))
 	mux.HandleFunc("POST /refund", e.guard(e.refund))
 	mux.HandleFunc("GET /transfer", e.guard(e.listTransfers))
+	mux.HandleFunc("GET /transfer/verify/{reference}", e.guard(e.verifyTransfer))
 	mux.HandleFunc("GET /refund", e.guard(e.listRefunds))
 	mux.HandleFunc("GET /transaction", e.guard(e.listTransactions))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })

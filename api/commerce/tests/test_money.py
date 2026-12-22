@@ -363,6 +363,33 @@ async def test_a_repeated_payout_is_not_paid_twice(contract):
     assert out["kind"] == "payout_released"
 
 
+async def test_a_redelivered_payout_reports_the_transfer_already_made_and_sends_none(contract):
+    # Staging, 22 Dec: a redelivered settlement re-posted the transfer, Paystack refused it with a message the old
+    # check did not read as a duplicate, and commerce reported payout_failed for a payout that had gone out.
+    ref = payout_reference(_delivered()["request_id"])
+    first = await Movements(FakePaystack({("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "success"})}).client(), FEE).on_transition(_delivered())
+    again = FakePaystack(
+        {
+            ("GET", f"/transfer/verify/{ref}"): ok({"transfer_code": "TRF_1", "status": "success", "reference": ref}),
+            ("POST", "/transfer"): (400, {"status": False, "message": "Transfer reference already used"}),
+        }
+    )
+    out = await Movements(again.client(), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert [c for c in again.calls if c[0] == "POST"] == [] and again.transfer_lookups == [ref]
+    assert out["kind"] == "payout_released" and out["outcome_id"] == first["outcome_id"]
+    assert out["provider_ref"] == "TRF_1" and out["transfer_status"] == "success"
+
+
+async def test_a_payout_sends_nothing_when_paystack_cannot_say_what_it_made(contract):
+    ref = payout_reference(_delivered()["request_id"])
+    fake = FakePaystack({("GET", f"/transfer/verify/{ref}"): (503, {}), ("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "success"})})
+    out = await Movements(fake.client(), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error"
+    assert [c for c in fake.calls if c[0] == "POST"] == []
+
+
 async def test_payout_without_a_recipient_or_with_paystack_down_fails_for_a_human(contract):
     msg = _delivered()
     del msg["payout_recipient"]
