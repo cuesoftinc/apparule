@@ -1,6 +1,6 @@
 # Daily dependency audit of main. A push to main only reports findings (build-and-test.yml), because its pull request
 # just passed and a merge commit that fails on an advisory published since could never go green again. This run
-# enforces instead, and keeps one open issue while it fails, so a new advisory reaches the repository's watchers.
+# enforces instead, and keeps one open issue while it fails, assigned to the code owners, so a new advisory reaches them.
 # It is a separate workflow so its check runs never stand in for build-and-test's "CI done" on the commit it reads.
 name: dependency audit
 
@@ -87,11 +87,11 @@ jobs:
         run: make audit-npm
 
   # One open issue per failing streak: opened on the first failed daily run, commented on each later one, and closed
-  # by the first daily run that passes. GitHub notifies the repository's watchers of each.
+  # by the first daily or manual run that passes. It is assigned to the code owners and labelled, so it notifies them.
   report:
     name: audit · report on the open issue
     needs: [go, python, node]
-    if: ${{ always() && github.event_name == 'schedule' }}
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -116,4 +116,5 @@ jobs:
 
           Fix the dependency, or accept the advisory with a reason and an expiry in scripts/audit-accepted.txt. A push to main only reports findings, so nothing else turns red."
           if [ -n "$open" ]; then timeout 120 gh issue comment "$open" --repo "$REPO" --body "Still failing: $RUN_URL"
-          else timeout 120 gh issue create --repo "$REPO" --title "$title" --body "$body"; fi
+          else timeout 120 gh issue create --repo "$REPO" --title "$title" --body "$body" \
+            --assignee hibeekaey --assignee chordzz --label dependencies --label "area: security"; fi

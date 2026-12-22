@@ -12,7 +12,7 @@ when findings or stale rows exist, 1 when the tool could not run or its output c
 parsers on canned output, offline.
 
 `--report-only` (or AUDIT_REPORT_ONLY=true) turns findings and stale or expired rows into warnings and exit 0. CI
-passes it on a push to main: the same tree just passed on its pull request, so only an advisory published since, or
+passes it on everything but a pull request (a push to main, a manual run): the same tree just passed on its pull request, so only an advisory published since, or
 an acceptance that ran out, can differ, and a merge commit that fails for that can never go green again. A tool that
 could not run still exits 1. Pull requests and the daily dependency-audit.yml run enforce.
 """
@@ -267,6 +267,18 @@ def self_test():
     check("report-only turns findings into a warning and exit 0", final_code(3, True, Sink()) == 0)
     check("report-only still fails when the tool could not run", final_code(1, True, Sink()) == 1)
     check("without report-only, findings fail", final_code(3, False, Sink()) == 3)
+    # main() reads AUDIT_REPORT_ONLY: the same finding exits 3 enforced and 0 report-only.
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        saved, empty = os.path.join(folder, "pip.json"), os.path.join(folder, "accepted.txt")
+        with open(saved, "w", encoding="utf-8") as handle:
+            handle.write(PIP_SAMPLE)
+        open(empty, "w", encoding="utf-8").close()
+        command = [sys.executable, os.path.abspath(__file__), "--accepted", empty, "--from-file", saved, "pip", "t"]
+        quiet = {"capture_output": True, "text": True, "timeout": 60, "check": False}
+        enforced = subprocess.run(command, env={**os.environ, "AUDIT_REPORT_ONLY": ""}, **quiet).returncode
+        reported = subprocess.run(command, env={**os.environ, "AUDIT_REPORT_ONLY": "true"}, **quiet).returncode
+        check("AUDIT_REPORT_ONLY=true makes a finding exit 0 (3 without it)", (enforced, reported) == (3, 0))
     for failure in failures:
         print(f"audit self-test: {failure}", file=sys.stderr)
     if failures:

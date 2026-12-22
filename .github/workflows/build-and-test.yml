@@ -197,16 +197,19 @@ jobs:
             # A dependency audit reruns when what it reads changes; a push to main and a manual run pick up new advisories.
             audit_go:
               - *workflow
+              - 'Makefile'
               - 'scripts/check-dependency-audit.py'
               - 'scripts/audit-accepted.txt'
               - 'api/common/**'
             audit_python:
               - *workflow
+              - 'Makefile'
               - 'scripts/check-dependency-audit.py'
               - 'scripts/audit-accepted.txt'
               - 'api/*/requirements*.txt'
             audit_node:
               - *workflow
+              - 'Makefile'
               - 'scripts/check-dependency-audit.py'
               - 'scripts/audit-accepted.txt'
               - 'web/package*.json'
@@ -510,9 +513,10 @@ jobs:
 
       - name: Fail on a known vulnerability the code reaches
         env:
-          # A push to main only reports: its pull request just passed, so a finding here is an advisory published since,
-          # and a red merge commit could never go green again. Pull requests and dependency-audit.yml (daily) enforce.
-          AUDIT_REPORT_ONLY: ${{ github.event_name == 'push' }}
+          # Only a pull request enforces here. A push to main or a manual run reports: the tree passed on its pull
+          # request, so a finding is an advisory published since, and a red "CI done" on main could never go green
+          # again (the release guard reads it). dependency-audit.yml enforces daily instead.
+          AUDIT_REPORT_ONLY: ${{ github.event_name != 'pull_request' }}
         run: make audit-go
 
   audit-python:
@@ -535,9 +539,10 @@ jobs:
 
       - name: Fail on a known vulnerability in a requirements file
         env:
-          # A push to main only reports: its pull request just passed, so a finding here is an advisory published since,
-          # and a red merge commit could never go green again. Pull requests and dependency-audit.yml (daily) enforce.
-          AUDIT_REPORT_ONLY: ${{ github.event_name == 'push' }}
+          # Only a pull request enforces here. A push to main or a manual run reports: the tree passed on its pull
+          # request, so a finding is an advisory published since, and a red "CI done" on main could never go green
+          # again (the release guard reads it). dependency-audit.yml enforces daily instead.
+          AUDIT_REPORT_ONLY: ${{ github.event_name != 'pull_request' }}
         run: make audit-pip
 
   audit-node:
@@ -562,9 +567,10 @@ jobs:
 
       - name: Fail on a high or critical advisory in production dependencies
         env:
-          # A push to main only reports: its pull request just passed, so a finding here is an advisory published since,
-          # and a red merge commit could never go green again. Pull requests and dependency-audit.yml (daily) enforce.
-          AUDIT_REPORT_ONLY: ${{ github.event_name == 'push' }}
+          # Only a pull request enforces here. A push to main or a manual run reports: the tree passed on its pull
+          # request, so a finding is an advisory published since, and a red "CI done" on main could never go green
+          # again (the release guard reads it). dependency-audit.yml enforces daily instead.
+          AUDIT_REPORT_ONLY: ${{ github.event_name != 'pull_request' }}
         run: make audit-npm
 
   common:
