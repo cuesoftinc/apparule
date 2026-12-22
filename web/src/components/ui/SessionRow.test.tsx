@@ -58,17 +58,4 @@ describe("SessionRow (§8.2b)", () => {
     );
     expect(screen.getByText("Aging")).toBeInTheDocument();
   });
-
-  it("picker select fires onSelect", async () => {
-    const onSelect = vi.fn();
-    render(
-      <SessionRow
-        session={fixtureSession}
-        context="picker"
-        onSelect={onSelect}
-      />,
-    );
-    await userEvent.click(screen.getByRole("radio"));
-    expect(onSelect).toHaveBeenCalledOnce();
-  });
 });

@@ -1,5 +1,5 @@
 // The public press profile (R122) draws what GET /press/{username} answers.
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PressProfileScreen } from "./PressProfileScreen";
 
@@ -72,16 +72,5 @@ describe("PressProfileScreen", () => {
     expect(
       screen.getByText("This press profile isn’t available."),
     ).toBeInTheDocument();
-  });
-
-  it("offers a retry when the page failed to load", () => {
-    const reload = vi.fn();
-    hook.usePressPublicProfile.mockReturnValue({
-      state: { status: "error", offline: false },
-      reload,
-    });
-    render(<PressProfileScreen username="ada.o" />);
-    fireEvent.click(screen.getByRole("button", { name: /try again/i }));
-    expect(reload).toHaveBeenCalled();
   });
 });

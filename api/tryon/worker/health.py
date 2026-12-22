@@ -1,7 +1,9 @@
 """/health (the process is up), /version (the release) and /ready (the consumer is running), on a thread: the work arrives over Kafka.
 
 With a `fit` callable it also serves POST /v1/fit, and with a `settle` callable POST /internal/settle, which wakes a worker that sleeps,
-and with a `credits` callable POST /internal/credits, the daily balance look; each needs a verified caller."""
+and with a `credits` callable POST /internal/credits, the daily balance look; each needs a verified caller.
+With a `doorbell` callable (BUS_DRIVER=pubsub) it serves POST /internal/pubsub/doorbell, the push subscription that wakes the worker: `doorbell_check` takes the
+Authorization header and answers "ok", "unauthenticated" (401) or "forbidden" (403); the answer is 204 at once, after `doorbell` has made sure the pull loop runs."""
 
 from __future__ import annotations
 
@@ -54,6 +56,8 @@ def make_handler(
     authorize: Callable[[str], bool] | None = None,
     settle: Callable[[], dict] | None = None,
     credits: Callable[[], dict] | None = None,
+    doorbell: Callable[[], None] | None = None,
+    doorbell_check: Callable[[str], str] | None = None,
 ):
     """`authorize` takes the Authorization header and says whether the caller may use /v1/fit; with `fit` and no `authorize` nobody may."""
 
@@ -111,6 +115,17 @@ def make_handler(
                 self._send(404, {})
 
         def _post(self):
+            if self.path == "/internal/pubsub/doorbell" and doorbell is not None:
+                verdict = doorbell_check(self.headers.get("authorization", "")) if doorbell_check is not None else "unauthenticated"
+                if verdict == "unauthenticated":
+                    return self._send(401, {"status": "failed", "reason": "unauthorized"})
+                if verdict != "ok":
+                    return self._send(403, {"status": "failed", "reason": "forbidden"})
+                try:
+                    doorbell()
+                except Exception:  # noqa: BLE001  Pub/Sub rings again
+                    return self._send(503, {"status": "failed", "reason": "unavailable"})
+                return self._send_empty(204)
             if self.path == "/internal/settle" and settle is not None:
                 if authorize is None or not authorize(self.headers.get("authorization", "")):
                     return self._send(401, {"status": "failed", "reason": "unauthorized"})
@@ -147,6 +162,12 @@ def make_handler(
             self.end_headers()
             self.wfile.write(payload)
 
+        def _send_empty(self, code: int) -> None:
+            self._end_span(code)
+            self.send_response(code)
+            self.send_header("content-length", "0")
+            self.end_headers()
+
         def log_message(self, *args):
             pass
 
@@ -160,8 +181,10 @@ def serve(
     authorize: Callable[[str], bool] | None = None,
     settle: Callable[[], dict] | None = None,
     credits: Callable[[], dict] | None = None,
+    doorbell: Callable[[], None] | None = None,
+    doorbell_check: Callable[[str], str] | None = None,
 ) -> ThreadingHTTPServer:
     """Starts the server on a daemon thread; `port` 0 picks a free one (read it from `server_address`)."""
-    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit, authorize, settle, credits))  # noqa: S104
+    server = ThreadingHTTPServer(("0.0.0.0", port), make_handler(ready, fit, authorize, settle, credits, doorbell, doorbell_check))  # noqa: S104
     threading.Thread(target=server.serve_forever, name="health", daemon=True).start()
     return server

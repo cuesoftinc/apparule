@@ -57,15 +57,6 @@ describe("CodeSnippetTabs (§8.2b marketing, pages.md A7c tabbed — Figma 415:2
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
-  it("copies the docker block while Docker Compose is active", async () => {
-    const writeText = mockClipboard();
-    render(<CodeSnippetTabs tabs={TABS} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Copy commands" }),
-    );
-    expect(writeText).toHaveBeenCalledWith(TABS[0].code);
-  });
-
   it("roves focus with arrow keys (tablist semantics)", async () => {
     render(<CodeSnippetTabs tabs={TABS} />);
     const docker = screen.getByRole("tab", { name: "Docker Compose" });

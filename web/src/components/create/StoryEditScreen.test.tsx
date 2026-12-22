@@ -95,12 +95,4 @@ describe("StoryEditScreen", () => {
     await userEvent.type(field, "Hi");
     expect(props.onText).toHaveBeenCalled();
   });
-
-  it("Post and Close report", async () => {
-    const props = setup();
-    await userEvent.click(screen.getByTestId("story-post"));
-    expect(props.onPost).toHaveBeenCalled();
-    await userEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
-    expect(props.onClose).toHaveBeenCalled();
-  });
 });

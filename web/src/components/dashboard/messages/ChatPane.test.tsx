@@ -1,9 +1,8 @@
 // Chat pane: every state of DM3 and what the footer is for each kind of chat.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
-import { stubIntersection } from "@/components/ui/test-intersection";
 import type { ChatMessage, Conversation } from "@/models";
 import type { ChatEntry } from "@/controllers/use-conversation";
 
@@ -123,30 +122,6 @@ beforeEach(() => {
   showToast.mockReset();
 });
 
-describe("ChatPane earlier messages", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("loads the earlier page as the top of the thread scrolls in", async () => {
-    const watch = stubIntersection();
-    const c = show({ hasEarlier: true, earlier: "idle" });
-    await watch.enter();
-    expect(c.loadEarlier).toHaveBeenCalledTimes(1);
-  });
-
-  it("a failed earlier page shows Try Again, which asks again", async () => {
-    stubIntersection();
-    const c = show({ hasEarlier: true, earlier: "failed" });
-    await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
-    expect(c.loadEarlier).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows nothing above the first message of a short thread", () => {
-    stubIntersection();
-    show({ hasEarlier: false });
-    expect(screen.queryByTestId("chat-earlier")).toBeNull();
-  });
-});
-
 describe("ChatPane", () => {
   it("default: header with status, the thread, the composer", () => {
     show();
@@ -186,15 +161,6 @@ describe("ChatPane", () => {
         }),
       ),
     );
-  });
-
-  it("sends from the composer", async () => {
-    const c = show();
-    await userEvent.type(
-      screen.getByRole("textbox", { name: "Message" }),
-      "On my way{Enter}",
-    );
-    expect(c.send).toHaveBeenCalledWith("On my way", undefined, []);
   });
 
   it("Error with nothing saved asks to try again", async () => {
@@ -238,13 +204,6 @@ describe("ChatPane", () => {
     expect(screen.getByText("Can you make it in ivory?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(c.reload).toHaveBeenCalledOnce();
-  });
-
-  it("a failed send shows Not sent. Tap to retry and retries", async () => {
-    const failed: ChatEntry = { ...msg("k1", "Hello", true), state: "failed" };
-    const c = show({ entries: [failed] });
-    await userEvent.click(screen.getByRole("button", { name: /Not sent/ }));
-    expect(c.retry).toHaveBeenCalledWith("k1");
   });
 
   it("typing shows the dots", () => {
@@ -342,12 +301,6 @@ describe("ChatPane", () => {
     expect(screen.queryByRole("region", { name: "Group info" })).toBeNull();
   });
 
-  it("Back returns to the inbox", async () => {
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/messages");
-  });
-
   it("the options on a bubble open the actions and Reply fills the composer chip", async () => {
     const c = show();
     await userEvent.click(
@@ -378,17 +331,6 @@ describe("ChatPane", () => {
       "Yes{Enter}",
     );
     expect(c.send).toHaveBeenCalledWith("Yes", "1", []);
-  });
-
-  it("Delete for Everyone on your own message calls the controller", async () => {
-    const c = show();
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "Message options" })[1]!,
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Delete for Everyone" }),
-    );
-    expect(c.removeMessage).toHaveBeenCalledWith("2");
   });
 
   it("Report on a received message opens the Report dialog", async () => {

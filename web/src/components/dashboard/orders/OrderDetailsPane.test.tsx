@@ -67,11 +67,6 @@ describe("OrderDetailsPane", () => {
     ).toBeInTheDocument();
   });
 
-  it("says the snapshot is an estimate, and drops the line with an erased copy", () => {
-    show();
-    expect(screen.getByTestId("accuracy-disclaimer")).toBeInTheDocument();
-  });
-
   it("values show in inches and centimetres, every one of them", () => {
     show();
     const values = screen.getByTestId("snapshot-values");

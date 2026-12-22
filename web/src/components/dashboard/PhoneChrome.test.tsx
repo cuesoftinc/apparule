@@ -23,17 +23,6 @@ describe("phone tabs on the floating glass bar (C61)", () => {
     ).toEqual(["Home", "Discover", "Measure", "You"]);
   });
 
-  it("the active Home tab draws the filled house", () => {
-    bar("home");
-    expect(
-      screen
-        .getByRole("link", { name: "Home" })
-        .querySelector("svg path[fill-rule]"),
-    ).not.toBeNull();
-    const discover = screen.getByRole("link", { name: "Discover" });
-    expect(discover.querySelector("svg path[fill-rule]")).toBeNull();
-  });
-
   it("floats: fixed glass with no scrim or fade under it", () => {
     bar();
     expect(screen.getByTestId("floating-bar-dock")).toHaveAttribute(

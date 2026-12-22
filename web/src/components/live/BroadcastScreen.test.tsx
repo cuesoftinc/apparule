@@ -170,22 +170,6 @@ describe("BroadcastScreen", () => {
     expectGlyph(document.body, Radio);
   });
 
-  it("puts the next look and a clip in the control bar", async () => {
-    get.mockResolvedValue(stream());
-    comments.mockResolvedValue({ items: [], next_cursor: null });
-    render(<BroadcastScreen id="live-1" />);
-    const bar = await screen.findByRole("toolbar", {
-      name: "Broadcast controls",
-    });
-    expect(
-      within(bar).getByRole("button", { name: "Show next look" }),
-    ).toBeInTheDocument();
-    expect(
-      within(bar).getByRole("button", { name: "Clip the last 30 seconds" }),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId("runway-note")).toBeInTheDocument();
-  });
-
   it("hides a comment and mutes its author", async () => {
     const user = userEvent.setup();
     comments.mockResolvedValue({

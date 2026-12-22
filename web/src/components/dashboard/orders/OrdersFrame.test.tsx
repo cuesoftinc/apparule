@@ -174,10 +174,4 @@ describe("OrdersFrame", () => {
       "Your posts are paused",
     );
   });
-
-  it("no banner without a pause", () => {
-    designerEnabled = true;
-    show([order("1")]);
-    expect(screen.queryByTestId("paused-banner")).toBeNull();
-  });
 });

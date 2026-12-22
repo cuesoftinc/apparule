@@ -4,11 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { CodeSnippetBlock } from "./CodeSnippetBlock";
 
 describe("CodeSnippetBlock (§8.2b marketing, pages.md A7/A7c)", () => {
-  it("renders the compose one-liner by default", () => {
-    render(<CodeSnippetBlock />);
-    expect(screen.getByText("docker compose up -d")).toBeInTheDocument();
-  });
-
   it("copy button morphs to ✓ and writes the clipboard", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

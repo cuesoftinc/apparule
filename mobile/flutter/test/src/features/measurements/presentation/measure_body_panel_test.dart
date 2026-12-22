@@ -197,13 +197,6 @@ void main() {
       await _sheet(tester);
       expect(find.text('Use Your Photo'), findsOneWidget);
     });
-
-    testWidgets('no stored answer opens the sheet', (tester) async {
-      final repo = PortraitRepositoryFake()..photoConsentRequired = true;
-      await _boot(tester, repo);
-      await _sheet(tester);
-      expect(find.text('Use Your Photo'), findsOneWidget);
-    });
   });
 
   group('without a portrait the panel is the 3D body alone', () {

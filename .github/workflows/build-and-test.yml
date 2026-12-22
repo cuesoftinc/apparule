@@ -119,9 +119,11 @@ jobs:
               - *contract
               - 'api/uploads/**'
               - 'deploy/helm/files/seccomp/**'
+              - 'scripts/*test-assertions*'
             realtime:
               - *workflow
               - 'api/realtime/**'
+              - 'scripts/*test-assertions*'
             segmentation:
               - *workflow
               - *contract
@@ -167,6 +169,7 @@ jobs:
               - 'mobile/flutter/lib/**'
               - 'mobile/flutter/assets/**'
               - 'mobile/flutter/tool/landing_clips.sh'
+              - 'scripts/*test-assertions*'
             web_e2e:
               - *workflow
               - *contract
@@ -183,6 +186,7 @@ jobs:
             mobile:
               - *workflow
               - 'mobile/**'
+              - 'scripts/*test-assertions*'
             terraform:
               - *workflow
               - 'deploy/terraform/**'
@@ -193,16 +197,19 @@ jobs:
             # A dependency audit reruns when what it reads changes; a push to main and a manual run pick up new advisories.
             audit_go:
               - *workflow
+              - 'Makefile'
               - 'scripts/check-dependency-audit.py'
               - 'scripts/audit-accepted.txt'
               - 'api/common/**'
             audit_python:
               - *workflow
+              - 'Makefile'
               - 'scripts/check-dependency-audit.py'
               - 'scripts/audit-accepted.txt'
               - 'api/*/requirements*.txt'
             audit_node:
               - *workflow
+              - 'Makefile'
               - 'scripts/check-dependency-audit.py'
               - 'scripts/audit-accepted.txt'
               - 'web/package*.json'
@@ -505,7 +512,12 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Fail on a known vulnerability the code reaches
-        run: python3 scripts/check-dependency-audit.py go api/common
+        env:
+          # Only a pull request enforces here. A push to main or a manual run reports: the tree passed on its pull
+          # request, so a finding is an advisory published since, and a red "CI done" on main could never go green
+          # again (the release guard reads it). dependency-audit.yml enforces daily instead.
+          AUDIT_REPORT_ONLY: ${{ github.event_name != 'pull_request' }}
+        run: make audit-go
 
   audit-python:
     name: audit · pip-audit (api services)
@@ -526,7 +538,12 @@ jobs:
         run: pip install pip-audit
 
       - name: Fail on a known vulnerability in a requirements file
-        run: python3 scripts/check-dependency-audit.py pip api/commerce/requirements.txt api/moderation/requirements.txt api/segmentation/requirements.txt api/media/requirements.txt api/tryon/requirements-worker.txt
+        env:
+          # Only a pull request enforces here. A push to main or a manual run reports: the tree passed on its pull
+          # request, so a finding is an advisory published since, and a red "CI done" on main could never go green
+          # again (the release guard reads it). dependency-audit.yml enforces daily instead.
+          AUDIT_REPORT_ONLY: ${{ github.event_name != 'pull_request' }}
+        run: make audit-pip
 
   audit-node:
     name: audit · npm audit (web, uploads, realtime)
@@ -549,7 +566,12 @@ jobs:
         run: make test-dependency-audit
 
       - name: Fail on a high or critical advisory in production dependencies
-        run: python3 scripts/check-dependency-audit.py npm web api/uploads api/realtime
+        env:
+          # Only a pull request enforces here. A push to main or a manual run reports: the tree passed on its pull
+          # request, so a finding is an advisory published since, and a red "CI done" on main could never go green
+          # again (the release guard reads it). dependency-audit.yml enforces daily instead.
+          AUDIT_REPORT_ONLY: ${{ github.event_name != 'pull_request' }}
+        run: make audit-npm
 
   common:
     name: api/common · vet + test + build
@@ -607,9 +629,17 @@ jobs:
       - name: Check observability
         run: go tool observability-check
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (unit + Postgres integration), with statement coverage
         run: go test -coverprofile=coverage.out ./...
         env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
 
       - name: Coverage floor (api/common/coverage-floor.txt)
@@ -649,8 +679,17 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (validate against api/common/contract), with coverage and its floor
         run: npm run test:coverage
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
       - name: Build
         run: npm run build
@@ -785,8 +824,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (validate against api/common/contract), with coverage and its floor (.coveragerc)
         run: pytest --cov
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   body3d:
     name: api/segmentation/body3d · real-Anny export tests
@@ -885,8 +933,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (validate against api/common/contract), with coverage and its floor (.coveragerc)
         run: pytest --cov
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   media:
     name: api/media · lint + test
@@ -919,8 +976,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (ffmpeg makes real ladders; validate against api/common/contract)
         run: pytest
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   tryon:
     name: api/tryon · lint + test (${{ matrix.shard }})
@@ -981,8 +1047,17 @@ jobs:
       - name: Format check
         run: ruff format --check .
 
+      - name: Start the Pub/Sub emulator (BUS_DRIVER=pubsub tests)
+        working-directory: .
+        run: |
+          docker run -d --name pubsub -p 8085:8085 gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators \
+            gcloud beta emulators pubsub start --host-port=0.0.0.0:8085 --project=apparule-test
+          for i in $(seq 1 60); do curl -sf http://localhost:8085 >/dev/null && exit 0; sleep 2; done
+          docker logs pubsub; exit 1
       - name: Tests (numpy mannequin, no Anny, no assets; validate against api/common/contract)
         run: pytest -v -o faulthandler_timeout=600 ${{ matrix.args }}
+        env:
+          PUBSUB_EMULATOR_HOST: localhost:8085
 
   web:
     name: web · lint + typecheck + unit
@@ -1367,6 +1442,13 @@ jobs:
       # GlobalKeys a provider shares across stacked routes (N223).
       - name: No context used after its widget is gone
         run: dart run tool/check_context_after_await.dart
+
+      # A test must check something our code decides: a presence-only or
+      # mock-call-only test fails here unless scripts/test-assertions-baseline.json
+      # lists it with a reason (the web and api packages run the same check in
+      # their lint).
+      - name: No test that checks nothing
+        run: dart run tool/check_test_assertions.dart
 
       # The store preflight's sample-data scan, run on every change so a fake
       # outside a _fake.dart file fails here instead of at a store release.

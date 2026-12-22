@@ -1,0 +1,120 @@
+# Daily dependency audit of main. A push to main only reports findings (build-and-test.yml), because its pull request
+# just passed and a merge commit that fails on an advisory published since could never go green again. This run
+# enforces instead, and keeps one open issue while it fails, assigned to the code owners, so a new advisory reaches them.
+# It is a separate workflow so its check runs never stand in for build-and-test's "CI done" on the commit it reads.
+name: dependency audit
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit
+  cancel-in-progress: false
+
+jobs:
+  go:
+    name: audit · govulncheck (api/common)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOPRIVATE: github.com/cuesoftinc/*
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Load the observability deploy key
+        uses: ./.github/actions/observability-ssh
+        with:
+          key: ${{ secrets.OBSERVABILITY_DEPLOY_KEY }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: api/common/go.mod
+          cache-dependency-path: api/common/go.sum
+
+      - name: Install govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Fail on a known vulnerability the code reaches
+        run: make audit-go
+
+  python:
+    name: audit · pip-audit (api services)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pip-audit
+        run: pip install pip-audit
+
+      - name: Fail on a known vulnerability in a requirements file
+        run: make audit-pip
+
+  node:
+    name: audit · npm audit (web, uploads, realtime)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read # npm audit resolves the private @cuesoftinc packages
+    env:
+      NODE_AUTH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Fail on a high or critical advisory in production dependencies
+        run: make audit-npm
+
+  # One open issue per failing streak: opened on the first failed daily run, commented on each later one, and closed
+  # by the first daily or manual run that passes. It is assigned to the code owners and labelled, so it notifies them.
+  report:
+    name: audit · report on the open issue
+    needs: [go, python, node]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the dependency audit issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: ${{ needs.go.result }} ${{ needs.python.result }} ${{ needs.node.result }}
+        run: |
+          set -euo pipefail
+          title="Dependency audit fails on main"
+          open=$(timeout 120 gh issue list --repo "$REPO" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ "$RESULTS" = "success success success" ]; then
+            [ -z "$open" ] || timeout 120 gh issue close "$open" --repo "$REPO" --comment "The daily audit passes again: $RUN_URL"
+            exit 0
+          fi
+          body="The daily dependency audit of main failed (go, python, node: $RESULTS): $RUN_URL
+
+          Fix the dependency, or accept the advisory with a reason and an expiry in scripts/audit-accepted.txt. A push to main only reports findings, so nothing else turns red."
+          if [ -n "$open" ]; then timeout 120 gh issue comment "$open" --repo "$REPO" --body "Still failing: $RUN_URL"
+          else timeout 120 gh issue create --repo "$REPO" --title "$title" --body "$body" \
+            --assignee hibeekaey --assignee chordzz --label dependencies --label "area: security"; fi

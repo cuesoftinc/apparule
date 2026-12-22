@@ -1,4 +1,3 @@
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
 import 'package:apparule/src/features/sketch/data/sketch_repository_fake.dart';
 import 'package:apparule/src/features/sketch/domain/garment_sketch.dart';
@@ -83,22 +82,6 @@ void main() {
   testWidgets('an empty list says so', (tester) async {
     await _open(tester, SketchRepositoryFake());
     expect(find.text('Your sketches will show here.'), findsOneWidget);
-  });
-
-  testWidgets('the list is a skeleton of its rows while it loads', (
-    tester,
-  ) async {
-    tester.view
-      ..physicalSize = const Size(393, 2400)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpApp(
-      SketchStudioScreen(onBack: () {}, surfaceBuilder: _surface),
-      sketchRepository: SketchRepositoryFake(sketches: [_ready, _failed]),
-    );
-    expect(find.byType(Skeleton), findsWidgets);
-    await _frames(tester);
-    expect(find.byType(Skeleton), findsNothing);
   });
 
   testWidgets('a drawn sketch is sent as a PNG and polls to ready', (

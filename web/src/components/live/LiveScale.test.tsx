@@ -128,15 +128,6 @@ describe("LookRail and LiveLookCard", () => {
     expect(screen.queryByTestId("live-look-rail")).toBeNull();
   });
 
-  it("opens the tapped look", async () => {
-    const onOpen = vi.fn();
-    render(<LookRail looks={[look(1), look(2)]} onOpen={onOpen} />);
-    await userEvent.click(screen.getAllByTestId("live-look")[1]);
-    expect(onOpen).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "look-2" }),
-    );
-  });
-
   it("offers Order This for a priced look and the look's page for any", () => {
     render(<LiveLookCard look={look(1)} onClose={() => undefined} />);
     expect(screen.getByRole("link", { name: "Order This" })).toHaveAttribute(

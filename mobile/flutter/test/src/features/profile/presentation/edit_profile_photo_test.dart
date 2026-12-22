@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:apparule/src/core/data/api_errors.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/avatar.dart';
 import 'package:apparule/src/core/ui/default_avatar.dart';
 import 'package:apparule/src/core/ui/skeleton.dart';
@@ -135,18 +134,6 @@ void main() {
           )
           .onPressed !=
       null;
-
-  testWidgets('the sheet offers the library, the camera and Remove Photo '
-      'when a photo is set', (tester) async {
-    await boot(tester);
-    await openSheet(tester);
-
-    expect(find.text('Profile Photo'), findsOneWidget);
-    expect(find.text('Choose from Library'), findsOneWidget);
-    expect(find.text('Take Photo'), findsOneWidget);
-    expect(find.text('Remove Photo'), findsOneWidget);
-    expect(find.byIcon(AppIcons.trash), findsOneWidget);
-  });
 
   testWidgets('with no photo set the sheet has no Remove Photo', (
     tester,

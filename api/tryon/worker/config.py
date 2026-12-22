@@ -76,8 +76,18 @@ class VisionConfig:
 
 @dataclass(frozen=True)
 class Config:
-    kafka_brokers: str
     storage_bucket: str
+    kafka_brokers: str = ""  # required only with BUS_DRIVER=kafka
+    # BUS_DRIVER: kafka (compose, Helm, self-host) | pubsub (GCP: the worker pulls TRYON_PUBSUB_SUBSCRIPTION, results and dead letters publish to Pub/Sub).
+    bus_driver: str = "kafka"
+    pubsub_project: str = ""  # PUBSUB_PROJECT, else GOOGLE_CLOUD_PROJECT
+    pubsub_topic_prefix: str = "apparule"  # PUBSUB_TOPIC_PREFIX: topics <prefix>-results and <prefix>-dead-letter
+    pubsub_subscription: str = ""  # TRYON_PUBSUB_SUBSCRIPTION; empty = <prefix>-tryon-requests
+    # TRYON_DOORBELL_HOLD: seconds a doorbell push stays open while the worker is busy, so Cloud Run never retires the instance mid-drape (drapes run
+    # up to ~47 min, retirement comes ~15 min after the last request). Past it the doorbell answers 503 and Pub/Sub rings again. Keep it under the
+    # doorbell subscription's ack deadline (600) and the service's request timeout.
+    doorbell_hold: float = 540.0
+    pubsub_push_invokers: str = ""  # PUBSUB_PUSH_INVOKERS: service accounts that may ring POST /internal/pubsub/doorbell (token audience TRYON_FIT_AUDIENCE)
     kafka_username: str = ""
     kafka_password: str = field(default="", repr=False)
     kafka_ssl_ca: str = ""
@@ -120,6 +130,19 @@ class Config:
         return [b.strip() for b in self.kafka_brokers.split(",") if b.strip()]
 
     @property
+    def pubsub_push_invoker_list(self) -> list[str]:
+        return [i.strip() for i in self.pubsub_push_invokers.split(",") if i.strip()]
+
+    @property
+    def pubsub_subscription_id(self) -> str:
+        return self.pubsub_subscription or f"{self.pubsub_topic_prefix}-tryon-requests"
+
+    @property
+    def max_lease_seconds(self) -> float:
+        """How long the pull client keeps extending a message's lease: as long as a job may hold the consumer."""
+        return self.max_poll_interval_ms / 1000
+
+    @property
     def max_poll_interval_ms(self) -> int:
         """A job may hold the consumer this long without polling, plus its retry and cancel margins."""
         return int((max(self.job_timeout, self.render_timeout) * 2 + self.transient_wait + self.cancel_grace + 600) * 1000)
@@ -144,7 +167,18 @@ class Config:
                 raise ConfigError(f"{name} must not be negative")
             return value
 
-        missing = [n for n in (("KAFKA_BROKERS",) if kafka else ()) + ("STORAGE_BUCKET", "STORAGE_PREFIX") if not get(n).strip("/")]
+        bus = get("BUS_DRIVER", "kafka").strip() or "kafka"
+        if bus not in ("kafka", "pubsub"):
+            raise ConfigError("BUS_DRIVER must be kafka or pubsub")
+        project = get("PUBSUB_PROJECT") or get("GOOGLE_CLOUD_PROJECT")
+        prefix = get("PUBSUB_TOPIC_PREFIX", "apparule")
+        needs = (("KAFKA_BROKERS",) if kafka and bus == "kafka" else ()) + ("STORAGE_BUCKET", "STORAGE_PREFIX")
+        missing = [n for n in needs if not get(n).strip("/")]
+        if kafka and bus == "pubsub":
+            if not project:
+                missing.append("PUBSUB_PROJECT (or GOOGLE_CLOUD_PROJECT)")
+            if not prefix:
+                missing.append("PUBSUB_TOPIC_PREFIX")
         provider = get("TRYON_RENDER_PROVIDER", "fashn")
         if provider not in ("fashn", "fake"):
             raise ConfigError("TRYON_RENDER_PROVIDER must be fashn or fake")
@@ -193,6 +227,12 @@ class Config:
             raise ConfigError("TRYON_JOBS_PROJECT and TRYON_JOBS_REGION are required with TRYON_DRAPE_JOB or TRYON_BODY_JOB")
         return cls(
             kafka_brokers=get("KAFKA_BROKERS"),
+            bus_driver=bus,
+            pubsub_project=project,
+            pubsub_topic_prefix=prefix,
+            pubsub_subscription=get("TRYON_PUBSUB_SUBSCRIPTION"),
+            pubsub_push_invokers=get("PUBSUB_PUSH_INVOKERS"),
+            doorbell_hold=number("TRYON_DOORBELL_HOLD", 540.0),
             storage_bucket=get("STORAGE_BUCKET"),
             kafka_username=get("KAFKA_USERNAME"),
             kafka_password=env.get("KAFKA_PASSWORD", ""),

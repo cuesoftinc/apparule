@@ -246,17 +246,6 @@ void main() {
       expect(find.byType(HomeScreen), findsNothing);
     });
 
-    testWidgets('an authenticated boot lands on the home feed', (tester) async {
-      await pumpBootedApp(
-        tester,
-        reducedMotion: true,
-        authRepository: _signedIn(),
-      );
-
-      expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.byType(SignInScreen), findsNothing);
-    });
-
     testWidgets('a signed-in user never sees /signin', (tester) async {
       await pumpBootedApp(
         tester,

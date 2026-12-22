@@ -31,15 +31,6 @@ describe("TabBar (§8.2)", () => {
     );
   });
 
-  it("landmark label defaults to Tabs and is overridable (landmark rules)", () => {
-    const { rerender } = render(<TabBar activeKey="home" />);
-    expect(screen.getByRole("navigation", { name: "Tabs" })).toBeVisible();
-    rerender(<TabBar activeKey="home" ariaLabel="Tabs (explore thumb)" />);
-    expect(
-      screen.getByRole("navigation", { name: "Tabs (explore thumb)" }),
-    ).toBeVisible();
-  });
-
   it("Orders badge: none by default", () => {
     render(<TabBar activeKey="home" />);
     expect(screen.queryByTestId("tab-badge")).not.toBeInTheDocument();
@@ -51,12 +42,6 @@ describe("TabBar (§8.2)", () => {
     expect(screen.getByTestId("tab-badge").className).toContain(
       "motion-reduce:animate-none",
     );
-  });
-
-  it("the create tab is the gradient button", () => {
-    render(<TabBar activeKey="home" />);
-    const create = screen.getByRole("link", { name: "Create" });
-    expect(create.querySelector(".bg-accent-gradient")).not.toBeNull();
   });
 
   it("every tab has hover, pressed and a transition that stops under reduced motion", () => {

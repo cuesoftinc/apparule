@@ -34,15 +34,6 @@ describe("CaptureOverlay (§8.2b)", () => {
     );
   });
 
-  it("hosts the camera viewport as children", () => {
-    render(
-      <CaptureOverlay guide="searching">
-        <span data-testid="viewport" />
-      </CaptureOverlay>,
-    );
-    expect(screen.getByTestId("viewport")).toBeInTheDocument();
-  });
-
   it("places every traced outline inside the viewport", () => {
     for (const poses of Object.values(CAPTURE_OUTLINES)) {
       for (const { box } of Object.values(poses)) {

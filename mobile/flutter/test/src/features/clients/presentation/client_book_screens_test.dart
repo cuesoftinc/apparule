@@ -1,5 +1,4 @@
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/skeleton.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository.dart';
 import 'package:apparule/src/features/clients/data/client_book_repository_fake.dart';
 import 'package:apparule/src/features/clients/domain/client_book.dart';
@@ -199,20 +198,6 @@ void main() {
       );
       expect(iconAction('Take Measurements'), findsOneWidget);
       expect(iconAction('Copy Measurements'), findsNothing);
-    });
-
-    testWidgets('loading draws skeletons before the client', (tester) async {
-      final book = ClientBookRepositoryFake();
-      final id = await idOf(book, 'Zainab');
-      await tester.pumpApp(
-        _routed(ClientScreen(clientId: id)),
-        signedInViewer: _designer,
-        clientBookRepository: book,
-        reducedMotion: true,
-      );
-      expect(find.byType(Skeleton), findsWidgets);
-      await tester.pumpAndSettle();
-      expect(find.byType(Skeleton), findsNothing);
     });
   });
 

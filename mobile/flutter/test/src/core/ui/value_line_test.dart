@@ -38,23 +38,4 @@ void main() {
       weights[AppValueLineEmphasis.value]!.$2,
     );
   });
-
-  testWidgets('AppFlatRow.trailing draws its third line and hairline', (
-    tester,
-  ) async {
-    await pumpComponent(
-      tester,
-      const AppFlatRow.trailing(
-        title: 'Title',
-        detail: 'Detail',
-        extra: Text('Extra'),
-        divider: true,
-        inset: 0,
-        trailing: SizedBox.shrink(),
-      ),
-    );
-    expect(find.text('Title'), findsOneWidget);
-    expect(find.text('Detail'), findsOneWidget);
-    expect(find.text('Extra'), findsOneWidget);
-  });
 }

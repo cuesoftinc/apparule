@@ -2,8 +2,11 @@
 
 Money decisions and notification delivery (Python, port 8083;
 docs/system-design.md §4, S-6, S-7). No public ingress: HTTP serves only
-`/health` and `/ready`, and the work arrives over Kafka on the shared bus's
-`cuelabs.requests` lane (consumer group `apparule-commerce`). It keeps no
+`/health` and `/ready` (plus the internal `POST /internal/settle` and `POST /internal/pubsub`), and the work arrives over Kafka on the
+shared bus's `cuelabs.requests` lane (consumer group `apparule-commerce`). `BUS_DRIVER=pubsub` (GCP) replaces Kafka with Pub/Sub: no
+consumer or drain, a push subscription posts each message to `POST /internal/pubsub` (OIDC token for `INTERNAL_AUDIENCE` from
+`PUBSUB_PUSH_INVOKERS`), results publish to `<PUBSUB_TOPIC_PREFIX>-results`, and a Cloud Scheduler job calls `POST /internal/settle` every minute
+to send the push summaries whose window closed. It keeps no
 store: everything a decision needs travels in the message, and every
 decision goes back to `common` as `apparule.payments.outcome` with the
 balanced ledger lines to append.

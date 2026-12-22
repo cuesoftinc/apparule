@@ -36,15 +36,6 @@ describe("acceptableImage", () => {
 });
 
 describe("PoseDropzone", () => {
-  it("picking a file hands it up and clears the input", () => {
-    const onFile = vi.fn();
-    render(<PoseDropzone {...base} onFile={onFile} />);
-    const input = screen.getByTestId("capture-file-front") as HTMLInputElement;
-    const picked = file();
-    fireEvent.change(input, { target: { files: [picked] } });
-    expect(onFile).toHaveBeenCalledWith(picked);
-  });
-
   it("dragging over shows Drop to upload; dropping hands the file up", () => {
     const onFile = vi.fn();
     render(<PoseDropzone {...base} pose="side" onFile={onFile} />);

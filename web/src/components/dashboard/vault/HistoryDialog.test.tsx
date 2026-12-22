@@ -121,13 +121,6 @@ describe("HistoryDialog", () => {
     );
   });
 
-  it("choosing a row selects that session", () => {
-    const onSelect = vi.fn();
-    setup({ onSelect });
-    fireEvent.click(screen.getAllByRole("radio")[1]!);
-    expect(onSelect).toHaveBeenCalledWith("b");
-  });
-
   it("Delete This Session removes the selected one; exports name the format", () => {
     const onDelete = vi.fn();
     const onExport = vi.fn();

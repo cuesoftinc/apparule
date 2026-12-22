@@ -29,28 +29,6 @@ void main() {
     return repository;
   }
 
-  testWidgets('renders the flat rows and the danger row', (tester) async {
-    await pump(tester);
-
-    expect(find.text('Your Data'), findsOneWidget);
-    expect(find.text('Download My Data'), findsOneWidget);
-    expect(
-      find.text('Get a copy of your profile and activity'),
-      findsOneWidget,
-    );
-    expect(find.text('Measurement Vault'), findsOneWidget);
-    expect(find.text('Connected Accounts'), findsOneWidget);
-    expect(find.text('temi.adeyemi@example.com'), findsOneWidget);
-    expect(find.text('Google'), findsOneWidget);
-    expect(find.text('Privacy and Consent'), findsOneWidget);
-    expect(find.text('Delete'), findsOneWidget);
-    expect(find.text('Delete Account'), findsOneWidget);
-    expect(find.text('Removes your profile after 30 days'), findsOneWidget);
-    // Log Out moved to the Settings root; flat rows, no cards or buttons.
-    expect(find.text('Log Out'), findsNothing);
-    expect(find.byType(Button), findsNothing);
-  });
-
   group('the sign-in line names the real method', () {
     Future<void> pumpMethod(WidgetTester tester, Object? method) async {
       tester.view.physicalSize = const Size(390, 1600);

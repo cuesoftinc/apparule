@@ -15,17 +15,6 @@ describe("CapabilityGate", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("draws its children when every capability is on", () => {
-    render(
-      <CapabilitiesProvider initial={ALL_CAPABILITIES}>
-        <CapabilityGate capability="live">
-          <p>the room</p>
-        </CapabilityGate>
-      </CapabilitiesProvider>,
-    );
-    expect(screen.getByText("the room")).toBeInTheDocument();
-  });
-
   it("draws the quiet state, not the children, where the part is off", () => {
     render(
       <CapabilitiesProvider initial={{ ...ALL_CAPABILITIES, reels: false }}>

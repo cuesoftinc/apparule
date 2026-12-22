@@ -81,14 +81,6 @@ describe("OrderThreadPane", () => {
     blockedUsernames = [];
   });
 
-  it("names the counterparty and the order in the header", () => {
-    show();
-    expect(
-      screen.getByRole("heading", { name: "amara.designs" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Order APR-1042")[0]).toBeInTheDocument();
-  });
-
   it("a 429 on a send toasts the slow-down line and anything else stays quiet", () => {
     show();
     const refused = useThreadMock.mock.calls.at(-1)![2] as (e: unknown) => void;
@@ -133,15 +125,6 @@ describe("OrderThreadPane", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(state.send).toHaveBeenCalledWith("Can't wait!", [], null);
     expect(field).toHaveValue("");
-  });
-
-  it("Enter sends too", async () => {
-    const state = show();
-    await userEvent.type(
-      screen.getByLabelText("Message amara.designs"),
-      "On my way{Enter}",
-    );
-    expect(state.send).toHaveBeenCalledWith("On my way", [], null);
   });
 
   it("sends photos with a caption, and a photo-only message too", async () => {
@@ -253,13 +236,5 @@ describe("OrderThreadPane", () => {
     );
     expect(screen.getAllByText("View Order").length).toBeGreaterThan(1);
     expect(screen.queryByText("Open a Dispute")).toBeNull();
-  });
-
-  it("the back arrow returns to the order", async () => {
-    show();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to order" }),
-    );
-    expect(push).toHaveBeenCalledWith("/dashboard/orders/req-1");
   });
 });

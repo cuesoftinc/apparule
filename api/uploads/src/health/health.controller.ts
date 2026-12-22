@@ -1,13 +1,13 @@
-import { Controller, Get, HttpStatus, Res } from "@nestjs/common";
+import { Controller, Get, HttpStatus, Res, Inject } from "@nestjs/common";
 import type { Response } from "express";
-import { KafkaProducerService } from "../kafka/kafka-producer.service";
+import { BUS_PRODUCER, type BusProducer } from "../kafka/bus-producer";
 import { StorageService } from "../storage/storage.service";
 import { versionInfo } from "../telemetry/version";
 
 @Controller()
 export class HealthController {
   constructor(
-    private readonly kafka: KafkaProducerService,
+    @Inject(BUS_PRODUCER) private readonly bus: BusProducer,
     private readonly storage: StorageService,
   ) {}
 
@@ -23,12 +23,12 @@ export class HealthController {
     return versionInfo();
   }
 
-  /** Readiness: can hand off an upload (Kafka connected, bucket reachable). */
+  /** Readiness: can hand off an upload (bucket reachable, and Kafka connected when BUS_DRIVER=kafka). */
   @Get("ready")
   async ready(@Res() response: Response) {
     try {
       await this.storage.ready();
-      if (!this.kafka.isConnected) throw new Error("kafka");
+      if (!this.bus.isReady) throw new Error("bus");
       response.status(HttpStatus.OK).json({ status: "ready" });
     } catch {
       response

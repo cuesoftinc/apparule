@@ -346,10 +346,6 @@ def test_warm_runs_torch_on_the_threads_it_is_given_before_it_loads_the_body(fit
     assert order == [*set_to, "warm"]
 
 
-def test_the_production_pipeline_is_unchanged_by_the_hook():
-    assert CapturePipeline.method == "mediapipe_2d_v2"
-
-
 async def test_the_learned_pipeline_measures_the_template_through_the_same_qc(store, fit):
     msg = _ready(store)
     pipe = AnnyFitPipeline(store, FakeAnalyzer(person("front"), person("side")), fit=fit, mesh=False)

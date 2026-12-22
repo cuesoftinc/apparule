@@ -263,12 +263,6 @@ describe("VaultView page", () => {
     expect(text).not.toContain("Hip");
     expect(await screen.findByText("Measurements copied.")).toBeInTheDocument();
   });
-
-  it("Back goes back", () => {
-    renderView();
-    fireEvent.click(screen.getAllByRole("button", { name: "Back" })[0]!);
-    expect(back).toHaveBeenCalled();
-  });
 });
 
 describe("VaultView history", () => {

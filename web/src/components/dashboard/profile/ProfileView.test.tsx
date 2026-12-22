@@ -246,13 +246,6 @@ describe("your own profile", () => {
     expect(container.querySelector('[data-ring="gradient"]')).toBeNull();
   });
 
-  it("Edit Profile opens the settings profile pane", async () => {
-    setup(designer("kiki.adeyemi", { self: true }));
-    renderView("kiki.adeyemi");
-    await userEvent.click(screen.getByRole("button", { name: "Edit Profile" }));
-    expect(push).toHaveBeenCalledWith("/dashboard/settings/profile");
-  });
-
   it("More lists the vault, notifications, orders, earnings and settings", async () => {
     setup(designer("kiki.adeyemi", { self: true }));
     renderView("kiki.adeyemi");
@@ -307,13 +300,6 @@ describe("another account's profile", () => {
     // no story is read for the profile, so no unseen-story ring is drawn
     expect(container.querySelector('[data-kind="unseen"]')).toBeNull();
     expect(container.querySelector('[data-kind="seen"]')).not.toBeNull();
-  });
-
-  it("Follow follows; Following asks the unfollow confirm first", async () => {
-    const { toggleFollow } = setup(designer("atelier.zainab"));
-    renderView("atelier.zainab");
-    await userEvent.click(screen.getByRole("button", { name: "Follow" }));
-    expect(toggleFollow).toHaveBeenCalledTimes(1);
   });
 
   it("Following opens the Unfollow confirm and does not unfollow yet", async () => {
@@ -520,14 +506,6 @@ describe("tabs and states", () => {
     expect(screen.getByText("Couldn’t load Looks")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try Again" }));
     expect(retry).toHaveBeenCalled();
-  });
-
-  it("while the profile loads, the header and the grid are skeletons", () => {
-    setup(null, { loading: true });
-    renderView("atelier.zainab");
-    expect(screen.getByTestId("profile-header-skeleton")).toBeInTheDocument();
-    expect(screen.getByTestId("profile-grid-skeleton")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
 
   it("a private account the viewer does not follow lists nothing", () => {

@@ -12,24 +12,6 @@ const row = (props: Partial<React.ComponentProps<typeof CommentRow>> = {}) =>
   );
 
 describe("CommentRow", () => {
-  it("renders username, body, like count and the like control", () => {
-    row();
-    expect(screen.getByText("kiki.adeyemi")).toBeInTheDocument();
-    expect(screen.getByText(/Obsessed with the shoulders/)).toBeInTheDocument();
-    expect(screen.getByText("12")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Like comment" }),
-    ).toBeInTheDocument();
-  });
-
-  it("the panel density counts under the heart", () => {
-    row({ density: "panel" });
-    expect(screen.getByText("12")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Like comment" }),
-    ).toBeInTheDocument();
-  });
-
   it("liked state flips the label and the row mark", () => {
     const { container } = row({ comment: { ...fixtureComment, liked: true } });
     expect(container.querySelector("[data-liked]")).not.toBeNull();

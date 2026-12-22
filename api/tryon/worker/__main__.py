@@ -1,5 +1,7 @@
 """`python -m worker`: consumes apparule.tryon.render_requested (always) and garment_requested (with a drape job or a GPU host) and answers their results.
 
+BUS_DRIVER picks the bus: kafka (default) or pubsub (worker/pubsub_io.py: the worker pulls its subscription and publishes results; no broker, no settle or wake of common).
+
 The heavy steps run in Cloud Run jobs (TRYON_DRAPE_JOB, TRYON_BODY_JOB, worker/remote.py); the picture is rendered here and only here. Config: worker/config.py."""
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import health, logs, processor
 from .blobs import open_blobs
-from .caller import oidc_authorizer
+from .caller import oidc_authorizer, oidc_checker
 from .cloudrun import RunJobs
 from .config import Config, ConfigError
 from .contract import Contract
@@ -95,12 +97,29 @@ async def start_bus(config: Config, sender, consumer, gate: BrokerGate | None = 
     return restore
 
 
+def settle_on_pubsub(consumer):
+    """POST /internal/settle on pubsub: nothing to drain; it makes sure the pull loop runs (an old caller's doorbell) and answers caught up."""
+
+    def settle() -> dict:
+        consumer.ensure_running()
+        return {"caught_up": True}
+
+    return settle
+
+
 async def run(config: Config) -> None:
+    pubsub = config.bus_driver == "pubsub"
     contract = Contract(config.contract_dir)
     store = from_config(config)
-    sender = KafkaSender(config)
-    waker = CommonWaker(config.wake_common_url, bool(config.k_service))
-    producer = WakingProducer(EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), waker)
+    if pubsub:
+        from .pubsub_io import PubSubConsumer, PubSubProducer, ring  # keeps the Pub/Sub client out of Kafka runs
+
+        sender = waker = None
+        producer = PubSubProducer(config, contract, store)
+    else:
+        sender = KafkaSender(config)
+        waker = CommonWaker(config.wake_common_url, bool(config.k_service))
+        producer = WakingProducer(EnvelopeProducer(sender, contract, store, config.storage_prefix, config.dlq_topic), waker)
     blobs, jobs = (None, None)
     if config.jobs.drape or config.jobs.body:
         blobs = open_blobs(config.storage_driver, config.storage_bucket, config.storage_local_dir)
@@ -114,27 +133,45 @@ async def run(config: Config) -> None:
     concurrency = config.jobs.drape_concurrency if config.jobs.drape else 1  # the GPU host over ssh runs one garment at a time
     loop = asyncio.get_running_loop()
     loop.set_default_executor(ThreadPoolExecutor(max_workers=concurrency + 16, thread_name_prefix="tryon"))  # one thread waits on each drape
-    consumer = Consumer(config, dispatcher, activity, concurrency)
-    settle = settle_with(consumer, loop, activity, config.settle_budget)
-    fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
-    authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
-    server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle, lambda: check_balance(provider))
+    consumer = PubSubConsumer(config, dispatcher, activity, concurrency) if pubsub else Consumer(config, dispatcher, activity, concurrency)
+    settle = settle_on_pubsub(consumer) if pubsub else settle_with(consumer, loop, activity, config.settle_budget)
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         loop.add_signal_handler(sig, stop.set)
-    restore_connects = await start_bus(config, sender, consumer)
-    log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
+    doorbell = doorbell_check = None
+    if pubsub:
+
+        def doorbell() -> None:
+            """A push means work was published: restart the pull loop if it is not running and count the push as activity, so the worker does not leave first."""
+            ring(consumer, activity, stop, config.doorbell_hold)
+
+        doorbell_check = oidc_checker(config.jobs.fit_audience, config.pubsub_push_invoker_list)
+        if not (config.jobs.fit_audience and config.pubsub_push_invoker_list):
+            log.error("TRYON_FIT_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every doorbell will be refused")
+    fit = FitFront(blobs, jobs, config).fit if config.jobs.body else None
+    authorize = oidc_authorizer(config.jobs.fit_audience, config.jobs.fit_callers.split(","))
+    server = health.serve(config.port, lambda: consumer.running, fit, authorize, settle, lambda: check_balance(provider), doorbell, doorbell_check)
+    if pubsub:
+        # No broker to wait for, no keepalive settles to common (results reach it by push) and no wake of it.
+        await producer.start()
+        await consumer.start()
+        restore_connects = lambda: None  # noqa: E731
+        log.info("tryon worker started", extra={"bus": "pubsub", "subscription": config.pubsub_subscription_id, "port": config.port})
+    else:
+        restore_connects = await start_bus(config, sender, consumer)
+        log.info("tryon worker started", extra={"group": config.kafka_group, "port": config.port})
     leaver = asyncio.create_task(leave_when_idle(activity, config.idle_exit, stop, lagging=consumer.has_lag))
-    keeper = asyncio.create_task(keep_awake(activity, lambda: waker.settle("keepalive"), stop, config.keepalive if config.idle_exit > 0 else 0.0))
+    keeper = None if pubsub else asyncio.create_task(keep_awake(activity, lambda: waker.settle("keepalive"), stop, config.keepalive if config.idle_exit > 0 else 0.0))
     try:
         await stop.wait()
     finally:
         leaver.cancel()
-        keeper.cancel()
+        if keeper is not None:
+            keeper.cancel()
         if garments is not None:
             garments.cancel()
         await consumer.stop()
-        await sender.stop()
+        await (producer if pubsub else sender).stop()
         restore_connects()
         server.shutdown()
 

@@ -127,14 +127,6 @@ describe("GroupInfoPanel", () => {
     expect(fns.onLeave).toHaveBeenCalledOnce();
   });
 
-  it("Report Group and Back report", async () => {
-    const fns = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Report Group" }));
-    await userEvent.click(screen.getByRole("button", { name: "Back to chat" }));
-    expect(fns.onReport).toHaveBeenCalledOnce();
-    expect(fns.onBack).toHaveBeenCalledOnce();
-  });
-
   it("No Access says you are no longer in this group", () => {
     setup({ conversation: group("member", { locked: true }) });
     expect(

@@ -1,7 +1,9 @@
 // Command liveprovider is the local live channel provider: it answers
 // live.requested with live.state for a MediaMTX server (LIVE_PROVIDER
 // mediamtx) and serves MediaMTX's auth callback. Cloud runs the Google Live
-// Stream API provider instead (C66).
+// Stream API provider instead (C66). BUS_DRIVER picks the bus: on kafka (default)
+// it consumes the requests lane itself; on pubsub a push subscription calls
+// POST /internal/pubsub with each live.requested, and there is no consumer.
 package main
 
 import (
@@ -20,6 +22,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/bus"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
@@ -69,11 +72,12 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	producer, err := kafka.NewProducer(cfg.Kafka, contract, store)
+	producer, err := bus.NewProducer(ctx, cfg, contract, store)
 	if err != nil {
 		return err
 	}
 	defer producer.Close()
+	internalAudience := strings.TrimRight(os.Getenv("INTERNAL_AUDIENCE"), "/")
 	var pollers []*liveprovider.Provider
 	var gateways []*liveprovider.Gateway
 
@@ -120,7 +124,7 @@ func run() error {
 			gcfg.SampleWindow, gcfg.SampleMargin = 75*time.Second, 15*time.Second
 		}
 		gw := liveprovider.NewGateway(gcfg, be, store, liveprovider.KafkaEmitter{Producer: producer})
-		guard := handler.InternalGuard(handler.NewGoogleVerifier(), strings.TrimRight(os.Getenv("INTERNAL_AUDIENCE"), "/"), strings.Split(os.Getenv("INTERNAL_INVOKERS"), ","))
+		guard := handler.InternalGuard(handler.NewGoogleVerifier(), internalAudience, strings.Split(os.Getenv("INTERNAL_INVOKERS"), ","))
 		if gcfg.Sampler != nil { // with no media service there is nothing to sweep
 			mux.Handle("POST /internal/live/sweep", guard(sweepHandler(gw)))
 		}
@@ -162,13 +166,21 @@ func run() error {
 			return handle(ctx, data)
 		},
 	}
-	consumer, err := kafka.NewConsumer(cfg.Kafka, "apparule-live-provider", kafka.TopicRequests, handlers, nil, contract, store)
-	if err != nil {
-		return err
+	// consumer reads the requests lane on kafka; on pubsub the same routine is the push handler's.
+	var consumer *kafka.Consumer
+	switch cfg.BusDriver {
+	case config.DriverKafka:
+		consumer, err = kafka.NewConsumer(cfg.Kafka, "apparule-live-provider", kafka.TopicRequests, handlers, nil, contract, store)
+		if err != nil {
+			return err
+		}
+	case config.DriverPubSub:
+		router := kafka.NewRouter(kafka.TopicRequests, handlers, nil, contract, store)
+		mux.Handle("POST /internal/pubsub", pushHandler(handler.NewGoogleVerifier(), internalAudience, cfg.PushInvokers, router))
 	}
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		if !consumer.Running() {
+		if consumer != nil && !consumer.Running() {
 			http.Error(w, "consumer stopped", http.StatusServiceUnavailable)
 			return
 		}
@@ -177,7 +189,9 @@ func run() error {
 	srv := &http.Server{Addr: ":" + envOr("LIVE_PROVIDER_PORT", "8090"), Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 
 	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return consumer.Run(gctx) })
+	if consumer != nil {
+		g.Go(func() error { return consumer.Run(gctx) })
+	}
 	g.Go(func() error {
 		for _, gw := range gateways {
 			go gw.Run(gctx, time.Duration(envInt("LIVE_POLL_SECONDS", 60))*time.Second, func(err error) { slog.WarnContext(gctx, "live provider poll failed", "error", err) })
@@ -216,4 +230,10 @@ func sweepHandler(gw *liveprovider.Gateway) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(res)
 	})
+}
+
+// pushHandler serves the live.requested push subscription (ordered by stream id): the same routine the Kafka
+// consumer runs, behind a guard that passes only the push service account.
+func pushHandler(v handler.Verifier, audience string, invokers []string, router *kafka.Consumer) http.Handler {
+	return handler.InternalGuard(v, audience, invokers)(&bus.Push{Topic: kafka.TopicRequests, Processor: router})
 }

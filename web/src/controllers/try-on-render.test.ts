@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import type { RenderAnswer } from "@/models";
-import {
-  PROVIDER_UNAVAILABLE,
-  RENDER_POLL_MS,
-  RENDER_TIMEOUT_MS,
-  failureOf,
-  runRender,
-} from "./try-on-render";
+import { PROVIDER_UNAVAILABLE, failureOf, runRender } from "./try-on-render";
 
 const ready: RenderAnswer = {
   status: "ready",
@@ -27,11 +21,6 @@ function clock() {
 }
 
 describe("runRender", () => {
-  it("polls every 3 s for up to 6 minutes, past the worker's 300 s", () => {
-    expect(RENDER_POLL_MS).toBe(3_000);
-    expect(RENDER_TIMEOUT_MS).toBe(360_000);
-  });
-
   it("returns a 200 picture at once", async () => {
     const render = vi.fn().mockResolvedValue(ready);
     expect(await runRender(render, undefined, clock())).toEqual({

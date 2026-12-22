@@ -121,9 +121,24 @@ func newSettler(drain func(context.Context, time.Duration) bool, flush func(cont
 	return settler{drain: drain, flush: flush, recheck: recheck, budget: budget}
 }
 
+// flushOnlySettler is the settle on Pub/Sub: nothing to drain or wake, so it
+// publishes the outbox and answers caught up unless that failed.
+func flushOnlySettler(flush func(context.Context) (int, error)) settler {
+	return settler{flush: flush, budget: settleBudget}
+}
+
 // run answers whether everything was handled: a round found the lanes
 // caught up and published nothing.
 func (s settler) run(ctx context.Context) bool {
+	if s.drain == nil {
+		ctx, cancel := context.WithTimeout(ctx, s.budget)
+		defer cancel()
+		if _, err := s.flush(ctx); err != nil {
+			slog.WarnContext(ctx, "outbox flush failed; the next pass retries", "step", "settle", "error", err)
+			return false
+		}
+		return true
+	}
 	started := time.Now()
 	budget := s.budget
 	if deadline, ok := ctx.Deadline(); ok {

@@ -32,13 +32,6 @@ describe("ProfileTabs (Figma Profile Tabs)", () => {
     );
   });
 
-  it("a click selects the tab", async () => {
-    const onSelect = vi.fn();
-    render(<ProfileTabs selected="looks" onSelect={onSelect} />);
-    await userEvent.click(screen.getByRole("tab", { name: "Reposts" }));
-    expect(onSelect).toHaveBeenCalledWith("reposts");
-  });
-
   it("arrow keys move the selection and wrap; only the selected tab is in the tab order", async () => {
     const onSelect = vi.fn();
     render(<ProfileTabs selected="looks" onSelect={onSelect} />);

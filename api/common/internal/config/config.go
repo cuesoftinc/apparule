@@ -26,10 +26,15 @@ type Config struct {
 	CORSOrigins []string
 	DatabaseURL string
 
-	Kafka   Kafka
-	Redis   Redis
-	Storage Storage
-	Wake    Wake
+	// BusDriver picks the message bus: DriverKafka (default; compose, Helm,
+	// self-host) or DriverPubSub (hosted). Kafka and the settle half of Wake
+	// are read only on DriverKafka; PubSub only on DriverPubSub.
+	BusDriver string
+	Kafka     Kafka
+	PubSub    PubSub
+	Redis     Redis
+	Storage   Storage
+	Wake      Wake
 	// Playback serves Reel playlists from this API with signed segments.
 	Playback Playback
 	// LiveSigning is the Cloudflare Stream signing key common signs playback tokens with.
@@ -77,6 +82,13 @@ type Config struct {
 	// SettleInvokerEmails are the other service accounts (uploads) that may
 	// call POST /internal/settle, on top of the scheduler's.
 	SettleInvokerEmails []string
+	// PushInvokers are the service accounts (the Pub/Sub push subscriptions'
+	// identity) that may call POST /internal/pubsub/* with an ID token for
+	// SchedulerAudience. Used only with DriverPubSub.
+	PushInvokers []string
+	// PushConcurrency bounds the push handlers running at once in one
+	// instance, so push fan-in stays inside the Postgres connection budget.
+	PushConcurrency int
 	// RealtimeInvokerEmail is api/realtime's service account, the only caller of
 	// POST /internal/realtime/audience; unset fails the route closed.
 	RealtimeInvokerEmail string
@@ -205,6 +217,20 @@ type Mail struct {
 
 // AppleEnabled reports whether Sign in with Apple is configured.
 func (a Auth) AppleEnabled() bool { return a.AppleClientID != "" }
+
+// The bus drivers BUS_DRIVER accepts.
+const (
+	DriverKafka  = "kafka"
+	DriverPubSub = "pubsub"
+)
+
+// PubSub names the Google Pub/Sub topics: <TopicPrefix>-uploads, -requests and
+// -results in Project. The runtime service account is the identity; there is
+// no credential setting (PUBSUB_EMULATOR_HOST is read by the Google client).
+type PubSub struct {
+	Project     string
+	TopicPrefix string
+}
 
 type Kafka struct {
 	Brokers  []string
@@ -469,12 +495,6 @@ func Load() (*Config, error) {
 		SettleInvokerEmails:   split(os.Getenv("SETTLE_INVOKERS")),
 		RealtimeInvokerEmail:  strings.TrimSpace(os.Getenv("REALTIME_INVOKER")),
 		OnCloudRun:            os.Getenv("K_SERVICE") != "",
-		Kafka: Kafka{
-			Brokers:  split(need("KAFKA_BROKERS")),
-			Username: os.Getenv("KAFKA_USERNAME"),
-			Password: os.Getenv("KAFKA_PASSWORD"),
-			SSLCA:    os.Getenv("KAFKA_SSL_CA"),
-		},
 		Redis: Redis{
 			Host:     os.Getenv("REDIS_HOST"),
 			Port:     or(os.Getenv("REDIS_PORT"), "6379"),
@@ -498,13 +518,6 @@ func Load() (*Config, error) {
 		LiveSigning: LiveSigning{
 			KeyID: strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_ID")),
 			PEM:   strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM")),
-		},
-		Wake: Wake{
-			Segmentation: strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL")),
-			Commerce:     strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL")),
-			Live:         strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
-			TryOn:        strings.TrimSpace(os.Getenv("WAKE_TRYON_URL")),
-			Media:        strings.TrimSpace(os.Getenv("WAKE_MEDIA_URL")),
 		},
 		Shipping: Shipping{
 			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
@@ -641,6 +654,7 @@ func Load() (*Config, error) {
 		TestDesignerCode:          strings.TrimSpace(os.Getenv("TEST_DESIGNER_SIGNIN_CODE")),
 		Production:                logging.Env() == "production",
 	}
+	cfg.loadBus(need)
 	cfg.HumanProof = loadHumanProof(cfg.WebURL)
 	cfg.HumanProof.settle(cfg.OnCloudRun)
 	cfg.Mail = Mail{
@@ -670,6 +684,44 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
 	}
 	return cfg, nil
+}
+
+// loadBus reads the settings of the configured bus driver and no others, so
+// pubsub needs no KAFKA_* and runs no settle wake.
+func (cfg *Config) loadBus(need func(string) string) {
+	cfg.BusDriver = or(strings.TrimSpace(os.Getenv("BUS_DRIVER")), DriverKafka)
+	live := Wake{
+		// Not bus settles: the live webhook and sampling sweep are forwarded to the live provider, and the daily
+		// credit check asks the try on worker, on every driver.
+		Live:  strings.TrimSpace(os.Getenv("WAKE_LIVE_URL")),
+		TryOn: strings.TrimSpace(os.Getenv("WAKE_TRYON_URL")),
+	}
+	switch cfg.BusDriver {
+	case DriverKafka:
+		cfg.Kafka = Kafka{
+			Brokers:  split(need("KAFKA_BROKERS")),
+			Username: os.Getenv("KAFKA_USERNAME"),
+			Password: os.Getenv("KAFKA_PASSWORD"),
+			SSLCA:    os.Getenv("KAFKA_SSL_CA"),
+		}
+		cfg.Wake = live
+		cfg.Wake.Segmentation = strings.TrimSpace(os.Getenv("WAKE_SEGMENTATION_URL"))
+		cfg.Wake.Commerce = strings.TrimSpace(os.Getenv("WAKE_COMMERCE_URL"))
+		cfg.Wake.Media = strings.TrimSpace(os.Getenv("WAKE_MEDIA_URL"))
+	case DriverPubSub:
+		cfg.Wake = live
+		cfg.PubSub = PubSub{
+			Project:     or(strings.TrimSpace(os.Getenv("PUBSUB_PROJECT")), strings.TrimSpace(os.Getenv("GOOGLE_CLOUD_PROJECT"))),
+			TopicPrefix: or(strings.TrimSpace(os.Getenv("PUBSUB_TOPIC_PREFIX")), "apparule"),
+		}
+		if cfg.PubSub.Project == "" {
+			need("PUBSUB_PROJECT (or GOOGLE_CLOUD_PROJECT)")
+		}
+		cfg.PushInvokers = split(os.Getenv("PUBSUB_PUSH_INVOKERS"))
+		cfg.PushConcurrency = max(atoi(os.Getenv("PUBSUB_PUSH_CONCURRENCY"), 2), 1)
+	default:
+		need("BUS_DRIVER (kafka|pubsub, not " + strconv.Quote(cfg.BusDriver) + ")")
+	}
 }
 
 const (

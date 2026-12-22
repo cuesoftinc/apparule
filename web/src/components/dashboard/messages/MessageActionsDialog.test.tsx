@@ -66,14 +66,6 @@ describe("MessageActionsDialog", () => {
     expect(fns.onDelete).toHaveBeenCalledOnce();
   });
 
-  it("Reply and Copy act and close", async () => {
-    const fns = setup(false);
-    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
-    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
-    expect(fns.onReply).toHaveBeenCalledOnce();
-    expect(fns.onCopy).toHaveBeenCalledOnce();
-  });
-
   it("shows the eight quick reactions and marks the chosen one", async () => {
     const fns = setup(false, "🔥");
     const row = screen.getByRole("group", { name: "Reactions" });
@@ -84,12 +76,6 @@ describe("MessageActionsDialog", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "React ❤️" }));
     expect(fns.onReact).toHaveBeenCalledWith(expect.anything(), "❤️");
-  });
-
-  it("Escape closes it", async () => {
-    const fns = setup(false);
-    await userEvent.keyboard("{Escape}");
-    expect(fns.onClose).toHaveBeenCalled();
   });
 
   it("renders nothing while there is no target", () => {

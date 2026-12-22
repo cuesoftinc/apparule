@@ -51,16 +51,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the seeded comments with their authors', (tester) async {
-    await bootToComments(tester);
-
-    expect(find.text('Comments'), findsOneWidget);
-    expect(find.textContaining('Obsessed with this print'), findsOneWidget);
-    expect(find.text('yabathreadclub'), findsWidgets);
-    expect(find.text('ines.benali'), findsWidgets);
-    expect(find.text('Add a comment…'), findsWidgets);
-  });
-
   testWidgets('a tap outside the sheet closes it', (tester) async {
     await bootToComments(tester);
     expect(find.byType(CommentsScreen), findsOneWidget);

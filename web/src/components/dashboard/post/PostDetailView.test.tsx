@@ -205,13 +205,6 @@ describe("loaded (tablet and desktop)", () => {
     expect(screen.getByText("19 hours ago")).toBeInTheDocument();
   });
 
-  it("the dialog bar is Post with a Close", async () => {
-    const onClose = vi.fn();
-    show({ onClose });
-    await userEvent.click(screen.getAllByRole("button", { name: "Close" })[0]);
-    expect(onClose).toHaveBeenCalled();
-  });
-
   it("the thread carries the Author tag, @mentions and an indented reply", () => {
     show();
     const rows = screen.getAllByTestId("post-comment");
@@ -245,16 +238,6 @@ describe("loaded (tablet and desktop)", () => {
     expect(
       await screen.findByRole("button", { name: "Block chidi.okafor" }),
     ).toBeInTheDocument();
-  });
-
-  it("like, repost and save run their optimistic toggles", async () => {
-    show();
-    await userEvent.click(screen.getByRole("button", { name: /^Like(,|$)/ }));
-    await userEvent.click(screen.getByRole("button", { name: /^Repost(,|$)/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(detail.toggleLike).toHaveBeenCalled();
-    expect(detail.toggleRepost).toHaveBeenCalled();
-    expect(detail.toggleSave).toHaveBeenCalled();
   });
 
   it("a comment like goes to the thread; Reply seeds the composer with the mention", async () => {

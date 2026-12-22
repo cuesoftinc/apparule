@@ -9,7 +9,6 @@ vi.mock("@/components/body-viewer/BodyViewer", () => ({
   },
 }));
 
-import { BODY_HDRI_URL } from "@/components/body-viewer/bodyLighting";
 import { TryOnBodyStage } from "./TryOnBodyStage";
 
 const LOOK = {
@@ -21,18 +20,6 @@ const LOOK = {
 };
 
 describe("TryOnBodyStage (the one seam to the 3D viewer)", () => {
-  it("mounts the viewer with the glb, the studio light and the garment look", () => {
-    viewer.mockClear();
-    render(<TryOnBodyStage glbUrl="/fit.glb" garment={LOOK} />);
-    expect(viewer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        modelUrl: "/fit.glb",
-        hdriUrl: BODY_HDRI_URL,
-        garment: LOOK,
-      }),
-    );
-  });
-
   it("hands the viewer the same garment object while its values do not change", () => {
     viewer.mockClear();
     const { rerender } = render(

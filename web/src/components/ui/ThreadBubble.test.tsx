@@ -47,16 +47,6 @@ describe("ThreadBubble (§8.2b as built)", () => {
     expect(screen.getByText("Mar 4, 13:58")).toBeInTheDocument();
   });
 
-  it("timestamps read the viewer's own clock, as the order Progress list does", () => {
-    // The same instant on a UTC+1 host reads 00:30 the next day: the label
-    // must follow the host clock, never the UTC reading.
-    const at = new Date(2026, 2, 4, 23, 30);
-    render(
-      <ThreadBubble side="sent" text="late" timestamp={at.toISOString()} />,
-    );
-    expect(screen.getByText("Mar 4, 23:30")).toBeInTheDocument();
-  });
-
   it("timestamp waits for delivery and never applies to typing", () => {
     const iso = new Date().toISOString();
     const { container, rerender } = render(

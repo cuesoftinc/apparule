@@ -7,9 +7,10 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 )
 
-// KafkaEmitter sends live.state on the results lane.
+// KafkaEmitter sends live.state on the results lane, through whichever bus
+// driver the producer is (Kafka or Pub/Sub).
 type KafkaEmitter struct {
-	Producer *kafka.Producer
+	Producer kafka.Sender
 }
 
 func (e KafkaEmitter) Emit(ctx context.Context, requestID string, msg StateMessage) error {

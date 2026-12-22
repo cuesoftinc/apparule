@@ -348,6 +348,20 @@ gateway answers `503` with `Retry-After` while the bus is away.
   the service back on through the provider's API); apparule and the other
   sibling run no heartbeat or watchdog. Bulk data never rides the bus (the monitoring service telemetry
   goes through the OpenTelemetry Collector instead). ☑
+- **X-12 Hosted bus on Google Pub/Sub (owner, 2026-12-21, D4)**: amends X-11
+  for hosted Apparule only. On GCP every service runs `BUS_DRIVER=pubsub`: per-product
+  topics `apparule-uploads`, `apparule-requests`, `apparule-results` and
+  `apparule-dead-letter` (Pub/Sub names hold no dots), one subscription per consumer
+  with a filter on the `type` attribute in place of "read and skip", ordering by
+  today's Kafka key where a consumer needs it (common's uploads and results, commerce,
+  live-provider). Consumers are push endpoints (`/internal/pubsub…`, OIDC from
+  `apparule-push`) running the same per-message routine as the Kafka consumer;
+  try-on reads by streaming pull (its handlers outlast the push ack limit), woken by
+  a doorbell push. No settle drains, wake calls or broker gates on that path; the
+  outbox, sweeps and idempotent handlers stay, and `/internal/settle` only flushes.
+  Self-host (compose, Helm) keeps Kafka (`BUS_DRIVER=kafka`, the default), and the
+  same switch is the production way back. Envelope, claim check and schemas are
+  unchanged. ☑
 
 ## Mobile (apparule-only)
 

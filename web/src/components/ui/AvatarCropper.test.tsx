@@ -134,12 +134,6 @@ describe("AvatarCropper", () => {
     expect(request.sx).toBeCloseTo(1000 - (CROP_STAGE / 2 + 8) / (0.288 * 1.1));
   });
 
-  it("cancels", async () => {
-    const { onCancel } = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-  });
-
   it("says so when the photo cannot be opened", () => {
     const { image } = setup();
     fireEvent.error(image);

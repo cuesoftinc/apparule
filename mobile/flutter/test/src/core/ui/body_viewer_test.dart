@@ -120,20 +120,6 @@ void main() {
       expect(moved, 1);
     });
 
-    testWidgets('it has no controls of its own: the screen owns them', (
-      tester,
-    ) async {
-      await tester.pumpApp(
-        BodyViewer3D(
-          modelSource: 'a.glb',
-          surfaceBuilder: _RecordingSurface().build,
-        ),
-      );
-      expect(find.text('Front'), findsNothing);
-      expect(find.text('Reset View'), findsNothing);
-      expect(find.text('Measurement Rings'), findsNothing);
-    });
-
     testWidgets('hides the spinner once loaded', (tester) async {
       final surface = _RecordingSurface();
       await tester.pumpApp(

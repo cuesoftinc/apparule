@@ -8,8 +8,6 @@ import (
 	"reflect"
 	"testing"
 
-	kgo "github.com/segmentio/kafka-go"
-
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
@@ -74,21 +72,26 @@ type fakeSender struct {
 	write    error
 }
 
-func (f fakeSender) Message(_ context.Context, event, key, _ string, _ json.RawMessage) (kgo.Message, error) {
+func (f fakeSender) Message(_ context.Context, event, key, _ string, _ json.RawMessage) (kafka.Message, error) {
 	if f.contract[key] {
-		return kgo.Message{}, fmt.Errorf("%w: %s", kafka.ErrContract, event)
+		return kafka.Message{}, fmt.Errorf("%w: %s", kafka.ErrContract, event)
 	}
-	return kgo.Message{Key: []byte(key)}, nil
+	return kafka.Message{Key: key}, nil
 }
 
-func (f fakeSender) Write(context.Context, ...kgo.Message) error { return f.write }
+func (f fakeSender) Write(context.Context, ...kafka.Message) error { return f.write }
+
+var (
+	errTooLarge = errors.New("message too large")
+	errAway     = errors.New("broker away")
+)
 
 func TestSendParksWhatCanNeverBeSentAndRetriesWhatCan(t *testing.T) {
 	rows := []repository.OutboxRow{{ID: 1, Key: "bad"}, {ID: 2, Key: "ok"}, {ID: 3, Key: "big"}, {ID: 4, Key: "later"}}
 	p := &Publisher{Producer: fakeSender{contract: map[string]bool{"bad": true},
-		write: kgo.WriteErrors{nil, kgo.MessageSizeTooLarge, kgo.NotLeaderForPartition}}}
+		write: kafka.WriteErrors{nil, kafka.MarkPermanent(errTooLarge), errAway}}}
 	out, err := p.send(context.Background(), rows)
-	if !errors.Is(err, kgo.NotLeaderForPartition) {
+	if !errors.Is(err, errAway) {
 		t.Fatalf("err = %v, want the broker error that waits for the next pass", err)
 	}
 	if !reflect.DeepEqual(out.sent, []int64{2}) || len(out.parked) != 2 || out.parked[0].id != 1 || out.parked[1].id != 3 {

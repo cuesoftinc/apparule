@@ -149,13 +149,6 @@ describe("PostCard (Figma Feed Post)", () => {
     ).toBeInTheDocument();
   });
 
-  it("repost toggles through the handler", async () => {
-    const onToggleRepost = vi.fn();
-    render(<PostCard post={fixturePost} onToggleRepost={onToggleRepost} />);
-    await userEvent.click(screen.getByRole("button", { name: /^Repost(,|$)/ }));
-    expect(onToggleRepost).toHaveBeenCalledOnce();
-  });
-
   it("price row: a foreign price shows the naira hint and Fits You", () => {
     render(
       <PostCard

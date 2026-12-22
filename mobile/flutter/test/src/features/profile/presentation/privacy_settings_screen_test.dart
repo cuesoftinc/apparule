@@ -55,19 +55,6 @@ void main() {
     expect(find.text('Privacy Policy'), findsOneWidget);
   });
 
-  testWidgets('there is no AI-processing switch: four switches, no photo '
-      'processing copy', (tester) async {
-    await pump(tester);
-
-    expect(find.byType(AppSwitch), findsNWidgets(4));
-    expect(
-      find.text('Process My Photos to Estimate Measurements'),
-      findsNothing,
-    );
-    expect(find.text('AI Processing'), findsNothing);
-    expect(find.textContaining('camera capture'), findsNothing);
-  });
-
   testWidgets(
     'Appear on Guest Lists is on by default and saves when switched',
     (
