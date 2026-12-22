@@ -151,6 +151,8 @@ def _refund_request(charges, feed=0, story=0):
 
 def _stripe(calls):
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # no earlier refund or transfer
         calls.append((request.method, request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
         return httpx.Response(200, json={"id": "re_1", "status": "succeeded"})
 
@@ -169,7 +171,8 @@ def test_the_unspent_remainder_is_refunded_with_its_share_of_vat(contract):
     assert out["ad_amount"]["amount"] == 600_000
     assert out["ad_vat"]["amount"] == 45_000
     assert sum(line["amount"] for line in out["ledger"]) == 0
-    assert calls == [("POST", "/v1/refunds", {"payment_intent": "pi_1", "amount": "645000"}, f"ad-refund-{CAMPAIGN}:adc_a_1")]
+    key = f"ad-refund-{CAMPAIGN}:adc_a_1"
+    assert calls == [("POST", "/v1/refunds", {"payment_intent": "pi_1", "amount": "645000", "metadata[apparule_key]": key}, key)]
 
 
 def test_a_top_up_is_refunded_before_the_first_charge():
@@ -193,11 +196,13 @@ def test_a_paystack_charge_is_refunded_through_paystack():
     charge = {"reference": "adc_a_1", "provider": "paystack", "provider_ref": "4099260516", "budget_minor": 1_000_000, "vat_minor": 75_000, "refunded_minor": 0}
     outcomes = asyncio.run(ads.refund(_refund_request([charge]), fake.client(), None))
     assert outcomes[0]["kind"] == "ad_refund_issued"
-    assert fake.calls == [("POST", "/refund", {"transaction": "4099260516", "amount": 1_075_000})]
+    assert fake.calls == [("POST", "/refund", {"transaction": "4099260516", "amount": 1_075_000, "merchant_note": f"apparule:ad-refund-{CAMPAIGN}:adc_a_1"})]
 
 
 def test_a_provider_that_is_away_fails_the_refund_for_a_human():
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # no earlier refund or transfer
         return httpx.Response(503)
 
     down = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)

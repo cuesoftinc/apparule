@@ -1,9 +1,12 @@
 """A small Paystack API client: only the calls commerce makes (§6.3, §6.4,
-pages.md B8). Every money call carries an idempotency reference derived from
-the order's transition, so a consumer restart can never pay twice."""
+pages.md B8). A transfer carries our reference, which Paystack refuses to use
+twice. A refund has no such field, so refund() names itself with our key in
+merchant_note and first looks for a refund already made under that key: a
+redelivered message (both buses deliver at least once) never refunds twice."""
 
 import asyncio
 import logging
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
@@ -20,6 +23,15 @@ class PaystackError(Exception):
 
 class PaystackUnavailable(Exception):
     """Paystack could not be reached or answered 5xx after retries."""
+
+
+class RefundUnconfirmed(Exception):
+    """The transaction already has refunds we cannot account for: refunding now
+    might pay the shopper twice, so nothing is sent and a human decides."""
+
+
+# How far back refund() looks for an earlier refund of the same transaction.
+REFUND_LOOKBACK = timedelta(days=400)
 
 
 class Paystack:
@@ -65,8 +77,34 @@ class Paystack:
     async def verify_transfer(self, reference: str) -> dict:
         return await self._call("GET", f"/transfer/verify/{reference}")
 
-    async def refund(self, transaction: str, amount: int) -> dict:
-        return await self._call("POST", "/refund", json={"transaction": transaction, "amount": amount})
+    async def refund(self, transaction: str, amount: int, key: str, reference: str = "", known_refunded: int | None = None) -> dict:
+        """Refunds `amount` of a transaction once per `key`. A refund already made
+        under the key (a redelivery after Paystack took the first call) is
+        returned instead of a new one. With `known_refunded`, refunds of this
+        transaction under other keys must add up to no more than it, else
+        RefundUnconfirmed. When the lookup fails nothing is sent
+        (PaystackUnavailable): unsure means no refund."""
+        note = "apparule:" + key
+        live = [r for r in await self._refunds_of(transaction, reference) if str(r.get("status", "")).lower() != "failed"]
+        for r in live:
+            if r.get("merchant_note") == note:
+                log.info("refund already made under its key", extra={"refund_id": r.get("id")})
+                return r
+        if known_refunded is not None:
+            other = sum(int(r.get("amount") or 0) for r in live)
+            if other > known_refunded:
+                raise RefundUnconfirmed(f"{other} refunded where {known_refunded} is known")
+        return await self._call("POST", "/refund", json={"transaction": transaction, "amount": amount, "merchant_note": note})
+
+    async def _refunds_of(self, transaction: str, reference: str) -> list[dict]:
+        """Every refund of one transaction (Paystack lists refunds by date only)."""
+        now = datetime.now(UTC)
+        try:
+            items = await self._list("/refund", {"from": (now - REFUND_LOOKBACK).strftime("%Y-%m-%dT%H:%M:%SZ"), "to": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+        except PaystackError as exc:
+            raise PaystackUnavailable("/refund lookup") from exc
+        names = {str(transaction), str(reference)} - {""}
+        return [r for r in items if str(r.get("transaction", "")) in names or str(r.get("transaction_reference", "")) in names]
 
     async def transactions(self, start: str, end: str) -> list[dict]:
         return await self._list("/transaction", {"from": start, "to": end, "status": "success"})

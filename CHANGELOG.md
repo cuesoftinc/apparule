@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A dispute settled in part pays the designer and books the payout: common claimed one payment outcome per message, so it kept the shopper's refund and dropped the payout that followed it under the same message; it now keeps the first decision of each kind (charge, payout, refund, recipient; each ad charge on its own) (#951).
+- A refund is made once however often its message is delivered: commerce first asks Paystack or Stripe for a refund already made under the order's key (Paystack refunds carry no key of their own, and Stripe forgets its keys after 24 hours), refunds nothing when the provider cannot say or shows refunds it cannot account for (`refund_unconfirmed`), and a Stripe payout first looks for a transfer already made for the order.
+- A spend batch delivered again no longer closes or reopens a campaign on stale totals: its state is dated by when the batch was taken.
+
 ## [1.2.31] - 2026-12-22
 
 ### Added

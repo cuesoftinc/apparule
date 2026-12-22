@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 )
@@ -96,8 +97,9 @@ func (e *emulator) transfer(w http.ResponseWriter, r *http.Request) {
 
 func (e *emulator) refund(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Transaction string `json:"transaction"`
-		Amount      int64  `json:"amount"`
+		Transaction  string `json:"transaction"`
+		Amount       int64  `json:"amount"`
+		MerchantNote string `json:"merchant_note"`
 	}
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in) != nil || in.Amount < 1 || in.Transaction == "" {
 		reply(w, http.StatusBadRequest, false, "Invalid refund", nil)
@@ -105,7 +107,7 @@ func (e *emulator) refund(w http.ResponseWriter, r *http.Request) {
 	}
 	e.mu.Lock()
 	e.nextID++
-	rf := map[string]any{"id": 9000 + e.nextID, "transaction": in.Transaction, "amount": in.Amount, "status": "processed", "currency": "NGN"}
+	rf := map[string]any{"id": 9000 + e.nextID, "transaction": in.Transaction, "amount": in.Amount, "status": "processed", "currency": "NGN", "merchant_note": in.MerchantNote}
 	e.refunds = append(e.refunds, rf)
 	e.mu.Unlock()
 	slog.Info("refund", "transaction", in.Transaction, "amount", in.Amount)
@@ -122,11 +124,22 @@ func (e *emulator) listTransfers(w http.ResponseWriter, _ *http.Request) {
 	reply(w, http.StatusOK, true, "Transfers retrieved", out)
 }
 
-func (e *emulator) listRefunds(w http.ResponseWriter, _ *http.Request) {
+// listRefunds pages as Paystack does (perPage, page from 1), so a client that
+// reads every page stops.
+func (e *emulator) listRefunds(w http.ResponseWriter, r *http.Request) {
+	per, _ := strconv.Atoi(r.URL.Query().Get("perPage"))
+	if per < 1 {
+		per = 50
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if page < 1 {
+		page = 1
+	}
 	e.mu.Lock()
-	out := append([]map[string]any{}, e.refunds...)
+	all := append([]map[string]any{}, e.refunds...)
 	e.mu.Unlock()
-	reply(w, http.StatusOK, true, "Refunds retrieved", out)
+	from, to := min((page-1)*per, len(all)), min(page*per, len(all))
+	reply(w, http.StatusOK, true, "Refunds retrieved", all[from:to])
 }
 
 func (e *emulator) listTransactions(w http.ResponseWriter, _ *http.Request) {

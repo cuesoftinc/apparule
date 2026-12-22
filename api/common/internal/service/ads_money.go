@@ -482,13 +482,15 @@ type adStateMsg struct {
 		Feed  int64 `json:"feed"`
 		Story int64 `json:"story"`
 	} `json:"spent"`
-	AsOf time.Time `json:"as_of"`
+	AsOf    time.Time `json:"as_of"`
+	BatchID string    `json:"batch_id"`
 }
 
 // OnAdsCampaignState stores what commerce says about a campaign's budget.
 // common only reads it (D77): serving needs `active`, and the spend is written
 // back into the rollups so spent_minor equals their sum and never passes the
-// budget. The totals are cumulative, so a replay or an old message changes nothing.
+// budget. The totals are cumulative and a spend batch's state is dated by the
+// batch, so a replay or an old message changes nothing.
 func (s *Services) OnAdsCampaignState(ctx context.Context, raw json.RawMessage) error {
 	var m adStateMsg
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -507,7 +509,19 @@ func (s *Services) OnAdsCampaignState(ctx context.Context, raw json.RawMessage) 
 			slog.Error("campaign state for an unpaid campaign ignored", "step", "ads.campaign_state", "campaign_id", c.ID)
 			return nil
 		}
-		applied, err := repository.ClaimAdCommerceState(ctx, tx, c.ID, m.State, m.AsOf)
+		at := m.AsOf
+		if m.BatchID != "" {
+			// A spend batch's word is as old as the batch, not as old as commerce's reading of it:
+			// a redelivered batch then loses to every later batch and charge instead of reopening
+			// or closing the campaign on stale totals.
+			if at, err = repository.AdSpendBatchAt(ctx, tx, c.ID, m.BatchID); errors.Is(err, repository.ErrNotFound) {
+				slog.Warn("campaign state for an unknown spend batch ignored", "step", "ads.campaign_state", "campaign_id", c.ID)
+				return nil
+			} else if err != nil {
+				return err
+			}
+		}
+		applied, err := repository.ClaimAdCommerceState(ctx, tx, c.ID, m.State, at)
 		if err != nil || !applied {
 			return err
 		}

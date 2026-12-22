@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 
 from payments import money, outcome_id, settled_amount
 from paystack import Paystack, PaystackError, PaystackUnavailable
+from paystack import RefundUnconfirmed as PaystackRefundUnconfirmed
+from stripe import RefundUnconfirmed as StripeRefundUnconfirmed
 from stripe import Stripe, StripeError, StripeUnavailable
 
 # A budget charge settles an approved campaign; a top-up settles a paid one.
@@ -142,17 +144,22 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
         if not provider_ref:
             outcomes.append(failed("provider_reference_mismatch"))
             continue
+        # What this charge already gave back, VAT share included, as the provider counts it (one minor unit of rounding allowed).
+        known = c["refunded_minor"] + c["refunded_minor"] * c["vat_minor"] // c["budget_minor"] + (1 if c["refunded_minor"] else 0)
         try:
             if c["provider"] == "stripe":
                 if stripe is None:
                     outcomes.append(failed("provider_error"))
                     continue
-                result = await stripe.refund(provider_ref, take + vat_part, "ad-refund-" + source)
+                result = await stripe.refund(provider_ref, take + vat_part, "ad-refund-" + source, known_refunded=known)
             else:
                 if paystack is None:
                     outcomes.append(failed("provider_error"))
                     continue
-                result = await paystack.refund(provider_ref, take + vat_part)
+                result = await paystack.refund(provider_ref, take + vat_part, "ad-refund-" + source, reference=c["reference"], known_refunded=known)
+        except (PaystackRefundUnconfirmed, StripeRefundUnconfirmed):
+            outcomes.append(failed("refund_unconfirmed"))
+            continue
         except (PaystackError, StripeError):
             outcomes.append(failed("provider_refused"))
             continue

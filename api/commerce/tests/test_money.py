@@ -380,7 +380,7 @@ async def test_refund_returns_the_whole_charge(contract):
     out = await Movements(fake.client(), FEE).on_transition(msg)
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
     assert out["kind"] == "refund_issued" and out["amount"]["amount"] == 4_500_000
-    assert fake.calls[0][2] == {"transaction": "4099260516", "amount": 4_500_000}
+    assert fake.calls[0][2] == {"transaction": "4099260516", "amount": 4_500_000, "merchant_note": f"apparule:refund-{msg['transition_id']}"}
 
 
 def _stripe_event(**changes) -> dict:
@@ -411,6 +411,8 @@ def test_a_stripe_session_with_the_wrong_amount_or_no_intent_is_rejected():
 
 def _stripe_client(calls, status=200):
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # no earlier refund or transfer
         calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
         return httpx.Response(status, json={"id": "re_1", "status": "succeeded"} if status < 400 else {"error": {"message": "no"}})
 
@@ -424,7 +426,8 @@ async def test_a_stripe_paid_order_is_refunded_through_stripe(contract):
     out = await Movements(None, FEE, _stripe_client(calls)).on_transition(msg)
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
     assert out["kind"] == "refund_issued" and out["provider_ref"] == "re_1" and out["amount"]["amount"] == 4_500_000
-    assert calls == [("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "4500000"}, f"refund-{msg['transition_id']}")]
+    key = f"refund-{msg['transition_id']}"
+    assert calls == [("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "4500000", "metadata[apparule_key]": key}, key)]
     refused = await Movements(None, FEE, _stripe_client([], 400)).on_transition(msg)
     assert refused["kind"] == "refund_failed" and refused["reason"] == "provider_refused"
 
@@ -438,6 +441,8 @@ def _stripe_delivered() -> dict:
 
 def _transfer_client(calls: list, status: int = 200) -> Stripe:
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # no earlier refund or transfer
         calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
         return httpx.Response(status, json={"id": "tr_test_1"} if status < 400 else {"error": {"message": "no"}})
 
@@ -763,6 +768,8 @@ async def test_a_stripe_payout_leaves_shipping_out(contract):
     calls: list = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # no earlier refund or transfer
         calls.append(dict(httpx.QueryParams(request.content.decode())))
         return httpx.Response(200, json={"id": "tr_1"})
 
@@ -860,7 +867,7 @@ async def test_a_dispute_settled_in_part_refunds_the_shopper_then_pays_the_rest(
     assert refund["kind"] == "refund_issued" and refund["partial"] is True and refund["amount"]["amount"] == 1_000_000
     # 4,500,000 less the 1,000,000 given back leaves 3,500,000; the fee is 10% of that.
     assert payout["kind"] == "payout_released" and payout["fee"]["amount"] == 350_000 and payout["amount"]["amount"] == 3_150_000
-    assert fake.calls[0][2] == {"transaction": "4099260516", "amount": 1_000_000}
+    assert fake.calls[0][2] == {"transaction": "4099260516", "amount": 1_000_000, "merchant_note": f"apparule:refund-part-{msg['request_id']}-1000000"}
     assert fake.calls[1][2]["amount"] == 3_150_000
     # The whole charge leaves escrow exactly once across the two decisions.
     escrow = sum(line["amount"] for out in (refund, payout) for line in out["ledger"] if line["account"] == "escrow")
@@ -897,6 +904,8 @@ async def test_a_stripe_dispute_settled_in_part_refunds_by_stripe_and_transfers_
     calls: list = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # no earlier refund or transfer
         calls.append((request.url.path, dict(httpx.QueryParams(request.content.decode())), request.headers.get("Idempotency-Key")))
         return httpx.Response(200, json={"id": "re_1" if request.url.path.endswith("refunds") else "tr_1"})
 
@@ -904,7 +913,8 @@ async def test_a_stripe_dispute_settled_in_part_refunds_by_stripe_and_transfers_
     refund, payout = await Movements(None, FEE, stripe).outcomes(msg)
     contract.validate_data(topics.PAYMENTS_OUTCOME, refund)
     contract.validate_data(topics.PAYMENTS_OUTCOME, payout)
-    assert calls[0] == ("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "500000"}, f"refund-part-{msg['request_id']}-500000")
+    key = f"refund-part-{msg['request_id']}-500000"
+    assert calls[0] == ("/v1/refunds", {"payment_intent": "pi_test_1", "amount": "500000", "metadata[apparule_key]": key}, key)
     assert calls[1][1]["amount"] == "3600000"  # (4,500,000 - 500,000) less 10%
     assert sum(line["amount"] for out in (refund, payout) for line in out["ledger"] if line["account"] == "escrow") == -4_500_000
 
