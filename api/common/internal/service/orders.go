@@ -1578,7 +1578,10 @@ func (s *Services) firstResult(ctx context.Context, tx pgx.Tx, event string) (bo
 // ad refund across charges: one per charge), so the claim is per decision
 // slot within the request. The first decision in a slot wins, so a
 // redelivered request that commerce decides differently the second time (a
-// payout_failed after a pending payout_released) is still dropped.
+// payout_failed after a pending payout_released) is still dropped. The limit
+// of first-wins: an early failure that a redelivery reverses (refund_failed,
+// then refund_issued once the provider is back) stays dropped, and the money
+// that moved is left to reconcile.
 func (s *Services) firstOutcome(ctx context.Context, tx pgx.Tx, m outcomeMsg) (bool, error) {
 	id := kafka.RequestID(ctx)
 	if id == "" {

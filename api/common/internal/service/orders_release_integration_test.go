@@ -1014,18 +1014,17 @@ func TestASecondPayoutDecisionForOneTransitionIsDropped(t *testing.T) {
 	if _, err := r.e.s.ConfirmDelivery(ctx, r.customer, r.id); err != nil {
 		t.Fatal(err)
 	}
-	r.outcome(t, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_1", "amount": money(90_000), "fee": money(10_000),
+	// A pending transfer is the hazard: a later payout_failed could mark it failed while the money still moves.
+	r.outcome(t, map[string]any{"kind": "payout_released", "transfer_status": "pending", "reference": "po_x", "provider_ref": "TRF_1", "amount": money(90_000), "fee": money(10_000),
 		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}})
 	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "provider_error"})
-	if bal, pend, _ := r.earnings(t); bal != 90_000 || pend != 0 {
-		t.Fatalf("the first payout decision stands: balance %d pending %d", bal, pend)
-	}
-	var state, payout string
+	var payout string
+	var failed int
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT p.state, coalesce((SELECT po.state FROM payout po WHERE po.request_id = p.request_id), '')
-			FROM payment p WHERE p.request_id = $1`, r.id).Scan(&state, &payout)
+		return tx.QueryRow(ctx, `SELECT coalesce((SELECT state FROM payout WHERE request_id = $1), ''),
+			(SELECT count(*) FROM payment_outcome WHERE request_id = $1 AND kind = 'payout_failed')`, r.id).Scan(&payout, &failed)
 	})
-	if state != "released" || payout == "failed" {
-		t.Fatalf("a dropped second decision leaves the release: payment %q payout %q", state, payout)
+	if payout != "pending" || failed != 0 {
+		t.Fatalf("the second decision is dropped: payout %q, payout_failed outcomes %d", payout, failed)
 	}
 }
