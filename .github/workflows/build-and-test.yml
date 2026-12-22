@@ -509,7 +509,11 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Fail on a known vulnerability the code reaches
-        run: python3 scripts/check-dependency-audit.py go api/common
+        env:
+          # A push to main only reports: its pull request just passed, so a finding here is an advisory published since,
+          # and a red merge commit could never go green again. Pull requests and dependency-audit.yml (daily) enforce.
+          AUDIT_REPORT_ONLY: ${{ github.event_name == 'push' }}
+        run: make audit-go
 
   audit-python:
     name: audit · pip-audit (api services)
@@ -530,7 +534,11 @@ jobs:
         run: pip install pip-audit
 
       - name: Fail on a known vulnerability in a requirements file
-        run: python3 scripts/check-dependency-audit.py pip api/commerce/requirements.txt api/moderation/requirements.txt api/segmentation/requirements.txt api/media/requirements.txt api/tryon/requirements-worker.txt
+        env:
+          # A push to main only reports: its pull request just passed, so a finding here is an advisory published since,
+          # and a red merge commit could never go green again. Pull requests and dependency-audit.yml (daily) enforce.
+          AUDIT_REPORT_ONLY: ${{ github.event_name == 'push' }}
+        run: make audit-pip
 
   audit-node:
     name: audit · npm audit (web, uploads, realtime)
@@ -553,7 +561,11 @@ jobs:
         run: make test-dependency-audit
 
       - name: Fail on a high or critical advisory in production dependencies
-        run: python3 scripts/check-dependency-audit.py npm web api/uploads api/realtime
+        env:
+          # A push to main only reports: its pull request just passed, so a finding here is an advisory published since,
+          # and a red merge commit could never go green again. Pull requests and dependency-audit.yml (daily) enforce.
+          AUDIT_REPORT_ONLY: ${{ github.event_name == 'push' }}
+        run: make audit-npm
 
   common:
     name: api/common · vet + test + build
