@@ -131,7 +131,7 @@ Future<void> main() async {
   String? result;
   unawaited(
     driver
-        .requestData(null, timeout: const Duration(minutes: 20))
+        .requestData(null, timeout: const Duration(minutes: 42))
         .then<void>((value) => result = value)
         .catchError((Object _) {})
         .whenComplete(() => done = true),

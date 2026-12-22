@@ -6,6 +6,7 @@ import 'package:apparule/src/core/ui/header.dart';
 import 'package:apparule/src/core/ui/height_field.dart';
 import 'package:apparule/src/core/ui/manual_measure_row.dart';
 import 'package:apparule/src/core/ui/search_field.dart';
+import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/core/ui/tab_bar.dart';
 import 'package:apparule/src/core/ui/text_field.dart';
 import 'package:apparule/src/core/ui/try_on_pill.dart';
@@ -13,6 +14,8 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/auth/presentation/sign_in_screen.dart';
+import 'package:apparule/src/features/body/data/body_repository.dart';
+import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/feed/presentation/designer_row.dart';
 import 'package:apparule/src/features/feed/presentation/explore_screen.dart';
 import 'package:apparule/src/features/feed/presentation/home_screen.dart';
@@ -27,6 +30,8 @@ import 'package:apparule/src/features/measurements/presentation/vault_view_model
 import 'package:apparule/src/features/orders/presentation/country_field.dart';
 import 'package:apparule/src/features/orders/presentation/request_stepper_screen.dart';
 import 'package:apparule/src/features/profile/data/signed_in_viewer.dart';
+import 'package:apparule/src/features/profile/domain/profile.dart';
+import 'package:apparule/src/features/profile/presentation/settings_view_model.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_photo.dart';
 import 'package:apparule/src/features/tryon/presentation/try_on_screen.dart';
@@ -120,6 +125,10 @@ Future<void> runJourney(
   await journey.run();
 }
 
+/// The app gives up on a picture after 360 s, from cold workers it can take
+/// most of that, and Try Again asks once more.
+const Duration _pictureLimit = Duration(minutes: 14);
+
 class _Journey {
   _Journey(this.$, this._signInConfigured, this._shoot, this._report);
 
@@ -133,11 +142,14 @@ class _Journey {
   bool _signedIn = false;
   String? _failed;
 
+  /// The first step that failed, whether or not the rest went on without it.
+  String? _firstFailed;
+
   /// Set once the run may have saved a measurement set.
   bool _typed = false;
 
-  /// The post whose try-on picture, if any, this run asked for.
-  String? _pictureAsked;
+  /// The post tried on: the app asks for its picture as Try On opens.
+  String? _triedOn;
 
   Future<void> run() async {
     await _step('onboarding', _onboarding);
@@ -148,6 +160,9 @@ class _Journey {
     await _step('search', _search);
     await _step('manual measurement entry', _measurements);
     await _step('start a try-on', _tryOn);
+    // The order request does not wait on the picture: neither stops the rest.
+    await _step('pick a skin tone', _skinTone, blocks: false);
+    await _step('photo-real try-on picture', _tryOnPicture, blocks: false);
     await _step('order request, last screen', _order);
     await _cleanUp();
     if (_signedIn) {
@@ -156,12 +171,12 @@ class _Journey {
     } else {
       _report('sign out', 'NOT RUN', 'never signed in');
     }
-    if (_failed != null) fail('The journey failed at "$_failed"');
+    if (_firstFailed != null) fail('The journey failed at "$_firstFailed"');
   }
 
   /// Deletes what this run made, whatever happened to its steps.
   Future<void> _cleanUp() async {
-    if (_typed || _pictureAsked != null) {
+    if (_typed || _triedOn != null) {
       // Leaving Try On stops it asking for the picture again.
       try {
         await _toTabs();
@@ -175,11 +190,11 @@ class _Journey {
     } else {
       _report(set, 'NOT RUN', 'this run saved none');
     }
-    const pictures = 'delete the try-on pictures this run asked for';
-    if (_pictureAsked != null) {
+    const pictures = 'delete the try-on pictures of the look tried on';
+    if (_triedOn != null) {
       await _step(pictures, _deletePictures, always: true);
     } else {
-      _report(pictures, 'NOT RUN', 'this run asked for none');
+      _report(pictures, 'NOT RUN', 'no look was tried on');
     }
   }
 
@@ -210,7 +225,8 @@ class _Journey {
 
   Future<String> _deletePictures() async {
     final repository = _container().read(tryOnRepositoryProvider);
-    final postId = _pictureAsked!;
+    final postId = _triedOn!;
+    // This drops a picture still being made too.
     await repository.deleteRender(postId).timeout(const Duration(seconds: 45));
     final look = await repository
         .look(postId)
@@ -230,6 +246,7 @@ class _Journey {
     String name,
     Future<String> Function() body, {
     bool always = false,
+    bool blocks = true,
   }) async {
     if (_failed != null && !always) {
       _report(name, 'NOT RUN', 'after "$_failed" failed');
@@ -241,7 +258,8 @@ class _Journey {
     } on _NotTested catch (skipped) {
       _report(name, 'NOT TESTED', skipped.reason);
     } on Object catch (error, stack) {
-      _failed ??= name;
+      if (blocks) _failed ??= name;
+      _firstFailed ??= name;
       _report(name, 'FAIL', _why(error, stack));
       final shot = 'failed-${name.replaceAll(RegExp('[^a-z0-9]+'), '-')}';
       final why = await _shoot(shot);
@@ -668,38 +686,29 @@ class _Journey {
     final screen = find.byType(TryOnScreen);
     await _until('the Try On screen', () => _shown(screen));
     final postId = $.tester.widget<TryOnScreen>(screen).postId;
+    // Whatever becomes of the step, the run deletes this look's pictures.
+    _triedOn = postId;
     final container = _container();
     final provider = tryOnViewModelProvider(postId);
     final watch = Stopwatch()..start();
-    var lookRead = false;
     var retried = false;
-    late TryOnState state;
-    Future<void> look() async {
-      await $.tester.pump(const Duration(milliseconds: 500));
-      // An account never asked about its photo is asked here.
-      await _declinePhoto(Duration.zero);
-      state = container.read(provider);
-      // The look as first read says what was stored before this run.
-      if (!lookRead && state.look != null) {
-        lookRead = true;
-        if (state.look!.render == null) _pictureAsked = postId;
-      }
-    }
 
     // The 3D claim: only a fitted body counts.
     while (true) {
-      await look();
-      if (state.phase == TryOnPhase.ready) break;
-      if (state.phase == TryOnPhase.notReady ||
-          state.phase == TryOnPhase.noMeasurements) {
-        throw JourneyFailure('try-on stopped at ${state.phase.name}');
+      await $.tester.pump(const Duration(milliseconds: 500));
+      // An account never asked about its photo is asked here.
+      await _declinePhoto(Duration.zero);
+      final phase = container.read(provider).phase;
+      if (phase == TryOnPhase.ready) break;
+      if (phase == TryOnPhase.notReady || phase == TryOnPhase.noMeasurements) {
+        throw JourneyFailure('try-on stopped at ${phase.name}');
       }
-      final failed = state.phase == TryOnPhase.failed;
+      final failed = phase == TryOnPhase.failed;
       // The app gives up on a fit after 240 s; this bounds anything longer.
       if (failed || watch.elapsed > const Duration(minutes: 5)) {
         if (retried) {
           throw JourneyFailure(
-            'no 3D fit after two tries (phase ${state.phase.name})',
+            'no 3D fit after two tries (phase ${phase.name})',
           );
         }
         retried = true;
@@ -709,48 +718,155 @@ class _Journey {
         await $.tester.pump(const Duration(milliseconds: 500));
       }
     }
-
-    // The picture claim: only an image from the network, decoded and drawn.
-    bool drawn() =>
-        state.photo == TryOnPhotoPhase.ready &&
-        _picture($.tester.element(screen), under: TryOnPhotoStage) != null;
-    Future<void> settle() async {
-      final wait = Stopwatch()..start();
-      do {
-        await look();
-      } while (!drawn() &&
-          (state.photo == TryOnPhotoPhase.ready ||
-              state.photo == TryOnPhotoPhase.rendering) &&
-          wait.elapsed < const Duration(seconds: 60));
-    }
-
-    await settle();
-    if (state.photo == TryOnPhotoPhase.failed) {
-      // What the picture's own Try Again does; it could not be made or loaded.
-      container.read(provider.notifier).retryPhoto();
-      await settle();
-      if (state.photo == TryOnPhotoPhase.failed) {
-        throw JourneyFailure('the try-on picture failed twice');
-      }
-    }
-    final picture = drawn();
-    if (!picture && state.photo == TryOnPhotoPhase.ready) {
-      throw JourneyFailure('a try-on picture was ready but never loaded');
-    }
     await pause($, env, 2);
     await _take('08-try-on');
-    final fit = retried
+    return retried
         ? 'the fitted 3D model arrived on the second try'
         : 'the fitted 3D model arrived';
-    if (!picture) {
-      _report(
-        'photo-realistic try-on picture',
-        'NOT TESTED',
-        'none was drawn (${state.photo.name})',
-      );
-      return fit;
+  }
+
+  TryOnPhotoPhase _photo() =>
+      _container().read(tryOnViewModelProvider(_triedOn!)).photo;
+
+  /// The picture's state once the server has had time to refuse it: a picture
+  /// being made stays `rendering`, and keeps being made while this waits.
+  Future<TryOnPhotoPhase> _photoAnswer() async {
+    final watch = Stopwatch()..start();
+    do {
+      await $.tester.pump(const Duration(milliseconds: 500));
+      await _declinePhoto(Duration.zero);
+    } while (_photo() == TryOnPhotoPhase.rendering &&
+        watch.elapsed < const Duration(seconds: 60));
+    return _photo();
+  }
+
+  /// A shopper with no photo is drawn on their body, which needs a skin tone.
+  Future<String> _skinTone() async {
+    if (await _photoAnswer() != TryOnPhotoPhase.needsLook) {
+      throw _NotTested('Try On did not ask for one (the account may have one)');
     }
-    return '$fit, and the picture loaded and was decoded';
+    final screen = find.byType(TryOnScreen);
+    bool onTryOn() =>
+        _shown(screen) &&
+        (ModalRoute.of($.tester.element(screen))?.isCurrent ?? false);
+    await _tap(
+      find.descendant(of: screen, matching: find.text('Pick Skin Tone')),
+      'Pick Skin Tone',
+    );
+    final tone = find.byWidgetPredicate(
+      (w) => w is AppSwatch && w.semanticLabel == 'Medium',
+    );
+    var offered = false;
+    for (var i = 0; i < 6 && !offered; i++) {
+      offered = await exists($, tone, const Duration(seconds: 3));
+      final list = find.byType(Scrollable).hitTestable();
+      if (!offered && _shown(list)) {
+        await $.tester.drag(list.first, const Offset(0, -300));
+      }
+    }
+    await _take('08-pick-skin-tone');
+    if (offered) {
+      await _tap(tone, 'a skin tone');
+      final saving = find.byKey(const Key('body-look-building'));
+      await _until('the skin tone to be saved', () => !_shown(saving));
+    }
+    final back = find.bySemanticsLabel('Back').hitTestable();
+    for (var i = 0; i < 5 && !onTryOn(); i++) {
+      if (_shown(back)) {
+        await $.tester.tap(back.first);
+      } else {
+        await $.tester.binding.handlePopRoute();
+      }
+      await pause($, env);
+    }
+    if (!onTryOn()) throw JourneyFailure('no way back to Try On');
+    if (offered) {
+      await _needsBody();
+      return 'picked on the page Pick Skin Tone opens';
+    }
+    await _setUpSkinTone();
+    throw _NotTested('no skin tone picker on phones (the filed defect)');
+  }
+
+  /// Test setup while phones have no picker: the tone is saved as the app's
+  /// own picker saves it, only where none is chosen.
+  Future<void> _setUpSkinTone() async {
+    final body = await _read(body3dProvider.future);
+    if (!(body?.look.skinToneChosen ?? false)) {
+      await _container()
+          .read(bodyLookRepositoryProvider)
+          .save(const BodyLookChange(skinTone: 'medium'))
+          .timeout(const Duration(seconds: 45));
+      _container().invalidate(body3dProvider);
+    }
+    _container().read(tryOnViewModelProvider(_triedOn!).notifier).retryPhoto();
+    await _needsBody();
+  }
+
+  /// A tone is not enough for a Unisex body: a picture of a body is drawn as
+  /// a woman or a man, the one the newest measurement set is for.
+  Future<void> _needsBody() async {
+    if (await _photoAnswer() != TryOnPhotoPhase.needsLook) return;
+    final sets = await _savedSets();
+    final man =
+        sets.isNotEmpty &&
+        sets.first.measurements.any((m) => m.name == 'chest');
+    final settings = _container().listen(settingsViewModelProvider, (_, _) {});
+    try {
+      await _container()
+          .read(settingsViewModelProvider.notifier)
+          .setBodyChoice(man ? BodyChoice.men : BodyChoice.women)
+          .timeout(const Duration(seconds: 45));
+    } finally {
+      settings.close();
+    }
+    _container().read(tryOnViewModelProvider(_triedOn!).notifier).retryPhoto();
+  }
+
+  /// The picture claim: only an image from the network, decoded and drawn.
+  Future<String> _tryOnPicture() async {
+    final screen = find.byType(TryOnScreen);
+    final watch = Stopwatch()..start();
+    Stopwatch? loading;
+    var retried = false;
+    while (true) {
+      await $.tester.pump(const Duration(seconds: 1));
+      await _declinePhoto(Duration.zero);
+      final phase = _photo();
+      if (phase == TryOnPhotoPhase.ready) {
+        final drawn = _picture(
+          $.tester.element(screen),
+          under: TryOnPhotoStage,
+        );
+        if (drawn != null) break;
+        loading ??= Stopwatch()..start();
+        if (loading.elapsed > const Duration(seconds: 60)) {
+          throw JourneyFailure('a try-on picture was ready but never loaded');
+        }
+      } else if (phase == TryOnPhotoPhase.failed) {
+        // Once, what the picture's own Try Again does: each one costs money.
+        if (retried) throw JourneyFailure('the try-on picture failed twice');
+        retried = true;
+        loading = null;
+        _container()
+            .read(tryOnViewModelProvider(_triedOn!).notifier)
+            .retryPhoto();
+      } else if (phase == TryOnPhotoPhase.off) {
+        // The server's 503: it cannot make a picture at all.
+        throw _NotTested('the server has photo try-on switched off');
+      } else if (phase != TryOnPhotoPhase.rendering) {
+        throw JourneyFailure('no try-on picture: ${phase.name}');
+      }
+      if (watch.elapsed > _pictureLimit) {
+        throw JourneyFailure(
+          'no try-on picture after ${_pictureLimit.inMinutes} minutes '
+          '(${phase.name})',
+        );
+      }
+    }
+    await pause($, env, 2);
+    await _take('08-try-on-picture');
+    return 'the picture loaded and was decoded';
   }
 
   Future<String> _order() async {
