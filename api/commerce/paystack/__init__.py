@@ -18,9 +18,11 @@ log = logging.getLogger(__name__)
 class PaystackError(Exception):
     """Paystack refused the request (a definite no, not an outage)."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, code: str = ""):
         super().__init__(message)
         self.status = status
+        # Paystack's machine-readable reason, e.g. duplicate_transfer_reference.
+        self.code = code
 
 
 class PaystackUnavailable(Exception):
@@ -69,7 +71,7 @@ class Paystack:
                 if response.status_code < 500:
                     body = response.json() if response.content else {}
                     if response.status_code >= 400 or body.get("status") is False:
-                        raise PaystackError(body.get("message", "refused"), response.status_code)
+                        raise PaystackError(body.get("message", "refused"), response.status_code, str(body.get("code") or ""))
                     return body if whole else (body.get("data") or {})
                 log.warning("paystack 5xx", extra={"path": path.split("?")[0], "status": response.status_code, "attempt": attempt + 1})
             if attempt + 1 < (attempts or self._retries):

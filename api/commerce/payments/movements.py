@@ -24,11 +24,11 @@ from stripe import Stripe, StripeError, StripeUnavailable
 log = logging.getLogger(__name__)
 
 
-def _reference_taken(message: str) -> bool:
-    """Paystack refuses a reused transfer reference ("Duplicate Transfer Reference", "... already used"): that refusal
-    means a transfer under it exists."""
-    text = message.lower()
-    return "duplicate" in text or ("reference" in text and "already" in text)
+def _reference_taken(exc: PaystackError) -> bool:
+    """Paystack refuses a reused transfer reference with code duplicate_transfer_reference ("Please provide a unique
+    reference. Reference already exists on a transfer", read on the test key, 22 Dec): a transfer under it exists."""
+    text = str(exc).lower()
+    return exc.code == "duplicate_transfer_reference" or "duplicate" in text or ("reference" in text and "already" in text)
 
 
 def payout_reference(request_id: str, attempt: int = 0) -> str:
@@ -223,9 +223,12 @@ class Movements:
                     # report it if Paystack shows it, and read a refusal of the reference itself as sent.
                     transfer = await self._paystack.find_transfer(reference)
                     if transfer is None:
-                        if _reference_taken(str(exc)):
+                        if _reference_taken(exc):
                             # Paystack says the reference exists but cannot show it yet: sent, not final.
                             transfer = {}
+                        elif "reference" in str(exc).lower():
+                            # Some other words about the reference: not a definite no to the payout, so never final.
+                            return failed("provider_error")
                         else:
                             return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
         except PaystackUnavailable:

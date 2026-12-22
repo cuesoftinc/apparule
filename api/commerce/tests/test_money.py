@@ -409,7 +409,11 @@ class _LostAnswer:
             if not self.made:
                 self.made = True
                 raise httpx.ReadTimeout("answer lost", request=request)
-            return httpx.Response(400, json={"status": False, "message": "Transfer reference already used"})
+            # Paystack's own words for a reused reference (test key, 22 Dec).
+            return httpx.Response(
+                400,
+                json={"status": False, "message": "Please provide a unique reference. Reference already exists on a transfer", "code": "duplicate_transfer_reference"},
+            )
         return httpx.Response(404, json={"status": False, "message": "no route"})
 
 
@@ -442,6 +446,12 @@ async def test_a_lookup_that_names_no_transfer_sends_nothing(contract):
     out = await Movements(fake.client(), FEE).on_transition(_delivered())
     assert out["kind"] == "payout_failed" and out["reason"] == "provider_error"
     assert [c for c in fake.calls if c[0] == "POST"] == []
+
+
+async def test_a_refusal_about_the_reference_that_paystack_cannot_show_is_never_final(contract):
+    fake = FakePaystack({("POST", "/transfer"): (400, {"status": False, "message": "Invalid transfer reference"})})
+    out = await Movements(fake.client(), FEE).on_transition(_delivered())
+    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error"
 
 
 async def test_payout_without_a_recipient_or_with_paystack_down_fails_for_a_human(contract):
