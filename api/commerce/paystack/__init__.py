@@ -39,9 +39,10 @@ REFUND_LOOKUP_SECONDS = 90.0
 # A handler that refunds several charges starts no refund later than this after it began (ads.refund), so with one
 # lookup and one POST after it the handler ends well inside the ack deadline.
 REFUND_START_SECONDS = 120.0
-# One transfer lookup may take this long. A partial settlement runs its refund (lookup 90 s, POST 20 s) and then the payout
-# (lookup, POST at two tries, lookup again): about 110 + 30 + 41 + 30 s, inside the 300 s ack deadline.
+# One transfer lookup, and the one transfer POST, may take this long. A partial settlement runs its refund (lookup 90 s,
+# POST 20 s) and then the payout (lookup, POST, lookup again): about 110 + 30 + 25 + 30 s, inside the 300 s ack deadline.
 TRANSFER_LOOKUP_SECONDS = 30.0
+TRANSFER_POST_SECONDS = 25.0
 
 
 class Paystack:
@@ -85,11 +86,13 @@ class Paystack:
         return await self._call("POST", "/transferrecipient", json={"type": "nuban", "name": name, "account_number": account_number, "bank_code": bank_code, "currency": "NGN"})
 
     async def transfer(self, amount: int, recipient_code: str, reference: str, reason: str) -> dict:
-        # Two tries at most (ack deadline): a retry is safe because Paystack refuses a reference it has seen, and the
-        # caller looks the reference up after any refusal.
-        return await self._call(
-            "POST", "/transfer", attempts=2, json={"source": "balance", "amount": amount, "recipient": recipient_code, "reference": reference, "reason": reason}
-        )
+        """One POST, never retried here: when it gets no answer (PaystackUnavailable) the transfer may have been made,
+        and the caller looks the reference up instead of posting again."""
+        body = {"source": "balance", "amount": amount, "recipient": recipient_code, "reference": reference, "reason": reason}
+        try:
+            return await asyncio.wait_for(self._call("POST", "/transfer", attempts=1, json=body), TRANSFER_POST_SECONDS)
+        except TimeoutError as exc:
+            raise PaystackUnavailable("/transfer: no answer in time") from exc
 
     async def find_transfer(self, reference: str) -> dict | None:
         """The transfer made under our reference, or None when Paystack says there is none (404). Any other answer

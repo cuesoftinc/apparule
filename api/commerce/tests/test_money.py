@@ -391,15 +391,17 @@ async def test_a_payout_sends_nothing_when_paystack_cannot_say_what_it_made(cont
 
 
 class _LostAnswer:
-    """Paystack takes the first POST /transfer but its answer never arrives; the retry is refused for the reused
-    reference, and the reference is found from then on."""
+    """Paystack takes the POST /transfer but its answer never arrives. Its lookup shows the transfer after `lag`
+    lookups have answered 404 (Paystack's verify can trail a new transfer); a second POST is refused for the reused
+    reference."""
 
-    def __init__(self, ref: str):
-        self.ref, self.made, self.posts = ref, False, 0
+    def __init__(self, ref: str, lag: int = 1):
+        self.ref, self.lag, self.made, self.posts, self.lookups = ref, lag, False, 0, 0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.method == "GET" and request.url.path == f"/transfer/verify/{self.ref}":
-            if self.made:
+            self.lookups += 1
+            if self.made and self.lookups > self.lag:
                 return httpx.Response(200, json={"status": True, "data": {"transfer_code": "TRF_7", "status": "success", "reference": self.ref}})
             return httpx.Response(404, json={"status": False, "message": "Transfer not found"})
         if request.method == "POST" and request.url.path == "/transfer":
@@ -411,13 +413,27 @@ class _LostAnswer:
         return httpx.Response(404, json={"status": False, "message": "no route"})
 
 
+def _lost_client(lost: _LostAnswer) -> Paystack:
+    return Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(lost.handler)), backoff=0)
+
+
 async def test_a_payout_whose_answer_was_lost_is_reported_as_made(contract):
-    ref = payout_reference(_delivered()["request_id"])
-    lost = _LostAnswer(ref)
-    client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(lost.handler)), backoff=0)
-    out = await Movements(client, FEE).on_transition(_delivered())
+    lost = _LostAnswer(payout_reference(_delivered()["request_id"]))
+    out = await Movements(_lost_client(lost), FEE).on_transition(_delivered())
     contract.validate_data(topics.PAYMENTS_OUTCOME, out)
-    assert lost.posts == 2 and out["kind"] == "payout_released" and out["provider_ref"] == "TRF_7"
+    assert lost.posts == 1 and out["kind"] == "payout_released" and out["provider_ref"] == "TRF_7"
+
+
+async def test_a_lost_answer_paystack_cannot_show_yet_is_never_a_refusal(contract):
+    # Review, 22 Dec: when the lookup trails the transfer, a lost answer must not end as provider_refused, which
+    # common reads as final (a staff resend would then pay twice under a new reference).
+    lost = _LostAnswer(payout_reference(_delivered()["request_id"]), lag=5)
+    out = await Movements(_lost_client(lost), FEE).on_transition(_delivered())
+    assert lost.posts == 1 and out["kind"] == "payout_failed" and out["reason"] == "provider_error"
+    # The sweep's retry, while the lookup still trails: Paystack refuses the reused reference, which means it went out.
+    again = await Movements(_lost_client(lost), FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, again)
+    assert lost.posts == 2 and again["kind"] == "payout_released" and again["transfer_status"] == "pending"
 
 
 async def test_a_lookup_that_names_no_transfer_sends_nothing(contract):
@@ -436,8 +452,8 @@ async def test_payout_without_a_recipient_or_with_paystack_down_fails_for_a_huma
     assert out == {**out, "kind": "payout_failed", "reason": "no_recipient"}
     down = FakePaystack({("POST", "/transfer"): (503, {})})
     out = await Movements(down.client(), FEE).on_transition(_delivered())
-    # Two tries at most, so the handler stays inside the ack deadline.
-    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error" and len(down.calls) == 2
+    # One POST: with no answer the transfer may have been made, so it is looked up, never posted again.
+    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error" and len(down.calls) == 1
 
 
 async def test_refund_returns_the_whole_charge(contract):

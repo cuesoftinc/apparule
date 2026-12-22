@@ -24,6 +24,13 @@ from stripe import Stripe, StripeError, StripeUnavailable
 log = logging.getLogger(__name__)
 
 
+def _reference_taken(message: str) -> bool:
+    """Paystack refuses a reused transfer reference ("Duplicate Transfer Reference", "... already used"): that refusal
+    means a transfer under it exists."""
+    text = message.lower()
+    return "duplicate" in text or ("reference" in text and "already" in text)
+
+
 def payout_reference(request_id: str, attempt: int = 0) -> str:
     """po_<request id hex> for the first transfer, po_<request id hex>_<n> for the nth staff resend of a failed payout
     (Paystack refuses a reused reference, and reads a duplicate as already sent)."""
@@ -205,14 +212,19 @@ class Movements:
             if transfer is None:
                 try:
                     transfer = await self._paystack.transfer(payout, recipient["recipient_code"], reference, "Apparule payout")
-                except PaystackError as exc:
-                    # Whatever the refusal says, ask again: a POST whose answer was lost and was then retried, or a
-                    # delivery running beside this one, is refused for a reference that went out. Only a refusal for
-                    # a reference Paystack does not know is a failure (a resend then uses a new reference).
+                except PaystackUnavailable:
+                    # No answer: the transfer may have been made. Report it if Paystack shows it; otherwise
+                    # provider_error, never a refusal, and common's payout sweep tries again under this same reference.
                     transfer = await self._paystack.find_transfer(reference)
                     if transfer is None:
-                        if "duplicate" in str(exc).lower():
-                            # Paystack said the reference exists but cannot show it yet: sent, not final.
+                        return failed("provider_error")
+                except PaystackError as exc:
+                    # A definite answer to this one POST. A delivery running beside this one may have made the transfer:
+                    # report it if Paystack shows it, and read a refusal of the reference itself as sent.
+                    transfer = await self._paystack.find_transfer(reference)
+                    if transfer is None:
+                        if _reference_taken(str(exc)):
+                            # Paystack says the reference exists but cannot show it yet: sent, not final.
                             transfer = {}
                         else:
                             return failed("account_invalid" if _account_refused(str(exc)) else "provider_refused")
