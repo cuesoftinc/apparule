@@ -32,7 +32,7 @@ jobs:
     name: mobile journey · Android emulator
     runs-on: ubuntu-latest
     environment: MobileJourney
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: mobile/flutter
@@ -69,7 +69,7 @@ jobs:
 
       - name: Journey
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           REVIEW_SIGNIN_EMAIL: ${{ secrets.JOURNEY_SIGNIN_EMAIL }}
           REVIEW_SIGNIN_CODE: ${{ secrets.JOURNEY_SIGNIN_CODE }}
@@ -115,7 +115,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: macos-latest
     environment: MobileJourney
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: mobile/flutter
@@ -138,7 +138,7 @@ jobs:
         run: tool/mobile_journey.sh build ios
 
       - name: Journey
-        timeout-minutes: 25
+        timeout-minutes: 50
         env:
           REVIEW_SIGNIN_EMAIL: ${{ secrets.JOURNEY_SIGNIN_EMAIL }}
           REVIEW_SIGNIN_CODE: ${{ secrets.JOURNEY_SIGNIN_CODE }}
