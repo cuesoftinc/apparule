@@ -390,6 +390,44 @@ async def test_a_payout_sends_nothing_when_paystack_cannot_say_what_it_made(cont
     assert [c for c in fake.calls if c[0] == "POST"] == []
 
 
+class _LostAnswer:
+    """Paystack takes the first POST /transfer but its answer never arrives; the retry is refused for the reused
+    reference, and the reference is found from then on."""
+
+    def __init__(self, ref: str):
+        self.ref, self.made, self.posts = ref, False, 0
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == f"/transfer/verify/{self.ref}":
+            if self.made:
+                return httpx.Response(200, json={"status": True, "data": {"transfer_code": "TRF_7", "status": "success", "reference": self.ref}})
+            return httpx.Response(404, json={"status": False, "message": "Transfer not found"})
+        if request.method == "POST" and request.url.path == "/transfer":
+            self.posts += 1
+            if not self.made:
+                self.made = True
+                raise httpx.ReadTimeout("answer lost", request=request)
+            return httpx.Response(400, json={"status": False, "message": "Transfer reference already used"})
+        return httpx.Response(404, json={"status": False, "message": "no route"})
+
+
+async def test_a_payout_whose_answer_was_lost_is_reported_as_made(contract):
+    ref = payout_reference(_delivered()["request_id"])
+    lost = _LostAnswer(ref)
+    client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(lost.handler)), backoff=0)
+    out = await Movements(client, FEE).on_transition(_delivered())
+    contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+    assert lost.posts == 2 and out["kind"] == "payout_released" and out["provider_ref"] == "TRF_7"
+
+
+async def test_a_lookup_that_names_no_transfer_sends_nothing(contract):
+    ref = payout_reference(_delivered()["request_id"])
+    fake = FakePaystack({("GET", f"/transfer/verify/{ref}"): ok(None), ("POST", "/transfer"): ok({"transfer_code": "TRF_1", "status": "success"})})
+    out = await Movements(fake.client(), FEE).on_transition(_delivered())
+    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error"
+    assert [c for c in fake.calls if c[0] == "POST"] == []
+
+
 async def test_payout_without_a_recipient_or_with_paystack_down_fails_for_a_human(contract):
     msg = _delivered()
     del msg["payout_recipient"]
@@ -398,7 +436,8 @@ async def test_payout_without_a_recipient_or_with_paystack_down_fails_for_a_huma
     assert out == {**out, "kind": "payout_failed", "reason": "no_recipient"}
     down = FakePaystack({("POST", "/transfer"): (503, {})})
     out = await Movements(down.client(), FEE).on_transition(_delivered())
-    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error" and len(down.calls) == 3
+    # Two tries at most, so the handler stays inside the ack deadline.
+    assert out["kind"] == "payout_failed" and out["reason"] == "provider_error" and len(down.calls) == 2
 
 
 async def test_refund_returns_the_whole_charge(contract):
