@@ -1,5 +1,7 @@
 """Outside production commerce refuses a live payment key, by name and never by value."""
 
+import traceback
+
 import pytest
 from pydantic import ValidationError
 
@@ -30,10 +32,13 @@ def test_a_live_key_outside_production_stops_startup(monkeypatch, name, value, w
     assert f"{name} is a live key outside production" in str(caught.value)
 
 
-def test_the_error_never_carries_the_key(monkeypatch):
+@pytest.mark.parametrize("where", [{"DD_ENV": "staging"}, {}])
+def test_the_error_never_carries_the_key(monkeypatch, where):
+    """With nothing set the key is the last field read, where pydantic's input echo used to end."""
     with pytest.raises(ValidationError) as caught:
-        load(monkeypatch, DD_ENV="staging", PAYSTACK_SECRET_KEY="sk_live_abc")  # pragma: allowlist secret
-    assert "sk_live_abc" not in str(caught.value)
+        load(monkeypatch, **where, PAYSTACK_SECRET_KEY="sk_live_" + "q" * 40)
+    printed = "".join(traceback.format_exception(caught.value))  # what a failed start writes to the log
+    assert "PAYSTACK_SECRET_KEY is a live key" in printed and "q" * 10 not in printed
 
 
 def test_test_keys_start_anywhere_and_production_keeps_its_live_keys(monkeypatch):

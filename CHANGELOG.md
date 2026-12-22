@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
-- Outside production, api/common and api/commerce refuse to start with a live payment or shipping key (sk_live_, rk_live_, pk_live_ in PAYSTACK_*, STRIPE_SECRET_KEY, SHIPPING_*_API_KEY) or with the Terminal carrier on its live API, naming the setting and never its value. Staging once ran production's live shipping pair. The Helm chart sets APP_ENV=production for the services that read these keys; any other self-hosted production must set it too.
+- Outside production, api/common and api/commerce refuse to start with a live payment or shipping key (sk_live_, rk_live_, pk_live_ in PAYSTACK_*, STRIPE_SECRET_KEY, SHIPPING_*_API_KEY) or with a carrier adapter (Terminal, DHL) on its live API as the adapter resolves its URL, naming the setting and never its value (commerce also stops pydantic echoing its settings into a start-up error). Staging once ran production's live shipping pair. The Helm chart sets APP_ENV=production for the services that read these keys; any other self-hosted production must set it too, and a DD_ENV other than production overrides it.
 
 ## [1.2.33] - 2026-12-22
 
