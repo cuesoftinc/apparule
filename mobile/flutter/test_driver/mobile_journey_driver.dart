@@ -31,6 +31,7 @@ Future<void> main() async {
       <String>[
         '### Mobile journey, $phone',
         '',
+        if (headline(events) case final String line) ...<String>[line, ''],
         '| Step | Result | Detail |',
         '| --- | --- | --- |',
         for (final event in events)
@@ -176,4 +177,19 @@ Future<void> main() async {
   stdout.writeln(jsonEncode(<String, bool>{'passed': passed}));
   await driver.close();
   exit(passed ? 0 : 1);
+}
+
+/// The report's first line when steps did not run, so a run that stopped early
+/// cannot be read as a pass or as an unexplained failure.
+String? headline(List<Map<String, dynamic>> events) {
+  final skipped = <Object?>[
+    for (final event in events)
+      if (event['status'] == 'NOT RUN') event['step'],
+  ];
+  final failed = events.where((event) => event['status'] == 'FAIL').firstOrNull;
+  if (failed == null || skipped.isEmpty) return null;
+  final why = '${failed['detail']}'.startsWith('sign-in is not configured')
+      ? 'Sign-in is not configured on this run'
+      : 'The journey failed at "${failed['step']}"';
+  return '**$why. These steps did NOT run: ${skipped.join(', ')}.**';
 }

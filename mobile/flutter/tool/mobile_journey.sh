@@ -89,6 +89,11 @@ check() {
   if [ -n "$code" ] && [ -f "$out/journey.md" ] && grep -qwF -f <(printf '%s\n' "$code") "$out/journey.md"; then
     echo "::error::the sign-in code is in the report; not uploading" && exit 1
   fi
+  # A run that stopped early says so on the run page, not only in its report.
+  local line
+  if [ -f "$out/journey.md" ] && line=$(grep -m1 '^\*\*' "$out/journey.md"); then
+    echo "::error title=Mobile journey incomplete::${line//\*\*/}"
+  fi
 }
 
 case "$command" in
