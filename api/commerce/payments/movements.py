@@ -5,14 +5,20 @@ recipient; `refunded` refunds the whole charge (the platform absorbs the
 fee). A dispute that staff settle in part arrives as `delivered` with a
 `refund`: the shopper is refunded that part first, then the rest less the
 fee on the rest is paid out. Other transitions need no money. Every provider
-call is idempotent by a reference derived from the order, so a redelivered
-transition never pays twice, and a retried payout never refunds twice.
+call carries a key derived from the order, and before a refund or a Stripe
+transfer the provider is asked what it already did under that key (a Paystack
+transfer reference is refused when used twice). A redelivered transition, even
+one whose first call Paystack took before the answer was lost, or one that
+comes after Stripe's 24-hour key window, never pays or refunds twice; when the
+provider cannot say, nothing is sent and the outcome fails for a retry.
 """
 
 import logging
 
 from payments import money, outcome_id, platform_fee
 from paystack import Paystack, PaystackError, PaystackUnavailable
+from paystack import RefundUnconfirmed as PaystackRefundUnconfirmed
+from stripe import RefundUnconfirmed as StripeRefundUnconfirmed
 from stripe import Stripe, StripeError, StripeUnavailable
 
 log = logging.getLogger(__name__)
@@ -117,12 +123,14 @@ class Movements:
         return outcomes + ([payout] if payout else [])
 
     async def _partial_refund(self, msg: dict, payment: dict, owed: int, agreed: int) -> dict:
-        """Refunds what a dispute settlement gave the shopper, once: the
-        provider key names the order and the agreed total."""
+        """Refunds what a dispute settlement gave the shopper, once: the key
+        names the order and the agreed total, and the provider is asked first
+        for a refund already made under it."""
         request_id, source = msg["request_id"], msg["transition_id"]
         currency = payment["amount"]["currency"]
         transaction = payment.get("provider_transaction_id") or payment["reference"]
         key = f"refund-part-{request_id}-{agreed}"
+        refunded = (payment.get("refunded") or {}).get("amount", 0)
 
         def failed(reason: str) -> dict:
             return {"outcome_id": outcome_id("refund_failed", source), "kind": "refund_failed", "request_id": request_id, "transition_id": source, "reason": reason}
@@ -131,7 +139,9 @@ class Movements:
             if self._stripe is None:
                 return failed("provider_error")
             try:
-                refund = await self._stripe.refund(transaction, owed, key)
+                refund = await self._stripe.refund(transaction, owed, key, known_refunded=refunded)
+            except StripeRefundUnconfirmed:
+                return failed("refund_unconfirmed")
             except StripeError:
                 return failed("provider_refused")
             except StripeUnavailable:
@@ -140,7 +150,9 @@ class Movements:
             return failed("provider_error")
         else:
             try:
-                refund = await self._paystack.refund(transaction, owed)
+                refund = await self._paystack.refund(transaction, owed, key, reference=payment["reference"], known_refunded=refunded)
+            except PaystackRefundUnconfirmed:
+                return failed("refund_unconfirmed")
             except PaystackError:
                 return failed("provider_refused")
             except PaystackUnavailable:
@@ -256,7 +268,8 @@ class Movements:
         if not payment:
             return None  # refunded before any charge settled: no money moved
         # A card dispute may already have taken part of it back: refund the rest.
-        amount = payment["amount"]["amount"] - (payment.get("refunded") or {}).get("amount", 0)
+        refunded = (payment.get("refunded") or {}).get("amount", 0)
+        amount = payment["amount"]["amount"] - refunded
         if amount <= 0:
             return None
         currency = payment["amount"]["currency"]
@@ -269,7 +282,9 @@ class Movements:
             if self._stripe is None:
                 return failed("provider_error")
             try:
-                refund = await self._stripe.refund(transaction, amount, f"refund-{source}")
+                refund = await self._stripe.refund(transaction, amount, f"refund-{source}", known_refunded=refunded)
+            except StripeRefundUnconfirmed:
+                return failed("refund_unconfirmed")
             except StripeError:
                 return failed("provider_refused")
             except StripeUnavailable:
@@ -278,7 +293,9 @@ class Movements:
             return failed("provider_error")
         else:
             try:
-                refund = await self._paystack.refund(transaction, amount)
+                refund = await self._paystack.refund(transaction, amount, f"refund-{source}", reference=payment["reference"], known_refunded=refunded)
+            except PaystackRefundUnconfirmed:
+                return failed("refund_unconfirmed")
             except PaystackError as exc:
                 if "fully reversed" not in str(exc).lower() and "already" not in str(exc).lower():
                     return failed("provider_refused")

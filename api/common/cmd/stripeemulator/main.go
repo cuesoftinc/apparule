@@ -35,6 +35,7 @@ type emulator struct {
 	mu       sync.Mutex
 	sessions map[string]*session
 	refunds  map[string]string
+	made     []map[string]any
 	public   string
 	hook     string
 	secret   string
@@ -105,6 +106,7 @@ func (e *emulator) refund(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = r.ParseForm()
 	key := r.Header.Get("Idempotency-Key")
+	amount, _ := strconv.ParseInt(r.Form.Get("amount"), 10, 64)
 	e.mu.Lock()
 	id, seen := e.refunds[key]
 	if !seen {
@@ -112,10 +114,40 @@ func (e *emulator) refund(w http.ResponseWriter, r *http.Request) {
 		if key != "" {
 			e.refunds[key] = id
 		}
+		e.made = append(e.made, map[string]any{"id": id, "object": "refund", "status": "succeeded", "amount": amount,
+			"payment_intent": r.Form.Get("payment_intent"), "metadata": map[string]any{"apparule_key": r.Form.Get("metadata[apparule_key]")}})
 	}
 	e.mu.Unlock()
 	slog.Info("refund", "payment_intent", r.Form.Get("payment_intent"), "amount", r.Form.Get("amount"), "id", id)
-	writeJSON(w, map[string]any{"id": id, "object": "refund", "status": "succeeded", "amount": r.Form.Get("amount")})
+	writeJSON(w, map[string]any{"id": id, "object": "refund", "status": "succeeded", "amount": amount})
+}
+
+// listRefunds answers GET /v1/refunds?payment_intent=…, which commerce reads
+// before it refunds; one page holds them all.
+func (e *emulator) listRefunds(w http.ResponseWriter, r *http.Request) {
+	if !e.authorised(r) {
+		http.Error(w, `{"error":{"message":"Invalid API Key provided"}}`, http.StatusUnauthorized)
+		return
+	}
+	pi := r.URL.Query().Get("payment_intent")
+	e.mu.Lock()
+	out := []map[string]any{}
+	for _, rf := range e.made {
+		if pi == "" || rf["payment_intent"] == pi {
+			out = append(out, rf)
+		}
+	}
+	e.mu.Unlock()
+	writeJSON(w, map[string]any{"object": "list", "data": out, "has_more": false})
+}
+
+// listTransfers answers GET /v1/transfers: the emulator makes no transfers.
+func (e *emulator) listTransfers(w http.ResponseWriter, r *http.Request) {
+	if !e.authorised(r) {
+		http.Error(w, `{"error":{"message":"Invalid API Key provided"}}`, http.StatusUnauthorized)
+		return
+	}
+	writeJSON(w, map[string]any{"object": "list", "data": []any{}, "has_more": false})
 }
 
 func (e *emulator) page(w http.ResponseWriter, r *http.Request) {
@@ -200,6 +232,8 @@ func main() {
 	mux.HandleFunc("POST /v1/checkout/sessions", e.create)
 	mux.HandleFunc("GET /v1/checkout/sessions/{id}", e.read)
 	mux.HandleFunc("POST /v1/refunds", e.refund)
+	mux.HandleFunc("GET /v1/refunds", e.listRefunds)
+	mux.HandleFunc("GET /v1/transfers", e.listTransfers)
 	mux.HandleFunc("GET /pay/{id}", e.page)
 	mux.HandleFunc("POST /pay/{id}", e.pay)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })

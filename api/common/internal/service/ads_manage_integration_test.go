@@ -288,6 +288,37 @@ func TestAdsLiveCampaignEditsAndTopUps(t *testing.T) {
 	}
 }
 
+func TestARedeliveredSpendBatchDoesNotCloseATopUpAgain(t *testing.T) {
+	a := adsSetup(t)
+	d := a.designer(t)
+	post := a.post(t, d, "Redelivered")
+	id := a.running(t, d, campaignBody(post, map[string]any{"budget_minor": 3000000}))
+	var batch string
+	a.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO ad_spend_batch (campaign_id, impressions_feed, impressions_story, created_at)
+			VALUES ($1, 1, 0, now()) RETURNING id`, id).Scan(&batch)
+	})
+	a.batchState(t, id, batch, "budget_used", "NGN", 3000000, 0)
+	if st, _, _, cs, _ := a.campaignRow(t, id); st != "budget_used" || cs != "budget_used" {
+		t.Fatalf("after the batch used the budget: %s %s", st, cs)
+	}
+	// A top-up's charge says active again, after the batch was taken.
+	a.commerceState(t, id, "active", "NGN", 3000000, 0, time.Now())
+	if st, _, _, cs, _ := a.campaignRow(t, id); st != "active" || cs != "active" {
+		t.Fatalf("after the top-up: %s %s", st, cs)
+	}
+	// The same batch, delivered again and read by commerce only now, is older than the top-up.
+	a.batchState(t, id, batch, "budget_used", "NGN", 3000000, 0)
+	if st, _, _, cs, _ := a.campaignRow(t, id); st != "active" || cs != "active" {
+		t.Fatalf("a redelivered spend batch closed the topped-up campaign: %s %s", st, cs)
+	}
+	// A state for a batch common never took is ignored.
+	a.batchState(t, id, newUUID(), "budget_used", "NGN", 3000000, 0)
+	if st, _, _, _, _ := a.campaignRow(t, id); st != "active" {
+		t.Fatalf("an unknown batch moved the campaign: %s", st)
+	}
+}
+
 func TestAdsSpendNeverPassesTheBudgetAndReplaysChangeNothing(t *testing.T) {
 	a := adsSetup(t)
 	d := a.designer(t)

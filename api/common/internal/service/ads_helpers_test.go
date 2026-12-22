@@ -297,6 +297,16 @@ func (a *adsEnv) commerceState(t *testing.T, campaignID, state, cur string, feed
 	}, a.s.OnAdsCampaignState)
 }
 
+// batchState is commerce's state for one spend batch: as_of is when commerce read it, which for a
+// redelivered batch is later than every message that followed the batch.
+func (a *adsEnv) batchState(t *testing.T, campaignID, batchID, state, cur string, feed, story int64) {
+	t.Helper()
+	a.deliverAs(t, kafka.EventAdsCampaignState, uuid.NewString(), map[string]any{
+		"campaign_id": campaignID, "state": state, "as_of": time.Now().UTC().Format(time.RFC3339Nano), "batch_id": batchID,
+		"spent": map[string]any{"total": map[string]any{"amount": feed + story, "currency": cur}, "feed": feed, "story": story},
+	}, a.s.OnAdsCampaignState)
+}
+
 // running makes a paid, live campaign that serves: created, approved, paid,
 // settled, commerce says active and the dates are moved to cover now.
 func (a *adsEnv) running(t *testing.T, d *service.Principal, body map[string]any) string {

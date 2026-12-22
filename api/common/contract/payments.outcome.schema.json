@@ -80,7 +80,7 @@
     },
     "reason": {
       "type": "string",
-      "description": "A machine code: transfer_otp_required, transfer_not_final, transfer_failed, amount_mismatch, currency_mismatch, unknown_reference, order_not_payable, stale_checkout_reference, invalid_transaction_id, reference_mismatch, provider_reference_mismatch, name_mismatch, account_invalid, provider_error, processing_failed, missing_in_provider, missing_in_ledger."
+      "description": "A machine code: transfer_otp_required, transfer_not_final, transfer_failed, amount_mismatch, currency_mismatch, unknown_reference, order_not_payable, stale_checkout_reference, invalid_transaction_id, reference_mismatch, provider_reference_mismatch, name_mismatch, account_invalid, provider_error, processing_failed, missing_in_provider, missing_in_ledger, refund_unconfirmed (the provider shows refunds of the charge that commerce cannot account for, so nothing was refunded and a human decides)."
     }
   },
   "allOf": [

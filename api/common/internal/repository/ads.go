@@ -618,6 +618,16 @@ func InsertAdSpendBatch(ctx context.Context, tx pgx.Tx, campaignID string, feed,
 	return id, err
 }
 
+// AdSpendBatchAt is when a campaign's spend batch was taken, or ErrNotFound.
+func AdSpendBatchAt(ctx context.Context, tx pgx.Tx, campaignID, batchID string) (time.Time, error) {
+	var at time.Time
+	err := tx.QueryRow(ctx, `SELECT created_at FROM ad_spend_batch WHERE id::text = $2 AND campaign_id = $1`, campaignID, batchID).Scan(&at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return at, ErrNotFound
+	}
+	return at, err
+}
+
 type AdReportRange struct {
 	Day         time.Time
 	Placement   string

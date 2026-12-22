@@ -46,12 +46,17 @@ class FakePaystack:
     """Routes requests to canned responses; records what was called."""
 
     def __init__(self, routes: dict[tuple[str, str], tuple[int, dict]]):
-        self.routes = routes
+        # A refund first lists the transaction's refunds: none, unless a test says otherwise.
+        self.routes = {("GET", "/refund"): ok([])} | routes
         self.calls: list[tuple[str, str, dict]] = []
+        self.lookups: list[dict] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
-        self.calls.append((request.method, request.url.path, body))
+        if (request.method, request.url.path) == ("GET", "/refund"):
+            self.lookups.append(dict(request.url.params))
+        else:
+            self.calls.append((request.method, request.url.path, body))
         status, payload = self.routes.get((request.method, request.url.path), (404, {"status": False, "message": "no route"}))
         return httpx.Response(status, json=payload)
 
