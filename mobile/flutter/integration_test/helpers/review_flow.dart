@@ -50,6 +50,10 @@ String _signUpCode = '';
 /// The review account's address, once the host driver has handed it over.
 String get reviewEmail => _reviewEmail;
 
+/// The review account's fixed code, as handed over: the journey checks that
+/// no screen it captures shows it.
+String get reviewSignInCode => _reviewCode;
+
 /// Registers the extensions the host driver calls: `ext.review.setCode`
 /// with an emailed code the flow is waiting for,
 /// `ext.review.setReviewAccount` with the review account's address and code,
