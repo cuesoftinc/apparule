@@ -6,10 +6,11 @@ promotion credit instead (R112). Every decision goes back to common as a payment
 ads.campaign_state), stored as made; the messages carry everything needed, so
 nothing here keeps state."""
 
+import time
 from datetime import UTC, datetime
 
 from payments import money, outcome_id, settled_amount
-from paystack import Paystack, PaystackError, PaystackUnavailable
+from paystack import REFUND_START_SECONDS, Paystack, PaystackError, PaystackUnavailable
 from paystack import RefundUnconfirmed as PaystackRefundUnconfirmed
 from stripe import RefundUnconfirmed as StripeRefundUnconfirmed
 from stripe import Stripe, StripeError, StripeUnavailable
@@ -107,6 +108,7 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
     remainder is what was paid for the budget less what was recognised; it
     comes back from the newest charge first, with that charge's share of VAT."""
     campaign, currency = msg["campaign_id"], msg["currency"]
+    post_by = time.monotonic() + REFUND_START_SECONDS
     charges = msg.get("charges") or []
     paid = sum(c["budget_minor"] for c in charges)
     spent, _, _ = recognised(msg, paid) if paid else (0, 0, 0)
@@ -157,7 +159,7 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
                 if paystack is None:
                     outcomes.append(failed("provider_error"))
                     continue
-                result = await paystack.refund(provider_ref, take + vat_part, "ad-refund-" + source, reference=c["reference"], known_refunded=known)
+                result = await paystack.refund(provider_ref, take + vat_part, "ad-refund-" + source, reference=c["reference"], known_refunded=known, post_by=post_by)
         except (PaystackRefundUnconfirmed, StripeRefundUnconfirmed):
             outcomes.append(failed("refund_unconfirmed"))
             continue

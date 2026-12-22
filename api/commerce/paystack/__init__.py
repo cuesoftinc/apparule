@@ -6,6 +6,7 @@ redelivered message (both buses deliver at least once) never refunds twice."""
 
 import asyncio
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -34,6 +35,9 @@ class RefundUnconfirmed(Exception):
 # under the 300 s ack deadline, so a message is never delivered again while its refund is still being made.
 REFUND_LOOKBACK = timedelta(days=400)
 REFUND_LOOKUP_SECONDS = 90.0
+# A handler that refunds several charges starts no refund later than this after it began (ads.refund), so with one
+# lookup and one POST after it the handler ends well inside the ack deadline.
+REFUND_START_SECONDS = 120.0
 
 
 class Paystack:
@@ -82,7 +86,7 @@ class Paystack:
     async def verify_transfer(self, reference: str) -> dict:
         return await self._call("GET", f"/transfer/verify/{reference}")
 
-    async def refund(self, transaction: str, amount: int, key: str, reference: str = "", known_refunded: int | None = None) -> dict:
+    async def refund(self, transaction: str, amount: int, key: str, reference: str = "", known_refunded: int | None = None, post_by: float | None = None) -> dict:
         """Refunds `amount` of a transaction once per `key`. A refund already made
         under the key (a redelivery after Paystack took the first call) is
         returned instead of a new one. With `known_refunded`, refunds of this
@@ -103,6 +107,10 @@ class Paystack:
             other = sum(int(r.get("amount") or 0) for r in live)
             if other > known_refunded:
                 raise RefundUnconfirmed(f"{other} refunded where {known_refunded} is known")
+        if post_by is not None and time.monotonic() > post_by:
+            # Too late in the handler: a refund started now could still be in flight when the bus delivers the message
+            # again, and that delivery's lookup would not see it.
+            raise PaystackUnavailable("/refund: handler deadline passed")
         # Once only: a refund has no key Paystack checks, so a retry after a lost answer would refund again. A lost
         # answer ends as PaystackUnavailable, and the next delivery's lookup finds what Paystack did.
         return await self._call("POST", "/refund", attempts=1, json={"transaction": transaction, "amount": amount, "merchant_note": note})

@@ -252,3 +252,14 @@ def test_the_lookup_reads_as_many_pages_as_paystack_says():
 
     client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
     assert asyncio.run(client.refund("4099260516", 7, "k"))["id"] == 800 and seen == [1, 2, 3]
+
+
+async def test_an_ad_refund_starts_no_paystack_refund_past_its_deadline(monkeypatch):
+    import payments.ads as ads_module
+
+    monkeypatch.setattr(ads_module, "REFUND_START_SECONDS", -1.0)
+    book = PaystackBook()
+    charge = {"reference": "adc_a_1", "provider": "paystack", "provider_ref": "4099260516", "budget_minor": 1_000_000, "vat_minor": 0, "refunded_minor": 0}
+    msg = {"campaign_id": CAMPAIGN, "reason": "ended", "currency": "NGN", "impressions": {"feed": 0, "story": 0}, "cpm_minor": {}, "charges": [charge]}
+    out = await ads.refund(msg, book.client(), None)
+    assert out[0]["kind"] == "ad_refund_failed" and out[0]["reason"] == "provider_error" and book.posts == 0
