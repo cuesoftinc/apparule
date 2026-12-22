@@ -183,3 +183,72 @@ def test_lookup_pages_through_every_refund():
 
     client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
     assert asyncio.run(client.refund("4099260516", 7, "k"))["id"] == 500
+
+
+async def test_a_refund_post_that_times_out_is_not_retried_in_the_same_delivery():
+    book = PaystackBook(timeout=True)
+    client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(book.handler)), retries=3, backoff=0)
+    out = await Movements(client, FEE).on_transition(_delivered() | {"to": "refunded", "from": "paid"})
+    assert out["kind"] == "refund_failed" and out["reason"] == "provider_error"
+    assert book.posts == 1 and len(book.refunds) == 1
+
+
+async def test_a_later_refund_of_a_partly_refunded_ad_charge_is_a_new_refund():
+    book = PaystackBook()
+    charge = {"reference": "adc_a_1", "provider": "paystack", "provider_ref": "4099260516", "budget_minor": 1_000_000, "vat_minor": 0, "refunded_minor": 0}
+    msg = {"campaign_id": CAMPAIGN, "reason": "ended", "currency": "NGN", "impressions": {"feed": 0, "story": 0}, "cpm_minor": {}, "charges": [charge]}
+    first = await ads.refund(msg | {"charges": [charge | {"budget_minor": 400_000}]}, book.client(), None)
+    later = await ads.refund(msg | {"charges": [charge | {"refunded_minor": 400_000}]}, book.client(), None)
+    assert first[0]["kind"] == later[0]["kind"] == "ad_refund_issued"
+    assert book.posts == 2 and first[0]["outcome_id"] != later[0]["outcome_id"]
+
+
+async def test_a_refund_naming_its_transaction_as_an_object_is_found():
+    note = "apparule:refund-" + _delivered()["transition_id"]
+    book = PaystackBook(refunds=[{"id": 7, "transaction": {"id": 4099260516, "reference": "x"}, "amount": 4_500_000, "status": "processed", "merchant_note": note}])
+    msg = _delivered() | {"to": "refunded", "from": "paid"}
+    msg["transition_id"] = _delivered()["transition_id"]
+    out = await Movements(book.client(), FEE).on_transition(msg)
+    assert out["kind"] == "refund_issued" and out["provider_ref"] == "7" and book.posts == 0
+
+
+async def test_without_a_transaction_id_an_unreadable_refund_stops_the_refund():
+    book = PaystackBook(refunds=[{"id": 7, "transaction": 123, "amount": 10, "status": "processed", "merchant_note": ""}])
+    msg = _delivered() | {"to": "refunded", "from": "paid"}
+    msg["payment"] = {k: v for k, v in msg["payment"].items() if k != "provider_transaction_id"}
+    out = await Movements(book.client(), FEE).on_transition(msg)
+    assert out["kind"] == "refund_failed" and out["reason"] == "refund_unconfirmed" and book.posts == 0
+
+
+@pytest.mark.parametrize("body", [{"status": True, "data": None}, {"status": True, "data": {"oops": 1}}], ids=["null", "object"])
+def test_a_refund_list_of_the_wrong_shape_refunds_nothing(body):
+    posts = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posts.append(1)
+        return httpx.Response(200, json=body)
+
+    client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
+    from paystack import PaystackUnavailable
+
+    with pytest.raises(PaystackUnavailable):
+        asyncio.run(client.refund("4099260516", 7, "k"))
+    assert posts == []
+
+
+def test_the_lookup_reads_as_many_pages_as_paystack_says():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params["page"])
+        seen.append(page)
+        data = (
+            [{"id": 800, "transaction": 4099260516, "amount": 7, "status": "processed", "merchant_note": "apparule:k"}]
+            if page == 3
+            else [{"id": page, "transaction": 1, "amount": 1, "status": "processed"}]
+        )
+        return httpx.Response(200, json={"status": True, "data": data, "meta": {"pageCount": 3}})
+
+    client = Paystack("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), backoff=0)
+    assert asyncio.run(client.refund("4099260516", 7, "k"))["id"] == 800 and seen == [1, 2, 3]

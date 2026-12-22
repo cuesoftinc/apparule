@@ -30,8 +30,10 @@ class RefundUnconfirmed(Exception):
     might pay the shopper twice, so nothing is sent and a human decides."""
 
 
-# How far back refund() looks for an earlier refund of the same transaction.
+# How far back refund() looks for an earlier refund of the same transaction, and how long the lookup may take: well
+# under the 300 s ack deadline, so a message is never delivered again while its refund is still being made.
 REFUND_LOOKBACK = timedelta(days=400)
+REFUND_LOOKUP_SECONDS = 90.0
 
 
 class Paystack:
@@ -46,8 +48,10 @@ class Paystack:
         self._retries = retries
         self._backoff = backoff
 
-    async def _call(self, method: str, path: str, **kwargs) -> dict:
-        for attempt in range(self._retries):
+    async def _call(self, method: str, path: str, attempts: int | None = None, whole: bool = False, **kwargs) -> dict:
+        """One Paystack call, retried on an outage up to `attempts` times (the
+        client's default). `whole` returns the body (data and meta), not data."""
+        for attempt in range(attempts or self._retries):
             try:
                 response = await self._client.request(method, self._base + path, headers=self._headers, **kwargs)
             except httpx.HTTPError as exc:
@@ -57,9 +61,10 @@ class Paystack:
                     body = response.json() if response.content else {}
                     if response.status_code >= 400 or body.get("status") is False:
                         raise PaystackError(body.get("message", "refused"), response.status_code)
-                    return body.get("data") or {}
+                    return body if whole else (body.get("data") or {})
                 log.warning("paystack 5xx", extra={"path": path.split("?")[0], "status": response.status_code, "attempt": attempt + 1})
-            await asyncio.sleep(self._backoff * (2**attempt))
+            if attempt + 1 < (attempts or self._retries):
+                await asyncio.sleep(self._backoff * (2**attempt))
         raise PaystackUnavailable(path.split("?")[0])
 
     async def resolve_account(self, account_number: str, bank_code: str, holder: str = "") -> dict:
@@ -85,7 +90,11 @@ class Paystack:
         RefundUnconfirmed. When the lookup fails nothing is sent
         (PaystackUnavailable): unsure means no refund."""
         note = "apparule:" + key
-        live = [r for r in await self._refunds_of(transaction, reference) if str(r.get("status", "")).lower() != "failed"]
+        try:
+            found = await asyncio.wait_for(self._refunds_of(transaction, reference), REFUND_LOOKUP_SECONDS)
+        except TimeoutError as exc:
+            raise PaystackUnavailable("/refund lookup took too long") from exc
+        live = [r for r in found if str(r.get("status", "")).lower() != "failed"]
         for r in live:
             if r.get("merchant_note") == note:
                 log.info("refund already made under its key", extra={"refund_id": r.get("id")})
@@ -94,17 +103,44 @@ class Paystack:
             other = sum(int(r.get("amount") or 0) for r in live)
             if other > known_refunded:
                 raise RefundUnconfirmed(f"{other} refunded where {known_refunded} is known")
-        return await self._call("POST", "/refund", json={"transaction": transaction, "amount": amount, "merchant_note": note})
+        # Once only: a refund has no key Paystack checks, so a retry after a lost answer would refund again. A lost
+        # answer ends as PaystackUnavailable, and the next delivery's lookup finds what Paystack did.
+        return await self._call("POST", "/refund", attempts=1, json={"transaction": transaction, "amount": amount, "merchant_note": note})
 
     async def _refunds_of(self, transaction: str, reference: str) -> list[dict]:
-        """Every refund of one transaction (Paystack lists refunds by date only)."""
+        """Every refund of one transaction. Paystack lists refunds by date only, so
+        the whole window is read, page by page as its meta says, and any answer
+        of an unexpected shape is PaystackUnavailable. A refund that names its
+        transaction in no way we can read makes the answer unknowable
+        (RefundUnconfirmed) unless we hold the numeric transaction id it carries."""
         now = datetime.now(UTC)
+        params = {"from": (now - REFUND_LOOKBACK).strftime("%Y-%m-%dT%H:%M:%SZ"), "to": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"), "perPage": 100}
+        items: dict[str, dict] = {}
+        page, pages = 1, 1
         try:
-            items = await self._list("/refund", {"from": (now - REFUND_LOOKBACK).strftime("%Y-%m-%dT%H:%M:%SZ"), "to": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")})
+            while page <= pages:
+                body = await self._call("GET", "/refund", params={**params, "page": page}, whole=True)
+                data, meta = body.get("data"), body.get("meta") or {}
+                if not isinstance(data, list):
+                    raise PaystackUnavailable("/refund lookup: no list")
+                for r in data:
+                    items[str(r.get("id"))] = r  # newest first: a refund made meanwhile shifts the pages, so de-duplicate
+                pages = int(meta.get("pageCount") or (page + 1 if len(data) >= 100 else page))
+                page += 1
         except PaystackError as exc:
             raise PaystackUnavailable("/refund lookup") from exc
-        names = {str(transaction), str(reference)} - {""}
-        return [r for r in items if str(r.get("transaction", "")) in names or str(r.get("transaction_reference", "")) in names]
+        ids = {str(transaction)} if str(transaction).isdigit() else set()
+        refs = {str(reference), str(transaction)} - {""}
+        mine: list[dict] = []
+        for r in items.values():
+            t = r.get("transaction")
+            tid, tref = (t.get("id"), t.get("reference")) if isinstance(t, dict) else (t, None)
+            tref = tref or r.get("transaction_reference")
+            if (tid is not None and str(tid) in ids) or (tref and str(tref) in refs):
+                mine.append(r)
+            elif not ids and not tref:
+                raise RefundUnconfirmed("a refund names its transaction only by id, and the payment has no id")
+        return mine
 
     async def transactions(self, start: str, end: str) -> list[dict]:
         return await self._list("/transaction", {"from": start, "to": end, "status": "success"})

@@ -134,7 +134,8 @@ async def refund(msg: dict, paystack: Paystack | None, stripe: Stripe | None) ->
             )
             continue
         vat_part = take * c["vat_minor"] // c["budget_minor"]
-        source = f"{campaign}:{c['reference']}"
+        # The key names what the charge had given back before, so a later refund of the same charge is a new one.
+        source = f"{campaign}:{c['reference']}:{c['refunded_minor']}" if c["refunded_minor"] else f"{campaign}:{c['reference']}"
         base = {"campaign_id": campaign, "reference": c["reference"], "ad_amount": money(take, currency)}
 
         def failed(reason: str, _base: dict = base, _source: str = source) -> dict:
