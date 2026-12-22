@@ -87,13 +87,15 @@ case_ "a changes job that does not compare the web fails" 3 "does not compare ap
 # Every other workflow stays held to Sandbox.
 fresh; other=""
 for f in "$work"/t/.github/workflows/*.yml; do
-  case ${f##*/} in release-production.yml | mobile-android-store.yml | mobile-ios-store.yml) ;; *) other=.github/workflows/${f##*/}; break ;; esac
+  case ${f##*/} in release-production.yml | mobile-android-store.yml | mobile-ios-store.yml | mobile-journey.yml) ;; *) other=.github/workflows/${f##*/}; break ;; esac
 done
 [ -n "$other" ] || { echo "harness: no other workflow" >&2; exit 1; }
 printf '\n  extra:\n    environment: Production\n' >>"$work/t/$other"
 case_ "another workflow in Production fails" 3 "$other"
 fresh; printf '\n  extra:\n    environment: Store\n' >>"$work/t/$other"
 case_ "another workflow in Store fails" 3 "environment 'Store' is not the literal Sandbox"
+fresh; printf '\n  extra:\n    environment: MobileJourney\n' >>"$work/t/$other"
+case_ "another workflow reading the phone journey's sign-in fails" 3 "environment 'MobileJourney' is not the literal Sandbox"
 fresh; edit .github/workflows/release-production.yml "    environment: Production" "    environment: Sandbox"
 case_ "the production workflow in Sandbox still fails" 3 "no job runs in the Production environment"
 

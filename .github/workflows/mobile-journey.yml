@@ -26,6 +26,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # release-guard: exempt-job android tests the app against staging; deploys and publishes no release
+  # release-guard: exempt-job ios tests the app against staging; deploys and publishes no release
   android:
     name: mobile journey · Android emulator
     runs-on: ubuntu-latest

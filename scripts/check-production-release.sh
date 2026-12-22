@@ -5,7 +5,7 @@
 # not record or leaves out the web rollout and its read-back, deploys without the changes job's verdict or skips without a
 # named skipped job, or when another workflow names the Production project or any environment but Sandbox, with one
 # exception: the two store workflows may run in the Store environment, which holds the signing and store credentials, only
-# on a published release tag (see store_workflows).
+# on a published release tag (see store_workflows); and mobile-journey.yml alone names MobileJourney, the staging sign-in.
 # Exit 1 means it read nothing.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -356,6 +356,8 @@ for file in .github/workflows/*.yml .github/workflows/*.yaml; do
       allowed=Store
       ;;
   esac
+  # The phone journey's environment holds the staging test sign-in and nothing that deploys.
+  [ "$file" = .github/workflows/mobile-journey.yml ] && allowed=MobileJourney
   if grep -nE "$production_names" "$file" >/dev/null; then
     bad=$((bad + 1))
     echo "$file: names the Production environment or project: $(grep -nE "$production_names" "$file" | head -n 1)"
