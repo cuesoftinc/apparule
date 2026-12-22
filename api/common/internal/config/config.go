@@ -679,6 +679,7 @@ func Load() (*Config, error) {
 		missing = append(missing, "UPLOAD_TICKET_PRIVATE_KEY ("+err.Error()+")")
 	}
 	cfg.Ticket = ticket
+	missing = append(missing, cfg.liveKeysOutsideProduction()...)
 
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))

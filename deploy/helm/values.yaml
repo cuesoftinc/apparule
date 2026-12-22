@@ -26,6 +26,8 @@ services:
     # services scale to zero.
     replicaCount: 1
     env:
+      # Production refuses no live key; any other APP_ENV refuses sk_live_ keys and live shipping URLs.
+      APP_ENV: production
       STORAGE_DRIVER: s3
       STORAGE_BUCKET: apparule
       STORAGE_PREFIX: apparule/selfhost
@@ -149,6 +151,8 @@ services:
     healthPath: /health
     readyPath: /ready
     env:
+      # Production refuses no live key; any other APP_ENV refuses sk_live_ keys and live shipping URLs.
+      APP_ENV: production
       STORAGE_DRIVER: s3
       STORAGE_BUCKET: apparule
       STORAGE_PREFIX: apparule/selfhost
@@ -190,6 +194,8 @@ jobs:
   envFrom:
     - secretRef: apparule-common
   env:
+    # Production refuses no live key; any other APP_ENV refuses sk_live_ keys and live shipping URLs.
+    APP_ENV: production
     STORAGE_DRIVER: s3
     STORAGE_BUCKET: apparule
     STORAGE_PREFIX: apparule/selfhost
