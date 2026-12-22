@@ -1,3 +1,6 @@
 # Names Doppler apparule/stg holds that apparule/prd must not: NAME # one-line reason. A line with no reason fails the gate.
 NEXT_PUBLIC_TEST_MODE # staging serves the web in TEST_MODE with mock APIs; production never does
 WEB_ORIGINS # staging's web also answers on staging.apparule.com and its App Hosting host besides WEB_URL; production's web is WEB_URL only
+BUS_DRIVER # production gets it per service from cuesoft-iac service.env at the 23 Dec 2026 Pub/Sub switch, not from Doppler prd; review after 25 Dec
+PUBSUB_PROJECT # production gets it per service from cuesoft-iac service.env for the Pub/Sub switch, not from Doppler prd; review after 25 Dec
+PUBSUB_PUSH_INVOKERS # production gets it per service from cuesoft-iac service.env for the Pub/Sub switch, not from Doppler prd; review after 25 Dec
