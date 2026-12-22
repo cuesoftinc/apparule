@@ -69,14 +69,22 @@ func (r heldRig) transitions(t *testing.T) []map[string]any {
 	return r.e.outbox(t, kafka.EventOrdersTransition)
 }
 
+// outcome delivers commerce's answer to the order's first transition.
+// Commerce answers a transition under that message's request_id, and one
+// transition can answer with several outcomes (a partial refund, then the
+// payout), so they share one envelope request_id.
 func (r heldRig) outcome(t *testing.T, o map[string]any) {
+	t.Helper()
+	r.outcomeTo(t, "transition-"+r.id, o)
+}
+
+// outcomeTo delivers commerce's answer to a given transition (a payout retry
+// is a new transition with its own request_id).
+func (r heldRig) outcomeTo(t *testing.T, envelope string, o map[string]any) {
 	t.Helper()
 	o["outcome_id"] = uuid.NewString()
 	o["request_id"] = r.id
-	// Commerce answers a transition under the transition message's request_id,
-	// and one transition can answer with several outcomes (a partial refund,
-	// then the payout), so every outcome here shares one envelope request_id.
-	r.e.deliverAs(t, kafka.EventPaymentsOutcome, "transition-"+r.id, o, r.e.s.OnPaymentOutcome)
+	r.e.deliverAs(t, kafka.EventPaymentsOutcome, envelope, o, r.e.s.OnPaymentOutcome)
 }
 
 func (r heldRig) escrowBalance(t *testing.T) (n int64) {
@@ -339,8 +347,8 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 	if len(due()) != 0 {
 		t.Fatalf("one retry per wait")
 	}
-	// An order already released is never retried.
-	r.outcome(t, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_3", "amount": money(63_000), "fee": money(7_000),
+	// An order already released is never retried. The retry is its own transition.
+	r.outcomeTo(t, "retry-"+r.id, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_3", "amount": money(63_000), "fee": money(7_000),
 		"ledger": []map[string]any{{"account": "escrow", "amount": -70_000}, {"account": "designer_payable", "amount": 63_000}, {"account": "platform_fee", "amount": 7_000}}})
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE order_event SET created_at = now() - interval '2 days' WHERE request_id = $1`, r.id)
@@ -993,5 +1001,31 @@ func TestTheReversalFindsTheFailedAttemptNotTheNewestBooking(t *testing.T) {
 	}
 	if r.account(t, "escrow") != 0 || r.account(t, "designer_payable") != 0 || r.paymentState(t) != "held" {
 		t.Fatalf("both attempts net to nothing: %d %d %q", r.account(t, "escrow"), r.account(t, "designer_payable"), r.paymentState(t))
+	}
+}
+
+// A redelivered transition that commerce decides differently the second time
+// (the provider was down) must not undo the first decision: the first payout
+// decision for the request wins, while a refund and a payout for one request
+// both land (TestADisputeSettledInPartRefundsTheShopperAndReleasesTheRest).
+func TestASecondPayoutDecisionForOneTransitionIsDropped(t *testing.T) {
+	r := heldOrder(t, "slot1", "shipped")
+	ctx := context.Background()
+	if _, err := r.e.s.ConfirmDelivery(ctx, r.customer, r.id); err != nil {
+		t.Fatal(err)
+	}
+	r.outcome(t, map[string]any{"kind": "payout_released", "reference": "po_x", "provider_ref": "TRF_1", "amount": money(90_000), "fee": money(10_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}})
+	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "provider_error"})
+	if bal, pend, _ := r.earnings(t); bal != 90_000 || pend != 0 {
+		t.Fatalf("the first payout decision stands: balance %d pending %d", bal, pend)
+	}
+	var state, payout string
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT p.state, coalesce((SELECT po.state FROM payout po WHERE po.request_id = p.request_id), '')
+			FROM payment p WHERE p.request_id = $1`, r.id).Scan(&state, &payout)
+	})
+	if state != "released" || payout == "failed" {
+		t.Fatalf("a dropped second decision leaves the release: payment %q payout %q", state, payout)
 	}
 }

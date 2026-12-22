@@ -1365,7 +1365,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// A reconcile request is answered with one mismatch per item.
 		if m.Kind != "mismatch" {
-			if first, err := s.firstOutcome(ctx, tx, m.OutcomeID); err != nil || !first {
+			if first, err := s.firstOutcome(ctx, tx, m); err != nil || !first {
 				return err
 			}
 		}
@@ -1573,19 +1573,36 @@ func (s *Services) firstResult(ctx context.Context, tx pgx.Tx, event string) (bo
 	return repository.ClaimResult(ctx, tx, id, event)
 }
 
-// firstOutcome claims one payment outcome. Commerce answers one request with
-// several outcomes (a dispute settled in part: refund_issued then
-// payout_released; an ad refund across charges: one per charge), so the claim
-// is per outcome within the request; a repeat of the same outcome is dropped.
-func (s *Services) firstOutcome(ctx context.Context, tx pgx.Tx, outcomeID string) (bool, error) {
+// firstOutcome claims one payment decision. Commerce answers one request with
+// several decisions (a dispute settled in part: a refund, then the payout; an
+// ad refund across charges: one per charge), so the claim is per decision
+// slot within the request. The first decision in a slot wins, so a
+// redelivered request that commerce decides differently the second time (a
+// payout_failed after a pending payout_released) is still dropped.
+func (s *Services) firstOutcome(ctx context.Context, tx pgx.Tx, m outcomeMsg) (bool, error) {
 	id := kafka.RequestID(ctx)
 	if id == "" {
 		return true, nil
 	}
-	if outcomeID != "" {
-		id += "/" + outcomeID
+	return repository.ClaimResult(ctx, tx, id+"/"+outcomeSlot(m), kafka.EventPaymentsOutcome)
+}
+
+// outcomeSlot names the decision an outcome is: kinds that answer the same
+// question share a slot (settled, rejected or duplicate are one charge
+// decision); an ad outcome is per charge reference.
+func outcomeSlot(m outcomeMsg) string {
+	kind := m.Kind
+	if strings.HasPrefix(kind, "ad_") {
+		ref := ""
+		if m.Reference != nil {
+			ref = *m.Reference
+		}
+		return "ad:" + ref
 	}
-	return repository.ClaimResult(ctx, tx, id, kafka.EventPaymentsOutcome)
+	if i := strings.IndexByte(kind, '_'); i > 0 {
+		return kind[:i] // charge, payout, refund, recipient
+	}
+	return kind
 }
 
 // OnPaymentOutcomeFailed keeps a decision common could not apply after
