@@ -1,8 +1,8 @@
-fastapi==0.168.1
+fastapi==0.168.3
 uvicorn[standard]==0.58.0
 pydantic-settings==2.16.4
-ddtrace==4.17.3
-python-multipart==0.0.34
+ddtrace==4.18.0
+python-multipart==0.0.37
 jsonschema==4.26.0
 referencing==0.37.0
 google-auth==2.63.7
