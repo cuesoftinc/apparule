@@ -7,20 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
-
-- A dispute settled in part pays the designer and books the payout: common claimed one payment outcome per message, so it kept the shopper's refund and dropped the payout that followed it under the same message; it now keeps the first decision of each kind (charge, payout, refund, recipient; each ad charge on its own) (#951).
-- A refund is made once however often its message is delivered: commerce first asks Paystack or Stripe for a refund already made under the order's key (Paystack refunds carry no key of their own, and Stripe forgets its keys after 24 hours), refunds nothing when the provider cannot say or shows refunds it cannot account for (`refund_unconfirmed`), and a Stripe payout first looks for a transfer already made for the order.
-- A spend batch delivered again no longer closes or reopens a campaign on stale totals: its state is dated by when the batch was taken.
-
-## [1.2.31] - 2026-12-22
+## [1.2.32] - 2026-12-22
 
 ### Added
 
 - A bus seam, `BUS_DRIVER=kafka|pubsub`: hosted Apparule can run its services on Google Pub/Sub (push to each service, try-on by streaming pull with a doorbell push), while self-hosting keeps Kafka, the default; a blank value means Kafka (#946).
 
+### Changed
+
+- Dependency updates: common's Go modules, the moderation, commerce and segmentation Python groups, and the web, uploads and realtime npm groups (#955, #956, #957, #958, #959, #960, #961).
+
 ### Fixed
 
+- A dispute settled in part pays the designer and books the payout: common claimed one payment outcome per message, so it kept the shopper's refund and dropped the payout that followed it under the same message; it now keeps the first decision of each kind (charge, payout, refund, recipient; each ad charge on its own) (#951).
+- A refund is made once however often its message is delivered: commerce first asks Paystack or Stripe for a refund already made under the order's key (Paystack refunds carry no key of their own, and Stripe forgets its keys after 24 hours), refunds nothing when the provider cannot say or shows refunds it cannot account for (`refund_unconfirmed`), and a Stripe payout first looks for a transfer already made for the order.
+- A spend batch delivered again no longer closes or reopens a campaign on stale totals: its state is dated by when the batch was taken.
 - On Pub/Sub, the try-on doorbell holds its push open while a drape runs (up to `TRYON_DOORBELL_HOLD`, 540 s) and asks to be rung again while busy, so Cloud Run keeps the instance for drapes longer than 15 minutes (#949).
 - Each platform registers for push with its own Firebase app's API key: store builds carry both keys and the iOS app no longer sends the Android key (#933).
 
