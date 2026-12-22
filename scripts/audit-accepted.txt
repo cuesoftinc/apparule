@@ -1,2 +1,3 @@
 # Accepted dependency findings, one per row: `ecosystem | advisory id | package | reason | expires (YYYY-MM-DD)`.
 # The id is any alias the audit tool prints; a row past its date or matching no finding fails the audit (scripts/check-dependency-audit.py).
+pip | GHSA-rr9w-vmjp-9cg9 | pillow | ImageMath INT32_MIN divide (CVE-2026-137940); no fixed pillow is released yet (13.0.0 is the latest and affected) and no Apparule code calls ImageMath; bump pillow when a fix ships | 2027-01-05
