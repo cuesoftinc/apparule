@@ -22,9 +22,9 @@
   "dependencies": {
     "@cuesoftinc/observability-core": "2.25.2",
     "@cuesoftinc/observability-node": "2.25.2",
-    "dd-trace": "^6.30.0",
+    "dd-trace": "^6.31.0",
     "ioredis": "^6.2.0",
-    "ws": "^8.23.3"
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@eslint/js": "^10",
