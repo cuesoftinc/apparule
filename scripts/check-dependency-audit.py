@@ -10,6 +10,11 @@ advisory id is any alias the tool prints (GHSA, CVE, PYSEC, GO). A row past its 
 an acceptance is revisited and never outlives its finding. Prints what it read; a scan that read no package fails. Exit 3
 when findings or stale rows exist, 1 when the tool could not run or its output could not be read. `--self-test` runs the
 parsers on canned output, offline.
+
+`--report-only` (or AUDIT_REPORT_ONLY=true) turns findings and stale or expired rows into warnings and exit 0. CI
+passes it on everything but a pull request (a push to main, a manual run): the same tree just passed on its pull request, so only an advisory published since, or
+an acceptance that ran out, can differ, and a merge commit that fails for that can never go green again. A tool that
+could not run still exits 1. Pull requests and the daily dependency-audit.yml run enforce.
 """
 
 import argparse
@@ -166,6 +171,15 @@ def stale_rows(accepted, used_by_ecosystem, ecosystems):
     return sorted(key for key in accepted if key[0] in ecosystems and key not in used_by_ecosystem)
 
 
+def final_code(worst, report_only, out=sys.stdout):
+    """The exit code: findings (3) only warn in report-only mode; a tool that could not run (1) always fails."""
+    if worst == 3 and report_only:
+        print("::warning::dependency audit: findings reported, not enforced on a push to main; the daily "
+              "dependency-audit run and the next pull request enforce them", file=out)
+        return 0
+    return worst
+
+
 def run_tool(ecosystem, target):
     if ecosystem == "npm":
         command, cwd = ["npm", "audit", "--omit=dev", "--json"], target
@@ -250,6 +264,21 @@ def self_test():
             check("npm output that is not an audit raises", False)
         except Unreadable:
             pass
+    check("report-only turns findings into a warning and exit 0", final_code(3, True, Sink()) == 0)
+    check("report-only still fails when the tool could not run", final_code(1, True, Sink()) == 1)
+    check("without report-only, findings fail", final_code(3, False, Sink()) == 3)
+    # main() reads AUDIT_REPORT_ONLY: the same finding exits 3 enforced and 0 report-only.
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        saved, empty = os.path.join(folder, "pip.json"), os.path.join(folder, "accepted.txt")
+        with open(saved, "w", encoding="utf-8") as handle:
+            handle.write(PIP_SAMPLE)
+        open(empty, "w", encoding="utf-8").close()
+        command = [sys.executable, os.path.abspath(__file__), "--accepted", empty, "--from-file", saved, "pip", "t"]
+        quiet = {"capture_output": True, "text": True, "timeout": 60, "check": False}
+        enforced = subprocess.run(command, env={**os.environ, "AUDIT_REPORT_ONLY": ""}, **quiet).returncode
+        reported = subprocess.run(command, env={**os.environ, "AUDIT_REPORT_ONLY": "true"}, **quiet).returncode
+        check("AUDIT_REPORT_ONLY=true makes a finding exit 0 (3 without it)", (enforced, reported) == (3, 0))
     for failure in failures:
         print(f"audit self-test: {failure}", file=sys.stderr)
     if failures:
@@ -263,6 +292,8 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--accepted", default=ACCEPTED)
     parser.add_argument("--from-file", help="read the tool's saved output instead of running it")
+    parser.add_argument("--report-only", action="store_true", default=os.environ.get("AUDIT_REPORT_ONLY") == "true",
+                        help="warn on findings instead of failing (a push to main)")
     parser.add_argument("ecosystem", nargs="?", choices=sorted(PARSERS))
     parser.add_argument("targets", nargs="*")
     args = parser.parse_args()
@@ -291,7 +322,7 @@ def main():
             for key in stale_rows(accepted, used_all, {args.ecosystem}):
                 print(f"{args.accepted}: row {accepted[key][1]} (`{key[1]}` in {key[2]}) matches no advisory", file=sys.stderr)
                 worst = 3
-        return worst
+        return final_code(worst, args.report_only)
     except (Unreadable, OSError, ValueError) as error:
         print(f"audit: {error}", file=sys.stderr)
         return 1
