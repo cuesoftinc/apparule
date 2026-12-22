@@ -239,6 +239,11 @@ class _Holders:
         self._limit = limit
         self._lock = threading.Lock()
         self._open = 0
+        self.rung = 0  # every doorbell counts it, held or not: a holder restarts its settle on any new ring
+
+    def ring(self) -> None:
+        with self._lock:
+            self.rung += 1
 
     @contextlib.contextmanager
     def take(self):
@@ -267,17 +272,20 @@ def ring(consumer, activity, stop, hold: float, settle: float = DOORBELL_SETTLE,
     return, because the holders already keep a request open."""
     if stop.is_set():  # leaving (idle exit or SIGTERM): Pub/Sub rings again and a fresh instance pulls
         raise RuntimeError("worker is stopping")
+    holders.ring()
     with holders.take() as held, activity.holding():
         consumer.ensure_running()
         if not held:
             return
         deadline = clock() + hold
         idle_since = None
+        seen = holders.rung
         while True:
             if stop.is_set():
                 raise RuntimeError("worker is stopping")
             now = clock()
-            if activity.busy:
+            if activity.busy or holders.rung != seen:  # working, or a doorbell this one answered for rang meanwhile: its message may not be leased yet
+                seen = holders.rung
                 idle_since = None
             elif idle_since is None:
                 idle_since = now

@@ -583,3 +583,14 @@ def test_only_two_doorbells_hold_and_the_rest_ring_and_answer_at_once():
     with holders.take(), holders.take():
         ring(loop, Activity(), asyncio.Event(), hold=540, sleep=lambda s: pytest.fail("a third doorbell held"), holders=holders)
     assert loop.rings == 1
+
+
+def test_a_doorbell_answered_by_the_holders_restarts_their_settle():
+    """A third doorbell answers at once while two hold; the holders must then stay open 15 s past it, as its message may not be leased yet."""
+    from worker.idle import Activity
+    from worker.pubsub_io import _Holders
+
+    clock, holders = _Clock(), _Holders(2)
+    activity = Activity(clock=clock)
+    holders.take().__enter__()  # the other holder
+    assert _ring(activity, clock, {14: holders.ring}, holders=holders) >= 29
