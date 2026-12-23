@@ -63,7 +63,7 @@ Future<void> main() async {
   try {
     driver = await connect();
   } on Object catch (error) {
-    // A run that needed this does not count as a clean one. Type only: the log is public.
+    // Such a run is not a clean one. Type only: the log is public.
     retried = 'Connect retried once after ${error.runtimeType}.';
     progress(retried);
     await Future<void>.delayed(const Duration(seconds: 5));
@@ -208,7 +208,7 @@ Future<void> main() async {
   exit(passed ? 0 : 1);
 }
 
-/// The app's root isolate: named main and serving the driver extension, newest first.
+/// The newest root isolate named main that serves the driver extension.
 Future<int> appIsolateNumber() async {
   final http = Uri.parse(Platform.environment['VM_SERVICE_URL']!);
   final path = http.path.endsWith('/') ? http.path : '${http.path}/';
