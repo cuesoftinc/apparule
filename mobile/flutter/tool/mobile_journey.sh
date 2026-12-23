@@ -56,6 +56,8 @@ run() {
     device=$(adb devices | awk '/^emulator-/ { print $1; exit }')
     # No autofill sheet over the sign-in fields.
     adb shell settings put secure autofill_service null
+    # A picture can take minutes with nothing touching the screen.
+    adb shell svc power stayon true
   else
     device=$(simulator)
   fi
