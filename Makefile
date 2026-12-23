@@ -283,7 +283,7 @@ verify: verify-common verify-uploads verify-realtime verify-moderation verify-se
 check-dd-version: ## Fail when a Cloud Run deploy statement does not set DD_VERSION
 	@scripts/check-dd-version.sh
 
-check-observability: ## Fail when a service is not wired to Datadog: serverless-init, exact ddtrace and library pins, obs.Init, the catalog
+check-observability: ## Fail when a service is not wired to Datadog: serverless-init, exact ddtrace and library pins, obs.Init
 	@scripts/check-observability.sh
 
 
