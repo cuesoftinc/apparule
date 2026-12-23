@@ -15,10 +15,12 @@ var paymentOutcomes = []string{kafka.EventPaymentsOutcome}
 // pushRoutes serves the Pub/Sub push subscriptions of common's three lanes
 // (apparule-common-uploads, -results and -requests) and of payment outcomes
 // (apparule-common-payments). Payment outcomes mark orders paid and book the
-// ledger, so on Pub/Sub they come only from their own topic, which only
-// commerce may publish to: the results route, whose topic every worker may
-// publish to, refuses them, and the payments route takes nothing else. Both
-// hand on to the results lane's routine, as on Kafka. Each call must carry an ID
+// ledger, so on Pub/Sub they move to their own topic, which only commerce may
+// publish to; the payments route takes nothing else. Phase 1: the results
+// route, whose topic every worker may publish to, still handles them (an older
+// commerce may still send them there) but logs each one at WARN; phase 2 makes
+// it refuse them once that count has stayed at zero. Both hand on to the
+// results lane's routine, as on Kafka. Each call must carry an ID
 // token for audience from one of invokers (the push service account); slots
 // bounds the handlers running at once, and flush publishes the outbox rows a
 // handled message queued.
@@ -28,7 +30,7 @@ func pushRoutes(v handler.Verifier, audience string, invokers []string, lanes ma
 		return &bus.Push{Topic: topic, Processor: lanes[topic], Slots: slots, Flush: flush}
 	}
 	results := push(kafka.TopicResults)
-	results.Refuse, results.Refusal = paymentOutcomes, "payment outcome refused on a shared route"
+	results.Watch, results.Warning = paymentOutcomes, "payment outcome on the shared results route"
 	payments := push(kafka.TopicResults)
 	payments.Only, payments.Refusal = paymentOutcomes, "event refused on the payment outcomes route"
 	return []router.Internal{

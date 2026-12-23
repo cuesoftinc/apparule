@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
-- On Pub/Sub, payment outcomes travel on their own topic, `apparule-payments`, which only commerce may publish to. common takes them only from its new `/internal/pubsub/payments` route, which accepts nothing else, and the shared results route acks and refuses them with one error line, so no other service can mark an order paid. Kafka (self-host) is unchanged. The topic and its push subscription must exist before commerce publishes there.
+- On Pub/Sub, payment outcomes travel on their own topic, `apparule-payments`, which only commerce may publish to. common takes them from its new `/internal/pubsub/payments` route, which accepts nothing else. This is phase 1: the shared results route still handles a payment outcome so none is lost while services roll, and logs a warning (`payment outcome on the shared results route`) for each; a later release makes it refuse them. Kafka (self-host) is unchanged. The topic and its push subscription must exist before commerce publishes there.
 
 ## [1.2.33] - 2026-12-22
 

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -163,18 +164,27 @@ type fakeWarmDB struct{}
 
 func (*fakeWarmDB) Warm(context.Context, int) error { return nil }
 
-func TestPaymentOutcomesAreHandledOnlyFromTheirOwnRoute(t *testing.T) {
+// Phase 1: the payments route takes only payment outcomes; the shared results route still handles them (an older
+// commerce may still publish there during the roll) and warns.
+func TestPaymentOutcomesMoveToTheirOwnRoute(t *testing.T) {
 	p, h := buildPubSub(t)
-	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 0 {
-		t.Fatalf("payment outcome on the shared results route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
+	var logs strings.Builder
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 1 {
+		t.Fatalf("payment outcome on the shared results route: status %d handled %d; want 204 and still handled", code, p.handled)
 	}
-	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 1 {
+	if n := strings.Count(logs.String(), `"level":"WARN","msg":"payment outcome on the shared results route"`); n != 1 {
+		t.Fatalf("want one warning, got %q", logs.String())
+	}
+	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 2 {
 		t.Fatalf("another results event: status %d handled %d; want 204 and handled", code, p.handled)
 	}
-	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 1 {
+	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 2 {
 		t.Fatalf("another event on the payments route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
 	}
-	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 2 {
+	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 3 {
 		t.Fatalf("payment outcome on its own route: status %d handled %d; want 204 and handled", code, p.handled)
 	}
 }
