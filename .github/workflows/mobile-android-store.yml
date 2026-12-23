@@ -110,7 +110,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: .github/scripts/release-journeys.sh "$RELEASE_TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: .github/scripts/release-journeys.sh "$RELEASE_TAG"
 
   release:
     name: mobile · Android bundle to Google Play

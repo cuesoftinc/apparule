@@ -5,7 +5,7 @@
 #
 # Runs on a push to a release branch (chore/release-*) and by hand. The store uploads need it: mobile-android-store and
 # mobile-ios-store refuse to build unless a successful run on the release's exact mobile/ tree holds a 13-step PASS report
-# from both phones (.github/scripts/release-journeys.sh), so a report is uploaded only after that phone's check passed.
+# from both phones (.github/scripts/release-journeys.sh); the run must have succeeded, so a failed phone never counts.
 #
 # Both jobs run in the MobileJourney environment, which holds the staging test account:
 #   JOURNEY_SIGNIN_EMAIL, JOURNEY_SIGNIN_CODE   its address and code; without them the run stops at the welcome screen

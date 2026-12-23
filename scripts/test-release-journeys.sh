@@ -33,10 +33,13 @@ chmod +x "$work/bin/gh"
 
 cd "$work/repo" || exit 1
 git init --quiet && git config user.email t@example.invalid && git config user.name test
-mkdir mobile && echo one >mobile/app && git add mobile && git commit --quiet -m app
+mkdir -p mobile .github/workflows && echo one >mobile/app && echo journey >.github/workflows/mobile-journey.yml
+git add mobile .github && git commit --quiet -m app
 app=$(git rev-parse HEAD)
 echo two >mobile/app && git commit --quiet -am changed
 changed=$(git rev-parse HEAD)
+git checkout --quiet "$changed~1" && echo edited >.github/workflows/mobile-journey.yml && git commit --quiet -am "edited journey"
+edited=$(git rev-parse HEAD)
 git checkout --quiet "$app"
 
 report() { # <dir> <title> <pass count> [extra row]
@@ -53,7 +56,7 @@ report() { # <dir> <title> <pass count> [extra row]
 failures=0
 case_() { # <name> <expect pass|refuse> [text the output must hold]
   local out status
-  out=$(PATH="$work/bin:$PATH" STATE="$STATE" GITHUB_SHA="$app" REPO=o/r "$gate" v1.2.3 2>&1)
+  out=$(PATH="$work/bin:$PATH" STATE="$STATE" GITHUB_STEP_SUMMARY="${CASE_SUMMARY:-}" GITHUB_SHA="$app" REPO=o/r "$gate" v1.2.3 2>&1)
   status=$?
   if { [ "$2" = pass ] && [ "$status" -ne 0 ]; } || { [ "$2" = refuse ] && [ "$status" -eq 0 ]; } ||
     { [ -n "${3:-}" ] && ! grep -qF -- "$3" <<<"$out"; }; then
@@ -69,7 +72,9 @@ fresh
 echo "11 $app" >"$STATE/runs"
 report "$STATE/artifact-11-mobile-journey-android" 'Android emulator' 13
 report "$STATE/artifact-11-mobile-journey-ios" 'iOS simulator' 13
-case_ "both phones 13 PASS on the same mobile/ tree" pass "run=11"
+summ=$(mktemp "$work/summary.XXXX")
+CASE_SUMMARY=$summ case_ "both phones 13 PASS on the same mobile/ tree" pass "run=11"
+grep -qF 'Both phones passed' "$summ" || { failures=$((failures + 1)); echo "FAIL the pass is not written to the run summary"; }
 
 fresh
 echo "12 $app" >"$STATE/runs"
@@ -110,7 +115,13 @@ fresh
 echo "20 $app" >"$STATE/runs"
 report "$STATE/artifact-20-mobile-journey-android" 'Android emulator' 13 'Connect retried once after SentinelException.'
 report "$STATE/artifact-20-mobile-journey-ios" 'iOS simulator' 13
-case_ "a phone passed 13 steps only after the connect retry" refuse "needed the connect retry"
+case_ "a pass that used the one connect retry counts, and says so" pass "after one connect retry"
+
+fresh
+echo "21 $edited" >"$STATE/runs"
+report "$STATE/artifact-21-mobile-journey-android" 'Android emulator' 13
+report "$STATE/artifact-21-mobile-journey-ios" 'iOS simulator' 13
+case_ "both phones passed on the same app but an edited mobile-journey.yml" refuse "no successful mobile-journey run"
 
 fresh
 printf '18 %s\n19 %s\n' "$app" "$app" >"$STATE/runs"

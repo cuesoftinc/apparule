@@ -327,10 +327,12 @@ check_store_workflow() {
   # Nothing reaches a store unless both phones passed the 13-step journey on the release's mobile/ tree (fails closed).
   # shellcheck disable=SC2016 # literal text the workflow must hold
   { awk '/^jobs:$/ { jobs = 1 } jobs && /^  journeys:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
-      grep -qF 'run: .github/scripts/release-journeys.sh "$RELEASE_TAG"' &&
+      grep -qxF '        run: .github/scripts/release-journeys.sh "$RELEASE_TAG"' &&
       awk '/^jobs:$/ { jobs = 1 } jobs && /^  release:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
       grep -qxF '    needs: [guard, changes, journeys]'; } ||
     store_problem "the release job does not need the journeys job running release-journeys.sh (both phones, 13 steps PASS)"
+  awk '/^jobs:$/ { jobs = 1 } jobs && /^  journeys:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
+    grep -qE '^      (- )?if:|^        if:' && store_problem "the journeys job carries a step-level if:, so its gate could be skipped"
   release_guard_ok "$file" || store_problem "does not run the org release guard first, with the changes job needing it"
   environments=$(environments_of "$file" | wc -l | tr -d ' ')
   [ "$environments" -eq 1 ] && grep -qxF '    environment: Store' "$file" &&
