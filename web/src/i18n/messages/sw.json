@@ -609,6 +609,7 @@
   "rejectQuoteSheetTitle": "Kataa bei hii?",
   "rejectQuoteSheetBody": "Oda itaghairiwa na mbunifu ataarifiwa.",
   "payFailedToast": "Malipo yameshindwa — jaribu tena.",
+  "labelUnavailableToast": "Hatuwezi kupanga usafirishaji kwa sasa. Tumearifiwa na tutalishughulikia; tafadhali jaribu tena baadaye.",
   "orderDeclinedReason": "Imekataliwa: {reason}",
   "orderDisputeOpen": "Mzozo umefunguliwa ({reason}){detail}. Usaidizi hutatua migogoro; malipo yanabaki yamesitishwa kwa sasa.",
   "threadSending": "Inatuma…",

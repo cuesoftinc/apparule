@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- A delivery label the carrier does not sell (for example when its prepaid wallet is empty) now tells the designer plainly that delivery can't be booked right now and that the team is on it (`503 label_unavailable`), on web and mobile, instead of saying the carrier could not be reached. The order stays in progress, so a later try may buy. Each such failure logs one `label not bought` error line with the carrier's own reason.
+- A delivery label the carrier does not sell (for example when its prepaid wallet is empty) now tells the designer plainly that delivery can't be booked right now and that the team is on it (`503 label_unavailable`), on web and mobile, instead of saying the carrier could not be reached. The order stays in progress, so a later try may buy. Each such failure logs one `label not bought` error line with the reason's class (wallet, rate, address, auth or other), never the carrier's words.
 
 ### Added
 

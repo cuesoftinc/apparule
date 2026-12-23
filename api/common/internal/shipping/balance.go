@@ -62,18 +62,23 @@ func (t *Terminal) Balance(ctx context.Context) (Balance, error) {
 		return Balance{}, ErrNoBalance
 	}
 	var res terminalData[struct {
-		Amount   float64 `json:"amount"`
-		Currency string  `json:"currency"`
+		Amount   *float64 `json:"amount"`
+		Currency string   `json:"currency"`
 	}]
 	path := "/users/wallet-balance?" + url.Values{"user_id": {strings.TrimSpace(t.cfg.AccountNumber)}}.Encode()
 	if err := t.call(ctx, http.MethodGet, path, nil, &res); err != nil {
 		return Balance{}, err
 	}
-	return Balance{Carrier: t.Name(), Amount: res.Data.Amount, Currency: strings.ToUpper(res.Data.Currency)}, nil
+	if res.Data.Amount == nil {
+		// An answer without the amount is unreadable, never an empty wallet.
+		return Balance{}, fmt.Errorf("%w: wallet answer has no amount", ErrUnavailable)
+	}
+	return Balance{Carrier: t.Name(), Amount: *res.Data.Amount, Currency: strings.ToUpper(res.Data.Currency)}, nil
 }
 
-// Reason is the carrier's own words for a failed call, for a log line: the message of its JSON
-// answer, at most 120 characters, after the HTTP status. It never carries the request we sent.
+// Reason classes a failed carrier call for a log line: the HTTP status and one of wallet, rate,
+// address, auth or other, read from the carrier's answer. It never logs the answer's words, which
+// can repeat what was sent (a phone number, a street), nor the request.
 func Reason(err error) string {
 	var ae *apiError
 	if !errors.As(err, &ae) {
@@ -82,24 +87,34 @@ func Reason(err error) string {
 		}
 		return "unknown"
 	}
+	return fmt.Sprintf("%d %s", ae.Status, reasonClass(ae))
+}
+
+func reasonClass(ae *apiError) string {
+	if ae.Status == http.StatusUnauthorized || ae.Status == http.StatusForbidden {
+		return "auth"
+	}
 	var body struct {
 		Message string `json:"message"`
 		Detail  string `json:"detail"`
 		Title   string `json:"title"`
 	}
 	_ = json.Unmarshal([]byte(ae.Body), &body)
-	msg := body.Message
-	for _, alt := range []string{body.Detail, body.Title} {
-		if msg == "" {
-			msg = alt
+	text := strings.ToLower(body.Message + " " + body.Detail + " " + body.Title)
+	for _, c := range []struct {
+		class string
+		words []string
+	}{
+		{"wallet", []string{"wallet", "balance", "insufficient", "fund"}},
+		{"auth", []string{"unauthori", "api key", "token", "forbidden"}},
+		{"rate", []string{"rate", "quote", "expired"}},
+		{"address", []string{"address", "postal", "zip", "phone", "city", "state", "country"}},
+	} {
+		for _, w := range c.words {
+			if strings.Contains(text, w) {
+				return c.class
+			}
 		}
 	}
-	msg = strings.Join(strings.Fields(msg), " ")
-	if r := []rune(msg); len(r) > 120 {
-		msg = string(r[:120])
-	}
-	if msg == "" {
-		msg = http.StatusText(ae.Status)
-	}
-	return fmt.Sprintf("%d %s", ae.Status, msg)
+	return "other"
 }

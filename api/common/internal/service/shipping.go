@@ -313,7 +313,10 @@ func shippingFailure(ctx context.Context, step string, err error) *Error {
 // error line alerts the team. The order stays where it was, so a later try may buy.
 func labelFailure(ctx context.Context, orderID, carrier string, err error) *Error {
 	var already *Error
-	if errors.As(err, &already) || errors.Is(err, shipping.ErrRateGone) || errors.Is(err, shipping.ErrNoRates) {
+	// Only the carrier's answer (or its silence) is a label it did not sell; our own failures, such as
+	// the database, keep the logged cause and the generic answer.
+	if errors.As(err, &already) || errors.Is(err, shipping.ErrRateGone) || errors.Is(err, shipping.ErrNoRates) ||
+		!errors.Is(err, shipping.ErrUnavailable) {
 		return shippingFailure(ctx, "label", err)
 	}
 	slog.ErrorContext(ctx, "label not bought", "step", "shipping.label", "order_id", orderID, "carrier", carrier,
@@ -845,9 +848,14 @@ func (s *Services) ShippingPoll(ctx context.Context) error {
 	return nil
 }
 
+// walletReadTimeout keeps the hourly wallet read from stretching a poll past its scheduler deadline.
+const walletReadTimeout = 5 * time.Second
+
 // readWallets logs what each carrier wallet holds, and "carrier wallet low" under the deployment's
 // threshold (or once it is empty), which alerts the team before a label is refused.
 func (s *Services) readWallets(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, walletReadTimeout)
+	defer cancel()
 	balances, err := shipping.BalancesWith(ctx, s.Shipping)
 	if err != nil {
 		slog.WarnContext(ctx, "carrier wallet unreadable", "step", "shipping.balance", "reason", shipping.Reason(err))

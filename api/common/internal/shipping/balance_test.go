@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 )
 
@@ -36,18 +35,32 @@ func TestBalanceIsSkippedWithoutAnAccountOrAWallet(t *testing.T) {
 	}
 }
 
-func TestReasonKeepsTheCarriersWordsOnly(t *testing.T) {
-	err := &apiError{Status: 400, Body: `{"status":false,"message":"Insufficient wallet balance","data":{"address":"12 Long Street"}}`}
-	if got := Reason(err); got != "400 Insufficient wallet balance" {
-		t.Fatalf("reason: %q", got)
+func TestReasonNamesAClassNeverTheCarriersWords(t *testing.T) {
+	for body, want := range map[string]string{
+		`{"status":false,"message":"Insufficient wallet balance","data":{"address":"12 Long Street"}}`: "400 wallet",
+		`{"message":"Invalid phone number +2348012345678"}`:                                            "400 address",
+		`{"detail":"Rate quote expired"}`:                                                              "400 rate",
+		`<html>bad gateway</html>`:                                                                     "400 other",
+	} {
+		if got := Reason(&apiError{Status: 400, Body: body}); got != want {
+			t.Errorf("%s: %q, want %q", body, got, want)
+		}
 	}
-	if got := Reason(&apiError{Status: 502, Body: "<html>bad gateway</html>"}); got != "502 Bad Gateway" {
-		t.Fatalf("no message: %q", got)
-	}
-	if got := Reason(&apiError{Status: 400, Body: `{"message":"` + strings.Repeat("x", 300) + `"}`}); len(got) > 130 {
-		t.Fatalf("not trimmed: %d", len(got))
+	if got := Reason(&apiError{Status: 401, Body: `{"message":"nope"}`}); got != "401 auth" {
+		t.Errorf("auth: %q", got)
 	}
 	if got := Reason(errors.Join(ErrUnavailable, errors.New("dial"))); got != "no answer" {
-		t.Fatalf("unreachable: %q", got)
+		t.Errorf("unreachable: %q", got)
+	}
+}
+
+func TestTerminalBalanceWithoutAmountIsUnreadable(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":true,"data":{"balance":5000,"currency":"ngn"}}`))
+	}))
+	defer srv.Close()
+	tm := NewTerminal(Config{APIKey: "k", AccountNumber: "u1", BaseURL: srv.URL}, srv.Client())
+	if _, err := tm.Balance(context.Background()); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("want unreadable, got %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
@@ -14,7 +15,8 @@ func TestLabelFailureNamesWhatTheDesignerCanDo(t *testing.T) {
 		err  error
 		code string
 	}{
-		{errors.New("carrier refused: insufficient wallet balance"), "label_unavailable"},
+		{fmt.Errorf("%w: refused", shipping.ErrUnavailable), "label_unavailable"},
+		{errors.New("database is down"), "shipping_unavailable"},
 		{shipping.ErrUnavailable, "label_unavailable"},
 		{shipping.ErrRateGone, "shipping_rate_gone"},
 		{shipping.ErrNoRates, "no_rates"},
@@ -24,7 +26,7 @@ func TestLabelFailureNamesWhatTheDesignerCanDo(t *testing.T) {
 			t.Errorf("%v: code %s, want %s", c.err, got.Code, c.code)
 		}
 	}
-	if got := labelFailure(ctx, "o1", "terminal", errors.New("x")); got.Message != "We can't book delivery right now. We've been told and will sort it out; please try again later." {
+	if got := labelFailure(ctx, "o1", "terminal", shipping.ErrUnavailable); got.Message != "We can't book delivery right now. We've been told and will sort it out; please try again later." {
 		t.Errorf("message: %s", got.Message)
 	}
 }
