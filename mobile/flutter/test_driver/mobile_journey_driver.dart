@@ -23,6 +23,11 @@ Future<void> main() async {
     ..createSync(recursive: true);
   private.createSync(recursive: true);
 
+  // Stage and step names only: the script shows this file on the public log.
+  void progress(String line) => File(
+    '${private.path}/progress',
+  ).writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+
   final phone = ios ? 'iOS simulator' : 'Android emulator';
   var events = <Map<String, dynamic>>[];
   void summarise([String note = '']) {
@@ -46,8 +51,10 @@ Future<void> main() async {
   }
 
   summarise('The app did not report a result.');
+  progress('driver started, connecting to the app');
   final driver = await FlutterDriver.connect();
   final isolate = driver.appIsolate.id!;
+  progress('connected to the app');
 
   Future<Map<String, dynamic>> call(
     String extension, [
@@ -86,6 +93,9 @@ Future<void> main() async {
     'signIn': configured ? 'configured' : 'missing',
   });
 
+  progress('the app took the hand-over, journey running');
+  var shown = 0;
+
   final held = <String, String>{}; // shot id to name, until the app's verdict
   Future<void> capture(String path) async {
     final result = ios
@@ -109,6 +119,9 @@ Future<void> main() async {
     final state = await call('ext.journey.poll');
     events = (state['events'] as List<dynamic>).cast<Map<String, dynamic>>();
     summarise();
+    for (; shown < events.length; shown++) {
+      progress('${events[shown]['step']}: ${events[shown]['status']}');
+    }
     final verdicts = state['verdicts'] as Map<String, dynamic>;
     for (final id in held.keys.toList()) {
       final verdict = verdicts[id];

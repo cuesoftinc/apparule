@@ -64,10 +64,27 @@ run() {
   rm -rf "$out" "$private"
   mkdir -p "$out" "$private"
   local status=0
+  : >"$private/progress"
+  tail -f "$private/progress" &
+  local follow=$!
   # Never to the job log: flutter drive forwards the app's output, and a widget dump holds what was typed.
   JOURNEY_PLATFORM="$platform" JOURNEY_OUT="$out" JOURNEY_PRIVATE="$private" \
     flutter drive --flavor prod --driver=test_driver/mobile_journey_driver.dart --target="$target" \
-    --use-application-binary="$binary" -d "$device" >"$private/drive.log" 2>&1 || status=$?
+    --use-application-binary="$binary" -d "$device" >"$private/drive.log" 2>&1 &
+  local drive=$!
+  # Stop before the workflow step's own limit, which would kill this script before it could say why.
+  while kill -0 "$drive" 2>/dev/null; do
+    if [ "$SECONDS" -ge "${JOURNEY_LIMIT_SECONDS:-2760}" ]; then
+      echo "::error::the journey was stopped after ${SECONDS}s; the last line above says how far it got"
+      pkill -P "$drive" || true
+      kill "$drive" 2>/dev/null || true
+      break
+    fi
+    sleep 5
+  done
+  wait "$drive" || status=$?
+  sleep 1
+  kill "$follow" 2>/dev/null || true
   if [ "$status" -ne 0 ] && [ ! -e "$private/handed-over" ]; then
     # The address and code never left the driver, so the log cannot hold them.
     tail -n 100 "$private/drive.log"
