@@ -2235,6 +2235,7 @@
   "bodyLookAskTone": "Choisissez le ton le plus proche du vôtre, pour que votre corps vous ressemble.",
   "bodyLookBuilding": "Création de votre corps…",
   "bodyLookSaveFailed": "Votre look n’a pas pu être enregistré. Réessayez.",
+  "bodyLookLoadFailed": "Votre look n’a pas pu être chargé.",
   "bodyHairAfro": "Afro",
   "bodyHairTwists": "Twists",
   "bodyHairLocs": "Locks",
