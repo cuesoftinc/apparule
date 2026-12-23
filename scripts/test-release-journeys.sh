@@ -107,6 +107,12 @@ report "$STATE/artifact-17-mobile-journey-ios" 'Android emulator' 13
 case_ "the iOS artifact holds the Android report" refuse "not the iOS simulator's"
 
 fresh
+echo "20 $app" >"$STATE/runs"
+report "$STATE/artifact-20-mobile-journey-android" 'Android emulator' 13 'Connect retried once after SentinelException.'
+report "$STATE/artifact-20-mobile-journey-ios" 'iOS simulator' 13
+case_ "a phone passed 13 steps only after the connect retry" refuse "needed the connect retry"
+
+fresh
 printf '18 %s\n19 %s\n' "$app" "$app" >"$STATE/runs"
 report "$STATE/artifact-18-mobile-journey-android" 'Android emulator' 13
 report "$STATE/artifact-19-mobile-journey-android" 'Android emulator' 13

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The Google Play and TestFlight uploads now need the customer journey to have passed on both phones: each store workflow refuses to build unless a successful `mobile-journey` run on the release's exact `mobile/` tree holds a report of at least 13 steps PASS, none FAIL or NOT RUN, from both the Android emulator and the iOS simulator (`release-journeys.sh`). A missing or expired report refuses the upload. `make check-production-release` fails the build if either store workflow drops this. v1.2.34 reached Google Play before any journey had passed on its code.
+- The Google Play and TestFlight uploads now need the customer journey to have passed on both phones: each store workflow refuses to build unless a successful `mobile-journey` run on the release's exact `mobile/` tree holds a report of at least 13 steps PASS, none FAIL or NOT RUN and no connect retry, from both the Android emulator and the iOS simulator (`release-journeys.sh`). A missing or expired report refuses the upload. `make check-production-release` fails the build if either store workflow drops this. v1.2.34 reached Google Play before any journey had passed on its code.
 
 ## [1.2.34] - 2026-12-23
 

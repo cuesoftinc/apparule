@@ -3,7 +3,7 @@
 # A store upload needs the customer journey proven on BOTH phones on the app it ships. This finds the newest successful
 # mobile-journey run whose commit has the release commit's exact mobile/ tree, and requires both of its reports
 # (artifacts mobile-journey-android and mobile-journey-ios, which the journey uploads only once that phone's check passed):
-# each must be that phone's report, with at least 13 steps PASS and none FAIL or NOT RUN. It fails closed: no matching run,
+# each must be that phone's report, with at least 13 steps PASS, none FAIL or NOT RUN, and no connect retry. It fails closed: no matching run,
 # a missing or expired report, a short report, or any lookup it cannot make refuses the upload. Prints run= and tested=.
 # Env: GITHUB_SHA (the release commit, checked out), REPO, GH_TOKEN.
 set -euo pipefail
@@ -35,6 +35,12 @@ while read -r id sha; do
     passed=$(grep -c '| PASS |' "$report") || passed=0
     if ! grep -qxF "### Mobile journey, $title" "$report"; then
       reasons="$reasons; run $id's $phone report is not the $title's"
+      ok=0
+      break
+    fi
+    # A run that needed the driver's connect retry is not a clean pass (coordinator, 23 Dec 2026).
+    if grep -qF 'Connect retried once' "$report"; then
+      reasons="$reasons; run $id's $phone report needed the connect retry, which is not a clean pass"
       ok=0
       break
     fi
