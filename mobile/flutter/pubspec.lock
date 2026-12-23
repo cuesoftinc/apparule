@@ -675,10 +675,10 @@ packages:
     dependency: "direct main"
     description:
       name: haishin_kit
-      sha256: "783dd7c422ce08f825a679b2afdd21c9d84bf4576adb2d4f20817bf7772778f5"
+      sha256: "19cc1c50d16f91de7a53a855c6e8fd3e121bcc66b3c853591dedf8f10c9b29f2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.0"
+    version: "0.21.0"
   hooks:
     dependency: transitive
     description:

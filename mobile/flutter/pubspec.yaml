@@ -49,7 +49,7 @@ dependencies:
   # Pin-ledger addition (live): the host's phone publishes camera and
   # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
   # Android API 24+); dev/CI ride `BroadcastServiceFake`.
-  haishin_kit: ^0.20.0
+  haishin_kit: ^0.21.0
   # Pin-ledger addition (C15 composer wave) — FLAGGED: not yet in the
   # ratified standards-research ledger. The first-party media picker
   # (Android Photo Picker / iOS PHPicker) behind the abstract
