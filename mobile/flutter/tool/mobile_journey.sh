@@ -92,6 +92,13 @@ run() {
     # The address and code never left the driver, so the log cannot hold them.
     tail -n 100 "$private/drive.log"
   fi
+  # The exit code alone never passes a run: count the steps the driver reported.
+  local passed
+  passed=$(grep -c '| PASS |' "$out/journey.md" 2>/dev/null) || true
+  if [ "$status" -eq 0 ] && { [ "${passed:-0}" -lt 13 ] || grep -qE '\| (FAIL|NOT RUN) \|' "$out/journey.md"; }; then
+    echo "::error::only ${passed:-0} of the 13 steps reported PASS"
+    status=1
+  fi
   echo "The journey ended with exit $status; its report is $out/journey.md."
   return "$status"
 }
