@@ -45,13 +45,14 @@ func buildPubSub(t *testing.T) (*pushed, http.Handler) {
 	}
 	lanes := map[string]*kafka.Consumer{}
 	for _, topic := range []string{kafka.TopicUploads, kafka.TopicResults, kafka.TopicRequests} {
-		r := kafka.NewRouter(topic, map[string]kafka.Handler{kafka.EventCaptureMeasured: func(ctx context.Context, data json.RawMessage) error {
+		handle := func(ctx context.Context, data json.RawMessage) error {
 			p.handled++
 			if p.handle != nil {
 				return p.handle(ctx, data)
 			}
 			return nil
-		}}, nil, c, nil)
+		}
+		r := kafka.NewRouter(topic, map[string]kafka.Handler{kafka.EventCaptureMeasured: handle, kafka.EventPaymentsOutcome: handle}, nil, c, nil)
 		r.SetBackoff(time.Millisecond)
 		r.SetDeadLetter(func(context.Context, kafka.DeadMessage) error { p.dead++; return nil })
 		lanes[topic] = r
@@ -82,7 +83,7 @@ func post(h http.Handler, ctx context.Context, path, bearer, body string) int {
 func TestPushRoutesAreGuardedByTheInvokerList(t *testing.T) {
 	_, h := buildPubSub(t)
 	body := pushBody(t, "capture.measured")
-	for _, path := range []string{"/internal/pubsub/uploads", "/internal/pubsub/results", "/internal/pubsub/requests"} {
+	for _, path := range []string{"/internal/pubsub/uploads", "/internal/pubsub/results", "/internal/pubsub/requests", "/internal/pubsub/payments"} {
 		if code := post(h, context.Background(), path, "", body); code != http.StatusUnauthorized {
 			t.Errorf("%s without a token = %d; want 401", path, code)
 		}
@@ -161,3 +162,19 @@ func TestOnPubSubReadinessNeedsOnlyTheDatabaseAndNoProducerIsWarmed(t *testing.T
 type fakeWarmDB struct{}
 
 func (*fakeWarmDB) Warm(context.Context, int) error { return nil }
+
+func TestPaymentOutcomesAreHandledOnlyFromTheirOwnRoute(t *testing.T) {
+	p, h := buildPubSub(t)
+	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 0 {
+		t.Fatalf("payment outcome on the shared results route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
+	}
+	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 1 {
+		t.Fatalf("another results event: status %d handled %d; want 204 and handled", code, p.handled)
+	}
+	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 1 {
+		t.Fatalf("another event on the payments route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
+	}
+	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 2 {
+		t.Fatalf("payment outcome on its own route: status %d handled %d; want 204 and handled", code, p.handled)
+	}
+}

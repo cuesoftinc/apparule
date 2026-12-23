@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -56,6 +57,33 @@ type Push struct {
 	// Flush publishes the outbox rows the handler queued, before the answer,
 	// while the instance still has CPU (request-based CPU); optional.
 	Flush func(context.Context)
+	// Only, when set, lists the only envelope types this route may hand on;
+	// Refuse lists types it never hands on. Both are read from the envelope
+	// itself (the type the Processor acts on), never from the attributes. A
+	// route on a topic that only one account may publish to uses Only; a
+	// shared topic uses Refuse for the types that belong on such a topic. A
+	// refused message is acked, as redelivery cannot change its type, and
+	// logged once as Refusal (never with its body).
+	Only, Refuse []string
+	Refusal      string
+}
+
+// allows reports whether the route may hand on an envelope of type event.
+func (p *Push) allows(event string) bool {
+	if len(p.Only) > 0 && !slices.Contains(p.Only, event) {
+		return false
+	}
+	return !slices.Contains(p.Refuse, event)
+}
+
+// envelopeType is the type of an envelope, "" when unreadable (the same
+// peek the Kafka consumer does before anything else).
+func envelopeType(raw []byte) string {
+	var head struct {
+		Type string `json:"type"`
+	}
+	_ = json.Unmarshal(raw, &head)
+	return head.Type
 }
 
 func (p *Push) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -67,6 +95,16 @@ func (p *Push) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil || len(body.Message.Data) == 0 {
 		// Redelivery cannot fix it; Kafka would drop it too. Never log the body.
 		slog.ErrorContext(r.Context(), "dropping unreadable push", "topic", p.Topic, "subscription", body.Subscription, "error", err)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if event := envelopeType(body.Message.Data); !p.allows(event) {
+		refusal := p.Refusal
+		if refusal == "" {
+			refusal = "event refused on this push route"
+		}
+		slog.ErrorContext(r.Context(), refusal, "message_id", body.Message.MessageID, "type", event, "route", r.URL.Path,
+			"topic", p.Topic, "subscription", body.Subscription)
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
