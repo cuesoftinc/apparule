@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     kafka_ssl_ca: str = ""
     kafka_group: str = "apparule-commerce"
 
-    # Pub/Sub: used only when bus_driver is pubsub. Topics are <prefix>-uploads|requests|results|dead-letter. The project falls
+    # Pub/Sub: used only when bus_driver is pubsub. Topics are <prefix>-uploads|requests|results|payments|dead-letter. The project falls
     # back to GOOGLE_CLOUD_PROJECT. The push subscriptions' service account(s) (comma-separated) may call POST /internal/pubsub
     # with a Google ID token for INTERNAL_AUDIENCE. PUBSUB_EMULATOR_HOST is read by the Google client itself.
     pubsub_project: str = ""

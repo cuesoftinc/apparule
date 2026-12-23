@@ -16,9 +16,16 @@ PROJECT = "apparule-test"
 
 
 def test_topic_ids_follow_the_lane_mapping():
-    assert topics.pubsub_topic_id("apparule", topics.PAYMENTS_OUTCOME) == "apparule-results"
     assert topics.pubsub_topic_id("apparule", topics.ADS_CAMPAIGN_STATE) == "apparule-results"
     assert topics.pubsub_topic_id("x", topics.ORDERS_TRANSITION) == "x-requests"
+
+
+def test_payment_outcomes_have_their_own_pubsub_topic_and_stay_on_the_kafka_results_lane():
+    assert topics.pubsub_topic_id("apparule", topics.PAYMENTS_OUTCOME) == "apparule-payments"
+    assert topics.TOPIC_FOR[topics.PAYMENTS_OUTCOME] == topics.TOPIC_RESULTS
+    # Only payment outcomes leave the shared lanes.
+    others = [event for event in topics.TOPIC_FOR if event != topics.PAYMENTS_OUTCOME]
+    assert all(not topics.pubsub_topic_id("p", event).endswith("-payments") for event in others)
 
 
 emulator = pytest.mark.skipif(not os.environ.get("PUBSUB_EMULATOR_HOST"), reason="PUBSUB_EMULATOR_HOST is not set")
@@ -34,11 +41,11 @@ def pull_one(subscriber, subscription: str):
 
 
 class Lane:
-    """A results topic with an ordered pull subscription, removed afterwards."""
+    """A topic (payment outcomes' own by default) with an ordered pull subscription, removed afterwards."""
 
-    def __init__(self):
+    def __init__(self, suffix: str = "payments"):
         self.prefix = f"apparule-t{uuid.uuid4().hex[:8]}"
-        self.topic = f"projects/{PROJECT}/topics/{self.prefix}-results"
+        self.topic = f"projects/{PROJECT}/topics/{self.prefix}-{suffix}"
         self.subscription = f"projects/{PROJECT}/subscriptions/{self.prefix}-pull"
         self.admin = pubsub_v1.PublisherClient()
         self.subscriber = pubsub_v1.SubscriberClient()

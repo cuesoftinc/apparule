@@ -45,7 +45,15 @@ PUBSUB_SUFFIX = {
     TOPIC_RESULTS: "results",
 }
 
+# On Pub/Sub only, payment outcomes go to their own topic, <prefix>-payments, which only commerce may publish to: an outcome marks an
+# order paid and books the ledger, so it must not share a topic every worker can write to. On Kafka (self-host) it stays on the
+# results lane.
+PUBSUB_OWN_TOPIC = {
+    PAYMENTS_OUTCOME: "payments",
+}
+
 
 def pubsub_topic_id(prefix: str, event: str) -> str:
     """The Pub/Sub topic id an event is published to."""
-    return f"{prefix}-{PUBSUB_SUFFIX[TOPIC_FOR[event]]}"
+    suffix = PUBSUB_OWN_TOPIC.get(event) or PUBSUB_SUFFIX[TOPIC_FOR[event]]
+    return f"{prefix}-{suffix}"
