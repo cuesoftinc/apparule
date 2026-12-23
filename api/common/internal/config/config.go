@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"log/slog"
 	"net/url"
 	"os"
@@ -316,6 +317,17 @@ type Shipping struct {
 	// WalletLowBelow (SHIPPING_WALLET_LOW_BELOW, the currency's major unit) is the label wallet balance under which
 	// the hourly read logs "carrier wallet low"; unset, it warns only once the wallet is empty.
 	WalletLowBelow float64
+}
+
+// Adapters is the shipping package's view of these settings, which Open and LiveSettings resolve.
+func (s Shipping) Adapters() shipping.Config {
+	c := shipping.Config{Carrier: s.Carrier, APIKey: s.APIKey, APISecret: s.APISecret, AccountNumber: s.AccountNumber,
+		BaseURL: s.BaseURL, WebhookSecret: s.WebhookSecret, With: map[string]shipping.Credentials{}}
+	for name, w := range s.With {
+		c.With[name] = shipping.Credentials{APIKey: w.APIKey, APISecret: w.APISecret, AccountNumber: w.AccountNumber,
+			BaseURL: w.BaseURL, WebhookSecret: w.WebhookSecret, Origins: w.Origins}
+	}
+	return c
 }
 
 // ShippingCarrier is one named adapter's settings; Origins is a comma list of origin countries.
@@ -684,6 +696,7 @@ func Load() (*Config, error) {
 		missing = append(missing, "UPLOAD_TICKET_PRIVATE_KEY ("+err.Error()+")")
 	}
 	cfg.Ticket = ticket
+	missing = append(missing, cfg.liveKeysOutsideProduction()...)
 
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
