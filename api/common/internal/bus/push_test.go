@@ -277,35 +277,3 @@ func TestPushWithOnlyHandsOnThatTypeAlone(t *testing.T) {
 		t.Fatalf("want two refusal lines, got %q", logs.String())
 	}
 }
-
-func TestPushWatchHandsOnTheTypeAndWarnsOnce(t *testing.T) {
-	push, handled := typedRig(t)
-	push.Watch, push.Warning = []string{kafka.EventPaymentsOutcome}, "payment outcome on the shared results route"
-	logs := captureLogs(t)
-	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "payments.outcome"))); code != http.StatusNoContent || handled[kafka.EventPaymentsOutcome] != 1 {
-		t.Fatalf("watched payment outcome: status %d handled %d; want 204 and handled once", code, handled[kafka.EventPaymentsOutcome])
-	}
-	var warnings []map[string]any
-	for _, l := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
-		var line map[string]any
-		if json.Unmarshal([]byte(l), &line) == nil && line["msg"] == "payment outcome on the shared results route" {
-			warnings = append(warnings, line)
-		}
-	}
-	if len(warnings) != 1 {
-		t.Fatalf("want one warning line, got %q", logs.String())
-	}
-	w := warnings[0]
-	if w["level"] != "WARN" || w["message_id"] != "m1" || w["type"] != kafka.EventPaymentsOutcome ||
-		w["route"] != "/internal/pubsub/results" || w["subscription"] != "projects/p/subscriptions/s" {
-		t.Fatalf("warning line %v", w)
-	}
-	if strings.Contains(logs.String(), "apr_") || strings.Contains(logs.String(), "4500000") {
-		t.Fatal("the warning logged the payload")
-	}
-	logs.Reset()
-	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "capture.measured"))); code != http.StatusNoContent ||
-		handled[kafka.EventCaptureMeasured] != 1 || strings.Contains(logs.String(), "shared results route") {
-		t.Fatalf("another results event: status %d handled %d logs %q; want handled with no warning", code, handled[kafka.EventCaptureMeasured], logs.String())
-	}
-}

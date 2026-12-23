@@ -363,8 +363,7 @@ gateway answers `503` with `Retry-After` while the bus is away.
   same switch is the production way back. Envelope, claim check and schemas are
   unchanged. `payments.outcome` has its own topic, `apparule-payments`, that only
   commerce may publish to (it marks orders paid, so no other worker may send it).
-  Phase 1 moves the traffic and common's results route only warns on it; phase 2
-  makes that route refuse it (contract README). ☑
+  common's results route refuses it (contract README). ☑
 
 ## Mobile (apparule-only)
 

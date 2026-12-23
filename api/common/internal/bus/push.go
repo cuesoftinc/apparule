@@ -66,11 +66,6 @@ type Push struct {
 	// logged once as Refusal (never with its body).
 	Only, Refuse []string
 	Refusal      string
-	// Watch lists types this route still hands on but should no longer see:
-	// each one is logged once as Warning (never with its body), so the count
-	// can reach zero before the route moves the type to Refuse.
-	Watch   []string
-	Warning string
 }
 
 // allows reports whether the route may hand on an envelope of type event.
@@ -112,14 +107,6 @@ func (p *Push) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"topic", p.Topic, "subscription", body.Subscription)
 		w.WriteHeader(http.StatusNoContent)
 		return
-	}
-	if event := envelopeType(body.Message.Data); slices.Contains(p.Watch, event) {
-		warning := p.Warning
-		if warning == "" {
-			warning = "event on a push route it is moving off"
-		}
-		slog.WarnContext(r.Context(), warning, "message_id", body.Message.MessageID, "type", event, "route", r.URL.Path,
-			"subscription", body.Subscription)
 	}
 	if p.Slots != nil {
 		select {

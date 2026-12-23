@@ -80,14 +80,10 @@ topic per product, `apparule-uploads`, `apparule-requests` and
 `apparule-results`, except `payments.outcome`: it marks orders paid and books
 the ledger, so it goes to its own topic, `apparule-payments`, which only
 commerce may publish to (every worker may publish to `apparule-results`).
-common takes it from `POST /internal/pubsub/payments`, which accepts nothing
-else. The move has two phases. Phase 1: commerce publishes to
-`apparule-payments`, and `POST /internal/pubsub/results` still handles a
-payment outcome (an older commerce may still send one there during the roll)
-but logs a WARN line (`payment outcome on the shared results route`) for each.
-Phase 2, once that count stays at zero: the results route acks and refuses
-payment outcomes with one error line (`payment outcome refused on a shared
-route`). On Kafka it stays on `cuelabs.results`.
+common takes it only from `POST /internal/pubsub/payments`, which accepts
+nothing else; `POST /internal/pubsub/results` acks and refuses it with one
+error line (`payment outcome refused on a shared route`). On Kafka it stays on
+`cuelabs.results`.
 
 There are no compacted topics (X-11): the measurement template travels inside
 `capture.ready`, and the ledger slice to reconcile inside
