@@ -72,7 +72,7 @@ type verifyResponse struct {
 // verifyReference calls Paystack only from the server and preserves the
 // reference as one escaped path segment. It returns only a fully decoded API response.
 func (s *Services) verifyReference(ctx context.Context, reference string) (verifiedTransaction, error) {
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		return verifiedTransaction{}, errors.New("Paystack is not configured")
 	}
 	client := s.PaystackHTTPClient
@@ -83,7 +83,7 @@ func (s *Services) verifyReference(ctx context.Context, reference string) (verif
 	if baseURL == "" {
 		baseURL = paystackBaseURL
 	}
-	return requestPaystackVerification(ctx, client, baseURL, s.Config.Paystack.SecretKey, reference)
+	return requestPaystackVerification(ctx, client, baseURL, s.Config.Paystack.APIKey, reference)
 }
 
 func requestPaystackVerification(ctx context.Context, client *http.Client, baseURL, secret, reference string) (verifiedTransaction, error) {
@@ -192,7 +192,7 @@ func checkoutFailed(status string) bool {
 // VerifyPendingPayment is used by the bounded scheduler sweep. Invalid and
 // transient responses leave the order untouched for a later retry.
 func (s *Services) VerifyPendingPayment(ctx context.Context, reference string) (bool, error) {
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		return false, nil
 	}
 	claimed := false
@@ -223,7 +223,7 @@ func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction
 	if data.Domain != "test" && data.Domain != "live" {
 		return errors.New("unexpected Paystack transaction domain")
 	}
-	if strings.HasPrefix(s.Config.Paystack.SecretKey, "sk_test_") && data.Domain == "live" || strings.HasPrefix(s.Config.Paystack.SecretKey, "sk_live_") && data.Domain == "test" {
+	if testKey(s.Config.Paystack.APIKey) && data.Domain == "live" || liveKey(s.Config.Paystack.APIKey) && data.Domain == "test" {
 		return errors.New("Paystack transaction environment does not match configured key")
 	}
 	raw, err := json.Marshal(data)
@@ -306,7 +306,7 @@ func refusedCurrency(err error) bool {
 }
 
 func (s *Services) paystackInitialize(ctx context.Context, email string, amount int64, currency, reference, callback string) (string, error) {
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		return "", errors.New("Paystack is not configured")
 	}
 	client := s.PaystackHTTPClient
@@ -322,7 +322,7 @@ func (s *Services) paystackInitialize(ctx context.Context, email string, amount 
 	if err != nil {
 		return "", err
 	}
-	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.SecretKey)
+	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
@@ -352,7 +352,7 @@ func (s *Services) paystackInitialize(ctx context.Context, email string, amount 
 // its status, and false when there is no such transfer (404). Any other answer, or none, is an error: the caller
 // must not assume the transfer is absent.
 func (s *Services) paystackTransferStatus(ctx context.Context, reference string) (status string, found bool, err error) {
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		return "", false, errors.New("Paystack is not configured")
 	}
 	client := s.PaystackHTTPClient
@@ -367,7 +367,7 @@ func (s *Services) paystackTransferStatus(ctx context.Context, reference string)
 	if err != nil {
 		return "", false, err
 	}
-	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.SecretKey)
+	req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.APIKey)
 	req.Header.Set("Accept", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {

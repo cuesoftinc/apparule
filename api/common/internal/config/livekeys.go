@@ -27,6 +27,9 @@ func (c *Config) liveKeysOutsideProduction() []string {
 		}
 	}
 	live("PAYSTACK_SECRET_KEY", c.Paystack.SecretKey)
+	if c.Paystack.APIKey != c.Paystack.SecretKey {
+		live("PAYSTACK_API_KEY", c.Paystack.APIKey)
+	}
 	live("PAYSTACK_PUBLIC_KEY", c.Paystack.PublicKey)
 	live("STRIPE_SECRET_KEY", c.Ads.Stripe.SecretKey)
 	// Every shipping key is checked, used or not: a live key has no place in a deployment that is not production.

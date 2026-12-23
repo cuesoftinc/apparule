@@ -2,9 +2,7 @@ package service
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/sha256"
-	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -667,7 +665,7 @@ func (s *Services) pay(ctx context.Context, p *Principal, id string) (*model.Ord
 		}
 		return o, nil
 	}
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		return o, nil
 	}
 	page, err := s.paystackInitialize(ctx, p.Email, c.AmountCents, c.Currency, c.Reference, s.Config.Ads.PublicWebURL+"/orders/paid")
@@ -1181,7 +1179,7 @@ func (s *Services) SubmitPayoutAccount(ctx context.Context, p *Principal, bankCo
 	}
 	// The store review account is never paid (flows/auth.md "Store review sign-in"), except on staging with a Paystack
 	// test key (reviewMoneyTestAllowed), where no real money moves.
-	if p.ReviewAccount && !reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
+	if p.ReviewAccount && !reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.APIKey) {
 		return nil, forbidden("payouts_unavailable", "Payout details can't be added to this account.")
 	}
 	if err := s.refuseReviewSignUp(p, reviewSignUpPayout); err != nil {
@@ -1255,16 +1253,23 @@ func (s *Services) PayoutAccount(ctx context.Context, p *Principal) (*model.Payo
 
 var ErrBadSignature = errors.New("bad webhook signature")
 
-// ReceiveWebhook verifies Paystack's signature, stores the event's money
-// fields before anything acts on it, and hands them to commerce with the
-// order its reference names (a lookup, not a decision).
+// ReceiveWebhook verifies a Paystack webhook signed only with the legacy X-Paystack-Signature header.
 func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature string) error {
-	if s.Config.Paystack.SecretKey == "" {
-		return ErrBadSignature
-	}
-	mac := hmac.New(sha512.New, []byte(s.Config.Paystack.SecretKey))
-	mac.Write(body)
-	if !hmac.Equal([]byte(hex.EncodeToString(mac.Sum(nil))), []byte(strings.ToLower(signature))) {
+	return s.ReceivePaystackWebhook(ctx, body, "", signature)
+}
+
+// ReceivePaystackWebhook verifies Paystack's signature (Paystack-Signature with a whsec_ signing secret, or, while
+// the secret key is still set, X-Paystack-Signature with it), ignores events about other products' money on
+// the shared account, stores the money fields of Apparule's own before anything acts on them, and hands them to
+// commerce with the order their reference names (a lookup, not a decision).
+func (s *Services) ReceivePaystackWebhook(ctx context.Context, body []byte, signature, legacySignature string) error {
+	scheme := ""
+	switch {
+	case verifyPaystackSignature(body, signature, s.Config.Paystack.WebhookSecrets, time.Now()):
+		scheme = schemeSigningSecret
+	case verifyLegacySignature(body, legacySignature, s.Config.Paystack.SecretKey):
+		scheme = schemeSecretKey
+	default:
 		return ErrBadSignature
 	}
 	var evt struct {
@@ -1278,12 +1283,26 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 		Reference string `json:"reference"`
 	}
 	_ = json.Unmarshal(evt.Data, &data)
+	if evt.Event == "charge.success" && ownCharge(data.Reference) {
+		// A charge settles only on what Paystack itself answers for its reference, never on the event's own fields.
+		return s.settleVerifiedCharge(ctx, data.Reference, scheme)
+	}
 	sum := sha256.Sum256(body)
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		ours, err := paystackEventIsOurs(ctx, tx, evt.Event, evt.Data)
+		if err != nil {
+			return err // Paystack retries
+		}
+		if !ours {
+			// Another product's event on the shared account: acknowledged, never stored, forwarded or alerted on.
+			slog.InfoContext(ctx, "webhook event not ours; ignored", "step", "webhook", "event", evt.Event, "scheme", scheme)
+			return nil
+		}
 		id, received, stored, err := repository.InsertProviderEvent(ctx, tx, "paystack", hex.EncodeToString(sum[:]), evt.Event, evt.Data)
 		if err != nil || !stored {
 			return err // a redelivery: already handed off
 		}
+		slog.InfoContext(ctx, "webhook event stored", "step", "webhook", "event", evt.Event, "scheme", scheme)
 		if strings.HasPrefix(evt.Event, "charge.dispute.") {
 			if c, ok := paystackChargeback(evt.Event, evt.Data); ok {
 				if err := s.onChargeback(ctx, tx, c); err != nil {
@@ -1291,9 +1310,6 @@ func (s *Services) ReceiveWebhook(ctx context.Context, body []byte, signature st
 				}
 			}
 			return repository.MarkProviderEvent(ctx, tx, id, evt.Event)
-		}
-		if evt.Event == "charge.success" && strings.HasPrefix(data.Reference, "tkt_") {
-			return s.settleTicketWebhook(ctx, tx, evt.Data)
 		}
 		var order, adCharge any
 		if strings.HasPrefix(data.Reference, "adc_") {

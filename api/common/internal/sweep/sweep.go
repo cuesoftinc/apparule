@@ -82,7 +82,7 @@ const paymentsBudget = 45 * time.Second
 // are safe: each reference is claimed by a conditional update, so only one
 // pass verifies it.
 func (s *Sweeper) Payments(ctx context.Context) error {
-	if s.Services.Config.Paystack.SecretKey == "" {
+	if s.Services.Config.Paystack.APIKey == "" {
 		slog.InfoContext(ctx, "payment verification sweep skipped", "step", "sweep", "reason", "Paystack is not configured")
 		return nil
 	}

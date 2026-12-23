@@ -802,7 +802,7 @@ func (h *Handlers) PaymentsWebhook(w http.ResponseWriter, r *http.Request) {
 	if sig := r.Header.Get("Stripe-Signature"); sig != "" {
 		err = h.S.ReceiveStripeWebhook(r.Context(), body, sig)
 	} else {
-		err = h.S.ReceiveWebhook(r.Context(), body, r.Header.Get("X-Paystack-Signature"))
+		err = h.S.ReceivePaystackWebhook(r.Context(), body, r.Header.Get("Paystack-Signature"), r.Header.Get("X-Paystack-Signature"))
 	}
 	if errors.Is(err, service.ErrBadSignature) {
 		slog.Warn("webhook rejected", "step", "webhook", "reason", "signature")
