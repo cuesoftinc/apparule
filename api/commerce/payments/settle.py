@@ -11,6 +11,15 @@ confirms a payout (payout_confirmed), transfer.failed and transfer.reversed fail
 from payments import ads, money, outcome_id, platform_fee, settled_amount
 
 
+def ordering_key(outcome: dict | None, msg: dict) -> str:
+    """The key an outcome of this provider event is sent under: its request, else its campaign (an ad charge's
+    outcome shares it with the ads.campaign_state sent after it, on the same topic, so the two stay in order),
+    else the provider event."""
+    if not outcome:
+        return ""
+    return outcome.get("request_id") or outcome.get("campaign_id") or msg["provider_event_id"]
+
+
 def decide(msg: dict, fee_bps: int) -> dict | None:
     event = msg["event"]
     data = msg["payload"]
