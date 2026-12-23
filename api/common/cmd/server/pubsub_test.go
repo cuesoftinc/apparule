@@ -53,7 +53,7 @@ func buildPubSub(t *testing.T) (*pushed, http.Handler) {
 			}
 			return nil
 		}
-		r := kafka.NewRouter(topic, map[string]kafka.Handler{kafka.EventCaptureMeasured: handle, kafka.EventPaymentsOutcome: handle}, nil, c, nil)
+		r := kafka.NewRouter(topic, map[string]kafka.Handler{kafka.EventCaptureMeasured: handle, kafka.EventPaymentsOutcome: handle, kafka.EventAdsCampaignState: handle}, nil, c, nil)
 		r.SetBackoff(time.Millisecond)
 		r.SetDeadLetter(func(context.Context, kafka.DeadMessage) error { p.dead++; return nil })
 		lanes[topic] = r
@@ -164,18 +164,22 @@ type fakeWarmDB struct{}
 
 func (*fakeWarmDB) Warm(context.Context, int) error { return nil }
 
-// The payments route takes only payment outcomes, and the shared results route refuses them (acked, one error line).
-func TestPaymentOutcomesAreHandledOnlyFromTheirOwnRoute(t *testing.T) {
+// The payments route takes only commerce's money events (payment outcomes and campaign states), and the shared
+// results route refuses them (acked, one error line each).
+func TestCommerceMoneyEventsAreHandledOnlyFromTheirOwnRoute(t *testing.T) {
 	p, h := buildPubSub(t)
 	var logs strings.Builder
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
-	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 0 {
-		t.Fatalf("payment outcome on the shared results route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
+	money := []string{"payments.outcome", "ads.campaign_state"}
+	for _, event := range money {
+		if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, event)); code != http.StatusNoContent || p.handled != 0 {
+			t.Fatalf("%s on the shared results route: status %d handled %d; want 204 (acked) and refused", event, code, p.handled)
+		}
 	}
-	if n := strings.Count(logs.String(), `"level":"ERROR","msg":"payment outcome refused on a shared route"`); n != 1 {
-		t.Fatalf("want one refusal line, got %q", logs.String())
+	if n := strings.Count(logs.String(), `"level":"ERROR","msg":"commerce money event refused on a shared route"`); n != 2 {
+		t.Fatalf("want one refusal line each, got %q", logs.String())
 	}
 	if code := post(h, context.Background(), "/internal/pubsub/results", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 1 {
 		t.Fatalf("another results event: status %d handled %d; want 204 and handled", code, p.handled)
@@ -183,7 +187,9 @@ func TestPaymentOutcomesAreHandledOnlyFromTheirOwnRoute(t *testing.T) {
 	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 1 {
 		t.Fatalf("another event on the payments route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
 	}
-	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "payments.outcome")); code != http.StatusNoContent || p.handled != 2 {
-		t.Fatalf("payment outcome on its own route: status %d handled %d; want 204 and handled", code, p.handled)
+	for i, event := range money {
+		if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, event)); code != http.StatusNoContent || p.handled != 2+i {
+			t.Fatalf("%s on its own route: status %d handled %d; want 204 and handled", event, code, p.handled)
+		}
 	}
 }

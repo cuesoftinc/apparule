@@ -16,15 +16,18 @@ PROJECT = "apparule-test"
 
 
 def test_topic_ids_follow_the_lane_mapping():
-    assert topics.pubsub_topic_id("apparule", topics.ADS_CAMPAIGN_STATE) == "apparule-results"
     assert topics.pubsub_topic_id("x", topics.ORDERS_TRANSITION) == "x-requests"
 
 
-def test_payment_outcomes_have_their_own_pubsub_topic_and_stay_on_the_kafka_results_lane():
-    assert topics.pubsub_topic_id("apparule", topics.PAYMENTS_OUTCOME) == "apparule-payments"
-    assert topics.TOPIC_FOR[topics.PAYMENTS_OUTCOME] == topics.TOPIC_RESULTS
-    # Only payment outcomes leave the shared lanes.
-    others = [event for event in topics.TOPIC_FOR if event != topics.PAYMENTS_OUTCOME]
+MONEY_EVENTS = {topics.PAYMENTS_OUTCOME, topics.ADS_CAMPAIGN_STATE}
+
+
+def test_commerce_money_events_have_their_own_pubsub_topic_and_stay_on_the_kafka_results_lane():
+    for event in MONEY_EVENTS:
+        assert topics.pubsub_topic_id("apparule", event) == "apparule-payments"
+        assert topics.TOPIC_FOR[event] == topics.TOPIC_RESULTS
+    # Only commerce's money events leave the shared lanes.
+    others = [event for event in topics.TOPIC_FOR if event not in MONEY_EVENTS]
     assert all(not topics.pubsub_topic_id("p", event).endswith("-payments") for event in others)
 
 

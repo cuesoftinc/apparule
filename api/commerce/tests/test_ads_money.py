@@ -96,6 +96,17 @@ def test_the_state_after_a_charge_is_active_and_never_lowers_the_spend(contract)
     assert state["spent"]["total"]["amount"] == 4000
 
 
+def test_an_ad_charge_outcome_and_the_state_after_it_share_a_topic_and_an_ordering_key():
+    # Split across topics, the state could arrive before the paid outcome and be ignored, so the paid ad would never serve.
+    msg = _charge()
+    out = settle.decide(msg, 1000)
+    assert out["kind"] == "ad_charge_settled"
+    state = ads.state_after_charge(msg, out)
+    assert settle.ordering_key(out, msg) == state["campaign_id"]
+    assert topics.pubsub_topic_id("apparule", topics.PAYMENTS_OUTCOME) == topics.pubsub_topic_id("apparule", topics.ADS_CAMPAIGN_STATE)
+    assert topics.TOPIC_FOR[topics.PAYMENTS_OUTCOME] == topics.TOPIC_FOR[topics.ADS_CAMPAIGN_STATE]
+
+
 def _batch(feed=0, story=0, budget=1_000_000, cpm=None):
     return {
         "batch_id": "33333333-3333-4333-8333-333333333333",

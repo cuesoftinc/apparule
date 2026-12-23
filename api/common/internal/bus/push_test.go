@@ -229,7 +229,7 @@ func servePush(p *Push, path, body string) int {
 
 func TestPushRefusesListedTypesAndStillHandlesTheRest(t *testing.T) {
 	push, handled := typedRig(t)
-	push.Refuse, push.Refusal = []string{kafka.EventPaymentsOutcome}, "payment outcome refused on a shared route"
+	push.Refuse, push.Refusal = []string{kafka.EventPaymentsOutcome}, "commerce money event refused on a shared route"
 	logs := captureLogs(t)
 	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "payments.outcome"))); code != http.StatusNoContent {
 		t.Fatalf("refused message status %d; want 204 so it is not redelivered", code)
@@ -245,7 +245,7 @@ func TestPushRefusesListedTypesAndStillHandlesTheRest(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[0]), &line); err != nil {
 		t.Fatal(err)
 	}
-	if line["level"] != "ERROR" || line["msg"] != "payment outcome refused on a shared route" || line["message_id"] != "m1" ||
+	if line["level"] != "ERROR" || line["msg"] != "commerce money event refused on a shared route" || line["message_id"] != "m1" ||
 		line["type"] != kafka.EventPaymentsOutcome || line["route"] != "/internal/pubsub/results" {
 		t.Fatalf("log line %v", line)
 	}
@@ -259,7 +259,7 @@ func TestPushRefusesListedTypesAndStillHandlesTheRest(t *testing.T) {
 
 func TestPushWithOnlyHandsOnThatTypeAlone(t *testing.T) {
 	push, handled := typedRig(t)
-	push.Only, push.Refusal = []string{kafka.EventPaymentsOutcome}, "event refused on the payment outcomes route"
+	push.Only, push.Refusal = []string{kafka.EventPaymentsOutcome}, "event refused on the commerce money route"
 	logs := captureLogs(t)
 	if code := servePush(push, "/internal/pubsub/payments", pushOf(example(t, "payments.outcome"))); code != http.StatusNoContent || handled[kafka.EventPaymentsOutcome] != 1 {
 		t.Fatalf("payment outcome: status %d handled %d; want 204 and handled once", code, handled[kafka.EventPaymentsOutcome])
@@ -273,7 +273,7 @@ func TestPushWithOnlyHandsOnThatTypeAlone(t *testing.T) {
 	if handled[kafka.EventCaptureMeasured] != 0 {
 		t.Fatal("the payments route handed on another type")
 	}
-	if n := strings.Count(logs.String(), `"msg":"event refused on the payment outcomes route"`); n != 2 {
+	if n := strings.Count(logs.String(), `"msg":"event refused on the commerce money route"`); n != 2 {
 		t.Fatalf("want two refusal lines, got %q", logs.String())
 	}
 }

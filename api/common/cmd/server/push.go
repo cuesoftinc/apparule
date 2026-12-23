@@ -9,16 +9,18 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/router"
 )
 
-// paymentOutcomes are the envelope types only commerce's own topic carries.
-var paymentOutcomes = []string{kafka.EventPaymentsOutcome}
+// commerceMoney are commerce's money events: a payment outcome marks an order
+// paid and books the ledger, and a campaign state turns a paid ad on or off.
+// Only commerce's own topic carries them, together, so an ad charge's outcome
+// and the campaign state after it (same key, the campaign) stay in order.
+var commerceMoney = []string{kafka.EventPaymentsOutcome, kafka.EventAdsCampaignState}
 
 // pushRoutes serves the Pub/Sub push subscriptions of common's three lanes
-// (apparule-common-uploads, -results and -requests) and of payment outcomes
-// (apparule-common-payments). Payment outcomes mark orders paid and book the
-// ledger, so on Pub/Sub they come only from their own topic, which only
-// commerce may publish to: the results route, whose topic every worker may
-// publish to, refuses them, and the payments route takes nothing else. Both
-// hand on to the results lane's routine, as on Kafka. Each call must carry an ID
+// (apparule-common-uploads, -results and -requests) and of commerce's money
+// events (apparule-common-payments). On Pub/Sub those come only from their own
+// topic, which only commerce may publish to: the results route, whose topic
+// every worker may publish to, refuses them, and the payments route takes
+// nothing else. Both hand on to the results lane's routine, as on Kafka. Each call must carry an ID
 // token for audience from one of invokers (the push service account); slots
 // bounds the handlers running at once, and flush publishes the outbox rows a
 // handled message queued.
@@ -28,9 +30,9 @@ func pushRoutes(v handler.Verifier, audience string, invokers []string, lanes ma
 		return &bus.Push{Topic: topic, Processor: lanes[topic], Slots: slots, Flush: flush}
 	}
 	results := push(kafka.TopicResults)
-	results.Refuse, results.Refusal = paymentOutcomes, "payment outcome refused on a shared route"
+	results.Refuse, results.Refusal = commerceMoney, "commerce money event refused on a shared route"
 	payments := push(kafka.TopicResults)
-	payments.Only, payments.Refusal = paymentOutcomes, "event refused on the payment outcomes route"
+	payments.Only, payments.Refusal = commerceMoney, "event refused on the commerce money route"
 	return []router.Internal{
 		{Pattern: "POST /internal/pubsub/uploads", Handler: guard(push(kafka.TopicUploads))},
 		{Pattern: "POST /internal/pubsub/results", Handler: guard(results)},
