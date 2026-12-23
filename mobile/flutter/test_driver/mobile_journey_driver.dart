@@ -52,7 +52,15 @@ Future<void> main() async {
 
   summarise('The app did not report a result.');
   progress('driver started, connecting to the app');
-  final driver = await FlutterDriver.connect();
+  // A slow emulator can replace the app's first isolate while we connect.
+  FlutterDriver driver;
+  try {
+    driver = await FlutterDriver.connect();
+  } on Object {
+    progress('connecting failed, trying once more');
+    await Future<void>.delayed(const Duration(seconds: 5));
+    driver = await FlutterDriver.connect();
+  }
   final isolate = driver.appIsolate.id!;
   progress('connected to the app');
 

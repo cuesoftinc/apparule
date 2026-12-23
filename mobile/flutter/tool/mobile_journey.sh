@@ -92,6 +92,10 @@ run() {
     # The address and code never left the driver, so the log cannot hold them.
     tail -n 100 "$private/drive.log"
   fi
+  # The system's own lines only (the app's output is not public): did the app die or start twice?
+  if [ "$status" -ne 0 ] && [ "$platform" = android ]; then
+    adb logcat -d -s ActivityManager:I ActivityTaskManager:I | grep -F io.cuesoft.apparule | tail -n 40 || true
+  fi
   # The exit code alone never passes a run: count the steps the driver reported.
   local passed
   passed=$(grep -c '| PASS |' "$out/journey.md" 2>/dev/null) || true
