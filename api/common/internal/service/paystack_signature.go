@@ -115,7 +115,11 @@ var errPaystackModeMismatch = errors.New("Paystack transaction environment does 
 func permanentLookupFailure(err error) bool {
 	var h *paystackHTTPError
 	if errors.As(err, &h) {
-		return h.Code >= 400 && h.Code < 500 && h.Code != http.StatusTooManyRequests
+		switch h.Code {
+		case http.StatusRequestTimeout, http.StatusLocked, http.StatusTooEarly, http.StatusTooManyRequests:
+			return false // worth another delivery
+		}
+		return h.Code >= 400 && h.Code < 500
 	}
 	return errors.Is(err, errPaystackModeMismatch)
 }

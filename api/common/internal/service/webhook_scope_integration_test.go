@@ -216,3 +216,71 @@ func TestWebhookTransferActsOnlyOnPaystacksStatus(t *testing.T) {
 		t.Fatalf("stored %d events, want 0", n)
 	}
 }
+
+// Paystack's lookup can lag its own event: a transfer.success for one of our payouts that the lookup still calls
+// pending is failed so Paystack delivers it again, and kept once the lookup agrees. One that names no payout here is
+// acknowledged.
+func TestWebhookTransferForOurPayoutWaitsForPaystacksLookup(t *testing.T) {
+	r := heldOrder(t, "lag1", "delivered")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO payout (request_id, designer_id, amount_cents, currency, state)
+			SELECT id, designer_id, 90000, 'NGN', 'pending' FROM request WHERE id = $1`, r.id)
+		return err
+	})
+	e, ctx := r.e, context.Background()
+	ref := "po_" + strings.ReplaceAll(r.id, "-", "") + "_1"
+	statuses := map[string]string{ref: "pending"}
+	e.stubPaystackTransfers(statuses)
+	b := []byte(fmt.Sprintf(`{"event":"transfer.success","data":{"reference":%q,"transfer_code":"TRF_lag"}}`, ref))
+	if err := e.s.ReceiveWebhook(ctx, b, legacySign(b)); err == nil {
+		t.Fatal("a success Paystack's lookup doesn't show yet must be delivered again")
+	}
+	if n := e.providerEvents(t); n != 0 {
+		t.Fatalf("stored %d events before Paystack agreed", n)
+	}
+	statuses[ref] = "success"
+	if err := e.s.ReceiveWebhook(ctx, b, legacySign(b)); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.providerEvents(t); n != 1 {
+		t.Fatalf("stored %d events once Paystack agreed, want 1", n)
+	}
+	unknown := []byte(`{"event":"transfer.success","data":{"reference":"po_99999999999999999999999999999999","transfer_code":"TRF_u"}}`)
+	if err := e.s.ReceiveWebhook(ctx, unknown, legacySign(unknown)); err != nil {
+		t.Fatalf("a transfer naming no payout here is acknowledged: %v", err)
+	}
+}
+
+// A refund of an ad charge is recorded as ad_refund_issued; Paystack's event naming only that refund's id is ours.
+func TestWebhookAdRefundByIDIsOurs(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO payment_outcome (outcome_id, kind, payload) VALUES (gen_random_uuid(), 'ad_refund_issued', '{"provider_ref":"88001"}')`)
+		return err
+	})
+	b := []byte(`{"event":"refund.failed","data":{"id":88001,"reference":"6c1e2f3a-9d4a-4c55-8a3e-2f6b7d9e1a00","status":"failed"}}`)
+	if err := e.s.ReceiveWebhook(ctx, b, legacySign(b)); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.providerEvents(t); n != 1 {
+		t.Fatalf("an ad refund's event stored %d times, want 1", n)
+	}
+}
+
+// A paid adc_ charge with no campaign charge here keeps nothing, so a later delivery or the sweep can still settle it.
+func TestWebhookUnmatchedAdChargeLeavesNoRecord(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		body := `{"status":true,"data":{"id":5550077,"status":"success","reference":"adc_nothing_here","amount":5000000,"currency":"NGN","domain":"test"}}`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
+	})}
+	b := []byte(`{"event":"charge.success","data":{"id":5550077,"reference":"adc_nothing_here","status":"success"}}`)
+	if err := e.s.ReceiveWebhook(ctx, b, legacySign(b)); err != nil {
+		t.Fatalf("an unmatched paid charge is acknowledged and raised: %v", err)
+	}
+	if n := e.providerEvents(t); n != 0 {
+		t.Fatalf("an unmatched ad charge left %d records", n)
+	}
+}

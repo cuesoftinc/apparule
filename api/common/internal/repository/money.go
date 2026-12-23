@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -843,4 +844,20 @@ func ChargeIDKnown(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
 	var ok bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment WHERE provider_ref = $1) OR EXISTS (SELECT 1 FROM ad_charge WHERE provider_ref = $1)`, id).Scan(&ok)
 	return ok && id != "", err
+}
+
+// PayoutReferenceKnown says whether a transfer reference (po_<request id without dashes>[_<attempt>]) names a payout
+// this platform holds.
+func PayoutReferenceKnown(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
+	rest, ok := strings.CutPrefix(reference, "po_")
+	if !ok || len(rest) < 32 {
+		return false, nil
+	}
+	id, err := uuid.Parse(rest[:32])
+	if err != nil || len(rest) > 32 && rest[32] != '_' {
+		return false, nil
+	}
+	var known bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payout WHERE request_id = $1)`, id).Scan(&known)
+	return known, err
 }

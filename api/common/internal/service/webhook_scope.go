@@ -78,7 +78,13 @@ func paystackEventIsOurs(ctx context.Context, tx pgx.Tx, event string, data json
 		if id == "" {
 			return false, nil
 		}
-		return repository.ChargeIDKnown(ctx, tx, id)
+		known, err := repository.ChargeIDKnown(ctx, tx, id)
+		if err == nil && !known && strings.HasPrefix(event, "charge.dispute.") {
+			// A ticket's charge keeps no Paystack id, and other products' disputes reach this URL too, so an
+			// unmatched dispute is logged for the record rather than raised.
+			slog.WarnContext(ctx, "webhook dispute matches no charge here; ignored", "step", "webhook", "event", event, "transaction", id)
+		}
+		return known, err
 	case strings.HasPrefix(event, "charge."):
 		return ownCharge(d.Reference), nil
 	case strings.HasPrefix(event, "transfer."):
@@ -113,8 +119,10 @@ func (s *Services) settleVerifiedCharge(ctx context.Context, reference, scheme s
 	if err := s.enqueueVerified(ctx, data); errors.Is(err, errPaystackModeMismatch) {
 		return s.lookupFailed(ctx, "charge.success", err)
 	} else if errors.Is(err, repository.ErrNotFound) {
-		// Paystack confirms a charge no order or campaign here holds: nothing to settle, and nothing to retry.
-		slog.WarnContext(ctx, "webhook charge names nothing here; nothing settled", "step", "webhook", "reference", reference)
+		// Paystack confirms money arrived for one of our references that no order, campaign or ticket here can take:
+		// nothing a retry changes, so a person is told.
+		slog.ErrorContext(ctx, "money needs attention", "step", "webhook", "kind", "charge_unmatched", "event", "charge.success",
+			"reference", reference, "scheme", scheme)
 		return nil
 	} else if err != nil {
 		return err
@@ -133,6 +141,10 @@ func (s *Services) lookupFailed(ctx context.Context, event string, err error) er
 	return nil
 }
 
+// errTransferNotYetConfirmed fails a webhook for one of our payouts whose status Paystack's lookup doesn't show
+// yet, so Paystack delivers it again.
+var errTransferNotYetConfirmed = errors.New("Paystack's lookup does not confirm the transfer event yet")
+
 // transferConfirmed says whether Paystack's own status for a payout transfer agrees with the event that names it:
 // a payout is marked paid, failed or reversed only on Paystack's answer, never on the event's body.
 func (s *Services) transferConfirmed(ctx context.Context, event, reference, scheme string) (bool, error) {
@@ -144,10 +156,22 @@ func (s *Services) transferConfirmed(ctx context.Context, event, reference, sche
 	if err != nil {
 		return false, s.lookupFailed(ctx, event, err)
 	}
-	if !found || status != want {
-		slog.WarnContext(ctx, "webhook transfer not confirmed by Paystack; nothing changed", "step", "webhook",
-			"event", event, "reference", reference, "found", found, "status", status, "scheme", scheme)
-		return false, nil
+	if found && status == want {
+		return true, nil
 	}
-	return true, nil
+	var ours bool
+	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		var err error
+		ours, err = repository.PayoutReferenceKnown(ctx, tx, reference)
+		return err
+	}); err != nil {
+		return false, err
+	}
+	slog.WarnContext(ctx, "webhook transfer not confirmed by Paystack; nothing changed", "step", "webhook",
+		"event", event, "reference", reference, "found", found, "status", status, "ours", ours, "scheme", scheme)
+	if ours {
+		// Paystack's lookup can lag its own event by seconds: fail it, so Paystack delivers again once they agree.
+		return false, errTransferNotYetConfirmed
+	}
+	return false, nil
 }
