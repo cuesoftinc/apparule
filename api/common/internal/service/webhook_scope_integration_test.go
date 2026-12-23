@@ -245,6 +245,11 @@ func TestWebhookTransferForOurPayoutWaitsForPaystacksLookup(t *testing.T) {
 	if n := e.providerEvents(t); n != 1 {
 		t.Fatalf("stored %d events once Paystack agreed, want 1", n)
 	}
+	// A stale success redelivered after Paystack reversed the transfer is acknowledged: no retry will change it.
+	statuses[ref] = "reversed"
+	if err := e.s.ReceiveWebhook(ctx, b, legacySign(b)); err != nil {
+		t.Fatalf("a different final status is acknowledged: %v", err)
+	}
 	unknown := []byte(`{"event":"transfer.success","data":{"reference":"po_99999999999999999999999999999999","transfer_code":"TRF_u"}}`)
 	if err := e.s.ReceiveWebhook(ctx, unknown, legacySign(unknown)); err != nil {
 		t.Fatalf("a transfer naming no payout here is acknowledged: %v", err)
