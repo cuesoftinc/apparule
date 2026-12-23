@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"strings"
@@ -831,5 +832,46 @@ func TestDeclaredValueIsCappedAtTheOrdersPrice(t *testing.T) {
 	}
 	if q.Shipping.Rates[0].InsuredCents != 70_000 {
 		t.Fatalf("an overflowing declaration insured %d", q.Shipping.Rates[0].InsuredCents)
+	}
+}
+
+// A Paystack order's shipping reaches commerce on the webhook too, so the platform's fee is taken on the goods
+// alone: the webhook settles from Paystack's verify answer, with the order shape the checkout started.
+func TestPaystackWebhookHandsCommerceTheShippingPart(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := shipRigTo(t, e, nil, "shipps", model.Delivery{RecipientName: "Ada Obi", Phone: "+234 803 000 0000", Line1: "2 Broad St", City: "Lagos", State: "Lagos", PostalCode: "100001", Country: "NG"})
+	if _, err := e.s.SetShipFrom(ctx, r.designer, lagosAddress()); err != nil {
+		t.Fatal(err)
+	}
+	quoted, err := e.s.ShippingQuotes(ctx, r.customer, r.order.ID)
+	if err != nil || quoted.Shipping == nil || len(quoted.Shipping.Rates) == 0 {
+		t.Fatalf("quotes: %v %+v", err, quoted)
+	}
+	rate := quoted.Shipping.Rates[0]
+	if _, err := e.s.SelectShipping(ctx, r.customer, r.order.ID, rate.ID); err != nil {
+		t.Fatal(err)
+	}
+	paid, err := e.s.Pay(ctx, r.customer, r.order.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, total := paid.Checkout.Reference, paid.Checkout.AmountCents
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(req *http.Request) (*http.Response, error) {
+		body := fmt.Sprintf(`{"status":true,"data":{"id":4099261001,"status":"success","reference":%q,"amount":%d,"currency":%q,"domain":"test"}}`, ref, total, paid.Checkout.Currency)
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+	})}
+	event := []byte(fmt.Sprintf(`{"event":"charge.success","data":{"id":4099261001,"reference":%q,"status":"success","amount":%d,"currency":%q}}`, ref, total, paid.Checkout.Currency))
+	if err := e.s.ReceiveWebhook(ctx, event, legacySign(event)); err != nil {
+		t.Fatal(err)
+	}
+	events := e.outbox(t, kafka.EventPaymentsProviderEvent)
+	if len(events) != 1 {
+		t.Fatalf("%d provider events", len(events))
+	}
+	order, _ := events[0]["order"].(map[string]any)
+	ship, _ := order["shipping"].(map[string]any)
+	if ship == nil || ship["amount"] != float64(rate.Total()) {
+		t.Fatalf("order handed to commerce without its shipping part: %v", order)
 	}
 }

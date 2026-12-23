@@ -4,6 +4,9 @@ import (
 	"crypto/hmac"
 	"crypto/sha512"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -21,7 +24,7 @@ const (
 
 // verifyPaystackSignature checks the Paystack-Signature header, `t=<unix seconds>,v1=<key id>:<hex>[,v1=...]`:
 // each hex is HMAC-SHA512 over `<t>.<raw body>` keyed with the whole whsec_ secret, and during a rotation Paystack
-// sends one v1 per live secret. It passes when any v1 matches any of secrets within the tolerance.
+// sends one v1 per live secret; a v1 without its key id is ignored. It passes when any v1 matches any of secrets within the tolerance.
 func verifyPaystackSignature(body []byte, header string, secrets []string, now time.Time) bool {
 	if header == "" || len(secrets) == 0 {
 		return false
@@ -40,9 +43,11 @@ func verifyPaystackSignature(body []byte, header string, secrets []string, now t
 			}
 			ts = value
 		case "v1":
-			if i := strings.LastIndexByte(value, ':'); i >= 0 {
-				value = value[i+1:]
+			i := strings.LastIndexByte(value, ':')
+			if i <= 0 {
+				continue // every signature names its key id: <kid>:<hex>
 			}
+			value = value[i+1:]
 			if b, err := hex.DecodeString(strings.ToLower(value)); err == nil && len(b) == sha512.Size {
 				sigs = append(sigs, b)
 			}
@@ -90,4 +95,27 @@ func testKey(key string) bool {
 func liveKey(key string) bool {
 	key = strings.TrimSpace(key)
 	return strings.HasPrefix(key, "sk_live_") || strings.HasPrefix(key, "rk_live_")
+}
+
+// paystackHTTPError is a Paystack answer outside 2xx. A 4xx other than 429 will not change on a retry (a key
+// missing a scope, an unknown reference), so a webhook acknowledges it and raises it instead of failing.
+type paystackHTTPError struct {
+	What string
+	Code int
+}
+
+func (e *paystackHTTPError) Error() string {
+	return fmt.Sprintf("Paystack %s returned HTTP %d", e.What, e.Code)
+}
+
+// errPaystackModeMismatch is a transaction from the other mode (test or live) than the configured key's.
+var errPaystackModeMismatch = errors.New("Paystack transaction environment does not match configured key")
+
+// permanentLookupFailure says whether a Paystack lookup failed in a way a retry cannot fix.
+func permanentLookupFailure(err error) bool {
+	var h *paystackHTTPError
+	if errors.As(err, &h) {
+		return h.Code >= 400 && h.Code < 500 && h.Code != http.StatusTooManyRequests
+	}
+	return errors.Is(err, errPaystackModeMismatch)
 }

@@ -13,3 +13,10 @@ def test_restricted_key_carries_calls_and_secret_key_is_the_fallback():
 def test_a_live_restricted_key_is_refused_outside_production():
     with pytest.raises(ValueError, match="PAYSTACK_API_KEY"):
         Settings(app_env="staging", paystack_api_key="rk_live_x")
+
+
+def test_a_restricted_test_key_still_reaches_the_test_bank():
+    from paystack import Paystack
+
+    assert Paystack("rk_test_b").test_key and Paystack("sk_test_a").test_key
+    assert not Paystack("rk_live_b").test_key and not Paystack("sk_live_a").test_key

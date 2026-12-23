@@ -78,11 +78,7 @@ func paystackEventIsOurs(ctx context.Context, tx pgx.Tx, event string, data json
 		if id == "" {
 			return false, nil
 		}
-		_, err := repository.PaymentByProviderRef(ctx, tx, id, "")
-		if errors.Is(err, repository.ErrNotFound) {
-			return false, nil
-		}
-		return err == nil, err
+		return repository.ChargeIDKnown(ctx, tx, id)
 	case strings.HasPrefix(event, "charge."):
 		return ownCharge(d.Reference), nil
 	case strings.HasPrefix(event, "transfer."):
@@ -98,7 +94,7 @@ func paystackEventIsOurs(ctx context.Context, tx pgx.Tx, event string, data json
 func (s *Services) settleVerifiedCharge(ctx context.Context, reference, scheme string) error {
 	data, err := s.verifyReference(ctx, reference)
 	if err != nil {
-		return err
+		return s.lookupFailed(ctx, "charge.success", err)
 	}
 	if data.Reference != reference || data.Status != "success" {
 		slog.WarnContext(ctx, "webhook charge not confirmed by Paystack; nothing settled", "step", "webhook",
@@ -107,11 +103,16 @@ func (s *Services) settleVerifiedCharge(ctx context.Context, reference, scheme s
 	}
 	slog.InfoContext(ctx, "webhook event verified", "step", "webhook", "event", "charge.success", "scheme", scheme)
 	if strings.HasPrefix(reference, "tkt_") {
+		if err := s.sameMode(data); err != nil {
+			return s.lookupFailed(ctx, "charge.success", err)
+		}
 		return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 			return s.settleTicketCharge(ctx, tx, reference, paystackSettledAmount(data.Amount, data.RequestedAmount, data.Fees), data.Currency)
 		})
 	}
-	if err := s.enqueueVerified(ctx, data); errors.Is(err, repository.ErrNotFound) {
+	if err := s.enqueueVerified(ctx, data); errors.Is(err, errPaystackModeMismatch) {
+		return s.lookupFailed(ctx, "charge.success", err)
+	} else if errors.Is(err, repository.ErrNotFound) {
 		// Paystack confirms a charge no order or campaign here holds: nothing to settle, and nothing to retry.
 		slog.WarnContext(ctx, "webhook charge names nothing here; nothing settled", "step", "webhook", "reference", reference)
 		return nil
@@ -119,4 +120,34 @@ func (s *Services) settleVerifiedCharge(ctx context.Context, reference, scheme s
 		return err
 	}
 	return nil
+}
+
+// lookupFailed answers a webhook whose Paystack lookup failed. An outage fails it, so Paystack delivers again; a
+// refusal a retry cannot fix (a key missing a scope, the other mode's transaction, an unknown reference) is
+// acknowledged and raised for a person, never retried for ever.
+func (s *Services) lookupFailed(ctx context.Context, event string, err error) error {
+	if !permanentLookupFailure(err) {
+		return err
+	}
+	slog.ErrorContext(ctx, "money needs attention", "step", "webhook", "kind", "webhook_lookup_refused", "event", event, "error", err)
+	return nil
+}
+
+// transferConfirmed says whether Paystack's own status for a payout transfer agrees with the event that names it:
+// a payout is marked paid, failed or reversed only on Paystack's answer, never on the event's body.
+func (s *Services) transferConfirmed(ctx context.Context, event, reference, scheme string) (bool, error) {
+	want := map[string]string{"transfer.success": "success", "transfer.failed": "failed", "transfer.reversed": "reversed"}[event]
+	if want == "" {
+		return false, nil // transfer.created and the rest change nothing here
+	}
+	status, found, err := s.paystackTransferStatus(ctx, reference)
+	if err != nil {
+		return false, s.lookupFailed(ctx, event, err)
+	}
+	if !found || status != want {
+		slog.WarnContext(ctx, "webhook transfer not confirmed by Paystack; nothing changed", "step", "webhook",
+			"event", event, "reference", reference, "found", found, "status", status, "scheme", scheme)
+		return false, nil
+	}
+	return true, nil
 }

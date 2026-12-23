@@ -1287,6 +1287,11 @@ func (s *Services) ReceivePaystackWebhook(ctx context.Context, body []byte, sign
 		// A charge settles only on what Paystack itself answers for its reference, never on the event's own fields.
 		return s.settleVerifiedCharge(ctx, data.Reference, scheme)
 	}
+	if strings.HasPrefix(evt.Event, "transfer.") && strings.HasPrefix(data.Reference, ownTransferPrefix) {
+		if ok, err := s.transferConfirmed(ctx, evt.Event, data.Reference, scheme); !ok || err != nil {
+			return err
+		}
+	}
 	sum := sha256.Sum256(body)
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		ours, err := paystackEventIsOurs(ctx, tx, evt.Event, evt.Data)
@@ -1305,6 +1310,9 @@ func (s *Services) ReceivePaystackWebhook(ctx context.Context, body []byte, sign
 		slog.InfoContext(ctx, "webhook event stored", "step", "webhook", "event", evt.Event, "scheme", scheme)
 		if strings.HasPrefix(evt.Event, "charge.dispute.") {
 			if c, ok := paystackChargeback(evt.Event, evt.Data); ok {
+				// Paystack's dispute isn't fetched back (that needs another key scope), so every one acted on is
+				// raised for a person to check against the dashboard.
+				slog.ErrorContext(ctx, "money needs attention", "step", "webhook", "kind", "dispute_received", "event", evt.Event, "scheme", scheme)
 				if err := s.onChargeback(ctx, tx, c); err != nil {
 					return err
 				}

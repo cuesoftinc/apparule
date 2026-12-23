@@ -37,6 +37,7 @@ func TestAWebhookKeepsNothingThatNamesThePayer(t *testing.T) {
 	ctx := context.Background()
 	// A charge settles from Paystack's verify answer (its own fields only), so the event that still carries the
 	// payer through to storage is a transfer's.
+	e.stubPaystackTransfers(map[string]string{"po_0123456789abcdef0123456789abcdef": "failed"})
 	body := []byte(paystackTransferWithPayer)
 	mac := hmac.New(sha512.New, []byte(paystackSecret))
 	_, _ = mac.Write(body)

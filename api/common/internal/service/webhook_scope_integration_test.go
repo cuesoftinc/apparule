@@ -33,6 +33,23 @@ func signingSecretHeader(secret string, body []byte) string {
 	return fmt.Sprintf("t=%d,v1=k1:%s", ts, hex.EncodeToString(mac.Sum(nil)))
 }
 
+// stubPaystackTransfers answers GET /transfer/verify/{reference} with each reference's status, 404 for any other,
+// and counts the lookups.
+func (e *env) stubPaystackTransfers(statuses map[string]string) *int {
+	calls := new(int)
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		*calls++
+		ref := strings.TrimPrefix(r.URL.Path, "/transfer/verify/")
+		status, ok := statuses[ref]
+		if !ok || !strings.HasPrefix(r.URL.Path, "/transfer/verify/") {
+			return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(`{"status":false}`)), Header: http.Header{}, Request: r}, nil
+		}
+		body := fmt.Sprintf(`{"status":true,"data":{"status":%q,"reference":%q}}`, status, ref)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
+	})}
+	return calls
+}
+
 func (e *env) providerEvents(t *testing.T) int {
 	var n int
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
@@ -70,6 +87,7 @@ func TestWebhookIgnoresOtherProductsEventsOnTheSharedAccount(t *testing.T) {
 		t.Fatalf("other products' events were forwarded: %d", len(out))
 	}
 
+	e.stubPaystackTransfers(map[string]string{"po_00000000000000000000000000000000": "failed"})
 	// A refund Apparule made: Paystack's event names the refund by its own id and a uuid reference.
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO payment_outcome (outcome_id, kind, payload) VALUES (gen_random_uuid(), 'refund_issued', '{"provider_ref":"77001"}')`)
@@ -97,6 +115,8 @@ func TestWebhookTakesTheSigningSecretAndTheLegacyHeaderOnlyWhileTheSecretKeyIsSe
 	e := setup(t)
 	ctx := context.Background()
 	e.s.Config.Paystack.WebhookSecrets = []string{"whsec_current", "whsec_previous"}
+	e.stubPaystackTransfers(map[string]string{"po_11111111111111111111111111111111": "success", "po_22222222222222222222222222222222": "success",
+		"po_33333333333333333333333333333333": "success"})
 	body := []byte(`{"event":"transfer.success","data":{"reference":"po_11111111111111111111111111111111","transfer_code":"TRF_a"}}`)
 	if err := e.s.ReceivePaystackWebhook(ctx, body, signingSecretHeader("whsec_previous", body), ""); err != nil {
 		t.Fatalf("the previous signing secret is still accepted during a rotation: %v", err)
@@ -150,5 +170,49 @@ func TestWebhookChargeSettlesOnlyOnPaystacksAnswer(t *testing.T) {
 	answer = "down"
 	if err := e.s.ReceiveWebhook(ctx, body, legacySign(body)); err == nil {
 		t.Fatal("an unanswered lookup must fail so Paystack delivers again")
+	}
+}
+
+// A payout is marked paid, failed or reversed only on Paystack's own status for its transfer: a signed event whose
+// claim Paystack doesn't confirm changes nothing, and a lookup a retry can't fix is acknowledged, not retried.
+func TestWebhookTransferActsOnlyOnPaystacksStatus(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	calls := e.stubPaystackTransfers(map[string]string{"po_44444444444444444444444444444444": "pending"})
+	forged := []string{
+		`{"event":"transfer.success","data":{"reference":"po_44444444444444444444444444444444","transfer_code":"TRF_d"}}`,
+		`{"event":"transfer.reversed","data":{"reference":"po_55555555555555555555555555555555","transfer_code":"TRF_e"}}`,
+	}
+	for _, b := range forged {
+		if err := e.s.ReceiveWebhook(ctx, []byte(b), legacySign([]byte(b))); err != nil {
+			t.Fatalf("%s: %v", b, err)
+		}
+	}
+	if *calls != 2 {
+		t.Fatalf("Paystack was asked %d times, want 2", *calls)
+	}
+	if n := e.providerEvents(t); n != 0 {
+		t.Fatalf("an unconfirmed transfer event was stored: %d", n)
+	}
+	if out := e.outbox(t, kafka.EventPaymentsProviderEvent); len(out) != 0 {
+		t.Fatalf("an unconfirmed transfer event reached commerce: %d", len(out))
+	}
+
+	// A key missing the transfer scope answers 403: acknowledged and raised, never retried for ever.
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusForbidden, Body: io.NopCloser(strings.NewReader(`{"status":false}`)), Header: http.Header{}, Request: r}, nil
+	})}
+	if err := e.s.ReceiveWebhook(ctx, []byte(forged[0]), legacySign([]byte(forged[0]))); err != nil {
+		t.Fatalf("a refused lookup must be acknowledged: %v", err)
+	}
+	// An outage is not: Paystack delivers again.
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusBadGateway, Body: io.NopCloser(strings.NewReader(`{}`)), Header: http.Header{}, Request: r}, nil
+	})}
+	if err := e.s.ReceiveWebhook(ctx, []byte(forged[0]), legacySign([]byte(forged[0]))); err == nil {
+		t.Fatal("an outage must fail so Paystack delivers again")
+	}
+	if n := e.providerEvents(t); n != 0 {
+		t.Fatalf("stored %d events, want 0", n)
 	}
 }

@@ -832,7 +832,15 @@ func CloseFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, 
 // it makes as a refund_issued outcome whose provider_ref is that id.
 func RefundIssued(ctx context.Context, tx pgx.Tx, refundID string) (bool, error) {
 	var ok bool
-	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind = 'refund_issued' AND payload->>'provider_ref' = $1)`,
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind IN ('refund_issued', 'ad_refund_issued') AND payload->>'provider_ref' = $1)`,
 		refundID).Scan(&ok)
 	return ok && refundID != "", err
+}
+
+// ChargeIDKnown says whether a Paystack transaction id belongs to a charge this platform made: an order's payment
+// or an ad charge. Ticket orders keep only their own reference, so a ticket's charge is known by that alone.
+func ChargeIDKnown(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment WHERE provider_ref = $1) OR EXISTS (SELECT 1 FROM ad_charge WHERE provider_ref = $1)`, id).Scan(&ok)
+	return ok && id != "", err
 }

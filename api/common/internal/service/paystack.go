@@ -100,7 +100,7 @@ func requestPaystackVerification(ctx context.Context, client *http.Client, baseU
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return verifiedTransaction{}, fmt.Errorf("Paystack verification returned HTTP %d", resp.StatusCode)
+		return verifiedTransaction{}, &paystackHTTPError{What: "verification", Code: resp.StatusCode}
 	}
 	var body verifyResponse
 	d := json.NewDecoder(io.LimitReader(resp.Body, 1<<20))
@@ -220,11 +220,8 @@ func (s *Services) VerifyPendingPayment(ctx context.Context, reference string) (
 }
 
 func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction) error {
-	if data.Domain != "test" && data.Domain != "live" {
-		return errors.New("unexpected Paystack transaction domain")
-	}
-	if testKey(s.Config.Paystack.APIKey) && data.Domain == "live" || liveKey(s.Config.Paystack.APIKey) && data.Domain == "test" {
-		return errors.New("Paystack transaction environment does not match configured key")
+	if err := s.sameMode(data); err != nil {
+		return err
 	}
 	raw, err := json.Marshal(data)
 	if err != nil {
@@ -241,29 +238,43 @@ func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction
 		}
 		if strings.HasPrefix(data.Reference, "adc_") {
 			adCharge, err := adChargeLookup(ctx, tx, data.Reference)
-			if err != nil || adCharge == nil {
+			if err != nil {
 				return err
+			}
+			if adCharge == nil {
+				// Roll the verified record back, so a later redelivery or sweep can still settle it.
+				return repository.ErrNotFound
 			}
 			return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
 				"provider_event_id": id, "provider": "paystack", "event": "charge.success",
 				"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw), "ad_charge": adCharge})
 		}
-		order, err := repository.OrderByReference(ctx, tx, data.Reference)
+		// The same order shape the webhook always sent, shipping and insurance included, so commerce takes its
+		// fee on the goods alone.
+		order, err := orderLookup(ctx, tx, data.Reference)
 		if err != nil {
 			return err
 		}
-		amount, currency, err := repository.PaymentAttemptAmount(ctx, tx, data.Reference)
-		if err != nil {
-			return err
+		if order == nil {
+			return repository.ErrNotFound
 		}
 		return repository.EnqueueRequest(ctx, tx, kafka.EventPaymentsProviderEvent, id, id, map[string]any{
 			"provider_event_id": id, "provider": "paystack", "event": "charge.success",
-			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw),
-			"order": map[string]any{"request_id": order.ID, "status": order.Status, "reference": deref(order.Reference), "provider_ref": deref(order.ProviderRef),
-				"quote":   map[string]any{"amount": derefInt64(order.QuoteCents), "currency": order.Currency},
-				"payment": map[string]any{"amount": amount, "currency": currency}},
+			"received_at": received.UTC().Format(time.RFC3339Nano), "payload": json.RawMessage(raw), "order": order,
 		})
 	})
+}
+
+// sameMode refuses a transaction from the other Paystack mode than the configured key's: a live charge never
+// settles under a test key, nor a test charge under a live one.
+func (s *Services) sameMode(data verifiedTransaction) error {
+	if data.Domain != "test" && data.Domain != "live" {
+		return errors.New("unexpected Paystack transaction domain")
+	}
+	if testKey(s.Config.Paystack.APIKey) && data.Domain == "live" || liveKey(s.Config.Paystack.APIKey) && data.Domain == "test" {
+		return errPaystackModeMismatch
+	}
+	return nil
 }
 
 func verifiedProviderEventKey(id json.Number) (string, error) {
@@ -378,7 +389,7 @@ func (s *Services) paystackTransferStatus(ctx context.Context, reference string)
 		return "", false, nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", false, fmt.Errorf("Paystack transfer lookup returned HTTP %d", resp.StatusCode)
+		return "", false, &paystackHTTPError{What: "transfer lookup", Code: resp.StatusCode}
 	}
 	var body struct {
 		Status bool `json:"status"`
