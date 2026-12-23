@@ -322,7 +322,7 @@ func labelFailure(ctx context.Context, orderID, carrier string, err error) *Erro
 }
 
 var errLabelUnavailable = newErr(http.StatusServiceUnavailable, "label_unavailable",
-	"We can't book delivery right now. We've been told and will sort it out; please try again later")
+	"We can't book delivery right now. We've been told and will sort it out; please try again later.")
 
 // SelectShipping fixes the rate the shopper pays with their order.
 func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID string) (*model.Order, error) {

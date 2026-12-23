@@ -196,7 +196,7 @@ func TestLabelIsBoughtWhenTheDesignerShipsAndTrackingDeliversTheOrder(t *testing
 
 	// A carrier that refuses the label leaves the order in progress.
 	r.fake.FailLabel = errors.New("carrier down")
-	if _, err := e.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); code(err) != "shipping_unavailable" {
+	if _, err := e.s.SetStatus(ctx, r.designer, id, "shipped", nil, nil); code(err) != "label_unavailable" {
 		t.Fatalf("label failure: %v", err)
 	}
 	if got, _ := e.s.Order(ctx, r.customer, id); got.Status != "in_progress" {

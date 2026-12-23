@@ -32,6 +32,10 @@ enum OrderErrorCode {
   /// be reached.
   shippingFailed,
 
+  /// The carrier did not sell the delivery label (503 `label_unavailable`):
+  /// the team has been alerted and the order stays in progress.
+  labelUnavailable,
+
   /// Anything else — the generic "try again" banner.
   networkFailed,
 }

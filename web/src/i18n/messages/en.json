@@ -680,6 +680,7 @@
   "rejectQuoteSheetTitle": "Reject This Quote?",
   "rejectQuoteSheetBody": "The order will be cancelled and the designer notified.",
   "payFailedToast": "Payment failed — try again.",
+  "labelUnavailableToast": "We can't book delivery right now. We've been told and will sort it out; please try again later.",
   "orderDeclinedReason": "Declined: {reason}",
   "orderDisputeOpen": "Dispute open ({reason}){detail}. Support resolves disputes; the payout stays frozen meanwhile.",
   "threadSending": "Sending…",

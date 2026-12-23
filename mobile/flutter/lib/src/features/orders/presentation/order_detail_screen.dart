@@ -47,6 +47,7 @@ import 'package:apparule/src/features/orders/presentation/order_timeline.dart';
 import 'package:apparule/src/features/orders/presentation/orders_screen.dart';
 import 'package:apparule/src/features/orders/presentation/pad/order_detail_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
+import 'package:apparule/src/features/orders/presentation/ship_failure_text.dart';
 import 'package:apparule/src/features/orders/presentation/shipping_edit_sheets.dart';
 import 'package:apparule/src/features/orders/presentation/shipping_widgets.dart';
 import 'package:apparule/src/features/reviews/presentation/order_review_section.dart';
@@ -1005,7 +1006,11 @@ class _Actions extends StatelessWidget {
       labelAuto: order.shipping?.selected != null,
     );
     if (result != null && context.mounted) {
-      await runAction(context, () => viewModel.ship(tracking: result.tracking));
+      await runAction(
+        context,
+        () => viewModel.ship(tracking: result.tracking),
+        failureTextFor: (error) => shipFailureText(context.l10n, error),
+      );
     }
   }
 
