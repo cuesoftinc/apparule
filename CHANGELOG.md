@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A delivery label the carrier does not sell (for example when its prepaid wallet is empty) now tells the designer plainly that delivery can't be booked right now and that the team is on it (`503 label_unavailable`), on web and mobile, instead of saying the carrier could not be reached. The order stays in progress, so a later try may buy. Each such failure logs one `label not bought` error line with the carrier's own reason.
+
+### Added
+
+- The 15-minute shipping poll reads each carrier wallet once an hour (Terminal: `SHIPPING_ACCOUNT_NUMBER` names the user whose wallet pays) and logs `carrier wallet low` below `SHIPPING_WALLET_LOW_BELOW`, or once the wallet is empty.
+
 ## [1.2.33] - 2026-12-22
 
 ### Fixed
