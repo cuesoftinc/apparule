@@ -2,7 +2,7 @@
 # Fails when an Apparule service is not wired to Datadog the shared way. Reads files; boots nothing.
 # Rules: every api Dockerfile runs under datadog-init (serverless-init); every Python service pins ddtrace exactly
 # and starts under ddtrace-run; the Node services and web pin the shared library exactly; the Go entry points call obs.Init;
-# service.datadog.yaml catalogs every deployed service. Exit 0 clean, 3 a violation, 1 the script broke or read nothing.
+# The Datadog catalog lives in cuesoft-iac stacks/datadog/catalog.yaml and is checked there. Exit 0 clean, 3 a violation, 1 the script broke or read nothing.
 set -uo pipefail
 cd "${1:-$(dirname "$0")/..}" || exit 1
 
@@ -63,12 +63,6 @@ grep -Eq 'github.com/cuesoftinc/observability/go v[0-9]+\.[0-9]+\.[0-9]+' api/co
 
 ok
 [ -x api/common/contract/observability/check-python-telemetry-parity.sh ] || fail api/common/contract/observability "no executable Python telemetry parity check"
-
-catalog=service.datadog.yaml
-for name in apparule-website apparule-api-common apparule-api-uploads apparule-api-moderation apparule-api-segmentation apparule-api-commerce apparule-api-media apparule-api-realtime apparule-api-tryon apparule-api-live-provider apparule-mobile; do
-  ok
-  awk -v n="  name: $name" '$0 == n { found = 1 } END { exit !found }' "$catalog" || fail "$catalog" "no entity named $name"
-done
 
 echo "check-observability: checked $checked rules, $bad failing"
 [ "$checked" -gt 0 ] || { echo "check-observability: read zero rules" >&2; exit 1; }
