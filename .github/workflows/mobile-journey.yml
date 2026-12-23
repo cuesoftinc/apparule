@@ -3,7 +3,9 @@
 # (never tapped) and sign out (mobile/flutter/integration_test/mobile_journey_test.dart). Each job uploads a screenshot
 # of each step and writes what passed, and what a simulator cannot test, to the run summary.
 #
-# Runs on a push to a release branch (chore/release-*) and by hand. It is not a required check and blocks no release.
+# Runs on a push to a release branch (chore/release-*) and by hand. The store uploads need it: mobile-android-store and
+# mobile-ios-store refuse to build unless a successful run on the release's exact mobile/ tree holds a 13-step PASS report
+# from both phones (.github/scripts/release-journeys.sh); the run must have succeeded, so a failed phone never counts.
 #
 # Both jobs run in the MobileJourney environment, which holds the staging test account:
 #   JOURNEY_SIGNIN_EMAIL, JOURNEY_SIGNIN_CODE   its address and code; without them the run stops at the welcome screen

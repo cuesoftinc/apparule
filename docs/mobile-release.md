@@ -94,8 +94,18 @@ and compares it with the newest earlier published release whose run of the same 
 succeeded (`release-changes.sh`). When nothing under `mobile/` or the two store workflows
 changed, it builds nothing and shows the job `mobile · Android release skipped, app unchanged`
 (or the iOS one), with the reason in a notice and the run summary; the run still succeeds. The first tag run of each workflow builds.
+When the app did change, nothing is built or uploaded until the job `mobile · Android needs both phone journeys
+passed on this app` (or the iOS one) finds a successful `mobile-journey.yml` run on a commit with the release's exact
+`mobile/` tree whose Android and iOS reports both show at least 13 steps `PASS`, none `FAIL` or `NOT RUN` (a pass that used the driver's one connect retry counts, and the job says so)
+(`release-journeys.sh`). It fails closed: a missing or expired report (they are kept 7 days), a short report or a different
+`mobile/` tree refuses the upload. The journey runs on every `chore/release-*` push, so let both phones pass on the release
+pull request before publishing the release; a release whose journey has not passed fails its store jobs, and Google Play and
+TestFlight get nothing.
+Once both phones pass on that `mobile/` tree, re-run the store workflow's failed jobs: the gate reads the runs afresh and
+the upload goes ahead with no new tag. Only the two store uploads wait on the journey; `release-production.yml` (API and
+website) never does.
 `make check-production-release` fails the build if either workflow gains a manual or any
-other trigger, checks out anything but the gated release commit, or reads a store secret
+other trigger, lets the release job run without the journeys job, checks out anything but the gated release commit, or reads a store secret
 outside its one job in the `Store` environment.
 
 Both build jobs run in the `Store` environment, which admits only `v*` tags. cuesoft-iac

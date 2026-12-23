@@ -92,9 +92,34 @@ jobs:
           echo "::notice::iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}"
           echo "### iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
 
+  journeys:
+    name: mobile · iOS needs both phone journeys passed on this app
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      # Nothing reaches TestFlight unless the customer journey passed all 13 steps on BOTH phones, on a commit with this
+      # release's exact mobile/ tree (mobile-journey runs on every chore/release-* push). Fails closed: v1.2.34 reached
+      # Google Play on 23 Dec 2026 before any journey had passed on its code.
+      - name: Require a 13-step PASS from both phones on this app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/release-journeys.sh "$RELEASE_TAG"
+
   release:
     name: mobile · iOS archive to TestFlight
-    needs: [guard, changes]
+    needs: [guard, changes, journeys]
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
     runs-on: xcode-27
     environment: Store
