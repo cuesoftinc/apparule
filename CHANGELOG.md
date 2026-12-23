@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Outside production, api/common and api/commerce refuse to start with a live payment or shipping key (sk_live_, rk_live_, pk_live_ in PAYSTACK_*, STRIPE_SECRET_KEY, SHIPPING_*_API_KEY) or with a carrier adapter (Terminal, DHL) on its live API as the adapter resolves its URL, naming the setting and never its value (commerce also stops pydantic echoing its settings into a start-up error). Staging once ran production's live shipping pair. The Helm chart sets APP_ENV=production for the services that read these keys; any other self-hosted production must set it too, and a DD_ENV other than production overrides it.
 - The Paystack webhook keeps only Apparule's own events (its charges, payouts, and refunds and disputes of its own charges). Every other event on the shared Paystack account is answered 200 and logged in one line, never stored, forwarded or raised as money needing attention.
-- The Paystack webhook verifies the `Paystack-Signature` header with a `whsec_` signing secret (`PAYSTACK_WEBHOOK_SECRET`, and `PAYSTACK_WEBHOOK_SECRET_PREVIOUS` during a rotation). The legacy `X-Paystack-Signature` header stays accepted until `PAYSTACK_LEGACY_SIGNATURE=off`, and only with an `sk_` secret key.
+- The Paystack webhook verifies the `Paystack-Signature` header with `whsec_` signing secrets (`PAYSTACK_WEBHOOK_SECRETS`, comma-separated, two during a rotation). The legacy `X-Paystack-Signature` header stays accepted only while `PAYSTACK_SECRET_KEY` is set. Each event logs which header verified it.
+- A charge.success webhook no longer settles from its own fields: common asks Paystack for the transaction (`/transaction/verify`) and settles from that answer, through the same path as the customer's return.
+- Every Paystack call (common and commerce) sends `PAYSTACK_API_KEY`, a restricted key, when set, and the secret key until then.
 
 ### Fixed
 

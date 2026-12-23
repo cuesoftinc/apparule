@@ -827,3 +827,12 @@ func CloseFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, 
 			AND (kind = 'payout_failed' OR (kind = 'mismatch' AND reason = 'transfer_failed') OR attention = 'transfer_pending')`, requestID, note, staffID)
 	return err
 }
+
+// RefundIssued reports whether a refund Apparule made carries this Paystack refund id: commerce records each refund
+// it makes as a refund_issued outcome whose provider_ref is that id.
+func RefundIssued(ctx context.Context, tx pgx.Tx, refundID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind = 'refund_issued' AND payload->>'provider_ref' = $1)`,
+		refundID).Scan(&ok)
+	return ok && refundID != "", err
+}

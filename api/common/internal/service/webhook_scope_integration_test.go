@@ -67,8 +67,13 @@ func TestWebhookIgnoresOtherProductsEventsOnTheSharedAccount(t *testing.T) {
 		t.Fatalf("other products' events were forwarded: %d", len(out))
 	}
 
+	// A refund Apparule made: Paystack's event names the refund by its own id and a uuid reference.
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO payment_outcome (outcome_id, kind, payload) VALUES (gen_random_uuid(), 'refund_issued', '{"provider_ref":"77001"}')`)
+		return err
+	})
 	own := []string{
-		`{"event":"charge.success","data":{"id":911,"reference":"apr_00000000000000000000000000000000_1","status":"success"}}`,
+		`{"event":"refund.processed","data":{"id":77001,"reference":"0b8f2c1e-9d4a-4c55-8a3e-2f6b7d9e1a00","status":"processed","amount":500,"currency":"NGN"}}`,
 		`{"event":"transfer.failed","data":{"reference":"po_00000000000000000000000000000000","transfer_code":"TRF_z"}}`,
 		`{"event":"refund.failed","data":{"id":9,"transaction_reference":"apr_00000000000000000000000000000000_1"}}`,
 	}

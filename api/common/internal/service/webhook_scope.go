@@ -30,7 +30,7 @@ func ownCharge(reference string) bool {
 
 // paystackEventIsOurs says whether a signed Paystack event is about Apparule's own money: its charges, its
 // transfers, and refunds and disputes of its own charges. A refund or dispute that names the charge only by its
-// Paystack id is ours when a payment here holds that id. Other events are not stored, forwarded or alerted on.
+// Paystack id is ours when a payment here holds that id, and a refund is ours when Apparule recorded its id. Other events are not stored, forwarded or alerted on.
 func paystackEventIsOurs(ctx context.Context, tx pgx.Tx, event string, data json.RawMessage) (bool, error) {
 	var d struct {
 		Reference            string          `json:"reference"`
@@ -58,8 +58,23 @@ func paystackEventIsOurs(ctx context.Context, tx pgx.Tx, event string, data json
 		if ref == "" {
 			ref = d.TransactionReference
 		}
+		if ref != "" && ownCharge(ref) {
+			return true, nil
+		}
+		if strings.HasPrefix(event, "refund.") {
+			// Paystack's refund events carry the refund's own id and reference, often without the charge's: a
+			// refund Apparule made is recorded under that id. One that lands before the record is left out, which
+			// costs nothing: refunds are confirmed by commerce's own lookups, not by these events.
+			var r struct {
+				ID json.Number `json:"id"`
+			}
+			_ = json.Unmarshal(data, &r)
+			if ok, err := repository.RefundIssued(ctx, tx, r.ID.String()); ok || err != nil {
+				return ok, err
+			}
+		}
 		if ref != "" {
-			return ownCharge(ref), nil
+			return false, nil
 		}
 		if id == "" {
 			return false, nil
