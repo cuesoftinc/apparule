@@ -31,7 +31,7 @@ deviations:
   - id: hosted-bus-pubsub
     reason: >-
       Owner ruling 2026-12-21 (D4): hosted Apparule on GCP runs Google Pub/Sub
-      (BUS_DRIVER=pubsub, per-product topics apparule-uploads/-requests/-results,
+      (BUS_DRIVER=pubsub, per-product topics apparule-uploads/-requests/-results/-payments,
       push subscriptions, try-on by streaming pull); self-host (compose, Helm) keeps
       Kafka (BUS_DRIVER=kafka, the default). kafka stays active; see docs/decisions.md X-12.
     expires:

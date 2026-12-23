@@ -75,6 +75,16 @@ and `payments.provider_event` takes `provider: stripe` (L22) and an `ad_charge`
 lookup beside `order`. Social-set money uses `money_any` (any ISO 4217 code,
 C37); `money` takes any ISO 4217 code for the order events too.
 
+On Pub/Sub (hosted, `BUS_DRIVER=pubsub`, decisions.md X-12) each lane is one
+topic per product, `apparule-uploads`, `apparule-requests` and
+`apparule-results`, except `payments.outcome`: it marks orders paid and books
+the ledger, so it goes to its own topic, `apparule-payments`, which only
+commerce may publish to (every worker may publish to `apparule-results`).
+common takes it only from `POST /internal/pubsub/payments`, which accepts
+nothing else; `POST /internal/pubsub/results` acks and refuses it with one
+error line (`payment outcome refused on a shared route`). On Kafka it stays on
+`cuelabs.results`.
+
 There are no compacted topics (X-11): the measurement template travels inside
 `capture.ready`, and the ledger slice to reconcile inside
 `ledger.reconcile_requested`. Apparule sends no heartbeat; Expendit is the
