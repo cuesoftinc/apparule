@@ -11,7 +11,8 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Order of operations on failure: [rollback] first (the surface returns
 /// to its pre-action truth), then the toast ([failureText],
-/// defaulting to the shared l10n copy; an upload that failed for a named
+/// defaulting to the shared l10n copy; [failureTextFor] may name a feature's
+/// own failure first; an upload that failed for a named
 /// reason says that reason, `uploadFailureText`). Errors are swallowed after
 /// the toast — `runAction` IS the handler; nothing rethrows into the zone.
 /// The catch is deliberately `on Object`: fake repositories signal
@@ -22,6 +23,7 @@ Future<bool> runAction(
   Future<void> Function() action, {
   VoidCallback? rollback,
   String? failureText,
+  String? Function(Object error)? failureTextFor,
 }) async {
   try {
     await action();
@@ -33,7 +35,9 @@ Future<bool> runAction(
         context,
         error is UploadFailure && error.kind != UploadFailureKind.unknown
             ? uploadFailureText(context.l10n, error)
-            : failureText ?? context.l10n.actionFailedToast,
+            : failureTextFor?.call(error) ??
+                  failureText ??
+                  context.l10n.actionFailedToast,
         kind: ToastKind.error,
       );
     }

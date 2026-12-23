@@ -5,6 +5,10 @@
   "@actionFailedToast": {
     "description": "runAction's default failure SnackBar (CLASS 4 lock): shown after a mutation fails and rolls back; the user's input is preserved."
   },
+  "labelUnavailableToast": "We can't book delivery right now. We've been told and will sort it out; please try again later.",
+  "@labelUnavailableToast": {
+    "description": "Shown to a designer when the carrier did not sell the delivery label (for example its wallet is empty); the team is alerted and the order stays in progress."
+  },
   "tabHome": "Home",
   "tabExplore": "Explore",
   "tabOrders": "Orders",

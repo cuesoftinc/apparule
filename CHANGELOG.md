@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Outside production, api/common and api/commerce refuse to start with a live payment or shipping key (sk_live_, rk_live_, pk_live_ in PAYSTACK_*, STRIPE_SECRET_KEY, SHIPPING_*_API_KEY) or with a carrier adapter (Terminal, DHL) on its live API as the adapter resolves its URL, naming the setting and never its value (commerce also stops pydantic echoing its settings into a start-up error). Staging once ran production's live shipping pair. The Helm chart sets APP_ENV=production for the services that read these keys; any other self-hosted production must set it too, and a DD_ENV other than production overrides it.
 
+### Fixed
+
+- A delivery label the carrier does not sell (for example when its prepaid wallet is empty) now tells the designer plainly that delivery can't be booked right now and that the team is on it (`503 label_unavailable`), on web and mobile, instead of saying the carrier could not be reached. The order stays in progress, so a later try may buy. Each such failure logs one `label not bought` error line with the reason's class (wallet, rate, address, auth or other), never the carrier's words.
+
+### Added
+
+- The 15-minute shipping poll reads each carrier wallet once an hour (Terminal: `SHIPPING_ACCOUNT_NUMBER` names the user whose wallet pays) and logs `carrier wallet low` below `SHIPPING_WALLET_LOW_BELOW`, or once the wallet is empty.
+
 ## [1.2.33] - 2026-12-22
 
 ### Fixed

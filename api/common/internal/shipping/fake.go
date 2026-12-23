@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -145,7 +146,11 @@ func (f *Fake) Quote(_ context.Context, q QuoteRequest) ([]Rate, error) {
 
 func (f *Fake) BuyLabel(_ context.Context, l LabelRequest) (Label, error) {
 	if f.FailLabel != nil {
-		return Label{}, f.FailLabel
+		// The fake stands for a carrier, so its failure is the carrier's answer, as a real adapter's would be.
+		if errors.Is(f.FailLabel, ErrUnavailable) || errors.Is(f.FailLabel, ErrRateGone) || errors.Is(f.FailLabel, ErrNoRates) {
+			return Label{}, f.FailLabel
+		}
+		return Label{}, fmt.Errorf("%w: %w", ErrUnavailable, f.FailLabel)
 	}
 	if f.BuyDelay > 0 {
 		time.Sleep(f.BuyDelay)

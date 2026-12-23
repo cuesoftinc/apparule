@@ -308,11 +308,15 @@ type Shipping struct {
 	Carrier       string
 	With          map[string]ShippingCarrier
 	WebhookSecret string
-	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
+	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's account, or the Terminal
+	// user whose wallet pays for labels; BaseURL points an adapter at a sandbox.
 	APIKey        string
 	APISecret     string
 	AccountNumber string
 	BaseURL       string
+	// WalletLowBelow (SHIPPING_WALLET_LOW_BELOW, the currency's major unit) is the label wallet balance under which
+	// the hourly read logs "carrier wallet low"; unset, it warns only once the wallet is empty.
+	WalletLowBelow float64
 }
 
 // Adapters is the shipping package's view of these settings, which Open and LiveSettings resolve.
@@ -532,13 +536,14 @@ func Load() (*Config, error) {
 			PEM:   strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM")),
 		},
 		Shipping: Shipping{
-			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
-			WebhookSecret: strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
-			APIKey:        strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
-			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
-			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
-			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
-			With:          shippingCarriers(os.Getenv("SHIPPING_CARRIER")),
+			Carrier:        strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
+			WebhookSecret:  strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
+			APIKey:         strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
+			APISecret:      strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
+			AccountNumber:  strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
+			BaseURL:        strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
+			With:           shippingCarriers(os.Getenv("SHIPPING_CARRIER")),
+			WalletLowBelow: envFloat("SHIPPING_WALLET_LOW_BELOW"),
 		},
 		Paystack: Paystack{
 			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
@@ -998,4 +1003,13 @@ func shippingCarriers(list string) map[string]ShippingCarrier {
 		out[name] = c
 	}
 	return out
+}
+
+// envFloat reads a non-negative number; unset or unreadable is 0.
+func envFloat(name string) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv(name)), 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
 }

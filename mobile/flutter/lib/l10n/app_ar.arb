@@ -2,6 +2,7 @@
   "@@locale": "ar",
   "appTitle": "Apparule",
   "actionFailedToast": "حدث خطأ ما — حاول مرة أخرى.",
+  "labelUnavailableToast": "لا يمكننا حجز التوصيل الآن. تم إبلاغنا وسنعالج الأمر؛ يُرجى المحاولة لاحقًا.",
   "tabHome": "الرئيسية",
   "tabExplore": "استكشاف",
   "tabOrders": "الطلبات",

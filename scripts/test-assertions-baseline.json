@@ -3988,5 +3988,10 @@
     "file": "web/src/models/repositories/upload.test.ts",
     "test": "platform refusals and failure kinds > measures the wait from the first send",
     "reason": "cold-start retry budget is the first send plus SAFETY_WAIT_MS over SAFETY_RETRY_MS retries (computed wait)"
+  },
+  {
+    "file": "web/src/components/dashboard/orders/OrderDetailPane.test.tsx",
+    "test": "OrderDetailPane > a label the carrier would not sell says so in plain words",
+    "reason": "The pane picks the toast text by error code (label_unavailable gets the plain delivery message, anything else the generic retry copy); the toast provider is mocked because it renders outside the pane"
   }
 ]

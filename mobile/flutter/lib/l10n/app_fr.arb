@@ -2,6 +2,7 @@
   "@@locale": "fr",
   "appTitle": "Apparule",
   "actionFailedToast": "Une erreur s’est produite — réessayez.",
+  "labelUnavailableToast": "Nous ne pouvons pas réserver la livraison pour le moment. Nous avons été prévenus et allons régler le problème ; veuillez réessayer plus tard.",
   "tabHome": "Accueil",
   "tabExplore": "Explorer",
   "tabOrders": "Commandes",
