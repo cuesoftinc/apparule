@@ -7,6 +7,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,5 +116,39 @@ func TestWebhookTakesTheSigningSecretAndTheLegacyHeaderOnlyWhileTheSecretKeyIsSe
 	}
 	if n := e.providerEvents(t); n != 2 {
 		t.Fatalf("stored %d events, want 2", n)
+	}
+}
+
+// A signed charge.success is not taken at its word: Paystack's own answer decides, and an unanswered lookup is
+// retried rather than settled.
+func TestWebhookChargeSettlesOnlyOnPaystacksAnswer(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	var calls []string
+	answer := "abandoned"
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		calls = append(calls, r.URL.Path)
+		if answer == "down" {
+			return &http.Response{StatusCode: 502, Body: io.NopCloser(strings.NewReader("{}")), Header: http.Header{}, Request: r}, nil
+		}
+		body := fmt.Sprintf(`{"status":true,"data":{"id":5550001,"status":%q,"reference":"apr_claimed_1","amount":4500000,"currency":"NGN","domain":"test"}}`, answer)
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Header: http.Header{}, Request: r}, nil
+	})}
+	body := []byte(`{"event":"charge.success","data":{"id":5550001,"reference":"apr_claimed_1","status":"success","amount":4500000,"currency":"NGN"}}`)
+	if err := e.s.ReceiveWebhook(ctx, body, legacySign(body)); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 || calls[0] != "/transaction/verify/apr_claimed_1" {
+		t.Fatalf("Paystack was not asked: %v", calls)
+	}
+	if n := e.providerEvents(t); n != 0 {
+		t.Fatalf("a charge Paystack calls abandoned was stored: %d", n)
+	}
+	if out := e.outbox(t, kafka.EventPaymentsProviderEvent); len(out) != 0 {
+		t.Fatalf("a charge Paystack calls abandoned reached commerce: %v", out)
+	}
+	answer = "down"
+	if err := e.s.ReceiveWebhook(ctx, body, legacySign(body)); err == nil {
+		t.Fatal("an unanswered lookup must fail so Paystack delivers again")
 	}
 }

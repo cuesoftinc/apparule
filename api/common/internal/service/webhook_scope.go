@@ -73,9 +73,8 @@ func paystackEventIsOurs(ctx context.Context, tx pgx.Tx, event string, data json
 				return ok, err
 			}
 		}
-		if ref != "" {
-			return false, nil
-		}
+		// Paystack's own dispute samples carry a reference it made up, not the merchant's, so a reference that
+		// isn't ours still falls through to the charge's id.
 		if id == "" {
 			return false, nil
 		}
@@ -112,5 +111,12 @@ func (s *Services) settleVerifiedCharge(ctx context.Context, reference, scheme s
 			return s.settleTicketCharge(ctx, tx, reference, paystackSettledAmount(data.Amount, data.RequestedAmount, data.Fees), data.Currency)
 		})
 	}
-	return s.enqueueVerified(ctx, data)
+	if err := s.enqueueVerified(ctx, data); errors.Is(err, repository.ErrNotFound) {
+		// Paystack confirms a charge no order or campaign here holds: nothing to settle, and nothing to retry.
+		slog.WarnContext(ctx, "webhook charge names nothing here; nothing settled", "step", "webhook", "reference", reference)
+		return nil
+	} else if err != nil {
+		return err
+	}
+	return nil
 }

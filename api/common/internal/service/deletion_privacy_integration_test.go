@@ -23,13 +23,21 @@ const paystackEventWithPayer = `{"event":"charge.success","data":{"id":409926051
 	"customer":{"email":"ada@example.com","first_name":"Ada","last_name":"Obi","phone":"+15550100"},
 	"authorization":{"last4":"4081","account_name":"Ada Obi","bank":"Test Bank"}}}`
 
+// A payout's transfer event carries the recipient's details the same way.
+const paystackTransferWithPayer = `{"event":"transfer.failed","data":{"id":4099260516,"status":"success","reference":"po_0123456789abcdef0123456789abcdef",
+	"amount":4500000,"currency":"NGN","domain":"test","transfer_code":"TRF_x","metadata":{"name":"Ada Obi"},
+	"recipient":{"email":"ada@example.com","name":"Ada Obi","details":{"account_name":"Ada Obi","account_number":"0000004081","bank_name":"Test Bank"}},
+	"customer":{"email":"ada@example.com","first_name":"Ada","last_name":"Obi","phone":"+15550100"}}}`
+
 // A Paystack webhook is stored and handed to commerce with its money fields
 // only: the payer's name, email, phone and card never reach provider_event or
 // the outbox.
 func TestAWebhookKeepsNothingThatNamesThePayer(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	body := []byte(paystackEventWithPayer)
+	// A charge settles from Paystack's verify answer (its own fields only), so the event that still carries the
+	// payer through to storage is a transfer's.
+	body := []byte(paystackTransferWithPayer)
 	mac := hmac.New(sha512.New, []byte(paystackSecret))
 	_, _ = mac.Write(body)
 	if err := e.s.ReceiveWebhook(ctx, body, hex.EncodeToString(mac.Sum(nil))); err != nil {
@@ -37,7 +45,7 @@ func TestAWebhookKeepsNothingThatNamesThePayer(t *testing.T) {
 	}
 	var stored string
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT payload::text FROM provider_event WHERE payload->>'reference' = 'apr_privacy_1'`).Scan(&stored)
+		return tx.QueryRow(ctx, `SELECT payload::text FROM provider_event WHERE payload->>'reference' = 'po_0123456789abcdef0123456789abcdef'`).Scan(&stored)
 	})
 	events := e.outbox(t, kafka.EventPaymentsProviderEvent)
 	if len(events) != 1 {
@@ -50,7 +58,7 @@ func TestAWebhookKeepsNothingThatNamesThePayer(t *testing.T) {
 				t.Errorf("%s keeps %q: %s", where, detail, text)
 			}
 		}
-		for _, field := range []string{`"amount": 4500000`, `"reference": "apr_privacy_1"`, `"id": 4099260516`, `"currency": "NGN"`, `"status": "success"`} {
+		for _, field := range []string{`"amount": 4500000`, `"reference": "po_0123456789abcdef0123456789abcdef"`, `"id": 4099260516`, `"currency": "NGN"`, `"status": "success"`} {
 			if !strings.Contains(strings.ReplaceAll(strings.ReplaceAll(text, `":`, `": `), `":  `, `": `), field) {
 				t.Errorf("%s lost %s: %s", where, field, text)
 			}
