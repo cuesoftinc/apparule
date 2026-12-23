@@ -399,20 +399,28 @@ class TryOnViewModel extends _$TryOnViewModel {
         );
         return;
       }
-      state = saved;
+      // The fit is asked for at once, while the body is read (or built, on a
+      // first try-on): the server makes the two side by side, and watches the
+      // fit, so a shopper who leaves is told when it is ready.
+      state = saved.copyWith(phase: TryOnPhase.fitting);
       unawaited(_requestPhoto(initial: true));
-      final body = await ref.read(bodyRepositoryProvider).currentBody();
+      final fitting = _fit();
+      final fitSeq = _fitSeq;
+      final BodyProfile? body;
+      try {
+        body = await ref.read(bodyRepositoryProvider).currentBody();
+      } on Object {
+        if (fitSeq == _fitSeq) _fitSeq++;
+        rethrow;
+      }
       if (_disposed) return;
       if (body == null) {
+        if (fitSeq == _fitSeq) _fitSeq++;
         state = state.copyWith(phase: TryOnPhase.noMeasurements);
         return;
       }
-      state = state.copyWith(
-        body: body,
-        readouts: _readouts(look, body),
-        phase: TryOnPhase.fitting,
-      );
-      await _fit();
+      state = state.copyWith(body: body, readouts: _readouts(look, body));
+      await fitting;
     } on Object {
       if (_disposed) return;
       state = state.copyWith(

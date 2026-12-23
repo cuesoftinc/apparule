@@ -53,4 +53,6 @@ GoRouteData notificationRoute(
   NotificationKind.parentConsentApproved ||
   NotificationKind.parentConsentDeclined ||
   NotificationKind.parentConsentExpired => const ParentApprovalRoute(),
+  // A 3D try-on made after the shopper left opens Try On for the post.
+  NotificationKind.tryOnReady => TryOnRoute(postId: notification.payloadRef),
 };

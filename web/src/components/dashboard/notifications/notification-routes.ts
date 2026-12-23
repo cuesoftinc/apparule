@@ -7,6 +7,7 @@
 // order or sample request its own screen.
 import type { Notification } from "@/models";
 import { CLOUD_PATH } from "@/lib/cloud";
+import { WEB_TRY_ON_ROUTE, tryOnHref } from "@/lib/try-on-link";
 import { PARENT_APPROVAL_HREF, SUPPORT_HREF } from "../settings/settings-nav";
 
 /** The post a row opens, or null for order, payout and follow rows. */
@@ -32,6 +33,7 @@ export function postOf(n: Notification): string | null {
     case "wholesale_order_decision":
     case "sample_request":
     case "sample_decision":
+    case "try_on_ready":
       return null;
   }
 }
@@ -70,5 +72,10 @@ export function routeOf(n: Notification): string {
     case "sample_request":
     case "sample_decision":
       return `/dashboard/wholesale/samples/${encodeURIComponent(n.payload_ref)}`;
+    case "try_on_ready":
+      // Try On for the post where the web has it, else the post itself.
+      return WEB_TRY_ON_ROUTE
+        ? tryOnHref(encodeURIComponent(n.payload_ref))
+        : `/p/${encodeURIComponent(n.payload_ref)}`;
   }
 }

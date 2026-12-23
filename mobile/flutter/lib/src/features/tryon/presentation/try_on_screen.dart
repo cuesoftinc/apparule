@@ -260,10 +260,10 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
   Widget _stage(BuildContext context, TryOnState state) {
     final look = state.look;
     if (state.phase != TryOnPhase.ready || look == null) {
+      final fitting = state.phase == TryOnPhase.fitting;
       return TryOnStageSkeleton(
-        caption: state.phase == TryOnPhase.fitting
-            ? context.l10n.tryOnFitting
-            : null,
+        caption: fitting ? context.l10n.tryOnFitting : null,
+        note: fitting ? context.l10n.tryOnFitWait : null,
       );
     }
     return TryOnBodyStage(
@@ -573,11 +573,13 @@ class _StagePad extends StatelessWidget {
 
 /// The loading stage and the fitting stage: the stage card with the body
 /// figure block where the model will be, and [caption] under it while the
-/// garment is fitted.
+/// garment is fitted, with [note] saying how long that takes and that the
+/// shopper may leave (the server tells them when the fit is ready).
 class TryOnStageSkeleton extends StatelessWidget {
-  const TryOnStageSkeleton({this.caption, super.key});
+  const TryOnStageSkeleton({this.caption, this.note, super.key});
 
   final String? caption;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -588,15 +590,37 @@ class TryOnStageSkeleton extends StatelessWidget {
         fit: StackFit.expand,
         children: <Widget>[
           const BodyFigureSkeleton(),
-          if (caption != null)
+          if (caption != null || note != null)
             Positioned(
               left: AppSpaceTokens.s16,
               right: AppSpaceTokens.s16,
               bottom: AppSpaceTokens.s16,
-              child: Text(
-                caption!,
-                textAlign: TextAlign.center,
-                style: type.caption.copyWith(color: colors.textSecondary),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (caption != null)
+                    Text(
+                      caption!,
+                      textAlign: TextAlign.center,
+                      style: type.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  if (note != null)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        top: caption == null ? 0 : AppSpaceTokens.s4,
+                      ),
+                      child: Text(
+                        note!,
+                        key: const Key('try-on-fit-wait'),
+                        textAlign: TextAlign.center,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
         ],
