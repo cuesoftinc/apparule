@@ -936,7 +936,7 @@ paths:
   /webhooks/payments:
     post:
       tags: [webhooks]
-      summary: "Paystack (X-Paystack-Signature) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
+      summary: "Paystack (Paystack-Signature with a whsec_ signing secret, or X-Paystack-Signature while the secret key is set; events about other products on the shared account answer 200 and are dropped; a charge.success settles from Paystack's /transaction/verify answer) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
       security: []
       responses: { "200": { description: Processed (idempotent by provider reference) }, "401": { description: Invalid signature } }
   /webhooks/apple:
