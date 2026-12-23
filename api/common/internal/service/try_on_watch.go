@@ -11,6 +11,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/capability"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 )
 
 // A first 3D try-on takes minutes (the body and the fit are made on demand), so the shopper may leave Try On while the
@@ -20,10 +21,13 @@ const (
 	// TryOnWatchQuiet is how long since the fit was last asked for before the sweep asks: while the app is on Try On
 	// it asks every few seconds, and the sweep leaves the watch alone.
 	TryOnWatchQuiet = 2 * time.Minute
-	// TryOnWatchLife is how long a fit is watched: a fit not made in an hour is not coming.
+	// TryOnWatchLife is how long a fit is watched, and how long a done watch is kept (so a late ask for the same fit is
+	// not watched again): a fit not made in an hour is not coming.
 	TryOnWatchLife = time.Hour
-	// tryOnWatchBatch and tryOnWatchBudget bound one pass, inside the captures job's minute: each ask waits for the
-	// worker up to its FitWait.
+	// TryOnWatchWait is how long one sweep ask waits for the worker before taking processing: nobody waits on the
+	// answer, and a fit still being made is asked for again next pass.
+	TryOnWatchWait = 2 * time.Second
+	// tryOnWatchBatch and tryOnWatchBudget bound one pass, inside the captures job's minute.
 	tryOnWatchBatch  = 10
 	tryOnWatchBudget = 20 * time.Second
 )
@@ -39,7 +43,9 @@ type TryOnWatchCounts struct {
 
 // FinishTryOnWatches asks the worker for the watched fits nobody has asked for in TryOnWatchQuiet, stores each one
 // that is ready and notifies its shopper once. A fit that can no longer be made (the post hidden, the garment or the
-// measurements gone, the account on its way out) ends its watch quietly; a busy worker is asked again next pass.
+// measurements gone, the account on its way out) ends its watch quietly; a busy worker is asked again next pass. Each
+// ask waits TryOnWatchWait at most, and the pass stops before an ask could outrun its budget (or ctx's deadline);
+// the watches it claimed but did not ask for wait one quiet spell.
 func (s *Services) FinishTryOnWatches(ctx context.Context) (TryOnWatchCounts, error) {
 	var out TryOnWatchCounts
 	if s.TryOnFitter == nil || s.require(capability.TryOn3D) != nil {
@@ -48,14 +54,19 @@ func (s *Services) FinishTryOnWatches(ctx context.Context) (TryOnWatchCounts, er
 	now := s.now()
 	var due []repository.TryOnWatch
 	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
-		out.Expired, due, err = repository.DueTryOnWatches(ctx, tx, now.Add(-TryOnWatchLife), now.Add(-TryOnWatchQuiet), tryOnWatchBatch)
+		out.Expired, due, err = repository.ClaimTryOnWatches(ctx, tx, now.Add(-TryOnWatchLife), now.Add(-TryOnWatchQuiet), tryOnWatchBatch)
 		return err
 	}); err != nil {
 		return out, err
 	}
-	started := time.Now()
+	end := time.Now().Add(tryOnWatchBudget)
+	if d, ok := ctx.Deadline(); ok && d.Before(end) {
+		end = d
+	}
+	ctx = tryon.WithWait(ctx, TryOnWatchWait)
 	for _, w := range due {
-		if ctx.Err() != nil || time.Since(started) > tryOnWatchBudget {
+		// An ask takes up to one wait plus its database reads and writes: leave room for both.
+		if ctx.Err() != nil || time.Until(end) < 2*TryOnWatchWait {
 			break
 		}
 		out.Asked++
@@ -77,8 +88,7 @@ func (s *Services) FinishTryOnWatches(ctx context.Context) (TryOnWatchCounts, er
 func (s *Services) finishTryOnWatch(ctx context.Context, w repository.TryOnWatch) (ready, gone bool, err error) {
 	end := func() (bool, bool, error) {
 		return false, true, s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-			_, err := repository.EndTryOnWatch(ctx, tx, w.AccountID, w.PostID)
-			return err
+			return repository.EndTryOnWatch(ctx, tx, w.AccountID, w.PostID)
 		})
 	}
 	var p *Principal
@@ -94,34 +104,26 @@ func (s *Services) finishTryOnWatch(ctx context.Context, w repository.TryOnWatch
 	if p.DeletionPending || p.Suspended {
 		return end()
 	}
-	key, err := s.fitFor(ctx, p, w.PostID)
+	key, _, err := s.fitFor(ctx, p, w.PostID)
 	if err != nil {
 		var e *Error
 		if errors.Is(err, repository.ErrNotFound) || (errors.As(err, &e) && e.Status < http.StatusInternalServerError) {
 			return end()
 		}
-		return false, false, s.touchTryOnWatch(ctx, w, err)
+		return false, false, err
 	}
 	if key == "" {
-		return false, false, s.touchTryOnWatch(ctx, w, nil)
+		return false, false, nil
 	}
+	// The claim set polled_at, so a fit still being made waits a quiet spell. Only the pass (or app ask) that marks
+	// the watch done tells the shopper; the row stays as done until it expires.
 	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		ended, err := repository.EndTryOnWatch(ctx, tx, w.AccountID, w.PostID)
-		if err != nil || !ended {
+		done, err := repository.DoneTryOnWatch(ctx, tx, w.AccountID, w.PostID)
+		if err != nil || !done {
 			return err
 		}
 		ready = true
 		return notify(ctx, tx, note{To: w.AccountID, Kind: KindTryOnReady, PayloadRef: w.PostID, RefKind: "post", Msg: say("n.try_on_ready")})
 	})
 	return ready, false, err
-}
-
-// touchTryOnWatch moves a fit still being made to the back of the queue, and passes cause on.
-func (s *Services) touchTryOnWatch(ctx context.Context, w repository.TryOnWatch, cause error) error {
-	if err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-		return repository.TouchTryOnWatch(ctx, tx, w.AccountID, w.PostID)
-	}); err != nil {
-		return err
-	}
-	return cause
 }

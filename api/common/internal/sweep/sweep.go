@@ -173,9 +173,10 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 		slog.InfoContext(ctx, "post tags queued", "step", "sweep", "queued", tagged)
 	}
 	s.expireGarments(ctx)
-	s.finishTryOns(ctx)
 	s.Observe(ctx)
 	s.settle(ctx)
+	// Last: its asks wait on the worker, so the settle above never waits behind them.
+	s.finishTryOns(ctx)
 	return nil
 }
 

@@ -4,7 +4,10 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 	"github.com/cuesoftinc/apparule/api/common/internal/tryon"
 )
@@ -26,8 +29,12 @@ func TestALeftTryOnFitIsNotifiedOnceWhenReady(t *testing.T) {
 	if _, err := e.s.CreateManualSession(ctx, viewer, []service.ManualInput{{Name: "bust", ValueCM: 92}, {Name: "waist", ValueCM: 74}, {Name: "hip", ValueCM: 100}}, &height, nil, ""); err != nil {
 		t.Fatal(err)
 	}
+	// watches counts the shopper's watches of the post, done ones too; open counts those not yet done.
 	watches := func() int {
 		return e.scalar(t, `SELECT count(*) FROM try_on_watch WHERE account_id = $1 AND post_id = $2`, viewer.AccountID, post)
+	}
+	open := func() int {
+		return e.scalar(t, `SELECT count(*) FROM try_on_watch WHERE account_id = $1 AND post_id = $2 AND notified_at IS NULL`, viewer.AccountID, post)
 	}
 	pass := func() service.TryOnWatchCounts {
 		n, err := e.s.FinishTryOnWatches(ctx)
@@ -44,26 +51,51 @@ func TestALeftTryOnFitIsNotifiedOnceWhenReady(t *testing.T) {
 
 	processing := func(tryon.FitRequest) (*tryon.FitResult, error) { return &tryon.FitResult{Status: "processing"}, nil }
 	fake.Answer = processing
-	if r := fit(); r.Status != 202 || watches() != 1 {
-		t.Fatalf("a fit being made is watched: %d %s, %d watches", r.Status, r.Raw, watches())
+	if r := fit(); r.Status != 202 || open() != 1 {
+		t.Fatalf("a fit being made is watched: %d %s, %d watches", r.Status, r.Raw, open())
 	}
 	// While the app keeps asking, the sweep leaves it alone.
 	if n := pass(); n.Asked != 0 || len(fake.Calls()) != 1 {
 		t.Fatalf("the sweep asked while the app was asking: %+v", n)
 	}
-	// Still being made: asked, and watched on.
+	// A watch another pass holds is skipped, not waited for: two passes never ask for the same fit.
 	leave()
-	if n := pass(); n.Asked != 1 || n.Notified != 0 || watches() != 1 || len(fake.Calls()) != 2 {
-		t.Fatalf("still processing: %+v, %d watches", n, watches())
+	// The test pool is one connection, so the other pass holds the row on a connection of its own, past row-level
+	// security as the sweep is.
+	other, err := pgx.ConnectConfig(ctx, e.s.DB.Pool.Config().ConnConfig.Copy())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close(ctx)
+	held, err := other.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var locked int
+	if _, err := held.Exec(ctx, `SELECT set_config('app.bypass_rls', 'on', true)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := held.QueryRow(ctx, `SELECT count(*) FROM (SELECT 1 FROM try_on_watch WHERE account_id = $1 FOR UPDATE) l`, viewer.AccountID).Scan(&locked); err != nil || locked != 1 {
+		t.Fatalf("hold the watch: %d, %v", locked, err)
+	}
+	if n := pass(); n.Asked != 0 {
+		t.Errorf("a held watch was asked for: %+v", n)
+	}
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Still being made: asked, and watched on.
+	if n := pass(); n.Asked != 1 || n.Notified != 0 || open() != 1 || len(fake.Calls()) != 2 {
+		t.Fatalf("still processing: %+v, %d watches", n, open())
 	}
 	if n := pass(); n.Asked != 0 {
 		t.Fatalf("a fit just asked for was asked again: %+v", n)
 	}
-	// Ready: stored, the shopper told once, the notice naming the post.
+	// Ready: stored, the shopper told once, the notice naming the post. The watch is kept, marked done.
 	leave()
 	fake.Answer = nil
-	if n := pass(); n.Notified != 1 || watches() != 0 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
-		t.Fatalf("ready: %+v, %d watches", n, watches())
+	if n := pass(); n.Notified != 1 || open() != 0 || watches() != 1 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
+		t.Fatalf("ready: %+v, %d open, %d watches", n, open(), watches())
 	}
 	if e.scalar(t, `SELECT count(*) FROM garment_fit WHERE post_id = $1 AND account_id = $2`, post, viewer.AccountID) != 1 {
 		t.Fatal("the fit made for the shopper was not stored")
@@ -84,12 +116,38 @@ func TestALeftTryOnFitIsNotifiedOnceWhenReady(t *testing.T) {
 	if pushed != 1 {
 		t.Fatalf("%d try on pushes", pushed)
 	}
-	if n := pass(); n.Notified != 0 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
+	leave()
+	if n := pass(); n.Asked != 0 || n.Notified != 0 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
 		t.Fatalf("told twice: %+v", n)
 	}
-	// The fit is cached now: asking again opens it and watches nothing.
-	if r := fit(); r.Status != 200 || watches() != 0 {
-		t.Fatalf("cached fit: %d, %d watches", r.Status, watches())
+	// A late ask that found the same fit still processing (it raced the pass) does not watch it again, and a second
+	// marker of the done watch is not the one that tells the shopper.
+	hash := ""
+	if err := e.s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT measures_hash FROM try_on_watch WHERE account_id = $1`, viewer.AccountID).Scan(&hash); err != nil {
+			return err
+		}
+		if err := repository.WatchTryOn(ctx, tx, viewer.AccountID, post, hash); err != nil {
+			return err
+		}
+		done, err := repository.DoneTryOnWatch(ctx, tx, viewer.AccountID, post)
+		if err == nil && done {
+			t.Error("a done watch was marked done again")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if open() != 0 {
+		t.Fatal("a fit already told was watched again")
+	}
+	leave()
+	if n := pass(); n.Asked != 0 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
+		t.Fatalf("a done watch was asked for again: %+v", n)
+	}
+	// The fit is cached now: asking again opens it and opens no watch.
+	if r := fit(); r.Status != 200 || open() != 0 {
+		t.Fatalf("cached fit: %d, %d open", r.Status, open())
 	}
 
 	// A new skin tone is a new fit. The shopper stays and the app receives it: no notice.
@@ -97,12 +155,12 @@ func TestALeftTryOnFitIsNotifiedOnceWhenReady(t *testing.T) {
 		t.Fatalf("choose a skin tone: %d %s", r.Status, r.Raw)
 	}
 	fake.Answer = processing
-	if r := fit(); r.Status != 202 || watches() != 1 {
-		t.Fatalf("second fit: %d, %d watches", r.Status, watches())
+	if r := fit(); r.Status != 202 || open() != 1 || watches() != 1 {
+		t.Fatalf("second fit: %d, %d open, %d watches", r.Status, open(), watches())
 	}
 	fake.Answer = nil
-	if r := fit(); r.Status != 200 || watches() != 0 {
-		t.Fatalf("the app received the fit: %d, %d watches", r.Status, watches())
+	if r := fit(); r.Status != 200 || open() != 0 {
+		t.Fatalf("the app received the fit: %d, %d open", r.Status, open())
 	}
 	leave()
 	if n := pass(); n.Asked != 0 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
@@ -123,8 +181,25 @@ func TestALeftTryOnFitIsNotifiedOnceWhenReady(t *testing.T) {
 		t.Fatalf("a hidden post: %+v, %d watches", n, watches())
 	}
 
-	// A watch past its hour is dropped.
+	// A done watch is dropped with the hour too.
 	e.exec(t, `UPDATE post SET hidden_at = NULL WHERE id = $1`, post)
+	if r := fit(); r.Status != 202 {
+		t.Fatalf("fit after the post is shown again: %d", r.Status)
+	}
+	fake.Answer = nil
+	if r := fit(); r.Status != 200 || open() != 0 || watches() != 1 {
+		t.Fatalf("received: %d, %d open, %d watches", r.Status, open(), watches())
+	}
+	e.exec(t, `UPDATE try_on_watch SET created_at = now() - interval '2 hours' WHERE account_id = $1`, viewer.AccountID)
+	if n := pass(); n.Expired != 1 || watches() != 0 {
+		t.Fatalf("an old done watch: %+v, %d watches", n, watches())
+	}
+	if r := e.call(t, viewer, "PUT", "/api/v1/me/body/look", map[string]any{"skin_tone": "deep"}); r.Status != 200 {
+		t.Fatalf("choose a skin tone: %d %s", r.Status, r.Raw)
+	}
+	fake.Answer = processing
+
+	// A watch past its hour is dropped.
 	if r := fit(); r.Status != 202 {
 		t.Fatalf("fourth fit: %d", r.Status)
 	}

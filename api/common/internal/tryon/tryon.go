@@ -96,12 +96,29 @@ func NewHTTP(baseURL string) *HTTP {
 	return &HTTP{BaseURL: strings.TrimRight(baseURL, "/"), Client: &http.Client{Timeout: 30 * time.Second}}
 }
 
-// Fit posts the request and reads {status, glb_key}; a worker that has not answered within FitWait (h.Wait when set)
-// is answered as processing.
+type waitKey struct{}
+
+// WithWait makes the Fit calls made with ctx wait at most d for the worker before answering processing, over FitWait
+// and HTTP.Wait: the sweep asks with a short wait, as nobody is waiting on its answer.
+func WithWait(ctx context.Context, d time.Duration) context.Context {
+	return context.WithValue(ctx, waitKey{}, d)
+}
+
+// waitOf is the wait WithWait set on ctx, or 0.
+func waitOf(ctx context.Context) time.Duration {
+	d, _ := ctx.Value(waitKey{}).(time.Duration)
+	return d
+}
+
+// Fit posts the request and reads {status, glb_key}; a worker that has not answered within FitWait (h.Wait when set,
+// the WithWait of ctx over both) is answered as processing.
 func (h *HTTP) Fit(ctx context.Context, req FitRequest) (*FitResult, error) {
 	wait := FitWait
 	if h.Wait > 0 {
 		wait = h.Wait
+	}
+	if d := waitOf(ctx); d > 0 {
+		wait = d
 	}
 	waited, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()

@@ -103,6 +103,29 @@ func TestAWorkerStillStartingIsAnsweredProcessing(t *testing.T) {
 	}
 }
 
+func TestACallersWaitOverridesTheClients(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	c := NewHTTP(srv.URL)
+	c.Wait = time.Minute
+
+	start := time.Now()
+	got, err := c.Fit(WithWait(context.Background(), 50*time.Millisecond), FitRequest{})
+	if err != nil || got == nil || got.Status != "processing" {
+		t.Fatalf("got %+v, %v; want processing", got, err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("Fit waited %s past the caller's 50ms wait", time.Since(start))
+	}
+}
+
 func TestACallerThatGivesUpIsNotAnsweredProcessing(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	t.Cleanup(srv.Close)

@@ -428,8 +428,8 @@ func wearerFromTemplate(template *string) string {
 // measurements is returned from the cache; otherwise the worker is asked,
 // and answers ready or processing (the app asks again). While it is
 // processing the fit is watched, so a shopper who leaves Try On is told when
-// it is ready (FinishTryOnWatches); a fit the app receives itself ends the
-// watch with no notice.
+// it is ready (FinishTryOnWatches); a fit the app receives itself marks the
+// watch done with no notice.
 func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*model.TryOnFit, error) {
 	if err := active(p); err != nil {
 		return nil, err
@@ -443,15 +443,15 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "tryon_fit", Max: 30, Window: time.Minute}); err != nil {
 		return nil, err
 	}
-	key, err := s.fitFor(ctx, p, postID)
+	key, hash, err := s.fitFor(ctx, p, postID)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		if key == "" {
-			return repository.WatchTryOn(ctx, tx, p.AccountID, postID)
+			return repository.WatchTryOn(ctx, tx, p.AccountID, postID, hash)
 		}
-		_, err := repository.EndTryOnWatch(ctx, tx, p.AccountID, postID)
+		_, err := repository.DoneTryOnWatch(ctx, tx, p.AccountID, postID)
 		return err
 	}); err != nil {
 		return nil, err
@@ -462,18 +462,17 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 	return s.fitReady(ctx, key), nil
 }
 
-// fitFor is the stored key of p's fit of the post, asking the worker for it when none is cached; "" while the worker
-// is still making it.
-func (s *Services) fitFor(ctx context.Context, p *Principal, postID string) (string, error) {
+// fitFor is the stored key of p's fit of the post, asking the worker for it when none is cached ("" while the worker
+// is still making it), and the fit's measures hash.
+func (s *Services) fitFor(ctx context.Context, p *Principal, postID string) (key, hash string, err error) {
 	var (
 		garment  *repository.Garment3DRow
 		measures = map[string]float64{}
 		wearer   string
 		look     model.BodyLook
-		hash     string
 		cached   string
 	)
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		if _, err := repository.GetPost(ctx, tx, p.AccountID, postID, nil); err != nil {
 			return err
 		}
@@ -504,28 +503,28 @@ func (s *Services) fitFor(ctx context.Context, p *Principal, postID string) (str
 		return err
 	})
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if cached != "" {
-		return cached, nil
+		return cached, hash, nil
 	}
 	res, err := s.TryOnFitter.Fit(ctx, tryon.FitRequest{PostID: postID, GarmentGLBKey: *garment.GLBKey, Wearer: wearer, Measures: measures, Look: &tryon.Look{Hair: look.Hair, HairColour: look.HairColour, SkinTone: look.SkinTone}, MeasuresHash: hash})
 	if err != nil {
 		slog.WarnContext(ctx, "try on fit failed", "step", "tryon", "post", postID, "error", err)
-		return "", tryOnBusy()
+		return "", hash, tryOnBusy()
 	}
 	if res.Status != "ready" {
-		return "", nil
+		return "", hash, nil
 	}
 	if res.GLBKey == "" || strings.Contains(res.GLBKey, "..") {
-		return "", tryOnBusy()
+		return "", hash, tryOnBusy()
 	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		return repository.PutGarmentFit(ctx, tx, postID, p.AccountID, hash, res.GLBKey)
 	}); err != nil {
-		return "", err
+		return "", hash, err
 	}
-	return res.GLBKey, nil
+	return res.GLBKey, hash, nil
 }
 
 func tryOnBusy() *Error {
