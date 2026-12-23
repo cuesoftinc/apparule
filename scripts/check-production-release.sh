@@ -300,7 +300,8 @@ environments_of() {
 
 # The two store workflows are the other workflows allowed an environment: Store, which admits only v* tags and holds the
 # signing keys and store credentials. They run only on a published release: the release event alone, no manual trigger,
-# exactly the guard, changes, skipped and release jobs, each with its exact release-tag guard (the release job and the skipped job
+# exactly the guard, changes, skipped, journeys and release jobs (the release job needing journeys, which refuses without a 13-step
+# journey PASS from both phones on the release's mobile/ tree), each with its exact release-tag guard (the release job and the skipped job
 # on the changes job's verdict), the changes job gating the tag before it compares, every checkout the gated commit, only the
 # release job in Store and the only one reading a secret, and nothing allowed to continue on error.
 store_workflows=".github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml"
@@ -321,8 +322,15 @@ check_store_workflow() {
       store_problem "job $job's if: is not its exact release-tag guard: $(guard_for "$job" mobile)"
     fi
   done < <(awk '/^jobs:/ { inside = 1; next } inside' "$file")
-  [ "$job_names" = "guard changes skipped release " ] || store_problem "has jobs '${job_names% }', not guard, changes, skipped and release"
-  [ "$(grep -cE '^    if:' "$file")" -eq 4 ] || store_problem "does not give each of its 4 jobs exactly one if:"
+  [ "$job_names" = "guard changes skipped journeys release " ] || store_problem "has jobs '${job_names% }', not guard, changes, skipped, journeys and release"
+  [ "$(grep -cE '^    if:' "$file")" -eq 5 ] || store_problem "does not give each of its 5 jobs exactly one if:"
+  # Nothing reaches a store unless both phones passed the 13-step journey on the release's mobile/ tree (fails closed).
+  # shellcheck disable=SC2016 # literal text the workflow must hold
+  { awk '/^jobs:$/ { jobs = 1 } jobs && /^  journeys:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
+      grep -qF 'run: .github/scripts/release-journeys.sh "$RELEASE_TAG"' &&
+      awk '/^jobs:$/ { jobs = 1 } jobs && /^  release:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
+      grep -qxF '    needs: [guard, changes, journeys]'; } ||
+    store_problem "the release job does not need the journeys job running release-journeys.sh (both phones, 13 steps PASS)"
   release_guard_ok "$file" || store_problem "does not run the org release guard first, with the changes job needing it"
   environments=$(environments_of "$file" | wc -l | tr -d ' ')
   [ "$environments" -eq 1 ] && grep -qxF '    environment: Store' "$file" &&
