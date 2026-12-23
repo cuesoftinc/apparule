@@ -333,6 +333,10 @@ check_store_workflow() {
     store_problem "the release job does not need the journeys job running release-journeys.sh (both phones, 13 steps PASS)"
   awk '/^jobs:$/ { jobs = 1 } jobs && /^  journeys:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
     grep -qE '^      (- )?if:|^        if:' && store_problem "the journeys job carries a step-level if:, so its gate could be skipped"
+  # A shell override would run the gate as a no-op that succeeds.
+  awk '/^jobs:$/ { jobs = 1 } jobs && /^  journeys:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file" |
+    grep -qE '^ *(- )?(shell|defaults):' && store_problem "the journeys job overrides the shell, so its gate could run as a no-op"
+  grep -qE '^defaults:' "$file" && store_problem "sets workflow defaults:, which could override the gate's shell"
   release_guard_ok "$file" || store_problem "does not run the org release guard first, with the changes job needing it"
   environments=$(environments_of "$file" | wc -l | tr -d ' ')
   [ "$environments" -eq 1 ] && grep -qxF '    environment: Store' "$file" &&

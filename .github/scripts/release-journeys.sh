@@ -36,7 +36,8 @@ while read -r id sha; do
       ok=0
       break
     fi
-    passed=$(grep -c '| PASS |' "$report") || passed=0
+    # Distinct step rows only: a repeated row never counts twice.
+    passed=$(grep -F '| PASS |' "$report" | sort -u | wc -l | tr -d ' ')
     if ! grep -qxF "### Mobile journey, $title" "$report"; then
       reasons="$reasons; run $id's $phone report is not the $title's"
       ok=0

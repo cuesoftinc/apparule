@@ -124,6 +124,12 @@ report "$STATE/artifact-21-mobile-journey-ios" 'iOS simulator' 13
 case_ "both phones passed on the same app but an edited mobile-journey.yml" refuse "no successful mobile-journey run"
 
 fresh
+echo "22 $app" >"$STATE/runs"
+report "$STATE/artifact-22-mobile-journey-android" 'Android emulator' 12 '| step 12 | PASS |  |'
+report "$STATE/artifact-22-mobile-journey-ios" 'iOS simulator' 13
+case_ "12 steps PASS with one row repeated" refuse "12 steps PASS"
+
+fresh
 printf '18 %s\n19 %s\n' "$app" "$app" >"$STATE/runs"
 report "$STATE/artifact-18-mobile-journey-android" 'Android emulator' 13
 report "$STATE/artifact-19-mobile-journey-android" 'Android emulator' 13

@@ -74,6 +74,12 @@ for store in $android $ios; do
   case_ "${store##*/} journeys gate piped into tee fails" 3 "does not need the journeys job running release-journeys.sh"
   fresh; edit "$store" "      - name: Require a 13-step PASS from both phones on this app" "      - name: Require a 13-step PASS from both phones on this app"$'\n'"        if: \${{ false }}"
   case_ "${store##*/} journeys gate step with an if: fails" 3 "carries a step-level if:"
+  fresh; edit "$store" "        run: .github/scripts/release-journeys.sh" "        shell: cat {0}"$'\n'"        run: .github/scripts/release-journeys.sh"
+  case_ "${store##*/} journeys gate step with a shell override fails" 3 "overrides the shell"
+  fresh; edit "$store" "  journeys:"$'\n' "  journeys:"$'\n'"    defaults:"$'\n'"      run:"$'\n'"        shell: cat {0}"$'\n'
+  case_ "${store##*/} journeys job with shell defaults fails" 3 "overrides the shell"
+  fresh; edit "$store" "jobs:"$'\n' "defaults:"$'\n'"  run:"$'\n'"    shell: cat {0}"$'\n'"jobs:"$'\n'
+  case_ "${store##*/} with workflow shell defaults fails" 3 "sets workflow defaults:"
   fresh; edit "$store" "  journeys:" "  phones:"
   case_ "${store##*/} without a journeys job fails" 3 "not guard, changes, skipped, journeys and release"
   fresh; edit "$store" "$guard && needs.changes.outputs.mobile != 'true' }}" "$guard }}"
