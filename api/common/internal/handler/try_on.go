@@ -179,6 +179,12 @@ func (h *Handlers) BodyModel(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+// BodyLook is GET /me/body/look: the look the 3D body wears, with no build started.
+func (h *Handlers) BodyLook(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.BodyLook(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 // SetBodyLook is PUT /me/body/look: the hair, hair colour and skin tone the 3D body wears.
 func (h *Handlers) SetBodyLook(w http.ResponseWriter, r *http.Request) {
 	var in model.BodyLookInput

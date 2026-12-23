@@ -1,4 +1,4 @@
-// Mock: PUT /api/v1/me/body/look — the hair, hair colour and skin tone the 3D body wears.
+// Mock: GET and PUT /api/v1/me/body/look — the hair, hair colour and skin tone the 3D body wears.
 import { bodyLookOf, saveBodyLook } from "@/mocks/body-look";
 import { actorUsername, handle, jsonResponse, readJson } from "@/mocks/http";
 import { MockApiError } from "@/mocks/http";
@@ -16,6 +16,15 @@ const FIELDS: Record<keyof BodyLookInput, string[]> = {
   hair_colour: [...HAIR_COLOURS, ...WRAP_COLOURS].map((c) => c.id),
   skin_tone: SKIN_TONES.map((t) => t.id),
 };
+
+// GET /api/v1/me/body/look: the look alone; it starts no body build.
+export async function GET(request: Request) {
+  return handle(async () => {
+    const username = actorUsername(request);
+    const sex = getStore().me(username).measurement_template ?? "neutral";
+    return jsonResponse(bodyLookOf(username, sex));
+  });
+}
 
 export async function PUT(request: Request) {
   return handle(async () => {
