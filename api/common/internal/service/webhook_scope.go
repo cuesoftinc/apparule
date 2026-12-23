@@ -141,8 +141,12 @@ func (s *Services) lookupFailed(ctx context.Context, event string, err error) er
 	return nil
 }
 
-// transferFinal says whether a Paystack transfer status is one it will not move on from.
-func transferFinal(status string) bool {
+// transferFinal says whether a Paystack transfer status is one it will not move on from, as far as event goes: a
+// success can still be reversed, so for transfer.reversed only failed and reversed are final.
+func transferFinal(event, status string) bool {
+	if event == "transfer.reversed" {
+		return status == "failed" || status == "reversed"
+	}
 	return status == "success" || status == "failed" || status == "reversed"
 }
 
@@ -174,7 +178,7 @@ func (s *Services) transferConfirmed(ctx context.Context, event, reference, sche
 	}
 	slog.WarnContext(ctx, "webhook transfer not confirmed by Paystack; nothing changed", "step", "webhook",
 		"event", event, "reference", reference, "found", found, "status", status, "ours", ours, "scheme", scheme)
-	if ours && (!found || !transferFinal(status)) {
+	if ours && (!found || !transferFinal(event, status)) {
 		// Paystack's lookup can lag its own event by seconds: fail it, so Paystack delivers again once they agree.
 		// A different final status (a stale success after a reversal) never will, so that one is acknowledged.
 		return false, errTransferNotYetConfirmed

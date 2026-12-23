@@ -250,6 +250,22 @@ func TestWebhookTransferForOurPayoutWaitsForPaystacksLookup(t *testing.T) {
 	if err := e.s.ReceiveWebhook(ctx, b, legacySign(b)); err != nil {
 		t.Fatalf("a different final status is acknowledged: %v", err)
 	}
+	// A reversal can land while Paystack's lookup still says success: delivered again until the lookup agrees.
+	statuses[ref] = "success"
+	rev := []byte(fmt.Sprintf(`{"event":"transfer.reversed","data":{"reference":%q,"transfer_code":"TRF_lag"}}`, ref))
+	if err := e.s.ReceiveWebhook(ctx, rev, legacySign(rev)); err == nil {
+		t.Fatal("a reversal Paystack's lookup doesn't show yet must be delivered again")
+	}
+	if n := e.providerEvents(t); n != 1 {
+		t.Fatalf("stored %d events before the reversal showed, want 1", n)
+	}
+	statuses[ref] = "reversed"
+	if err := e.s.ReceiveWebhook(ctx, rev, legacySign(rev)); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.providerEvents(t); n != 2 {
+		t.Fatalf("stored %d events once the reversal showed, want 2", n)
+	}
 	unknown := []byte(`{"event":"transfer.success","data":{"reference":"po_99999999999999999999999999999999","transfer_code":"TRF_u"}}`)
 	if err := e.s.ReceiveWebhook(ctx, unknown, legacySign(unknown)); err != nil {
 		t.Fatalf("a transfer naming no payout here is acknowledged: %v", err)
