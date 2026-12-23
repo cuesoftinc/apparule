@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_driver/flutter_driver.dart';
 import 'package:integration_test/common.dart';
+import 'package:vm_service/vm_service.dart' as vms;
+import 'package:vm_service/vm_service_io.dart';
 
 /// Host side of `integration_test/mobile_journey_test.dart`, run by
 /// `tool/mobile_journey.sh`. It hands the app the sign-in address and code from
@@ -30,6 +32,7 @@ Future<void> main() async {
 
   final phone = ios ? 'iOS simulator' : 'Android emulator';
   var events = <Map<String, dynamic>>[];
+  var retried = '';
   void summarise([String note = '']) {
     String cell(Object? value) => '$value'.replaceAll('|', '/');
     File('${out.path}/journey.md').writeAsStringSync(
@@ -45,6 +48,7 @@ Future<void> main() async {
           }).join(' | ')} |',
         '',
         note,
+        if (retried.isNotEmpty) retried,
         '',
       ].join('\n'),
     );
@@ -52,7 +56,19 @@ Future<void> main() async {
 
   summarise('The app did not report a result.');
   progress('driver started, connecting to the app');
-  final driver = await FlutterDriver.connect();
+  // Never the first isolate listed: a slow emulator can have replaced it.
+  Future<FlutterDriver> connect() async =>
+      FlutterDriver.connect(isolateNumber: await appIsolateNumber());
+  FlutterDriver driver;
+  try {
+    driver = await connect();
+  } on Object catch (error) {
+    // Such a run is not a clean one. Type only: the log is public.
+    retried = 'Connect retried once after ${error.runtimeType}.';
+    progress(retried);
+    await Future<void>.delayed(const Duration(seconds: 5));
+    driver = await connect();
+  }
   final isolate = driver.appIsolate.id!;
   progress('connected to the app');
 
@@ -190,6 +206,35 @@ Future<void> main() async {
   stdout.writeln(jsonEncode(<String, bool>{'passed': passed}));
   await driver.close();
   exit(passed ? 0 : 1);
+}
+
+/// The newest root isolate named main that serves the driver extension.
+Future<int> appIsolateNumber() async {
+  final http = Uri.parse(Platform.environment['VM_SERVICE_URL']!);
+  final path = http.path.endsWith('/') ? http.path : '${http.path}/';
+  final service = await vmServiceConnectUri(
+    http.replace(scheme: 'ws', path: '${path}ws').toString(),
+  );
+  try {
+    for (var i = 0; i < 120; i++) {
+      final vm = await service.getVM();
+      for (final ref in vm.isolates!.reversed.where((r) => r.name == 'main')) {
+        try {
+          final isolate = await service.getIsolate(ref.id!);
+          final extensions = isolate.extensionRPCs ?? const <String>[];
+          if (extensions.contains('ext.flutter.driver')) {
+            return int.parse(ref.number!);
+          }
+        } on vms.SentinelException {
+          // Collected while we looked: the next pass finds its successor.
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  } finally {
+    await service.dispose();
+  }
+  throw StateError('no main isolate served the driver extension within 60 s');
 }
 
 /// The report's first line when steps did not run, so a run that stopped early
