@@ -210,9 +210,13 @@ class BodyRepositoryApi implements BodyRepository {
   );
 }
 
-/// Saves what the 3D body wears (`PUT /api/v1/me/body/look`); the next read of
-/// the body is built with it.
+/// Reads and saves what the 3D body wears (`PUT /api/v1/me/body/look`); the
+/// next read of the body is built with it.
 abstract class BodyLookRepository {
+  /// The look as stored now, read once: it does not wait for the body to be
+  /// built, so the picker opens while the body is still building.
+  Future<BodyLook> load();
+
   Future<BodyLook> save(BodyLookChange change);
 }
 
@@ -223,6 +227,16 @@ class BodyLookRepositoryApi implements BodyLookRepository {
   final Dio _dio;
 
   static const String path = '/api/v1/me/body/look';
+
+  /// `GET /api/v1/me/body` answers the look with every status (ready,
+  /// building and no_measurements), so one ask is enough.
+  @override
+  Future<BodyLook> load() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      BodyRepositoryApi.bodyPath,
+    );
+    return BodyLook.fromJson(response.data?['look']);
+  }
 
   @override
   Future<BodyLook> save(BodyLookChange change) async {
@@ -241,6 +255,9 @@ class BodyLookRepositoryMemory implements BodyLookRepository {
   BodyLook look;
 
   @override
+  Future<BodyLook> load() async => look;
+
+  @override
   Future<BodyLook> save(BodyLookChange change) async => look = BodyLook(
     hair: change.hair ?? look.hair,
     hairColour: change.hairColour ?? look.hairColour,
@@ -257,6 +274,13 @@ final Provider<BodyLookRepository> bodyLookRepositoryProvider =
       }
       return BodyLookRepositoryMemory();
     });
+
+/// What the signed-in person's 3D body wears, read once (the look row and
+/// the look sheet read it; a saved choice reads it again).
+final FutureProvider<BodyLook> bodyLookProvider =
+    FutureProvider.autoDispose<BodyLook>(
+      (ref) => ref.watch(bodyLookRepositoryProvider).load(),
+    );
 
 /// The body repository: the API when `API_URL` is defined (dev and prod
 /// phone builds), else the vault. Tests override it.

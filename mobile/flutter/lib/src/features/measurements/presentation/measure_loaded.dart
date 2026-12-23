@@ -15,6 +15,7 @@ import 'package:apparule/src/core/utils/clock.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:apparule/src/features/body/presentation/measure_portrait_view_model.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
@@ -230,6 +231,13 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
                       () => unawaited(copyForSwaves(context, swaves)),
                     ),
                   ),
+                MenuItem(
+                  key: const Key('measure-more-look'),
+                  icon: AppIcons.user,
+                  label: l10n.bodyLookRowTitle,
+                  onPressed: () =>
+                      then(() => unawaited(showBodyLookSheet(context))),
+                ),
                 MenuItem(
                   icon: AppIcons.clock,
                   label: l10n.vaultHistory,

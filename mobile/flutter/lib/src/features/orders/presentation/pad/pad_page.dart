@@ -79,24 +79,3 @@ class PadScroll extends StatelessWidget {
     );
   }
 }
-
-/// Actions pinned under a pane: [kPadInset] sides and the home-indicator
-/// room below.
-class PadFooter extends StatelessWidget {
-  const PadFooter({required this.child, super.key});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        kPadInset,
-        AppSpaceTokens.s8,
-        kPadInset,
-        AppSpaceTokens.s32,
-      ),
-      child: child,
-    );
-  }
-}

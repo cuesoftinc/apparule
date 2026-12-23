@@ -1,0 +1,5 @@
+# Public widgets under lib/src/features/**/presentation that nothing else in
+# lib names, kept on purpose. One class name per line, then `# reason`.
+# tool/check_unused_widgets.dart fails on an unused widget not listed here,
+# on an entry with no reason, and on an entry that is used again or gone,
+# so the list only shrinks.
