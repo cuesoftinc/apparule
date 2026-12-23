@@ -336,11 +336,16 @@ type ShippingCarrier struct {
 	Origins                                                  []string
 }
 
-// Paystack: common verifies webhook signatures with the secret key and
-// hands the public key to clients for checkout (§8 "Money").
+// Paystack: common verifies webhook signatures and hands the public key to clients for checkout (§8 "Money").
+// WebhookSecrets (PAYSTACK_WEBHOOK_SECRETS, comma-separated) are the whsec_ signing secrets that verify the
+// Paystack-Signature header: one, or two while a rotation overlaps. X-Paystack-Signature (HMAC of the body with
+// the secret key) is accepted only while PAYSTACK_SECRET_KEY is set. APIKey is the key every API call sends:
+// PAYSTACK_API_KEY (a restricted key) or, while that is unset, the secret key.
 type Paystack struct {
-	SecretKey string
-	PublicKey string
+	SecretKey      string
+	APIKey         string
+	PublicKey      string
+	WebhookSecrets []string
 }
 
 // publicWebURL is where a person is sent back to from a payment or onboarding
@@ -546,8 +551,10 @@ func Load() (*Config, error) {
 			WalletLowBelow: envFloat("SHIPPING_WALLET_LOW_BELOW"),
 		},
 		Paystack: Paystack{
-			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
-			PublicKey: strings.TrimSpace(os.Getenv("PAYSTACK_PUBLIC_KEY")),
+			SecretKey:      strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
+			APIKey:         or(strings.TrimSpace(os.Getenv("PAYSTACK_API_KEY")), strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY"))),
+			PublicKey:      strings.TrimSpace(os.Getenv("PAYSTACK_PUBLIC_KEY")),
+			WebhookSecrets: webhookSecrets(os.Getenv("PAYSTACK_WEBHOOK_SECRETS")),
 		},
 		Ads: Ads{
 			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
@@ -1012,4 +1019,15 @@ func envFloat(name string) float64 {
 		return 0
 	}
 	return v
+}
+
+// webhookSecrets lists the signing secrets in a comma-separated value.
+func webhookSecrets(value string) []string {
+	var out []string
+	for _, v := range strings.Split(value, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }

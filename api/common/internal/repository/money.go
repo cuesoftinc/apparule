@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -826,4 +827,37 @@ func CloseFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, 
 		WHERE request_id = $1 AND resolved_at IS NULL
 			AND (kind = 'payout_failed' OR (kind = 'mismatch' AND reason = 'transfer_failed') OR attention = 'transfer_pending')`, requestID, note, staffID)
 	return err
+}
+
+// RefundIssued reports whether a refund Apparule made carries this Paystack refund id: commerce records each refund
+// it makes as a refund_issued outcome whose provider_ref is that id.
+func RefundIssued(ctx context.Context, tx pgx.Tx, refundID string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind IN ('refund_issued', 'ad_refund_issued') AND payload->>'provider_ref' = $1)`,
+		refundID).Scan(&ok)
+	return ok && refundID != "", err
+}
+
+// ChargeIDKnown says whether a Paystack transaction id belongs to a charge this platform made: an order's payment
+// or an ad charge. Ticket orders keep only their own reference, so a ticket's charge is known by that alone.
+func ChargeIDKnown(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	var ok bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment WHERE provider_ref = $1) OR EXISTS (SELECT 1 FROM ad_charge WHERE provider_ref = $1)`, id).Scan(&ok)
+	return ok && id != "", err
+}
+
+// PayoutReferenceKnown says whether a transfer reference (po_<request id without dashes>[_<attempt>]) names a payout
+// this platform holds.
+func PayoutReferenceKnown(ctx context.Context, tx pgx.Tx, reference string) (bool, error) {
+	rest, ok := strings.CutPrefix(reference, "po_")
+	if !ok || len(rest) < 32 {
+		return false, nil
+	}
+	id, err := uuid.Parse(rest[:32])
+	if err != nil || len(rest) > 32 && rest[32] != '_' {
+		return false, nil
+	}
+	var known bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payout WHERE request_id = $1)`, id).Scan(&known)
+	return known, err
 }

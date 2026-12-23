@@ -252,6 +252,15 @@ func TestAdsPaymentRoutesByCurrencyAndSettlesOnlyWhatMatches(t *testing.T) {
 	if n := a.count(t, `SELECT count(*) FROM ledger_entry WHERE campaign_id = $1 AND account = 'ad_escrow'`, id); n != 1 {
 		t.Fatalf("%d escrow lines after a redelivery, want 1", n)
 	}
+	// A dispute naming the ad charge only by Paystack's transaction id (its sample carries a reference Paystack
+	// made up) is still Apparule's, so it is kept.
+	dispute := []byte(`{"event":"charge.dispute.create","data":{"id":11,"transaction":{"id":4099260516,"reference":"5qm4pv2mxs9rltp"}}}`)
+	if err := a.s.ReceiveWebhook(context.Background(), dispute, legacySign(dispute)); err != nil {
+		t.Fatal(err)
+	}
+	if n := a.count(t, `SELECT count(*) FROM provider_event WHERE event = 'charge.dispute.create'`); n != 1 {
+		t.Fatalf("a dispute on our ad charge stored %d times, want 1", n)
+	}
 	if r := a.call(t, d, "POST", "/ads/campaigns/"+id+"/pay", nil); r.Status != 409 || r.errCode() != "payment_not_pending" {
 		t.Fatalf("paying a paid campaign: %d %s", r.Status, r.Raw)
 	}

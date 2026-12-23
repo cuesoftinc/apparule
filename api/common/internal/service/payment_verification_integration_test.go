@@ -97,6 +97,7 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	releaseVerification := make(chan struct{})
 	var mu sync.Mutex
 	failedOnce := map[string]bool{}
+	heldRace := false
 	statusByReference := map[string]string{}
 	var requests []string
 	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
@@ -122,8 +123,13 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 			mu.Unlock()
 			return response(http.StatusServiceUnavailable, "temporary provider failure")
 		}
+		// Only the customer's return is held; the webhook's own lookup answers at once.
+		hold := reference == raceReference && !heldRace
+		if hold {
+			heldRace = true
+		}
 		mu.Unlock()
-		if reference == raceReference {
+		if hold {
 			verificationStarted <- struct{}{}
 			<-releaseVerification
 		}
@@ -177,8 +183,9 @@ func TestPaymentVerificationSweepAndConcurrentSettlement(t *testing.T) {
 	}
 
 	providerEvents := e.outbox(t, kafka.EventPaymentsProviderEvent)
-	if len(providerEvents) != 2 {
-		t.Fatalf("verification and webhook should each be handed to commerce once, got %d events", len(providerEvents))
+	// The webhook settles from Paystack's answer too, so both land on the one transaction's hand-off.
+	if len(providerEvents) != 1 {
+		t.Fatalf("verification and webhook should converge on one hand-off to commerce, got %d events", len(providerEvents))
 	}
 	decision := map[string]any{
 		"outcome_id": "30f987af-6095-5854-a2a9-3f1d0a34f75d", "kind": "charge_settled", "request_id": raceOrder,
@@ -522,52 +529,18 @@ func TestLateDuplicateWebhookIsAcknowledgedWithoutAnotherOutcome(t *testing.T) {
 	if err := e.s.ReceiveWebhook(ctx, webhook, hex.EncodeToString(mac.Sum(nil))); err != nil {
 		t.Fatal(err)
 	}
-	// The earlier verification event was already drained from the outbox above,
-	// so only the newly queued late-webhook event should remain pending now.
-	providerEvents := e.outbox(t, kafka.EventPaymentsProviderEvent)
-	if len(providerEvents) != 1 {
-		t.Fatalf("late webhook produced %d remaining provider events, want 1", len(providerEvents))
+	// The late webhook settles from Paystack's answer for the same transaction, which was already handed off:
+	// nothing new reaches commerce, and the order keeps its one outcome.
+	if late := e.outbox(t, kafka.EventPaymentsProviderEvent); len(late) != 0 {
+		t.Fatalf("late webhook produced %d provider events, want 0", len(late))
 	}
-	webhookEventID := ""
-	for _, event := range providerEvents {
-		if event["provider_event_id"] != verifiedEventID {
-			webhookEventID = event["provider_event_id"].(string)
-		}
-	}
-	if webhookEventID == "" {
-		t.Fatal("late webhook provider event was not queued")
-	}
-	ack := map[string]any{
-		"outcome_id": uuid.NewString(), "kind": "charge_duplicate", "request_id": requestID,
-		"provider_event_id": webhookEventID, "reference": reference, "provider_ref": fmt.Sprint(transactionID),
-		"amount": map[string]any{"amount": 1000, "currency": "NGN"},
-	}
-	badAck := make(map[string]any, len(ack))
-	for key, value := range ack {
-		badAck[key] = value
-	}
-	badAck["provider_ref"] = "123"
-	rawBadAck, err := json.Marshal(badAck)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.contract.Validate(kafka.EventPaymentsOutcome, rawBadAck); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.s.OnPaymentOutcome(kafka.WithRequestID(ctx, webhookEventID), rawBadAck); err == nil {
-		t.Fatal("mismatched transaction acknowledgement was accepted")
-	}
-	e.deliverAs(t, kafka.EventPaymentsOutcome, webhookEventID, ack, e.s.OnPaymentOutcome)
 	assertSingleSettlement(t, e, requestID, reference)
-	var duplicateOutcomes, processed int
+	var outcomes int
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM payment_outcome WHERE request_id = $1`, requestID).Scan(&duplicateOutcomes); err != nil {
-			return err
-		}
-		return tx.QueryRow(ctx, `SELECT count(*) FROM provider_event WHERE id = ANY($1) AND processed_at IS NOT NULL`, []string{verifiedEventID, webhookEventID}).Scan(&processed)
+		return tx.QueryRow(ctx, `SELECT count(*) FROM payment_outcome WHERE request_id = $1`, requestID).Scan(&outcomes)
 	})
-	if duplicateOutcomes != 1 || processed != 2 {
-		t.Fatalf("outcomes=%d processed_provider_events=%d, want one payment outcome and both events processed", duplicateOutcomes, processed)
+	if outcomes != 1 {
+		t.Fatalf("outcomes=%d, want one payment outcome", outcomes)
 	}
 }
 
@@ -621,7 +594,7 @@ func assertSingleSettlement(t *testing.T, e *env, requestID, reference string) {
 		escrow, err = repository.LedgerBalance(ctx, tx, "escrow")
 		return err
 	})
-	if paymentState != "held" || outcomes != 1 || paidEvents != 1 || ledgerRows != 2 || payouts != 0 || paidTransitions != 1 || processedProviderEvents != 2 {
+	if paymentState != "held" || outcomes != 1 || paidEvents != 1 || ledgerRows != 2 || payouts != 0 || paidTransitions != 1 || processedProviderEvents != 1 {
 		t.Fatalf("duplicate settlement effects: payment=%s outcomes=%d paid_events=%d ledger_rows=%d payouts=%d paid_transitions=%d processed_provider_events=%d",
 			paymentState, outcomes, paidEvents, ledgerRows, payouts, paidTransitions, processedProviderEvents)
 	}
