@@ -2147,7 +2147,7 @@ paths:
       parameters: [{ $ref: "#/components/parameters/Id" }]
       responses:
         "200": { description: "Fit ready (status ready, glb_url signed for an hour, body_included true)", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnFit" } } } }
-        "202": { description: "Still being made (status processing); ask again", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnFit" } } } }
+        "202": { description: "Still being made (status processing); ask again. The fit is watched: if nobody asks for two minutes, the sweep asks and sends one try_on_ready notification (payload the post id) once it is ready", content: { application/json: { schema: { $ref: "#/components/schemas/TryOnFit" } } } }
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "403": { description: "account_disabled (deletion pending)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "404": { description: "not_found (hidden or blocked post) | garment_not_ready (the post has no ready 3D garment)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
