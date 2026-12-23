@@ -80,6 +80,29 @@ class Sheet1 extends StatelessWidget {
     expect(unused(), <String>['Sheet1 ($screen)']);
   });
 
+  test('a // inside a string is no comment, and a use after it counts', () {
+    write(screen, '''
+class Sheet1 extends StatelessWidget {
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+    write(
+      'lib/src/b.dart',
+      "const url = 'https://example.test/a'; final a = Sheet1();\n"
+          '/* a "quote // in a comment */ void b() {}',
+    );
+    expect(unused(), isEmpty);
+    expect(
+      stripComments("final u = 'https://x.test'; // gone\n"),
+      "final u = 'https://x.test'; \n",
+    );
+    expect(
+      stripComments(r'final s = "a \" // b"; // c'),
+      r'final s = "a \" // b"; ',
+    );
+    expect(stripComments('/* a /* b */ c */x'), 'x');
+  });
+
   test('private widgets and widgets outside presentation are not read', () {
     write(screen, '''
 class _Bone extends StatelessWidget {

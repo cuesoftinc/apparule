@@ -44,16 +44,27 @@ Future<void> showBodyLookSheet(
 );
 
 /// The row that opens the look sheet: the hairstyle and skin tone the body
-/// wears now, or the ask for a tone until one is chosen. Empty until the
-/// look has been read.
+/// wears now, or the ask for a tone until one is chosen. Empty while the look
+/// is read; a failed read says so, with Retry.
 class BodyLookRow extends ConsumerWidget {
   const BodyLookRow({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final look = ref.watch(bodyLookProvider).value;
-    if (look == null) return const SizedBox.shrink();
     final l10n = context.l10n;
+    final read = ref.watch(bodyLookProvider);
+    final look = read.value;
+    if (look == null) {
+      if (!read.hasError) return const SizedBox.shrink();
+      return KeyedSubtree(
+        key: const Key('body-look-row-failed'),
+        child: StateMessage.loadFailed(
+          context,
+          message: l10n.bodyLookLoadFailed,
+          onRetry: () => ref.invalidate(bodyLookProvider),
+        ),
+      );
+    }
     return MenuItem(
       key: const Key('body-look-row'),
       icon: AppIcons.user,
@@ -97,11 +108,13 @@ class _BodyLookPickerState extends ConsumerState<BodyLookPicker> {
     });
     var saved = false;
     try {
-      await ref.read(bodyLookRepositoryProvider).save(change);
+      // The look the save answers is kept: the look is not read again.
+      await ref.read(bodyLookProvider.notifier).save(change);
       saved = true;
-      ref
-        ..invalidate(body3dProvider)
-        ..invalidate(bodyLookProvider);
+      // A 3D body on screen (Measure's, under the sheet) is built again in
+      // the new look; where none is shown (it is autoDispose) invalidating
+      // it reads and builds nothing.
+      ref.invalidate(body3dProvider);
     } on Object {
       if (mounted) setState(() => _failed = true);
     } finally {
