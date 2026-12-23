@@ -1,4 +1,3 @@
-
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';

@@ -46,7 +46,7 @@ String stripComments(String source) => source
 bool _generated(String path) =>
     path.endsWith('.g.dart') || path.endsWith('.freezed.dart');
 
-/// The part files that belong to [path] (its own generated code).
+/// Whether [other] is a part file of [declaring] (its own generated code).
 bool _ownPart(String declaring, String other) {
   final base = declaring.substring(0, declaring.length - '.dart'.length);
   return other == '$base.g.dart' || other == '$base.freezed.dart';
@@ -97,7 +97,11 @@ String withoutOwnDeclaration(String source, String name) {
         if (c == '{') depth++;
         if (c == '}' && --depth == 0) break;
       }
-      out = out.replaceRange(match.start, end + 1 > out.length ? out.length : end + 1, '');
+      out = out.replaceRange(
+        match.start,
+        end + 1 > out.length ? out.length : end + 1,
+        '',
+      );
     }
   }
   return out;
@@ -123,7 +127,7 @@ UnusedWidgetScan scanUnusedWidgets(
     if (rel.startsWith('lib/l10n/generated/')) continue;
     sources[rel] = stripComments(entity.readAsStringSync());
   }
-  final presentation = RegExp(r'^lib/src/features/[^/]+/presentation/');
+  final presentation = RegExp('^lib/src/features/[^/]+/presentation/');
   final declared = <UnusedWidget>[];
   for (final MapEntry(key: path, value: source) in sources.entries) {
     if (!presentation.hasMatch(path) || _generated(path)) continue;
@@ -136,7 +140,9 @@ UnusedWidgetScan scanUnusedWidgets(
   for (final widget in declared) {
     final word = RegExp('\\b${widget.name}\\b');
     final named =
-        word.hasMatch(withoutOwnDeclaration(sources[widget.path]!, widget.name)) ||
+        word.hasMatch(
+          withoutOwnDeclaration(sources[widget.path]!, widget.name),
+        ) ||
         sources.entries.any(
           (e) =>
               e.key != widget.path &&

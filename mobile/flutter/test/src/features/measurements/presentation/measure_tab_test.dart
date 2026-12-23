@@ -8,6 +8,7 @@ import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/body/data/portrait_repository_fake.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/body/presentation/body_3d.dart';
+import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:apparule/src/features/feed/presentation/post_detail_screen.dart';
 import 'package:apparule/src/features/measurements/data/measurement_repository_fake.dart';
 import 'package:apparule/src/features/measurements/presentation/guide_screen.dart';
@@ -276,12 +277,20 @@ void main() {
       expect(find.textContaining('42.5'), findsWidgets);
     });
 
-    testWidgets('More has Copy Measurements and History', (tester) async {
+    testWidgets('More has Copy Measurements, Hair and Skin and History', (
+      tester,
+    ) async {
       await boot(tester);
       await tester.tap(iconAction('More'));
       await tester.pumpAndSettle();
       expect(find.text('Copy Measurements'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
+
+      // Hair and Skin opens the look sheet with the skin tones.
+      await tester.tap(find.byKey(const Key('measure-more-look')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BodyLookPicker), findsOneWidget);
+      expect(find.bySemanticsLabel('Ebony'), findsOneWidget);
     });
 
     // Owner rule (iOS click-through, Share Measurements): a tap on the page

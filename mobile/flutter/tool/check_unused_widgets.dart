@@ -13,7 +13,9 @@ void main() {
   final allowFile = File('$root/tool/unused_widgets_allowlist.txt');
   final scan = scanUnusedWidgets(root, allowlist: readAllowlist(allowFile));
   if (scan.scanned == 0) {
-    stderr.writeln('no presentation widgets under lib: run from mobile/flutter');
+    stderr.writeln(
+      'no presentation widgets under lib: run from mobile/flutter',
+    );
     exit(1);
   }
   final bare = allowlistEntriesWithoutReason(allowFile);
