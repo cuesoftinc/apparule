@@ -307,6 +307,23 @@ func shippingFailure(ctx context.Context, step string, err error) *Error {
 	return newErr(http.StatusBadGateway, "shipping_unavailable", "The carrier could not be reached; try again shortly")
 }
 
+// labelFailure answers a label the carrier did not sell. A rate it no longer holds still asks the
+// designer to check the parcel. Anything else (a refusal, such as an empty carrier wallet, or no
+// answer) is ours to sort out: the designer is told so in plain words, and the "label not bought"
+// error line alerts the team. The order stays where it was, so a later try may buy.
+func labelFailure(ctx context.Context, orderID, carrier string, err error) *Error {
+	var already *Error
+	if errors.As(err, &already) || errors.Is(err, shipping.ErrRateGone) || errors.Is(err, shipping.ErrNoRates) {
+		return shippingFailure(ctx, "label", err)
+	}
+	slog.ErrorContext(ctx, "label not bought", "step", "shipping.label", "order_id", orderID, "carrier", carrier,
+		"refused", shipping.Definite(err), "reason", shipping.Reason(err))
+	return errLabelUnavailable
+}
+
+var errLabelUnavailable = newErr(http.StatusServiceUnavailable, "label_unavailable",
+	"We can't book delivery right now. We've been told and will sort it out; please try again later")
+
 // SelectShipping fixes the rate the shopper pays with their order.
 func (s *Services) SelectShipping(ctx context.Context, p *Principal, id, rateID string) (*model.Order, error) {
 	if s.Shipping == nil {
@@ -467,7 +484,7 @@ func (s *Services) buyLabel(ctx context.Context, p *Principal, id string, parcel
 	label, err := s.purchaseLabel(ctx, shipping.LabelRequest{Reference: id, Rate: *sh.Selected, From: sh.ShipFrom, To: to,
 		Parcel: sh.Parcel, Customs: sh.Customs, International: sh.International, ContentsType: sh.ContentsType, Incoterm: sh.Incoterm})
 	if err != nil {
-		return nil, shippingFailure(ctx, "label", err)
+		return nil, labelFailure(ctx, id, sh.Selected.Carrier, err)
 	}
 	label.LabelURL = s.keepDocument(ctx, id, "label", label.LabelURL, label.LabelFormat)
 	label.InvoiceURL = s.keepDocument(ctx, id, "invoice", label.InvoiceURL, "PDF")
@@ -822,7 +839,26 @@ func (s *Services) ShippingPoll(ctx context.Context) error {
 		_ = s.DB.AsSystem(ctx, func(tx pgx.Tx) error { return repository.TouchShipment(ctx, tx, t.RequestID) })
 	}
 	slog.InfoContext(ctx, "shipping poll", "step", "shipping.poll", "open", len(open), "failed", failed)
+	if now := s.now(); now.Minute() < 15 { // the poll runs every 15 minutes: read wallets once an hour
+		s.readWallets(ctx)
+	}
 	return nil
+}
+
+// readWallets logs what each carrier wallet holds, and "carrier wallet low" under the deployment's
+// threshold (or once it is empty), which alerts the team before a label is refused.
+func (s *Services) readWallets(ctx context.Context) {
+	balances, err := shipping.BalancesWith(ctx, s.Shipping)
+	if err != nil {
+		slog.WarnContext(ctx, "carrier wallet unreadable", "step", "shipping.balance", "reason", shipping.Reason(err))
+	}
+	for _, b := range balances {
+		slog.InfoContext(ctx, "carrier wallet", "step", "shipping.balance", "carrier", b.Carrier, "amount", b.Amount, "currency", b.Currency)
+		if b.Amount <= 0 || b.Amount < s.Config.Shipping.WalletLowBelow {
+			slog.ErrorContext(ctx, "carrier wallet low", "step", "shipping.balance", "carrier", b.Carrier, "amount", b.Amount,
+				"currency", b.Currency, "below", s.Config.Shipping.WalletLowBelow)
+		}
+	}
 }
 
 // shipView attaches the order's shipment for the viewer: a shopper never gets

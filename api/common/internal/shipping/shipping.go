@@ -422,7 +422,7 @@ func openAdapter(name string, cr Credentials, c Config) (Carrier, error) {
 		if err := need(envKey, flat); err != nil {
 			return nil, err
 		}
-		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
+		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, AccountNumber: cr.AccountNumber, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
 	}
 	known := append([]string(nil), Known...)
 	sort.Strings(known)
