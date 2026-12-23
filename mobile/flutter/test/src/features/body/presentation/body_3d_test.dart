@@ -65,8 +65,21 @@ class _Looks implements BodyLookRepository {
     return look;
   }
 
+  /// How many times the look was read.
+  int loads = 0;
+
+  /// The next reads fail while this many are left.
+  int failNext = 0;
+
   @override
-  Future<BodyLook> load() async => look;
+  Future<BodyLook> load() async {
+    loads++;
+    if (failNext > 0) {
+      failNext--;
+      throw StateError('offline');
+    }
+    return look;
+  }
 
   @override
   Future<BodyLook> save(BodyLookChange change) async {
@@ -297,6 +310,28 @@ void main() {
       // Opened from the row, the sheet stays for the other choices.
       expect(find.byType(BodyLookPicker), findsOneWidget);
       expect(find.byKey(const Key('skin-ask')), findsNothing);
+      // The look the save answered is kept: no second read, and the body
+      // nobody shows is neither read nor built.
+      expect(looks.loads, 1);
+    });
+
+    testWidgets('a look that cannot be read says so, and Retry reads it', (
+      tester,
+    ) async {
+      final looks = _Looks()..failNext = 1;
+      await tester.pumpApp(
+        const SingleChildScrollView(child: BodyLookRow()),
+        overrides: [bodyLookRepositoryProvider.overrideWithValue(looks)],
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('body-look-row-failed')), findsOneWidget);
+      expect(find.text('Your look could not be loaded.'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(looks.loads, 2);
+      expect(find.byKey(const Key('body-look-row')), findsOneWidget);
     });
 
     testWidgets('a wrap is coloured with fabrics, and bald has no colour', (

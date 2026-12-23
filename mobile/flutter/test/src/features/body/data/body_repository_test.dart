@@ -503,22 +503,22 @@ void main() {
     expect(saved.hair, 'locs');
   });
 
-  test('the look is read in one ask, even while the body builds', () async {
-    final adapter = _StubAdapter(<String, dynamic>{
-      'status': 'building',
-      'look': <String, dynamic>{
+  test(
+    'the look is read alone, from its own route, with no body build',
+    () async {
+      final adapter = _StubAdapter(<String, dynamic>{
         'hair': 'braids',
         'hair_colour': 'brown',
         'skin_tone': 'medium',
         'skin_tone_chosen': false,
-      },
-    });
-    final dio = Dio(BaseOptions(baseUrl: 'http://x'))
-      ..httpClientAdapter = adapter;
-    final look = await BodyLookRepositoryApi(dio).load();
-    expect(adapter.last!.method, 'GET');
-    expect(adapter.last!.path, '/api/v1/me/body');
-    expect(look.hair, 'braids');
-    expect(look.skinToneChosen, isFalse);
-  });
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = adapter;
+      final look = await BodyLookRepositoryApi(dio).load();
+      expect(adapter.last!.method, 'GET');
+      expect(adapter.last!.path, '/api/v1/me/body/look');
+      expect(look.hair, 'braids');
+      expect(look.skinToneChosen, isFalse);
+    },
+  );
 }

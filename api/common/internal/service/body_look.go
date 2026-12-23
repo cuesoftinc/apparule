@@ -95,6 +95,32 @@ func validBodyLook(in model.BodyLookInput) error {
 	return nil
 }
 
+// BodyLook is GET /me/body/look: the look the caller's 3D body wears, resolved as GET /me/body resolves it, with no
+// build started and no body read (the look pickers read it without spending the body's limits).
+func (s *Services) BodyLook(ctx context.Context, p *Principal) (*model.BodyLook, error) {
+	var out model.BodyLook
+	err := s.as(ctx, p, func(tx pgx.Tx) error {
+		template, row, err := repository.CustomerBodyLook(ctx, tx, p.SelfCustomerID)
+		if err != nil {
+			return err
+		}
+		sess, _, err := bodySession(ctx, tx, p.SelfCustomerID, false)
+		if err != nil {
+			return err
+		}
+		var sessionTemplate *string
+		if sess != nil {
+			sessionTemplate = sess.Template
+		}
+		out = bodyLookOf(bodySexOf(row.Choice, template, sessionTemplate), row)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // SetBodyLook is PUT /me/body/look: the fields sent replace the stored choices, the others stay; the next read of the body builds it again.
 func (s *Services) SetBodyLook(ctx context.Context, p *Principal, in model.BodyLookInput) (*model.BodyLook, error) {
 	if err := validBodyLook(in); err != nil {

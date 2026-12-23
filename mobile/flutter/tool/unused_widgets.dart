@@ -38,10 +38,58 @@ final RegExp _widgetClass = RegExp(
   multiLine: true,
 );
 
-/// Drops `//` and `/* */` comments, so a doc mention is not a use.
-String stripComments(String source) => source
-    .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
-    .replaceAll(RegExp(r'//[^\n]*'), '');
+/// Drops `//` and `/* */` comments, so a doc mention is not a use. Text
+/// inside a string literal is kept as it is: a `//` in a URL starts no
+/// comment, and a quote inside a comment starts no string.
+String stripComments(String source) {
+  final out = StringBuffer();
+  final n = source.length;
+  var i = 0;
+  bool at(String s) => source.startsWith(s, i);
+  while (i < n) {
+    if (at('//')) {
+      while (i < n && source[i] != '\n') {
+        i++;
+      }
+      continue;
+    }
+    if (at('/*')) {
+      // Dart block comments nest.
+      var depth = 0;
+      while (i < n) {
+        if (at('/*')) {
+          depth++;
+          i += 2;
+        } else if (at('*/')) {
+          depth--;
+          i += 2;
+          if (depth == 0) break;
+        } else {
+          i++;
+        }
+      }
+      continue;
+    }
+    final c = source[i];
+    if (c == "'" || c == '"') {
+      final raw = i > 0 && (source[i - 1] == 'r' || source[i - 1] == 'R');
+      final quote = source.startsWith(c * 3, i) ? c * 3 : c;
+      final start = i;
+      i += quote.length;
+      while (i < n && !source.startsWith(quote, i)) {
+        if (!raw && source[i] == r'\' && i + 1 < n) i++;
+        if (quote.length == 1 && source[i] == '\n') break;
+        i++;
+      }
+      i = i < n && source.startsWith(quote, i) ? i + quote.length : i;
+      out.write(source.substring(start, i > n ? n : i));
+      continue;
+    }
+    out.write(c);
+    i++;
+  }
+  return out.toString();
+}
 
 bool _generated(String path) =>
     path.endsWith('.g.dart') || path.endsWith('.freezed.dart');

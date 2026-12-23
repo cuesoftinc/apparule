@@ -228,14 +228,13 @@ class BodyLookRepositoryApi implements BodyLookRepository {
 
   static const String path = '/api/v1/me/body/look';
 
-  /// `GET /api/v1/me/body` answers the look with every status (ready,
-  /// building and no_measurements), so one ask is enough.
+  /// `GET /api/v1/me/body/look` reads the look alone: unlike
+  /// `GET /api/v1/me/body` it starts no body build and spends none of the
+  /// body's limits.
   @override
   Future<BodyLook> load() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      BodyRepositoryApi.bodyPath,
-    );
-    return BodyLook.fromJson(response.data?['look']);
+    final response = await _dio.get<Map<String, dynamic>>(path);
+    return BodyLook.fromJson(response.data);
   }
 
   @override
@@ -276,11 +275,25 @@ final Provider<BodyLookRepository> bodyLookRepositoryProvider =
     });
 
 /// What the signed-in person's 3D body wears, read once (the look row and
-/// the look sheet read it; a saved choice reads it again).
-final FutureProvider<BodyLook> bodyLookProvider =
-    FutureProvider.autoDispose<BodyLook>(
-      (ref) => ref.watch(bodyLookRepositoryProvider).load(),
+/// the look sheet read it). A saved choice takes the look the save answered,
+/// with no second read.
+final AsyncNotifierProvider<BodyLookNotifier, BodyLook> bodyLookProvider =
+    AsyncNotifierProvider.autoDispose<BodyLookNotifier, BodyLook>(
+      BodyLookNotifier.new,
     );
+
+/// Holds [bodyLookProvider]'s look.
+class BodyLookNotifier extends AsyncNotifier<BodyLook> {
+  @override
+  Future<BodyLook> build() => ref.watch(bodyLookRepositoryProvider).load();
+
+  /// Saves [change] and keeps the look the server answered.
+  Future<BodyLook> save(BodyLookChange change) async {
+    final look = await ref.read(bodyLookRepositoryProvider).save(change);
+    state = AsyncData<BodyLook>(look);
+    return look;
+  }
+}
 
 /// The body repository: the API when `API_URL` is defined (dev and prod
 /// phone builds), else the vault. Tests override it.
