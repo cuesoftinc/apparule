@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `<common run.app URL>/api/v1/*` | `api/common` | session JWT (bearer or session cookie) issued after Google sign-in (X-1); sign-in routes under `/api/v1/auth/*` are public |
 | `<uploads run.app URL>/api/v1/uploads` | `api/uploads` | an upload ticket (`Upload-Ticket` header), never a user token |
-| `<common run.app URL>/webhooks/payments` | `api/common` | Paystack signature only (`X-Paystack-Signature`, HMAC-SHA512) |
+| `<common run.app URL>/webhooks/payments` | `api/common` | Paystack signature only: `Paystack-Signature` (whsec_ signing secrets, `PAYSTACK_WEBHOOK_SECRETS`), or `X-Paystack-Signature` (HMAC-SHA512 with the secret key) while `PAYSTACK_SECRET_KEY` is set. Events that aren't Apparule's own are answered 200 and dropped; a charge settles from Paystack's verify answer |
 | `<common run.app URL>/webhooks/apple` | `api/common` | Apple's JWS signature only: the `signedPayload` of an App Store Server Notification v2, checked against Apple Root CA - G3 |
 | `<common run.app URL>/internal/jobs/<name>` | `api/common` | a Cloud Scheduler OIDC token: audience `SCHEDULER_AUDIENCE`, email `SCHEDULER_INVOKER_EMAIL` (401, 403, or 503 when unset) |
 | `<common run.app URL>/internal/settle` | `api/common` | a Google ID token for `SCHEDULER_AUDIENCE` from `SCHEDULER_INVOKER_EMAIL` or `SETTLE_INVOKERS`; answers `{"caught_up","ms"}` (401, 403, or 503 when unset) |

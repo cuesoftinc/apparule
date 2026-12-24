@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { orderApi, orderAt, push, showToast } from "./pane-test-utils";
+import { ApiError } from "@/lib/api";
 
 const useOrderMock = vi.fn();
 let viewer = "kiki.adeyemi";
@@ -346,6 +347,26 @@ describe("OrderDetailPane", () => {
       within(dialog).getByRole("button", { name: "Mark Shipped" }),
     );
     expect(api.setStatus).toHaveBeenCalledWith("shipped", "GIG-1");
+  });
+
+  it("a label the carrier would not sell says so in plain words", async () => {
+    viewer = "amara.designs";
+    const api = orderApi(orderAt("in_progress"), {
+      setStatus: vi
+        .fn()
+        .mockRejectedValue(new ApiError("label_unavailable", "no", 503)),
+    });
+    show(api);
+    await userEvent.click(screen.getByRole("button", { name: "Mark Shipped" }));
+    const dialog = screen.getByRole("dialog", { name: "Mark Shipped" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Mark Shipped" }),
+    );
+    expect(showToast).toHaveBeenCalledWith({
+      kind: "error",
+      message:
+        "We can't book delivery right now. We've been told and will sort it out; please try again later.",
+    });
   });
 
   it("no access explains who can see an order and leads back", async () => {

@@ -64,13 +64,44 @@ run() {
   rm -rf "$out" "$private"
   mkdir -p "$out" "$private"
   local status=0
+  : >"$private/progress"
+  tail -f "$private/progress" &
+  local follow=$!
   # Never to the job log: flutter drive forwards the app's output, and a widget dump holds what was typed.
   JOURNEY_PLATFORM="$platform" JOURNEY_OUT="$out" JOURNEY_PRIVATE="$private" \
     flutter drive --flavor prod --driver=test_driver/mobile_journey_driver.dart --target="$target" \
-    --use-application-binary="$binary" -d "$device" >"$private/drive.log" 2>&1 || status=$?
+    --use-application-binary="$binary" -d "$device" >"$private/drive.log" 2>&1 &
+  local drive=$! stopped=""
+  # Stop before the workflow step's own limit, which would kill this script before it could say why.
+  while kill -0 "$drive" 2>/dev/null; do
+    if [ "$SECONDS" -ge "${JOURNEY_LIMIT_SECONDS:-2760}" ]; then
+      echo "::error::the journey was stopped after ${SECONDS}s; the last line above says how far it got"
+      pkill -P "$drive" || true
+      kill "$drive" 2>/dev/null || true
+      stopped=1
+      break
+    fi
+    sleep 5
+  done
+  wait "$drive" || status=$?
+  # flutter drive can exit 0 when it is stopped, which must never read as a pass.
+  if [ -n "$stopped" ]; then status=124; fi
+  sleep 1
+  kill "$follow" 2>/dev/null || true
   if [ "$status" -ne 0 ] && [ ! -e "$private/handed-over" ]; then
     # The address and code never left the driver, so the log cannot hold them.
     tail -n 100 "$private/drive.log"
+  fi
+  # The system's own lines only (the app's output is not public): did the app die or start twice?
+  if [ "$status" -ne 0 ] && [ "$platform" = android ]; then
+    adb logcat -d -s ActivityManager:I ActivityTaskManager:I | grep -F io.cuesoft.apparule | tail -n 40 || true
+  fi
+  # The exit code alone never passes a run: count the steps the driver reported.
+  local passed
+  passed=$(grep -c '| PASS |' "$out/journey.md" 2>/dev/null) || true
+  if [ "$status" -eq 0 ] && { [ "${passed:-0}" -lt 13 ] || grep -qE '\| (FAIL|NOT RUN) \|' "$out/journey.md"; }; then
+    echo "::error::only ${passed:-0} of the 13 steps reported PASS"
+    status=1
   fi
   echo "The journey ended with exit $status; its report is $out/journey.md."
   return "$status"

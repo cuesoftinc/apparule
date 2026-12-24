@@ -382,10 +382,11 @@ class OrderRepositoryApi implements OrderRepository {
       _act(id, 'status', const <String, Object?>{'status': 'in_progress'});
 
   @override
-  Future<Order> ship(String id, {String? tracking}) => _act(
-    id,
-    'status',
-    <String, Object?>{'status': 'shipped', 'tracking': tracking},
+  Future<Order> ship(String id, {String? tracking}) => _shipping(
+    () => _act(id, 'status', <String, Object?>{
+      'status': 'shipped',
+      'tracking': tracking,
+    }),
   );
 
   @override
@@ -562,6 +563,10 @@ class OrderRepositoryApi implements OrderRepository {
         OrderErrorCode.addressInvalid,
         inner?['message'] as String?,
         fields,
+      ),
+      'label_unavailable' => OrderException(
+        OrderErrorCode.labelUnavailable,
+        error.message,
       ),
       'no_rates' || 'shipping_unavailable' => OrderException(
         OrderErrorCode.shippingFailed,

@@ -32,6 +32,7 @@ import 'package:apparule/src/features/orders/presentation/order_timeline.dart';
 import 'package:apparule/src/features/orders/presentation/orders_view_model.dart';
 import 'package:apparule/src/features/orders/presentation/pad/orders_pad.dart';
 import 'package:apparule/src/features/orders/presentation/pad/pad_page.dart';
+import 'package:apparule/src/features/orders/presentation/ship_failure_text.dart';
 import 'package:apparule/src/features/reviews/presentation/order_review_section.dart';
 import 'package:apparule/src/routing/routes.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -871,7 +872,11 @@ class _Actions extends StatelessWidget {
   Future<void> _ship(BuildContext context) async {
     final result = await showShipSheet(context);
     if (result != null && context.mounted) {
-      await runAction(context, () => viewModel.ship(tracking: result.tracking));
+      await runAction(
+        context,
+        () => viewModel.ship(tracking: result.tracking),
+        failureTextFor: (error) => shipFailureText(context.l10n, error),
+      );
     }
   }
 

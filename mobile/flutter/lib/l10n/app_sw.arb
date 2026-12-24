@@ -2,6 +2,7 @@
   "@@locale": "sw",
   "appTitle": "Apparule",
   "actionFailedToast": "Hitilafu imetokea — jaribu tena.",
+  "labelUnavailableToast": "Hatuwezi kupanga usafirishaji kwa sasa. Tumearifiwa na tutalishughulikia; tafadhali jaribu tena baadaye.",
   "tabHome": "Mwanzo",
   "tabExplore": "Gundua",
   "tabOrders": "Oda",

@@ -62,7 +62,7 @@ func TestAdsPaymentsReachCommerceByWebhookReturnAndSweep(t *testing.T) {
 	ref, _, _ := a.pay(t, d, id)
 	ctx := context.Background()
 
-	// A signed webhook for the adc_ reference reaches commerce with the charge it names, once.
+	// A signed webhook for the adc_ reference reaches commerce, once, with what Paystack answers for it (verify).
 	body := []byte(fmt.Sprintf(`{"event":"charge.success","data":{"id":4099260516,"reference":%q,"amount":5000000,"currency":"NGN","status":"success"}}`, ref))
 	mac := hmac.New(sha512.New, []byte(paystackSecret))
 	mac.Write(body)
@@ -117,9 +117,9 @@ func TestAdsPaymentsReachCommerceByWebhookReturnAndSweep(t *testing.T) {
 	if r := a.must(t, verify(d, id, ref), 200); r.str("status") != "verification_started" {
 		t.Fatalf("a successful checkout: %s", r.Raw)
 	}
-	verified := a.outbox(t, kafka.EventPaymentsProviderEvent)
-	if len(verified) != 1 || verified[0]["ad_charge"].(map[string]any)["campaign_id"] != id {
-		t.Fatalf("verified hand-off: %v", verified)
+	// The webhook already settled from Paystack's answer for this transaction, so the return converges on it.
+	if verified := a.outbox(t, kafka.EventPaymentsProviderEvent); len(verified) != 0 {
+		t.Fatalf("the return handed the same transaction off again: %v", verified)
 	}
 
 	// The sweep verifies checkouts nobody returned from, within its bound, and never a settled one.

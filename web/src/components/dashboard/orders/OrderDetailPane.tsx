@@ -6,6 +6,7 @@
 // Quote, decline, ship and confirm open centred dialogs; dispute and the
 // thread are their own panes.
 import { tNow } from "@/i18n/marker";
+import { ApiError } from "@/lib/api";
 import { OrderCurrencyNote } from "./OrderCurrencyNote";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -52,6 +53,11 @@ import { WITHDRAW_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+
+// Said when the carrier did not sell the label: the team is alerted and the order stays as it was.
+const LABEL_UNAVAILABLE = N_(
+  "We can't book delivery right now. We've been told and will sort it out; please try again later.",
+);
 
 const TERMINAL: OrderStatus[] = [
   "delivered",
@@ -149,12 +155,15 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
   const run = (label: string, action: () => Promise<unknown>) =>
     action()
       .then(() => setDialog(null))
-      .catch(() =>
+      .catch((e: unknown) =>
         showToast({
           kind: "error",
-          message: tNow("Couldn't {label} — try again.", {
-            label: tNow(label),
-          }),
+          message:
+            e instanceof ApiError && e.code === "label_unavailable"
+              ? tNow(LABEL_UNAVAILABLE)
+              : tNow("Couldn't {label} — try again.", {
+                  label: tNow(label),
+                }),
         }),
       );
 

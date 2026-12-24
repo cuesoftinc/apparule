@@ -5,8 +5,11 @@
 # Development certificate on every ephemeral runner until the team hits Apple's cap and every release fails (make check-ios-signing).
 # There is no manual run.
 #
-# The changes job skips the build, as a named skipped job, when nothing under mobile/ or the store workflows changed since the
-# newest earlier release whose run of this workflow succeeded (.github/scripts/release-changes.sh); the first tag run builds.
+# A release ships the apps only when its notes say "Apps: ship" on a line of its own (.github/scripts/release-apps.sh); the
+# default is a server-only release, and the changes job then skips the build as a named skipped job. It fails closed on an
+# unreadable release event. A release that ships also skips when nothing under mobile/ or the store workflows changed since the
+# newest earlier release whose run of this workflow ran its upload job to success (.github/scripts/release-changes.sh,
+# SHIPPED_JOB); with none, it builds.
 #
 # Runs in the Store environment, which admits only v* tags. cuesoft-iac declares it and publishes its secrets from Doppler apparule ci:
 #   ASC_KEY_P8                      the App Store Connect API key (.p8 text; it only authenticates the upload)
@@ -35,6 +38,7 @@ jobs:
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') }}
     uses: cuesoftinc/.github/.github/workflows/release-guard.yml@v1
     permissions:
+      actions: read
       checks: read
       contents: read
     with:
@@ -53,8 +57,10 @@ jobs:
       contents: read
       actions: read
     outputs:
-      mobile: ${{ steps.changes.outputs.changed }}
-      reason: ${{ steps.changes.outputs.reason }}
+      # Builds only when the release asks for the apps (Apps: ship in its notes) AND the app changed since the last
+      # release that shipped them; a server-only release builds nothing (release-apps.sh, fails closed).
+      mobile: ${{ steps.apps.outputs.ship == 'true' && steps.changes.outputs.changed == 'true' }}
+      reason: ${{ steps.apps.outputs.ship == 'true' && steps.changes.outputs.reason || steps.apps.outputs.reason }}
     steps:
       - name: Checkout the release tag
         uses: actions/checkout@v7
@@ -67,17 +73,23 @@ jobs:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: .github/scripts/assert-production-release.sh "$RELEASE_TAG"
 
-      - name: Find whether the app changed since the last release
+      - name: Read whether this release ships the apps
+        id: apps
+        run: .github/scripts/release-apps.sh >> "$GITHUB_OUTPUT"
+
+      - name: Find whether the app changed since the last release that uploaded it
         id: changes
+        if: ${{ steps.apps.outputs.ship == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          SHIPPED_JOB: "mobile · iOS archive to TestFlight"
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           .github/scripts/release-changes.sh "$RELEASE_TAG" mobile-ios-store.yml mobile/ .github/workflows/mobile-android-store.yml .github/workflows/mobile-ios-store.yml >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
   skipped:
-    name: mobile · iOS release skipped, app unchanged
+    name: mobile · iOS release skipped
     needs: changes
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile != 'true' }}
     runs-on: ubuntu-latest
@@ -91,9 +103,34 @@ jobs:
           echo "::notice::iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}"
           echo "### iOS ${RELEASE_TAG} not uploaded to TestFlight, ${REASON}" >> "$GITHUB_STEP_SUMMARY"
 
+  journeys:
+    name: mobile · iOS needs both phone journeys passed on this app
+    needs: changes
+    if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      # Nothing reaches TestFlight unless the customer journey passed all 13 steps on BOTH phones, on a commit with this
+      # release's exact mobile/ tree (mobile-journey runs on every chore/release-* push). Fails closed: v1.2.34 reached
+      # Google Play on 23 Dec 2026 before any journey had passed on its code.
+      - name: Require a 13-step PASS from both phones on this app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: .github/scripts/release-journeys.sh "$RELEASE_TAG"
+
   release:
     name: mobile · iOS archive to TestFlight
-    needs: [guard, changes]
+    needs: [guard, changes, journeys]
     if: ${{ github.event_name == 'release' && startsWith(github.ref, 'refs/tags/v') && needs.changes.outputs.mobile == 'true' }}
     runs-on: xcode-27
     environment: Store

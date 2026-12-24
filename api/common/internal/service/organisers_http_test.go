@@ -692,6 +692,8 @@ func TestTicketCheckoutThroughPaystackAndStripe(t *testing.T) {
 		t.Fatalf("paystack verify: %d %s", r.Status, r.Body)
 	}
 	p2, _ := buy(buyer2, naira)
+	// The webhook settles only on what Paystack answers for the reference.
+	bank.amount[p2["reference"].(string)], bank.status[p2["reference"].(string)] = 100000, "success"
 	body := fmt.Sprintf(`{"event":"charge.success","data":{"id":9001,"reference":%q,"amount":100000,"currency":"NGN","status":"success"}}`, p2["reference"])
 	mac := hmac.New(sha512.New, []byte(e.s.Config.Paystack.SecretKey))
 	mac.Write([]byte(body))

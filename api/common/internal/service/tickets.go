@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -532,24 +531,6 @@ func (s *Services) EventSales(ctx context.Context, p *Principal, id string) (*mo
 		return err
 	})
 	return out, err
-}
-
-// settleTicketWebhook settles the ticket order a signed Paystack charge.success names.
-func (s *Services) settleTicketWebhook(ctx context.Context, tx pgx.Tx, raw json.RawMessage) error {
-	var d struct {
-		Reference string      `json:"reference"`
-		Amount    json.Number `json:"amount"`
-		Requested json.Number `json:"requested_amount"`
-		Fees      json.Number `json:"fees"`
-		Currency  string      `json:"currency"`
-	}
-	if err := json.Unmarshal(raw, &d); err != nil {
-		return nil
-	}
-	if _, err := d.Amount.Int64(); err != nil {
-		return nil
-	}
-	return s.settleTicketCharge(ctx, tx, d.Reference, paystackSettledAmount(d.Amount, d.Requested, d.Fees), d.Currency)
 }
 
 // settleTicketCharge settles a signed provider charge; one that does not fit its order is logged, never retried.

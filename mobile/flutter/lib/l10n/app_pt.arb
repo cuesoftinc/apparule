@@ -2,6 +2,7 @@
   "@@locale": "pt",
   "appTitle": "Apparule",
   "actionFailedToast": "Algo correu mal — tenta novamente.",
+  "labelUnavailableToast": "Não conseguimos agendar a entrega agora. Já fomos avisados e vamos resolver; tenta novamente mais tarde.",
   "tabHome": "Início",
   "tabExplore": "Explorar",
   "tabOrders": "Encomendas",

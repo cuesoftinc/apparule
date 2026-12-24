@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/cuesoftinc/apparule/api/common/internal/shipping"
 	"log/slog"
 	"net/url"
 	"os"
@@ -307,11 +308,26 @@ type Shipping struct {
 	Carrier       string
 	With          map[string]ShippingCarrier
 	WebhookSecret string
-	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's; BaseURL points an adapter at a sandbox.
+	// APIKey and APISecret are the carrier's credentials; AccountNumber is DHL Express's account, or the Terminal
+	// user whose wallet pays for labels; BaseURL points an adapter at a sandbox.
 	APIKey        string
 	APISecret     string
 	AccountNumber string
 	BaseURL       string
+	// WalletLowBelow (SHIPPING_WALLET_LOW_BELOW, the currency's major unit) is the label wallet balance under which
+	// the hourly read logs "carrier wallet low"; unset, it warns only once the wallet is empty.
+	WalletLowBelow float64
+}
+
+// Adapters is the shipping package's view of these settings, which Open and LiveSettings resolve.
+func (s Shipping) Adapters() shipping.Config {
+	c := shipping.Config{Carrier: s.Carrier, APIKey: s.APIKey, APISecret: s.APISecret, AccountNumber: s.AccountNumber,
+		BaseURL: s.BaseURL, WebhookSecret: s.WebhookSecret, With: map[string]shipping.Credentials{}}
+	for name, w := range s.With {
+		c.With[name] = shipping.Credentials{APIKey: w.APIKey, APISecret: w.APISecret, AccountNumber: w.AccountNumber,
+			BaseURL: w.BaseURL, WebhookSecret: w.WebhookSecret, Origins: w.Origins}
+	}
+	return c
 }
 
 // ShippingCarrier is one named adapter's settings; Origins is a comma list of origin countries.
@@ -320,11 +336,16 @@ type ShippingCarrier struct {
 	Origins                                                  []string
 }
 
-// Paystack: common verifies webhook signatures with the secret key and
-// hands the public key to clients for checkout (§8 "Money").
+// Paystack: common verifies webhook signatures and hands the public key to clients for checkout (§8 "Money").
+// WebhookSecrets (PAYSTACK_WEBHOOK_SECRETS, comma-separated) are the whsec_ signing secrets that verify the
+// Paystack-Signature header: one, or two while a rotation overlaps. X-Paystack-Signature (HMAC of the body with
+// the secret key) is accepted only while PAYSTACK_SECRET_KEY is set. APIKey is the key every API call sends:
+// PAYSTACK_API_KEY (a restricted key) or, while that is unset, the secret key.
 type Paystack struct {
-	SecretKey string
-	PublicKey string
+	SecretKey      string
+	APIKey         string
+	PublicKey      string
+	WebhookSecrets []string
 }
 
 // publicWebURL is where a person is sent back to from a payment or onboarding
@@ -520,17 +541,20 @@ func Load() (*Config, error) {
 			PEM:   strings.TrimSpace(os.Getenv("CLOUDFLARE_STREAM_SIGNING_KEY_PEM")),
 		},
 		Shipping: Shipping{
-			Carrier:       strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
-			WebhookSecret: strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
-			APIKey:        strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
-			APISecret:     strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
-			AccountNumber: strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
-			BaseURL:       strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
-			With:          shippingCarriers(os.Getenv("SHIPPING_CARRIER")),
+			Carrier:        strings.ToLower(strings.TrimSpace(os.Getenv("SHIPPING_CARRIER"))),
+			WebhookSecret:  strings.TrimSpace(os.Getenv("SHIPPING_WEBHOOK_SECRET")),
+			APIKey:         strings.TrimSpace(os.Getenv("SHIPPING_API_KEY")),
+			APISecret:      strings.TrimSpace(os.Getenv("SHIPPING_API_SECRET")),
+			AccountNumber:  strings.TrimSpace(os.Getenv("SHIPPING_ACCOUNT_NUMBER")),
+			BaseURL:        strings.TrimSpace(os.Getenv("SHIPPING_BASE_URL")),
+			With:           shippingCarriers(os.Getenv("SHIPPING_CARRIER")),
+			WalletLowBelow: envFloat("SHIPPING_WALLET_LOW_BELOW"),
 		},
 		Paystack: Paystack{
-			SecretKey: strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
-			PublicKey: strings.TrimSpace(os.Getenv("PAYSTACK_PUBLIC_KEY")),
+			SecretKey:      strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY")),
+			APIKey:         or(strings.TrimSpace(os.Getenv("PAYSTACK_API_KEY")), strings.TrimSpace(os.Getenv("PAYSTACK_SECRET_KEY"))),
+			PublicKey:      strings.TrimSpace(os.Getenv("PAYSTACK_PUBLIC_KEY")),
+			WebhookSecrets: webhookSecrets(os.Getenv("PAYSTACK_WEBHOOK_SECRETS")),
 		},
 		Ads: Ads{
 			PaystackCurrencies: split(strings.ToUpper(or(os.Getenv("PAYSTACK_CURRENCIES"), "NGN,GHS,KES,ZAR,XOF,USD"))),
@@ -679,6 +703,7 @@ func Load() (*Config, error) {
 		missing = append(missing, "UPLOAD_TICKET_PRIVATE_KEY ("+err.Error()+")")
 	}
 	cfg.Ticket = ticket
+	missing = append(missing, cfg.liveKeysOutsideProduction()...)
 
 	if len(missing) > 0 {
 		return nil, fmt.Errorf("missing or invalid configuration: %s", strings.Join(missing, ", "))
@@ -983,6 +1008,26 @@ func shippingCarriers(list string) map[string]ShippingCarrier {
 			}
 		}
 		out[name] = c
+	}
+	return out
+}
+
+// envFloat reads a non-negative number; unset or unreadable is 0.
+func envFloat(name string) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv(name)), 64)
+	if err != nil || v < 0 {
+		return 0
+	}
+	return v
+}
+
+// webhookSecrets lists the signing secrets in a comma-separated value.
+func webhookSecrets(value string) []string {
+	var out []string
+	for _, v := range strings.Split(value, ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
 	}
 	return out
 }

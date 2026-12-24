@@ -24,7 +24,7 @@ func bankCodes(t *testing.T, key string) map[string]bool {
 	s := &Services{Config: &config.Config{OnCloudRun: true}, Now: time.Now,
 		PaystackHTTPClient: &http.Client{Transport: bankListStub{`{"status":true,"data":[{"name":"Zenith Bank","code":"057"},{"name":"Some Bank","code":"001"}],"meta":{}}`}},
 		PaystackBaseURL:    "https://api.paystack.test"}
-	s.Config.Paystack.SecretKey = key
+	s.Config.Paystack.SecretKey, s.Config.Paystack.APIKey = key, key
 	banks, err := s.providerBanks(context.Background(), "NG")
 	if err != nil {
 		t.Fatal(err)

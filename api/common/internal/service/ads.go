@@ -94,7 +94,7 @@ func (s *Services) adProvider(cur string) string {
 
 func (s *Services) adProviderAvailable(provider string) bool {
 	if provider == "paystack" {
-		return s.Config.Paystack.PublicKey != "" && s.Config.Paystack.SecretKey != ""
+		return s.Config.Paystack.PublicKey != "" && s.Config.Paystack.APIKey != ""
 	}
 	return s.Config.Ads.Stripe.Enabled()
 }
