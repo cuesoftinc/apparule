@@ -208,7 +208,8 @@ Future<void> main() async {
   exit(passed ? 0 : 1);
 }
 
-/// The newest root isolate named main that serves the driver extension.
+/// The newest isolate still alive, main first. The app starts paused and only
+/// the driver resumes it, so no extension is registered yet to choose by.
 Future<int> appIsolateNumber() async {
   final http = Uri.parse(Platform.environment['VM_SERVICE_URL']!);
   final path = http.path.endsWith('/') ? http.path : '${http.path}/';
@@ -217,16 +218,16 @@ Future<int> appIsolateNumber() async {
   );
   try {
     for (var i = 0; i < 120; i++) {
-      final vm = await service.getVM();
-      for (final ref in vm.isolates!.reversed.where((r) => r.name == 'main')) {
+      final found = (await service.getVM()).isolates!.reversed.toList();
+      for (final ref in <vms.IsolateRef>[
+        ...found.where((r) => r.name == 'main'),
+        ...found.where((r) => r.name != 'main'),
+      ]) {
         try {
-          final isolate = await service.getIsolate(ref.id!);
-          final extensions = isolate.extensionRPCs ?? const <String>[];
-          if (extensions.contains('ext.flutter.driver')) {
-            return int.parse(ref.number!);
-          }
+          await service.getIsolate(ref.id!);
+          return int.parse(ref.number!);
         } on vms.SentinelException {
-          // Collected while we looked: the next pass finds its successor.
+          // Collected: try the next one.
         }
       }
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -234,7 +235,7 @@ Future<int> appIsolateNumber() async {
   } finally {
     await service.dispose();
   }
-  throw StateError('no main isolate served the driver extension within 60 s');
+  throw StateError('the app had no live isolate for 60 s');
 }
 
 /// The report's first line when steps did not run, so a run that stopped early
