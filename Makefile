@@ -310,6 +310,7 @@ test-production-release-scripts: ## Run the production gate, staging-digest, web
 	@scripts/test-production-release-scripts.sh
 	@scripts/test-check-production-release.sh
 	@scripts/test-release-journeys.sh
+	@scripts/test-release-apps.sh
 
 check-prod-settings: ## Fail (exit 3) when Doppler apparule/prd lacks a setting name that stg holds and the code reads (names only; needs doppler login)
 	@.github/scripts/check-prod-settings.sh

@@ -3,8 +3,10 @@
 # Prints changed=true|false, base=<tag or none> and reason=<one line> for $GITHUB_OUTPUT: whether any of the paths changed
 # between the release tag and the base, the newest earlier published vX.Y.Z release (not a draft or prerelease) that is an
 # ancestor of the tag and whose run of the same workflow succeeded. A release whose run failed is never the base, so its
-# changes ship with the next one; with no such release (the first tag run of a workflow) everything runs.
-# Env: GH_TOKEN, GITHUB_REPOSITORY. Runs after the release gate, which has checked the tag is the run's commit on main.
+# changes ship with the next one; with no such release (the first tag run of a workflow) everything runs. With
+# SHIPPED_ONLY=1 (the store workflows) the base must also be a release whose notes say "Apps: ship" (release-apps.sh): a
+# server-only release built no app, so the app changes since the last shipped one still go with the next.
+# Env: GH_TOKEN, GITHUB_REPOSITORY, SHIPPED_ONLY. Runs after the release gate, which has checked the tag is the run's commit on main.
 set -euo pipefail
 tag=${1:?release tag}
 workflow=${2:?workflow file}
@@ -22,10 +24,18 @@ released=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclud
 succeeded=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --event release --status success --limit 500 --json headBranch --jq '.[].headBranch') ||
   fail "cannot list the successful runs of $workflow"
 
+shipped=''
+if [ "${SHIPPED_ONLY:-}" = 1 ]; then
+  shipped=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+    --jq '.[] | select(.draft | not) | select((.body // "") | gsub("\r"; "") | split("\n") | any(test("^[[:space:]]*Apps: ship[[:space:]]*$"))) | .tag_name') ||
+    fail "cannot list which releases shipped the apps"
+fi
+
 base=none
 while IFS= read -r candidate; do
   [ -n "$candidate" ] && [ "$candidate" != "$tag" ] || continue
   grep -qxF -- "$candidate" <<<"$succeeded" || continue
+  [ "${SHIPPED_ONLY:-}" != 1 ] || grep -qxF -- "$candidate" <<<"$shipped" || continue
   earlier=$(git rev-parse --verify --quiet "refs/tags/${candidate}^{commit}") || continue
   [ "$earlier" != "$commit" ] || continue
   git merge-base --is-ancestor "$earlier" "$commit" || continue
@@ -36,7 +46,11 @@ done < <(grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$released" | sort -t. -k1.2,1nr
 if [ "$base" = none ]; then
   echo "changed=true"
   echo "base=none"
-  echo "reason=no earlier release of $workflow succeeded, so everything ships"
+  if [ "${SHIPPED_ONLY:-}" = 1 ]; then
+    echo "reason=no earlier release that shipped the apps (Apps: ship) has a successful run of $workflow, so everything ships"
+  else
+    echo "reason=no earlier release of $workflow succeeded, so everything ships"
+  fi
   exit 0
 fi
 

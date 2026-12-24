@@ -347,6 +347,16 @@ check_store_workflow() {
   # shellcheck disable=SC2016 # literal text the workflow must hold
   { grep -qF '.github/scripts/assert-production-release.sh "$RELEASE_TAG"' "$file" && grep -qF '.github/scripts/release-changes.sh "$RELEASE_TAG" ' "$file"; } ||
     store_problem "the changes job does not gate the release tag and compare it with the last release"
+  # A release is server only unless its notes say Apps: ship (release-apps.sh, fails closed); the build needs that AND a
+  # changed app since the last release that shipped (SHIPPED_ONLY). v1.2.35 nearly shipped an unchanged app, 24 Dec 2026.
+  changes_job=$(awk '/^jobs:$/ { jobs = 1 } jobs && /^  changes:$/ { inside = 1; next } inside && /^  [a-z][a-z0-9_-]*:$/ { exit } inside { print }' "$file")
+  # shellcheck disable=SC2016 # literal text the workflow must hold
+  { grep -qxF '        run: .github/scripts/release-apps.sh >> "$GITHUB_OUTPUT"' <<<"$changes_job" &&
+      grep -qxF "      mobile: \${{ steps.apps.outputs.ship == 'true' && steps.changes.outputs.changed == 'true' }}" <<<"$changes_job" &&
+      grep -qxF '          SHIPPED_ONLY: "1"' <<<"$changes_job"; } ||
+    store_problem "the changes job does not build only on the release's Apps: ship marker (release-apps.sh, SHIPPED_ONLY)"
+  grep -qE '^ *(- )?(if|shell|continue-on-error):' <<<"$(awk '/^      - name: Read whether this release ships the apps$/ { inside = 1; print; next } inside && /^      - / { exit } inside { print }' "$file")" &&
+    store_problem "the Apps: ship step carries an if: or a shell override, so it could be skipped"
   checkouts=$(grep -cE 'uses: actions/checkout@' "$file")
   # shellcheck disable=SC2016 # literal text the workflow must hold
   gated=$(grep -cxF '          ref: ${{ github.sha }}' "$file")
