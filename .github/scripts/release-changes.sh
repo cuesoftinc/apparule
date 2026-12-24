@@ -29,7 +29,7 @@ succeeded=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --eve
 uploaded() {
   local id jobs
   while read -r _ id; do
-    jobs=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs --jq '.jobs[] | "\(.conclusion)|\(.name)"') ||
+    jobs=$(timeout 120 gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs --jq '.jobs[] | "\(.conclusion)|\(.name)"' </dev/null) ||
       fail "cannot read the jobs of run $id"
     grep -qxF -- "success|$SHIPPED_JOB" <<<"$jobs" && return 0
   done < <(awk -v tag="$1" '$1 == tag' <<<"$succeeded")

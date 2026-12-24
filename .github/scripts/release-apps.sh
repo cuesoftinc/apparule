@@ -15,8 +15,15 @@ notes=$(jq -er 'if (.release | type) == "object" then (.release.body // "") else
   fail "the event is not a readable release event"
 # Outside code fences, exactly one line may start with "Apps:", and it must be "Apps: ship"; a second or contradicting line
 # (Apps: no) is server only.
-verdict=$(awk '/^[[:space:]]*(```|~~~)/ { fenced = !fenced; next } fenced { next }
-  /^[[:space:]]*Apps:/ { n++; if ($0 ~ /^[[:space:]]*Apps: ship[[:space:]]*$/) yes++ }
+verdict=$(awk '
+  # A fence closes only with its own character, at least as long (CommonMark); indented 4+ spaces is code, not a marker.
+  match($0, /^ ? ? ?(```+|~~~+)/) {
+    run = substr($0, RSTART, RLENGTH); sub(/^ +/, "", run); ch = substr(run, 1, 1)
+    if (!fence) { fence = ch; flen = length(run); next }
+    if (ch == fence && length(run) >= flen && $0 ~ /^ ? ? ?(```+|~~~+)[[:space:]]*$/) { fence = ""; next }
+  }
+  fence != "" { next }
+  /^ ? ? ?Apps:/ { n++; if ($0 ~ /^ ? ? ?Apps: ship[[:space:]]*$/) yes++ }
   END { print (n == 1 && yes == 1) ? "ship" : "no" }' <<<"${notes//$'\r'/}")
 if [ "$verdict" = ship ]; then
   echo "ship=true"

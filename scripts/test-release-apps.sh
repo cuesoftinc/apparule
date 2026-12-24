@@ -52,6 +52,12 @@ event twice '"Apps: ship\nApps: ship"'
 check "two Apps: lines are server only" 0 "ship=false" ship twice
 event afterfence '"```\nApps: no\n```\nApps: ship"'
 check "Apps: ship outside a fence ships even with another inside it" 0 "ship=true" ship afterfence
+event mixed '"```\n~~~\nApps: ship\n```"'
+check "a ~~~ line inside a backtick fence does not close it" 0 "ship=false" ship mixed
+event indented '"Notes:\n\n    Apps: ship"'
+check "an indented code block is not the marker" 0 "ship=false" ship indented
+event info '"```bash\necho hi\n```\nApps: ship"'
+check "Apps: ship after a closed fence with an info string ships" 0 "ship=true" ship info
 # Fails closed: an event it cannot read, or one that is not a release, stops the job.
 check "a missing event fails" 1 "cannot read the release event" env GITHUB_EVENT_PATH="$work/none.json" "$apps"
 check "no event path fails" 1 "cannot read the release event" env -u GITHUB_EVENT_PATH "$apps"
@@ -97,6 +103,11 @@ check "the base is the last release that uploaded" 0 "base=v1.0.0" base "$up"
 check "without SHIPPED_JOB the newest successful run is the base" 0 "base=v1.0.1" base ""
 check "without SHIPPED_JOB that hides the app change" 0 "changed=false" base ""
 check "an upload job of another name never counts" 0 "reason=no earlier release of store.yml ran 'mobile · iOS archive to TestFlight' to success" base "mobile · iOS archive to TestFlight"
+# Two runs of one tag: the later one uploaded, the earlier one did not (a re-published or re-run release).
+printf '%s' '[{"headBranch":"v1.0.1","databaseId":11},{"headBranch":"v1.0.1","databaseId":12},{"headBranch":"v1.0.0","databaseId":10}]' >"$work/state/runs.json"
+printf '{"jobs":[{"name":"%s","conclusion":"success"}]}' "$up" >"$work/state/jobs-12.json"
+check "a tag counts when any of its successful runs uploaded" 0 "base=v1.0.1" base "$up"
+printf '%s' '[{"headBranch":"v1.0.1","databaseId":11},{"headBranch":"v1.0.0","databaseId":10}]' >"$work/state/runs.json"
 printf '{"jobs":[{"name":"%s","conclusion":"failure"}]}' "$up" >"$work/state/jobs-10.json"
 check "a failed upload is not the base: everything builds" 0 "changed=true" base "$up"
 mv "$work/state/jobs-11.json" "$work/state/jobs-11.gone"
