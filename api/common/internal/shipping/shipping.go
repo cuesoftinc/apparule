@@ -422,9 +422,46 @@ func openAdapter(name string, cr Credentials, c Config) (Carrier, error) {
 		if err := need(envKey, flat); err != nil {
 			return nil, err
 		}
-		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
+		return NewTerminal(Config{Carrier: name, APIKey: cr.APIKey, AccountNumber: cr.AccountNumber, BaseURL: cr.BaseURL, WebhookSecret: cr.WebhookSecret}, nil), nil
 	}
 	known := append([]string(nil), Known...)
 	sort.Strings(known)
 	return nil, fmt.Errorf("shipping: unknown carrier %q (known: %s)", name, strings.Join(known, ", "))
+}
+
+// liveDefaults are the adapters whose default base URL is the carrier's live API.
+var liveDefaults = map[string]string{"terminal": terminalProduction, "dhl": dhlProduction}
+
+// LiveSettings names the settings that would make an adapter call its carrier's live API, resolved exactly as Open
+// resolves them: no base URL (the live default) or the live host. A deployment that is not
+// production refuses to start on any of them. Values are never returned, only setting names.
+func (c Config) LiveSettings() []string {
+	names := c.Names()
+	only := len(names) == 1
+	var out []string
+	for _, n := range names {
+		cr := c.credentials(n, only)
+		own := c.With[n]
+		setting := func(field, ownValue string) string {
+			if ownValue != "" || !only {
+				return "SHIPPING_" + strings.ToUpper(n) + "_" + field
+			}
+			return "SHIPPING_" + field
+		}
+		if live, ok := liveDefaults[n]; ok {
+			base := strings.TrimRight(strings.ToLower(strings.TrimSpace(cr.BaseURL)), "/")
+			if base == "" || strings.HasPrefix(base, strings.TrimRight(live, "/")) || hostOf(base) == hostOf(live) {
+				out = append(out, setting("BASE_URL", own.BaseURL)+" (carrier "+n+" would call its live API)")
+			}
+		}
+	}
+	return out
+}
+
+func hostOf(raw string) string {
+	raw = strings.TrimPrefix(strings.TrimPrefix(raw, "https://"), "http://")
+	if i := strings.IndexAny(raw, "/:"); i >= 0 {
+		raw = raw[:i]
+	}
+	return raw
 }

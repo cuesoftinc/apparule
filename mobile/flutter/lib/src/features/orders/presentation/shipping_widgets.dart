@@ -250,6 +250,7 @@ class _ShippingSectionState extends ConsumerState<ShippingSection> {
         case OrderErrorCode.shippingFailed:
           setState(() => _problem = _Problem.noRates);
         case OrderErrorCode.shippingInvalid ||
+            OrderErrorCode.labelUnavailable ||
             OrderErrorCode.duplicateRequest ||
             OrderErrorCode.snapshotInvalid ||
             OrderErrorCode.paymentFailed ||

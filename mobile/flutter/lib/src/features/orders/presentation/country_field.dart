@@ -84,10 +84,7 @@ class _CountryFieldState extends ConsumerState<CountryField> {
             if (!_notDeliverable.contains(country.code) ||
                 country.code ==
                     isoCountryCode(widget.controller.text, countries))
-              AppSelectOption<String>(
-                value: country.code,
-                label: country.name,
-              ),
+              AppSelectOption<String>(value: country.code, label: country.name),
         ],
       );
       if (picked != null && mounted) {

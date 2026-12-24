@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: build-and-test-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # A push to main whose tree already passed on its pull request (same tree SHA, so a squash merge of an up-to-date branch)

@@ -270,7 +270,7 @@ func adChargeLookup(ctx context.Context, tx pgx.Tx, reference string) (map[strin
 // VerifyPendingAdCharges is the sweep's bounded check of ad checkouts nobody
 // returned from; transient answers leave the charge for a later pass.
 func (s *Services) VerifyPendingAdCharges(ctx context.Context, limit int) (checked int, err error) {
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		return 0, nil
 	}
 	var refs []string

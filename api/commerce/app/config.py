@@ -12,7 +12,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # hide_input_in_errors: a failed validator must never echo the settings (keys included) into a start-up traceback.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     port: int = 8083
     log_level: str = "INFO"
@@ -62,6 +63,8 @@ class Settings(BaseSettings):
     # Money (S-6). Without a secret key commerce runs notify-only, the
     # self-host mode for deployments without Paystack (§10.2).
     paystack_secret_key: str = ""
+    # A restricted key (rk_) carries every Paystack call once set; until then the secret key does.
+    paystack_api_key: str = ""
     paystack_base_url: str = "https://api.paystack.co"
     # Stripe settles ad charges in the currencies Paystack does not take; the
     # base URL is only ever set to the local emulator.
@@ -82,6 +85,27 @@ class Settings(BaseSettings):
     social_window_seconds: int = 300
 
     contract_dir: str = "contract"
+
+    # Which deployment this is (DD_ENV, else APP_ENV, else the project): outside production no live key is accepted.
+    dd_env: str = ""
+    app_env: str = ""
+
+    @model_validator(mode="after")
+    def _no_live_keys_outside_production(self) -> "Settings":
+        """Staging once ran production's live shipping pair (22 Dec 2026); a live payment key outside production would move
+        real money the same way. Names the setting, never its value. A self-hosted production sets APP_ENV=production."""
+        from telemetry import resolve_env
+
+        if resolve_env(self.dd_env or self.app_env, self.google_cloud_project) == "production":
+            return self
+        for name, value in (
+            ("PAYSTACK_SECRET_KEY", self.paystack_secret_key),
+            ("PAYSTACK_API_KEY", self.paystack_api_key),
+            ("STRIPE_SECRET_KEY", self.stripe_secret_key),
+        ):
+            if value.strip().startswith(("sk_live_", "rk_live_", "pk_live_")):
+                raise ValueError(f"{name} is a live key outside production; use the provider's test key, or set APP_ENV=production")
+        return self
 
     @model_validator(mode="after")
     def _bus_settings(self) -> "Settings":
@@ -116,7 +140,12 @@ class Settings(BaseSettings):
 
     @property
     def payments_enabled(self) -> bool:
-        return bool(self.paystack_secret_key or self.stripe_secret_key)
+        return bool(self.paystack_key or self.stripe_secret_key)
+
+    @property
+    def paystack_key(self) -> str:
+        """The key Paystack calls send: the restricted key, else the secret key."""
+        return (self.paystack_api_key or self.paystack_secret_key).strip()
 
 
 @lru_cache

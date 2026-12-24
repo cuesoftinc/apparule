@@ -117,7 +117,7 @@ var localBanks = map[string][]model.Bank{"NG": {
 	{Code: "057", Name: "Zenith Bank", Country: "NG"},
 }}
 
-// PaystackTestBankCode is Paystack's test bank. Under a test key (sk_test_) it resolves any ten-digit number to a
+// PaystackTestBankCode is Paystack's test bank. Under a test key (sk_test_ or rk_test_) it resolves any ten-digit number to a
 // "TEST ACCOUNT <number>" and takes a transfer recipient, without spending the test mode's 3 live bank resolves a
 // day (0000000000 is the account staging proofs use). It is a staging aid: the server decides from its own key, never
 // from the client, and under any other key the code is never listed and is refused like an unknown bank.
@@ -135,7 +135,7 @@ func paystackTestBankFor(secretKey, country string, banks []model.Bank) []model.
 			out = append(out, b)
 		}
 	}
-	if strings.HasPrefix(strings.TrimSpace(secretKey), "sk_test_") {
+	if testKey(secretKey) {
 		out = append(out, model.Bank{Code: PaystackTestBankCode, Name: "Paystack Test Bank", Country: country})
 	}
 	return out
@@ -195,7 +195,7 @@ func (s *Services) providerBanks(ctx context.Context, code string) ([]model.Bank
 	if !ok {
 		return []model.Bank{}, nil
 	}
-	if s.Config.Paystack.SecretKey == "" {
+	if s.Config.Paystack.APIKey == "" {
 		if !s.Config.OnCloudRun {
 			return append([]model.Bank{}, localBanks[code]...), nil
 		}
@@ -213,7 +213,7 @@ func (s *Services) providerBanks(ctx context.Context, code string) ([]model.Bank
 	if err != nil {
 		return nil, err
 	}
-	out = paystackTestBankFor(s.Config.Paystack.SecretKey, code, out)
+	out = paystackTestBankFor(s.Config.Paystack.APIKey, code, out)
 	cache.mu.Lock()
 	if cache.banks == nil {
 		cache.banks, cache.at = map[string][]model.Bank{}, map[string]time.Time{}
@@ -273,7 +273,7 @@ func (s *Services) fetchPaystackBanks(ctx context.Context, code, slug string) ([
 		if err != nil {
 			return nil, err
 		}
-		req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.SecretKey)
+		req.Header.Set("Authorization", "Bearer "+s.Config.Paystack.APIKey)
 		req.Header.Set("Accept", "application/json")
 		resp, err := client.Do(req)
 		if err != nil {

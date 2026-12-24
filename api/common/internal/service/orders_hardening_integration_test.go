@@ -32,7 +32,7 @@ func newMoneyRig(t *testing.T, paystack bool) *moneyRig {
 	// Paystack takes naira only here, so a dollar order settles through Stripe.
 	a.s.Config.Ads.PaystackCurrencies = []string{"NGN"}
 	if paystack {
-		a.s.Config.Paystack.PublicKey, a.s.Config.Paystack.SecretKey = "pk_test_x", "sk_test_x"
+		a.s.Config.Paystack.PublicKey, a.s.Config.Paystack.SecretKey, a.s.Config.Paystack.APIKey = "pk_test_x", "sk_test_x", "sk_test_x"
 	}
 	return &moneyRig{adsEnv: a, stub: a.provider, designer: a.designer(t), buyer: a.viewer(t),
 		due: time.Now().AddDate(0, 0, 14).Format("2006-01-02")}

@@ -609,6 +609,7 @@
   "rejectQuoteSheetTitle": "Rejeitar este orçamento?",
   "rejectQuoteSheetBody": "A encomenda será cancelada e o estilista notificado.",
   "payFailedToast": "O pagamento falhou — tenta novamente.",
+  "labelUnavailableToast": "Não conseguimos agendar a entrega agora. Já fomos avisados e vamos resolver; tenta novamente mais tarde.",
   "orderDeclinedReason": "Recusado: {reason}",
   "orderDisputeOpen": "Disputa aberta ({reason}){detail}. O apoio resolve as disputas; o pagamento fica congelado entretanto.",
   "threadSending": "A enviar…",

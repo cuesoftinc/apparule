@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_driver/flutter_driver.dart';
 import 'package:integration_test/common.dart';
+import 'package:vm_service/vm_service.dart' as vms;
+import 'package:vm_service/vm_service_io.dart';
 
 /// Host side of `integration_test/mobile_journey_test.dart`, run by
 /// `tool/mobile_journey.sh`. It hands the app the sign-in address and code from
@@ -23,8 +25,14 @@ Future<void> main() async {
     ..createSync(recursive: true);
   private.createSync(recursive: true);
 
+  // Stage and step names only: the script shows this file on the public log.
+  void progress(String line) => File(
+    '${private.path}/progress',
+  ).writeAsStringSync('$line\n', mode: FileMode.append, flush: true);
+
   final phone = ios ? 'iOS simulator' : 'Android emulator';
   var events = <Map<String, dynamic>>[];
+  var retried = '';
   void summarise([String note = '']) {
     String cell(Object? value) => '$value'.replaceAll('|', '/');
     File('${out.path}/journey.md').writeAsStringSync(
@@ -40,14 +48,29 @@ Future<void> main() async {
           }).join(' | ')} |',
         '',
         note,
+        if (retried.isNotEmpty) retried,
         '',
       ].join('\n'),
     );
   }
 
   summarise('The app did not report a result.');
-  final driver = await FlutterDriver.connect();
+  progress('driver started, connecting to the app');
+  // Never the first isolate listed: a slow emulator can have replaced it.
+  Future<FlutterDriver> connect() async =>
+      FlutterDriver.connect(isolateNumber: await appIsolateNumber());
+  FlutterDriver driver;
+  try {
+    driver = await connect();
+  } on Object catch (error) {
+    // Such a run is not a clean one. Type only: the log is public.
+    retried = 'Connect retried once after ${error.runtimeType}.';
+    progress(retried);
+    await Future<void>.delayed(const Duration(seconds: 5));
+    driver = await connect();
+  }
   final isolate = driver.appIsolate.id!;
+  progress('connected to the app');
 
   Future<Map<String, dynamic>> call(
     String extension, [
@@ -86,6 +109,9 @@ Future<void> main() async {
     'signIn': configured ? 'configured' : 'missing',
   });
 
+  progress('the app took the hand-over, journey running');
+  var shown = 0;
+
   final held = <String, String>{}; // shot id to name, until the app's verdict
   Future<void> capture(String path) async {
     final result = ios
@@ -109,6 +135,9 @@ Future<void> main() async {
     final state = await call('ext.journey.poll');
     events = (state['events'] as List<dynamic>).cast<Map<String, dynamic>>();
     summarise();
+    for (; shown < events.length; shown++) {
+      progress('${events[shown]['step']}: ${events[shown]['status']}');
+    }
     final verdicts = state['verdicts'] as Map<String, dynamic>;
     for (final id in held.keys.toList()) {
       final verdict = verdicts[id];
@@ -177,6 +206,36 @@ Future<void> main() async {
   stdout.writeln(jsonEncode(<String, bool>{'passed': passed}));
   await driver.close();
   exit(passed ? 0 : 1);
+}
+
+/// The newest isolate still alive, main first. The app starts paused and only
+/// the driver resumes it, so no extension is registered yet to choose by.
+Future<int> appIsolateNumber() async {
+  final http = Uri.parse(Platform.environment['VM_SERVICE_URL']!);
+  final path = http.path.endsWith('/') ? http.path : '${http.path}/';
+  final service = await vmServiceConnectUri(
+    http.replace(scheme: 'ws', path: '${path}ws').toString(),
+  );
+  try {
+    for (var i = 0; i < 120; i++) {
+      final found = (await service.getVM()).isolates!.reversed.toList();
+      for (final ref in <vms.IsolateRef>[
+        ...found.where((r) => r.name == 'main'),
+        ...found.where((r) => r.name != 'main'),
+      ]) {
+        try {
+          await service.getIsolate(ref.id!);
+          return int.parse(ref.number!);
+        } on vms.SentinelException {
+          // Collected: try the next one.
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+  } finally {
+    await service.dispose();
+  }
+  throw StateError('the app had no live isolate for 60 s');
 }
 
 /// The report's first line when steps did not run, so a run that stopped early
