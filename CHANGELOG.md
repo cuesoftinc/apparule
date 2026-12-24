@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Notifications about a client's consent, an instance request, a report update, a wholesale sample request or a wholesale order now reach people. Their reference kinds (`customer`, `instance_request`, `report`, `sample_request`, `wholesale_order`) were missing from the `notifications.created` contract, so the outbox parked every one and no push or email was sent (ENG-234). A test now fails the build when the service sends a reference kind the contract does not list.
+
 ### Changed
 
 - The Google Play and TestFlight uploads now need the customer journey to have passed on both phones: each store workflow refuses to build unless a successful `mobile-journey` run on the release's exact `mobile/` tree holds a report of at least 13 steps PASS, none FAIL or NOT RUN, from both the Android emulator and the iOS simulator (`release-journeys.sh`). A missing or expired report refuses the upload. It gates only the two store uploads, never the API or website release; a refused upload is re-run with the workflow's failed jobs once a pass exists, without a new tag. `make check-production-release` fails the build if either store workflow drops this. v1.2.34 reached Google Play before any journey had passed on its code.
