@@ -5343,6 +5343,7 @@
   "bodyLookAskTone": "Pick the tone closest to yours, so your body looks like you.",
   "bodyLookBuilding": "Building your body…",
   "bodyLookSaveFailed": "Your look could not be saved. Try again.",
+  "bodyLookLoadFailed": "Your look could not be loaded.",
   "bodyHairAfro": "Afro",
   "bodyHairTwists": "Twists",
   "bodyHairLocs": "Locs",

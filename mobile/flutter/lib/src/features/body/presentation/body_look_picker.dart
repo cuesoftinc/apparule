@@ -3,22 +3,95 @@ import 'dart:async';
 import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/theme_extensions.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/banner.dart';
 import 'package:apparule/src/core/ui/chip.dart';
+import 'package:apparule/src/core/ui/menu_item.dart';
+import 'package:apparule/src/core/ui/sheet.dart';
+import 'package:apparule/src/core/ui/skeleton.dart';
+import 'package:apparule/src/core/ui/state_message.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// BodyLookPicker({look}) — what the 3D body wears: a hairstyle, the hair (or
-/// hijab and head wrap fabric) colour and the skin tone. A choice is saved on
-/// the profile and the body is built again; until a skin tone is chosen it
-/// asks for one, once.
+/// Opens the look sheet ([BodyLookPicker] over the stored look). With
+/// [closeOnTone] the sheet closes once a skin tone is saved, for a screen
+/// that waits on the tone (Try On's picture); it resolves when it closes.
+Future<void> showBodyLookSheet(
+  BuildContext context, {
+  bool closeOnTone = false,
+}) => Sheet.show<void>(
+  context,
+  title: context.l10n.bodyLookSheetTitle,
+  child: Consumer(
+    builder: (sheetContext, ref, _) => switch (ref.watch(bodyLookProvider)) {
+      AsyncValue(:final value?) => BodyLookPicker(
+        look: value,
+        onToneSaved: closeOnTone
+            ? () => unawaited(Navigator.of(sheetContext).maybePop())
+            : null,
+      ),
+      AsyncError() => StateMessage.loadFailed(
+        sheetContext,
+        message: sheetContext.l10n.bodyLookLoadFailed,
+        onRetry: () => ref.invalidate(bodyLookProvider),
+      ),
+      _ => const _BodyLookSkeleton(),
+    },
+  ),
+);
+
+/// The row that opens the look sheet: the hairstyle and skin tone the body
+/// wears now, or the ask for a tone until one is chosen. Empty while the look
+/// is read; a failed read says so, with Retry.
+class BodyLookRow extends ConsumerWidget {
+  const BodyLookRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final read = ref.watch(bodyLookProvider);
+    final look = read.value;
+    if (look == null) {
+      if (!read.hasError) return const SizedBox.shrink();
+      return KeyedSubtree(
+        key: const Key('body-look-row-failed'),
+        child: StateMessage.loadFailed(
+          context,
+          message: l10n.bodyLookLoadFailed,
+          onRetry: () => ref.invalidate(bodyLookProvider),
+        ),
+      );
+    }
+    return MenuItem(
+      key: const Key('body-look-row'),
+      icon: AppIcons.user,
+      label: l10n.bodyLookRowTitle,
+      detail: look.skinToneChosen
+          ? l10n.bodyLookRowDetail(
+              bodyHairLabel(l10n, look.hair),
+              bodyToneLabel(l10n, look.skinTone),
+            )
+          : l10n.bodyLookRowAsk,
+      onPressed: () => unawaited(showBodyLookSheet(context)),
+    );
+  }
+}
+
+/// BodyLookPicker({look, onToneSaved}) — what the 3D body wears: a
+/// hairstyle, the hair (or hijab and head wrap fabric) colour and the skin
+/// tone. A choice is saved on the profile and the body is built again; until
+/// a skin tone is chosen it asks for one, once. [onToneSaved] runs after a
+/// skin tone is saved.
 class BodyLookPicker extends ConsumerStatefulWidget {
-  const BodyLookPicker({required this.look, super.key});
+  const BodyLookPicker({required this.look, this.onToneSaved, super.key});
 
   final BodyLook look;
+
+  /// A skin tone was saved.
+  final VoidCallback? onToneSaved;
 
   @override
   ConsumerState<BodyLookPicker> createState() => _BodyLookPickerState();
@@ -33,13 +106,22 @@ class _BodyLookPickerState extends ConsumerState<BodyLookPicker> {
       _busy = true;
       _failed = false;
     });
+    var saved = false;
     try {
-      await ref.read(bodyLookRepositoryProvider).save(change);
+      // The look the save answers is kept: the look is not read again.
+      await ref.read(bodyLookProvider.notifier).save(change);
+      saved = true;
+      // A 3D body on screen (Measure's, under the sheet) is built again in
+      // the new look; where none is shown (it is autoDispose) invalidating
+      // it reads and builds nothing.
       ref.invalidate(body3dProvider);
     } on Object {
       if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+    if (saved && change.skinTone != null && mounted) {
+      widget.onToneSaved?.call();
     }
   }
 
@@ -154,6 +236,33 @@ class _Heading extends StatelessWidget {
           fontWeight: FontWeight.w600,
         ),
       ),
+    );
+  }
+}
+
+/// The look sheet while the stored look is read: the three headings' rows
+/// in the loaded layout.
+class _BodyLookSkeleton extends StatelessWidget {
+  const _BodyLookSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      key: Key('body-look-loading'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Skeleton.bone(height: 14, width: 80),
+        SizedBox(height: AppSpaceTokens.s8),
+        Skeleton.bone(height: 72),
+        SizedBox(height: AppSpaceTokens.s16),
+        Skeleton.bone(height: 14, width: 80),
+        SizedBox(height: AppSpaceTokens.s8),
+        Skeleton.bone(height: 44),
+        SizedBox(height: AppSpaceTokens.s16),
+        Skeleton.bone(height: 14, width: 80),
+        SizedBox(height: AppSpaceTokens.s8),
+        Skeleton.bone(height: 44),
+      ],
     );
   }
 }

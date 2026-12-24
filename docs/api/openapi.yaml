@@ -1985,6 +1985,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { description: "rate_limited (Retry-After): 30 reads a minute or 40 builds a day", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/me/body/look:
+    get:
+      tags: [vault]
+      summary: "The hair, hair colour and skin tone the caller's 3D body wears, resolved as GET /me/body resolves them; reads only: no body build is started and the body's limits are not spent"
+      responses:
+        "200": { description: "The look as resolved against the defaults of the body's sex", content: { application/json: { schema: { $ref: "#/components/schemas/BodyLook" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
     put:
       tags: [vault]
       summary: "Set the hair, hair colour and skin tone the 3D body wears; fields sent replace the stored choice, the others stay; the next read of the body builds it again"

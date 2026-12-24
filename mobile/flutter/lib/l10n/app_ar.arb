@@ -2237,6 +2237,7 @@
   "bodyLookAskTone": "اختر الدرجة الأقرب إلى درجتك ليشبهك جسمك.",
   "bodyLookBuilding": "جارٍ إنشاء جسمك…",
   "bodyLookSaveFailed": "تعذّر حفظ مظهرك. حاول مرة أخرى.",
+  "bodyLookLoadFailed": "تعذّر تحميل مظهرك.",
   "bodyHairAfro": "أفرو",
   "bodyHairTwists": "التواءات",
   "bodyHairLocs": "ضفائر لوكس",

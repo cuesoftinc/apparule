@@ -502,4 +502,23 @@ void main() {
     expect(adapter.last!.data, <String, String>{'hair': 'locs'});
     expect(saved.hair, 'locs');
   });
+
+  test(
+    'the look is read alone, from its own route, with no body build',
+    () async {
+      final adapter = _StubAdapter(<String, dynamic>{
+        'hair': 'braids',
+        'hair_colour': 'brown',
+        'skin_tone': 'medium',
+        'skin_tone_chosen': false,
+      });
+      final dio = Dio(BaseOptions(baseUrl: 'http://x'))
+        ..httpClientAdapter = adapter;
+      final look = await BodyLookRepositoryApi(dio).load();
+      expect(adapter.last!.method, 'GET');
+      expect(adapter.last!.path, '/api/v1/me/body/look');
+      expect(look.hair, 'braids');
+      expect(look.skinToneChosen, isFalse);
+    },
+  );
 }

@@ -186,33 +186,6 @@ class ShippingDocuments extends StatelessWidget {
   }
 }
 
-/// Loading layout of [TrackingTimeline]: the tracking line and four rows.
-class TrackingTimelineSkeleton extends StatelessWidget {
-  const TrackingTimelineSkeleton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      key: const ValueKey<String>('tracking-skeleton'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const Skeleton.bone(height: 14, width: 180),
-        const SizedBox(height: AppSpaceTokens.s12),
-        for (var i = 0; i < 4; i++) ...<Widget>[
-          const Row(
-            children: <Widget>[
-              Skeleton.bone(height: 14, width: 14, circle: true),
-              SizedBox(width: AppSpaceTokens.s12),
-              Expanded(child: Skeleton.bone(height: 16)),
-            ],
-          ),
-          const SizedBox(height: AppSpaceTokens.s16),
-        ],
-      ],
-    );
-  }
-}
-
 /// Shipping at checkout (R48): live carrier rates in the order's currency,
 /// added to the designer's price and shown before the shopper pays, with the
 /// duties note. Asks once when the quoted order opens; a deployment with no
