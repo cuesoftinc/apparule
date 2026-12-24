@@ -99,11 +99,14 @@ nothing is built. So a server-only release is published as usual, and an app rel
 `Apps: ship` to its notes before publishing (the event keeps the notes as published, so
 adding the line later does not ship that release).
 
-A release that ships then compares itself with the newest earlier published release that
-also shipped the apps and whose run of the same workflow succeeded (`release-changes.sh`,
-`SHIPPED_ONLY=1`). A server-only release is never that base, so app changes it carried go
-with the next app release. When nothing under `mobile/` or the two store workflows changed,
-it builds nothing and shows the same skipped job; with no such earlier release it builds.
+A release that ships then compares itself with the newest earlier published release whose
+run of the same workflow ran its upload job to success (`release-changes.sh`, `SHIPPED_JOB`),
+read from the runs and never from the notes. A server-only release uploaded nothing, so it is
+never that base, and app changes it carried go with the next app release. Add `Apps: ship`
+before publishing: editing the notes of a published release ships nothing; publish a new
+release instead. The marker counts only once, outside code fences; a second `Apps:` line
+(such as `Apps: no`) makes the release server only. When nothing under `mobile/` or the two
+store workflows changed, it builds nothing and shows the same skipped job; with no such earlier release it builds.
 When the app did change, nothing is built or uploaded until the job `mobile · Android needs both phone journeys
 passed on this app` (or the iOS one) finds a successful `mobile-journey.yml` run on a commit with the release's exact
 `mobile/` tree whose Android and iOS reports both show at least 13 steps `PASS`, none `FAIL` or `NOT RUN` (a pass that used the driver's one connect retry counts, and the job says so)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs .github/scripts/release-apps.sh (does a release ship the phone apps?) against release events, and
-# .github/scripts/release-changes.sh with SHIPPED_ONLY=1 (the store workflows' base) against a scratch git repository and a
+# .github/scripts/release-changes.sh with SHIPPED_JOB (the store workflows' base) against a scratch git repository and a
 # stub gh. Exit 3 when a case fails, 1 when the harness itself cannot run.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
@@ -43,6 +43,15 @@ event lower '"apps: ship"'
 check "a lower-case marker is server only" 0 "ship=false" ship lower
 event no '"Apps: no"'
 check "Apps: no is server only" 0 "ship=false" ship no
+# Outside code fences, exactly one "Apps:" line, and it must say ship.
+event fenced '"To ship apps, add:\n```\nApps: ship\n```\nServer only."'
+check "Apps: ship inside a code fence is server only" 0 "ship=false" ship fenced
+event contradict '"Apps: ship\nApps: no"'
+check "Apps: ship with a contradicting Apps: line is server only" 0 "ship=false" ship contradict
+event twice '"Apps: ship\nApps: ship"'
+check "two Apps: lines are server only" 0 "ship=false" ship twice
+event afterfence '"```\nApps: no\n```\nApps: ship"'
+check "Apps: ship outside a fence ships even with another inside it" 0 "ship=true" ship afterfence
 # Fails closed: an event it cannot read, or one that is not a release, stops the job.
 check "a missing event fails" 1 "cannot read the release event" env GITHUB_EVENT_PATH="$work/none.json" "$apps"
 check "no event path fails" 1 "cannot read the release event" env -u GITHUB_EVENT_PATH "$apps"
@@ -51,21 +60,20 @@ check "an unreadable event fails" 1 "not a readable release event" ship broken
 printf '{"ref":"refs/heads/main"}' >"$work/push"
 check "an event that is not a release fails" 1 "not a readable release event" ship push
 
-# release-changes.sh with SHIPPED_ONLY=1: a server-only release is never the base, so its app changes go with the next.
+# release-changes.sh with SHIPPED_JOB: the base is the newest release whose run ran the upload job to success, read from the
+# runs, never from the notes. A server-only release (its run succeeded, the upload job skipped) is never the base.
 mkdir -p "$work/bin" "$work/repo"
 cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
-# release list: $STATE/released; run list: $STATE/succeeded; api releases: the script's own --jq over $STATE/releases.json
-# (fail-api makes it fail).
+# The script's own --jq runs over JSON fixtures: release list -> $STATE/released (lines), run list -> $STATE/runs.json,
+# run view <id> -> $STATE/jobs-<id>.json (missing file = the lookup fails).
+expr=''
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && expr=${args[$((i + 1))]}; done
 case "$1 $2" in
   "release list") cat "$STATE/released" ;;
-  "run list") cat "$STATE/succeeded" ;;
-  "api --paginate")
-    [ -f "$STATE/fail-api" ] && exit 1
-    expr=''
-    while [ "$#" -gt 0 ]; do [ "$1" = --jq ] && expr=$2; shift; done
-    [ -n "$expr" ] || exit 1
-    jq -r "$expr" "$STATE/releases.json" ;;
+  "run list") jq -r "$expr" "$STATE/runs.json" ;;
+  "run view") [ -f "$STATE/jobs-$3.json" ] || exit 1; jq -r "$expr" "$STATE/jobs-$3.json" ;;
   *) echo "unexpected gh $*" >&2; exit 1 ;;
 esac
 STUB
@@ -78,19 +86,21 @@ echo two >api/svc && git commit --quiet -am "server change" && git tag v1.0.2
 git clone --quiet --bare "$work/repo" "$work/origin.git" && git remote add origin "$work/origin.git"
 mkdir -p "$work/state"
 printf 'v1.0.2\nv1.0.1\nv1.0.0\n' >"$work/state/released"
-printf 'v1.0.1\nv1.0.0\n' >"$work/state/succeeded" # v1.0.1 was a server-only release; its store runs succeeded as skipped
-# v1.0.0 shipped (CRLF notes, as GitHub stores them); v1.0.1 was server only (the marker only inside a sentence); a draft
-# that says Apps: ship never counts.
-printf '%s' '[{"tag_name":"v1.0.2","draft":false,"body":"Server."},{"tag_name":"v1.0.1","draft":false,"body":"Not Apps: ship yet."},{"tag_name":"v1.0.0","draft":false,"body":"First.\r\nApps: ship\r\n"},{"tag_name":"v0.9.9","draft":true,"body":"Apps: ship"}]' >"$work/state/releases.json"
-base() { PATH="$work/bin:$PATH" STATE="$work/state" GITHUB_REPOSITORY=o/r SHIPPED_ONLY="$1" "$changes" v1.0.2 store.yml mobile/; }
-check "a server-only release is not the base: the app change since the last shipped release builds" 0 "changed=true" base 1
-check "the base is the last release that shipped" 0 "base=v1.0.0" base 1
-check "without SHIPPED_ONLY the newest successful run is the base" 0 "base=v1.0.1" base 0
-check "without SHIPPED_ONLY that hides the app change" 0 "changed=false" base 0
-printf '%s' '[{"tag_name":"v1.0.1","draft":false,"body":null},{"tag_name":"v1.0.0","draft":false,"body":""}]' >"$work/state/releases.json"
-check "no release ever shipped: everything builds" 0 "reason=no earlier release that shipped the apps" base 1
-touch "$work/state/fail-api"
-check "a failed lookup of shipped releases fails the job" 1 "cannot list which releases shipped the apps" base 1
+up='mobile · Android bundle to Google Play'
+# v1.0.1 was server only: its run succeeded, the upload job was skipped. v1.0.0 uploaded.
+printf '%s' '[{"headBranch":"v1.0.1","databaseId":11},{"headBranch":"v1.0.0","databaseId":10}]' >"$work/state/runs.json"
+printf '{"jobs":[{"name":"mobile · Android release skipped","conclusion":"success"},{"name":"%s","conclusion":"skipped"}]}' "$up" >"$work/state/jobs-11.json"
+printf '{"jobs":[{"name":"mobile · Android release skipped","conclusion":"skipped"},{"name":"%s","conclusion":"success"}]}' "$up" >"$work/state/jobs-10.json"
+base() { PATH="$work/bin:$PATH" STATE="$work/state" GITHUB_REPOSITORY=o/r SHIPPED_JOB="$1" "$changes" v1.0.2 store.yml mobile/; }
+check "a release that uploaded nothing is not the base: the app change since the last upload builds" 0 "changed=true" base "$up"
+check "the base is the last release that uploaded" 0 "base=v1.0.0" base "$up"
+check "without SHIPPED_JOB the newest successful run is the base" 0 "base=v1.0.1" base ""
+check "without SHIPPED_JOB that hides the app change" 0 "changed=false" base ""
+check "an upload job of another name never counts" 0 "reason=no earlier release of store.yml ran 'mobile · iOS archive to TestFlight' to success" base "mobile · iOS archive to TestFlight"
+printf '{"jobs":[{"name":"%s","conclusion":"failure"}]}' "$up" >"$work/state/jobs-10.json"
+check "a failed upload is not the base: everything builds" 0 "changed=true" base "$up"
+mv "$work/state/jobs-11.json" "$work/state/jobs-11.gone"
+check "a run whose jobs cannot be read fails the job" 1 "cannot read the jobs of run 11" base "$up"
 
 echo "ran $((passed + failed)) release apps cases, $failed failed"
 [ "$failed" -eq 0 ] || exit 3

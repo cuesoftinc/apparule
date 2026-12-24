@@ -85,8 +85,12 @@ for store in $android $ios; do
   case_ "${store##*/} that does not read the Apps: ship marker fails" 3 "does not build only on the release's Apps: ship marker"
   fresh; edit "$store" "      mobile: \${{ steps.apps.outputs.ship == 'true' && steps.changes.outputs.changed == 'true' }}" "      mobile: \${{ steps.changes.outputs.changed }}"
   case_ "${store##*/} that builds on a changed app alone fails" 3 "does not build only on the release's Apps: ship marker"
-  fresh; edit "$store" "          SHIPPED_ONLY: \"1\""$'\n' ""
-  case_ "${store##*/} that compares with server-only releases fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "          SHIPPED_JOB: " "          OTHER_JOB: "
+  case_ "${store##*/} that compares with releases that uploaded nothing fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "          SHIPPED_JOB: \"mobile · " "          SHIPPED_JOB: \"not the upload · "
+  case_ "${store##*/} whose base job is not its upload job fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "        id: apps"$'\n' "        id: other"$'\n'
+  case_ "${store##*/} whose marker step is not the one read fails" 3 "does not build only on the release's Apps: ship marker"
   fresh; edit "$store" "        id: apps"$'\n' "        id: apps"$'\n'"        if: \${{ false }}"$'\n'
   case_ "${store##*/} Apps: ship step with an if: fails" 3 "the Apps: ship step carries an if:"
   fresh; edit "$store" "  journeys:" "  phones:"
