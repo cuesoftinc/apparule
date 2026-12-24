@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A release is server only unless its notes say `Apps: ship` on a line of their own: without it neither store workflow builds, and both show a `release skipped` job (`release-apps.sh`; an unreadable release event fails the job, so nothing uploads). A release that ships compares the app with the last release whose store run really uploaded (`release-changes.sh`, `SHIPPED_JOB`, read from the runs, not the notes), so app changes in a server-only release go with the next app release. `make check-production-release` fails the build if either store workflow builds without the marker. Found preparing v1.2.35: a server-only release would have uploaded an unchanged app, because a journey pass existed on its `mobile/` tree.
 - The Google Play and TestFlight uploads now need the customer journey to have passed on both phones: each store workflow refuses to build unless a successful `mobile-journey` run on the release's exact `mobile/` tree holds a report of at least 13 steps PASS, none FAIL or NOT RUN, from both the Android emulator and the iOS simulator (`release-journeys.sh`). A missing or expired report refuses the upload. It gates only the two store uploads, never the API or website release; a refused upload is re-run with the workflow's failed jobs once a pass exists, without a new tag. `make check-production-release` fails the build if either store workflow drops this. v1.2.34 reached Google Play before any journey had passed on its code.
 
 ## [1.2.34] - 2026-12-23

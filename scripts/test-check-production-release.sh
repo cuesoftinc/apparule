@@ -80,6 +80,19 @@ for store in $android $ios; do
   case_ "${store##*/} journeys job with shell defaults fails" 3 "overrides the shell"
   fresh; edit "$store" "jobs:"$'\n' "defaults:"$'\n'"  run:"$'\n'"    shell: cat {0}"$'\n'"jobs:"$'\n'
   case_ "${store##*/} with workflow shell defaults fails" 3 "sets workflow defaults:"
+  # A release is server only unless its notes say Apps: ship (v1.2.35, 24 Dec 2026).
+  fresh; edit "$store" "        run: .github/scripts/release-apps.sh >> \"\$GITHUB_OUTPUT\"" "        run: echo ship=true >> \"\$GITHUB_OUTPUT\""
+  case_ "${store##*/} that does not read the Apps: ship marker fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "      mobile: \${{ steps.apps.outputs.ship == 'true' && steps.changes.outputs.changed == 'true' }}" "      mobile: \${{ steps.changes.outputs.changed }}"
+  case_ "${store##*/} that builds on a changed app alone fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "          SHIPPED_JOB: " "          OTHER_JOB: "
+  case_ "${store##*/} that compares with releases that uploaded nothing fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "          SHIPPED_JOB: \"mobile · " "          SHIPPED_JOB: \"not the upload · "
+  case_ "${store##*/} whose base job is not its upload job fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "        id: apps"$'\n' "        id: other"$'\n'
+  case_ "${store##*/} whose marker step is not the one read fails" 3 "does not build only on the release's Apps: ship marker"
+  fresh; edit "$store" "        id: apps"$'\n' "        id: apps"$'\n'"        if: \${{ false }}"$'\n'
+  case_ "${store##*/} Apps: ship step with an if: fails" 3 "the Apps: ship step carries an if:"
   fresh; edit "$store" "  journeys:" "  phones:"
   case_ "${store##*/} without a journeys job fails" 3 "not guard, changes, skipped, journeys and release"
   fresh; edit "$store" "$guard && needs.changes.outputs.mobile != 'true' }}" "$guard }}"
