@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.35] - 2026-12-24
+
 ### Fixed
 
 - Notifications about a client's consent, an instance request, a report update, a wholesale sample request or a wholesale order now reach people. Their reference kinds (`customer`, `instance_request`, `report`, `sample_request`, `wholesale_order`) were missing from the `notifications.created` contract, so the outbox parked every one and no push or email was sent (ENG-234). A test now fails the build when the service sends a reference kind the contract does not list.
