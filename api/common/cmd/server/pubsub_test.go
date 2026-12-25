@@ -27,6 +27,7 @@ type pushed struct {
 	handled int
 	handle  func(context.Context, json.RawMessage) error
 	dead    int
+	held    []map[string]string
 }
 
 // buildPubSub wires the server as BUS_DRIVER=pubsub: no lanes, push routes on the real router.
@@ -58,7 +59,10 @@ func buildPubSub(t *testing.T) (*pushed, http.Handler) {
 		r.SetDeadLetter(func(context.Context, kafka.DeadMessage) error { p.dead++; return nil })
 		lanes[topic] = r
 	}
-	routes := pushRoutes(tokenVerifier{}, audience, []string{pusher}, lanes, bus.NewSlots(2), p.flushOutbox)
+	routes := pushRoutes(tokenVerifier{}, audience, []string{pusher}, lanes, bus.NewSlots(2), p.flushOutbox, func(_ context.Context, _ []byte, attrs map[string]string) (string, error) {
+		p.held = append(p.held, attrs)
+		return "h", nil
+	})
 	return p, p.handler(&handler.Handlers{}, nil, func(next http.Handler) http.Handler { return next }, nil, routes...)
 }
 
@@ -185,7 +189,13 @@ func TestCommerceMoneyEventsMoveToTheirOwnRoute(t *testing.T) {
 		t.Fatalf("another results event: status %d handled %d; want 204 and handled", code, p.handled)
 	}
 	if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, "capture.measured")); code != http.StatusNoContent || p.handled != 3 {
-		t.Fatalf("another event on the payments route: status %d handled %d; want 204 (acked) and refused", code, p.handled)
+		t.Fatalf("another event on the payments route: status %d handled %d; want 204 (held) and refused", code, p.handled)
+	}
+	if len(p.held) != 1 || p.held[0]["refused_route"] != "/internal/pubsub/payments" || p.held[0]["refused_reason"] != bus.ReasonRoute {
+		t.Fatalf("held %v; want the refused event kept once with its route", p.held)
+	}
+	if !strings.Contains(logs.String(), `"msg":"event refused on the commerce money route"`) {
+		t.Fatal("the refusal line the payments alert counts is gone")
 	}
 	for i, event := range money {
 		if code := post(h, context.Background(), "/internal/pubsub/payments", pusher, pushBody(t, event)); code != http.StatusNoContent || p.handled != 4+i {

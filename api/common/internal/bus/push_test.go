@@ -38,6 +38,7 @@ type pushRig struct {
 	failed  int
 	dead    int
 	flushes int
+	held    []heldMsg
 	handle  func(context.Context, json.RawMessage) error
 }
 
@@ -61,6 +62,7 @@ func newPushRig(t *testing.T) *pushRig {
 	router.SetBackoff(time.Millisecond)
 	router.SetDeadLetter(func(context.Context, kafka.DeadMessage) error { rig.dead++; return nil })
 	rig.push = &Push{Topic: kafka.TopicResults, Processor: router, Slots: NewSlots(2), Flush: func(context.Context) { rig.flushes++ }}
+	rig.push.Hold = holdInto(&rig.held, nil)
 	return rig
 }
 
@@ -71,12 +73,13 @@ func (rig *pushRig) serve(ctx context.Context, body string) int {
 	return rec.Code
 }
 
-func TestPushAcksWhereKafkaWouldCommit(t *testing.T) {
+func TestPushAcksOnceHandledRecordedOrHeld(t *testing.T) {
 	cases := []struct {
 		name                                  string
 		body                                  func(*testing.T) string
 		handle                                func(context.Context, json.RawMessage) error
 		handled, failed, dead, flushes, calls int
+		held                                  int
 	}{
 		{name: "handled", body: func(t *testing.T) string { return pushOf(example(t, "capture.measured")) }, handled: 1, flushes: 1},
 		{name: "failed three times and recorded",
@@ -87,10 +90,10 @@ func TestPushAcksWhereKafkaWouldCommit(t *testing.T) {
 			body: func(*testing.T) string {
 				return pushOf([]byte(`{"type":"apparule.capture.measured","version":"1.0","id":"x","produced_at":"x"}`))
 			}, dead: 1, flushes: 1},
-		{name: "another product's event", body: func(*testing.T) string { return pushOf([]byte(`{"type":"expendit.import.ready"}`)) }, flushes: 1},
+		{name: "another product's event", body: func(*testing.T) string { return pushOf([]byte(`{"type":"expendit.import.ready"}`)) }, held: 1},
 		{name: "an event this lane does not handle", body: func(*testing.T) string {
 			return pushOf([]byte(`{"type":"apparule.capture.ready","version":"1.0","id":"x","produced_at":"x"}`))
-		}, flushes: 1},
+		}, held: 1},
 		{name: "not JSON", body: func(*testing.T) string { return `<html>` }},
 		{name: "no message data", body: func(*testing.T) string { return `{"message":{"messageId":"m1"}}` }},
 	}
@@ -100,6 +103,9 @@ func TestPushAcksWhereKafkaWouldCommit(t *testing.T) {
 			rig.handle = tc.handle
 			if code := rig.serve(context.Background(), tc.body(t)); code != http.StatusNoContent {
 				t.Fatalf("status %d, want 204 (Kafka would commit)", code)
+			}
+			if len(rig.held) != tc.held {
+				t.Fatalf("held %d; want %d (a message this lane does not act on is kept, never dropped)", len(rig.held), tc.held)
 			}
 			if rig.handled != tc.handled || rig.failed != tc.failed || rig.dead != tc.dead || rig.flushes != tc.flushes {
 				t.Fatalf("handled %d failed %d dead %d flushes %d; want %d %d %d %d",
@@ -207,7 +213,7 @@ func typedRig(t *testing.T) (*Push, map[string]int) {
 		kafka.EventPaymentsOutcome: count(kafka.EventPaymentsOutcome),
 	}, nil, c, nil)
 	router.SetBackoff(time.Millisecond)
-	return &Push{Topic: kafka.TopicResults, Processor: router}, handled
+	return &Push{Topic: kafka.TopicResults, Processor: router, Hold: func(context.Context, []byte, map[string]string) (string, error) { return "h1", nil }}, handled
 }
 
 // captureLogs sends slog's default logger to a buffer for the test.
@@ -237,14 +243,7 @@ func TestPushRefusesListedTypesAndStillHandlesTheRest(t *testing.T) {
 	if handled[kafka.EventPaymentsOutcome] != 0 {
 		t.Fatal("a refused payment outcome reached its handler")
 	}
-	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
-	if len(lines) != 1 {
-		t.Fatalf("want one log line, got %q", logs.String())
-	}
-	var line map[string]any
-	if err := json.Unmarshal([]byte(lines[0]), &line); err != nil {
-		t.Fatal(err)
-	}
+	line := logLine(t, logs, "commerce money event refused on a shared route")
 	if line["level"] != "ERROR" || line["msg"] != "commerce money event refused on a shared route" || line["message_id"] != "m1" ||
 		line["type"] != kafka.EventPaymentsOutcome || line["route"] != "/internal/pubsub/results" {
 		t.Fatalf("log line %v", line)
@@ -307,5 +306,109 @@ func TestPushWatchHandsOnTheTypeAndWarnsOnce(t *testing.T) {
 	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "capture.measured"))); code != http.StatusNoContent ||
 		handled[kafka.EventCaptureMeasured] != 1 || strings.Contains(logs.String(), "shared results route") {
 		t.Fatalf("another results event: status %d handled %d logs %q; want handled with no warning", code, handled[kafka.EventCaptureMeasured], logs.String())
+	}
+}
+
+// logLine is the one log line with msg, failing the test unless exactly one.
+func logLine(t *testing.T, logs *strings.Builder, msg string) map[string]any {
+	t.Helper()
+	var found []map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var line map[string]any
+		if json.Unmarshal([]byte(l), &line) == nil && line["msg"] == msg {
+			found = append(found, line)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("want one %q line, got %q", msg, logs.String())
+	}
+	return found[0]
+}
+
+type heldMsg struct {
+	data  []byte
+	attrs map[string]string
+}
+
+// holdInto records what a route holds; err, when set, is the publish failure.
+func holdInto(held *[]heldMsg, err error) Hold {
+	return func(_ context.Context, data []byte, attrs map[string]string) (string, error) {
+		if err != nil {
+			return "", err
+		}
+		*held = append(*held, heldMsg{data, attrs})
+		return "held-" + attrs["refused_message_id"], nil
+	}
+}
+
+func TestPushKeepsEveryRefusedMessageOnTheHold(t *testing.T) {
+	cases := []struct {
+		name, route, reason string
+		setup               func(*Push)
+		data                []byte
+	}{
+		{"wrong route", "/internal/pubsub/payments", ReasonRoute, func(p *Push) { p.Only = []string{kafka.EventPaymentsOutcome} }, example(t, "capture.measured")},
+		{"refused type", "/internal/pubsub/results", ReasonRoute, func(p *Push) { p.Refuse = []string{kafka.EventPaymentsOutcome} }, example(t, "payments.outcome")},
+		{"no handler for the type", "/internal/pubsub/results", ReasonNotOurs, func(*Push) {}, example(t, "capture.ready")},
+		{"unreadable envelope", "/internal/pubsub/results", ReasonNotOurs, func(*Push) {}, []byte("not an envelope")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			push, handled := typedRig(t)
+			tc.setup(push)
+			var held []heldMsg
+			push.Hold = holdInto(&held, nil)
+			logs := captureLogs(t)
+			if code := servePush(push, tc.route, pushOf(tc.data)); code != http.StatusNoContent {
+				t.Fatalf("status %d; want 204 once held", code)
+			}
+			if len(handled) != 0 {
+				t.Fatalf("a refused message reached a handler: %v", handled)
+			}
+			if len(held) != 1 || string(held[0].data) != string(tc.data) {
+				t.Fatalf("held %d messages; want the original data once", len(held))
+			}
+			a := held[0].attrs
+			if a["refused_reason"] != tc.reason || a["refused_route"] != tc.route || a["refused_message_id"] != "m1" ||
+				a["refused_subscription"] != "projects/p/subscriptions/s" || a["type"] != "apparule.capture.measured" {
+				t.Fatalf("held attributes %v; want the original ones plus why and where it was refused", a)
+			}
+			kept := logLine(t, logs, "refused message kept for replay")
+			if kept["level"] != "WARN" || kept["held_id"] != "held-m1" || kept["message_id"] != "m1" || kept["reason"] != tc.reason || kept["route"] != tc.route {
+				t.Fatalf("kept line %v", kept)
+			}
+			if strings.Contains(logs.String(), "apr_") || strings.Contains(logs.String(), "not an envelope") {
+				t.Fatal("a log line carried the message body")
+			}
+		})
+	}
+}
+
+func TestPushRedeliversARefusedMessageItCouldNotHold(t *testing.T) {
+	for _, hold := range []Hold{nil, holdInto(new([]heldMsg), errors.New("publish failed"))} {
+		push, _ := typedRig(t)
+		push.Only = []string{kafka.EventPaymentsOutcome}
+		push.Hold = hold
+		logs := captureLogs(t)
+		if code := servePush(push, "/internal/pubsub/payments", pushOf(example(t, "capture.measured"))); code != http.StatusServiceUnavailable {
+			t.Fatalf("status %d; want 503 so Pub/Sub redelivers (and finally dead-letters) it", code)
+		}
+		if line := logLine(t, logs, "refused message not kept; redelivering"); line["level"] != "ERROR" || line["message_id"] != "m1" {
+			t.Fatalf("not-kept line %v", line)
+		}
+		if strings.Contains(logs.String(), "refused message kept for replay") {
+			t.Fatal("logged as kept though the hold failed")
+		}
+	}
+}
+
+func TestPushNotOursWarnsWithTheSharedText(t *testing.T) {
+	push, _ := typedRig(t)
+	logs := captureLogs(t)
+	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "capture.ready"))); code != http.StatusNoContent {
+		t.Fatalf("status %d; want 204 once held", code)
+	}
+	if line := logLine(t, logs, "push message is not ours; acknowledging"); line["level"] != "WARN" || line["type"] != "apparule.capture.ready" {
+		t.Fatalf("not-ours line %v", line)
 	}
 }

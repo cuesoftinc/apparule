@@ -32,6 +32,8 @@ type PubSubProducer struct {
 	*kafka.Builder
 	client *pubsub.Client
 	topics map[string]*pubsub.Publisher
+	// dead is <prefix>-dead-letter, where a refused push is kept (Hold).
+	dead *pubsub.Publisher
 }
 
 func NewPubSubProducer(ctx context.Context, cfg config.PubSub, contract *kafka.Contract, blobs kafka.Blobs) (*PubSubProducer, error) {
@@ -48,7 +50,18 @@ func NewPubSubProducer(ctx context.Context, cfg config.PubSub, contract *kafka.C
 		pub.EnableMessageOrdering = true
 		topics[lane] = pub
 	}
-	return &PubSubProducer{Builder: kafka.NewBuilder(contract, blobs), client: client, topics: topics}, nil
+	dead := client.Publisher(cfg.TopicPrefix + "-" + deadLetterSuffix)
+	return &PubSubProducer{Builder: kafka.NewBuilder(contract, blobs), client: client, topics: topics, dead: dead}, nil
+}
+
+// deadLetterSuffix is the dead-letter topic under PUBSUB_TOPIC_PREFIX; its
+// hold subscription keeps every message for 7 days and is never pulled.
+const deadLetterSuffix = "dead-letter"
+
+// Hold publishes a refused push to the dead-letter topic and returns the held
+// copy's message ID once Pub/Sub has accepted it (bus.Hold).
+func (p *PubSubProducer) Hold(ctx context.Context, data []byte, attrs map[string]string) (string, error) {
+	return p.dead.Publish(ctx, &pubsub.Message{Data: data, Attributes: attrs}).Get(ctx)
 }
 
 // Write publishes the batch and returns once Pub/Sub has accepted every
@@ -118,6 +131,9 @@ func attributes(m kafka.Message) map[string]string {
 func (p *PubSubProducer) Close() error {
 	for _, t := range p.topics {
 		t.Stop()
+	}
+	if p.dead != nil {
+		p.dead.Stop()
 	}
 	return p.client.Close()
 }
