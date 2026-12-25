@@ -33,7 +33,8 @@ UNRECORDED = "unrecorded"  # failed and nothing was recorded: push answers 503 s
 # A handler gets the payload and the request_id its results must carry.
 Handler = Callable[[dict, str | None], Awaitable[None]]
 # Called with (event, data, request_id) once a handler has kept failing.
-FailureHandler = Callable[[str, dict, str | None], Awaitable[None]]
+# Answers a message whose handler kept failing; returns False when it had nothing to record (then the message is UNRECORDED).
+FailureHandler = Callable[[str, dict, str | None], Awaitable[bool | None]]
 
 ATTEMPTS = 3
 BACKOFF_SECONDS = 1.0
@@ -151,11 +152,11 @@ class Dispatcher:
             # Nothing can be recorded (no recorder, or the claim check never loaded): on Pub/Sub it must come again.
             return UNRECORDED
         try:
-            await self._on_failure(event, data, request_id)
+            recorded = await self._on_failure(event, data, request_id)
         except Exception:
             log.exception("recording the failure failed", extra={"event": event, "request_id": request_id})
             return UNRECORDED
-        return DONE
+        return UNRECORDED if recorded is False else DONE
 
 
 class Consumer:

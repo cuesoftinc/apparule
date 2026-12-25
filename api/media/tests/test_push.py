@@ -97,6 +97,16 @@ def test_a_failure_with_no_recorder_is_redelivered(contract, store):
     assert pool.client().post("/internal/pubsub", json=push_body(example("media.transcode_requested")), headers=AUTH).status_code == 503
 
 
+def test_a_failure_the_recorder_had_nothing_to_record_for_is_redelivered(contract, store):
+    pool = Pool(contract, store, fail=RuntimeError("away"))
+
+    async def nothing_to_record(event, msg, request_id):
+        return False
+
+    pool.dispatcher._on_failure = nothing_to_record
+    assert pool.client().post("/internal/pubsub", json=push_body(example("media.transcode_requested")), headers=AUTH).status_code == 503
+
+
 class BrokenStore:
     bucket = "test-bucket"
 

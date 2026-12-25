@@ -147,12 +147,14 @@ async def _serve(app: FastAPI):
             topics.RECONCILE_REQUESTED: on_reconcile,
         }
 
-    async def on_failure(event: str, msg: dict, request_id: str | None) -> None:
+    async def on_failure(event: str, msg: dict, request_id: str | None) -> bool:
         outcome = failed_outcome(event, msg)
         if outcome is None:
-            return  # nothing to decide: logged by the consumer and dropped
+            # Nothing to decide, so nothing is recorded: on Pub/Sub it comes again, then dead-letters to the hold (never dropped).
+            return False
         key = outcome.get("request_id") or outcome.get("designer_id") or ""
         await send(outcome, key, event.removeprefix("apparule."), time.monotonic(), request_id)
+        return True
 
     if pubsub:
         # No consumer, no broker and nothing to drain: Pub/Sub pushes each message to /internal/pubsub. /internal/settle stays for the
