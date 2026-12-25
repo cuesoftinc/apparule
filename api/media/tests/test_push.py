@@ -38,6 +38,16 @@ class Pool:
         self.handled: list[tuple[dict, str | None]] = []
         self.failed: list[tuple[str, str | None]] = []
         self.fail = fail
+        self.held: list[tuple[bytes, dict[str, str]]] = []
+        self.hold_error: Exception | None = None
+
+        async def hold(data, attributes):
+            if self.hold_error is not None:
+                raise self.hold_error
+            self.held.append((data, attributes))
+            return f"held-{attributes['refused_message_id']}"
+
+        self.hold = hold
 
         async def handler(msg, request_id):
             if self.fail is not None:
@@ -51,9 +61,9 @@ class Pool:
 
         self.dispatcher = Dispatcher({topics.TRANSCODE_REQUESTED: handler}, contract, store, on_failure, attempts=3, backoff=0)
 
-    def client(self, audience=AUDIENCE, invokers=(INVOKER,), verify=good) -> TestClient:
+    def client(self, audience=AUDIENCE, invokers=(INVOKER,), verify=good, hold="default") -> TestClient:
         app = FastAPI()
-        app.include_router(push.router([self.dispatcher], audience, list(invokers), verify))
+        app.include_router(push.router([self.dispatcher], audience, list(invokers), verify, self.hold if hold == "default" else hold))
         return TestClient(app)
 
 
@@ -87,10 +97,11 @@ def test_an_invalid_envelope_is_acknowledged_and_dropped(pool):
     assert pool.handled == [] and pool.failed == []
 
 
-def test_events_that_are_not_this_pools_are_acknowledged_and_skipped(pool):
+def test_events_that_are_not_this_pools_are_kept_on_the_hold_then_acknowledged(pool):
     for value in ({"type": "expendit.import.ready", "version": "1.0", "id": "1"}, example("capture.ready")):
         assert pool.client().post("/internal/pubsub", json=push_body(value), headers=AUTH).status_code == 204
     assert pool.handled == [] and pool.failed == []
+    assert len(pool.held) == 2 and all(a["refused_reason"] == "not_ours" for _, a in pool.held)
 
 
 @pytest.mark.parametrize(
@@ -105,7 +116,7 @@ def test_events_that_are_not_this_pools_are_acknowledged_and_skipped(pool):
         json.dumps({"message": {"data": base64.b64encode(b"[1]").decode()}}).encode(),
     ],
 )
-def test_a_push_body_redelivery_cannot_fix_is_acknowledged(pool, body):
+def test_a_push_body_redelivery_cannot_fix_is_acknowledged_and_any_data_kept(pool, body):
     response = pool.client().post("/internal/pubsub", content=body, headers=AUTH | {"Content-Type": "application/json"})
     assert response.status_code == 204
     assert pool.handled == [] and pool.failed == []
@@ -211,3 +222,28 @@ def test_on_pubsub_the_app_has_no_consumer_and_no_wake_and_settle_only_answers(m
         settled = client.post("/internal/settle", headers={"Authorization": "Bearer common"})
         assert settled.status_code == 200 and settled.json()["caught_up"] is True
     assert events == ["started", ("request", message["request_id"]), "stopped"]
+
+
+def test_a_refused_message_is_kept_unchanged_with_why_and_where(pool, caplog):
+    value = {"type": "expendit.import.ready", "version": "1.0", "id": "1", "secret": "apr_do_not_log"}
+    raw = json.dumps(value).encode()
+    response = pool.client().post("/internal/pubsub", json=push_body(raw), headers=AUTH)
+    assert response.status_code == 204
+    [(data, attributes)] = pool.held
+    assert data == raw
+    assert attributes["type"] == "x" and attributes["refused_reason"] == "not_ours" and attributes["refused_route"] == "/internal/pubsub"
+    assert attributes["refused_message_id"] == "m-1" and attributes["refused_subscription"].startswith("projects/p/subscriptions/")
+    kept = [r for r in caplog.records if r.getMessage() == "refused message kept for replay"]
+    assert len(kept) == 1 and kept[0].held_id == "held-m-1" and kept[0].message_id == "m-1"
+    assert "apr_do_not_log" not in caplog.text
+
+
+@pytest.mark.parametrize("setup", ["no hold", "hold fails"])
+def test_a_refused_message_that_cannot_be_kept_is_redelivered(pool, caplog, setup):
+    hold = None if setup == "no hold" else "default"
+    pool.hold_error = RuntimeError("pubsub away") if setup == "hold fails" else None
+    response = pool.client(hold=hold).post("/internal/pubsub", json=push_body({"type": "expendit.import.ready", "version": "1.0", "id": "1"}), headers=AUTH)
+    assert response.status_code == 503
+    assert pool.held == []
+    assert [r.levelname for r in caplog.records if r.getMessage() == "refused message not kept; redelivering"] == ["ERROR"]
+    assert "refused message kept for replay" not in caplog.text

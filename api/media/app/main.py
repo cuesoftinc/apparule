@@ -96,7 +96,7 @@ async def _serve(app: FastAPI):
         if not settings.internal_audience or not settings.pubsub_push_invoker_list:
             log.error("INTERNAL_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every push will be refused")
         dispatcher = Dispatcher({topics.TRANSCODE_REQUESTED: worker.on_request}, contract, store, worker.on_failure)
-        app.include_router(push.router([dispatcher], settings.internal_audience, settings.pubsub_push_invoker_list))
+        app.include_router(push.router([dispatcher], settings.internal_audience, settings.pubsub_push_invoker_list, hold=getattr(producer, "hold", None)))
     else:
         consumer = Consumer("media", {topics.TRANSCODE_REQUESTED: worker.on_request}, settings, contract, store, worker.on_failure, background=not settings.on_cloud_run)
 

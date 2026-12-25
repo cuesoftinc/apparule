@@ -162,7 +162,9 @@ async def _serve(app: FastAPI):
 
         if not settings.internal_audience or not settings.pubsub_push_invoker_list:
             log.error("INTERNAL_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every push will be refused")
-        app.include_router(push.router([Dispatcher(handlers, contract, store, on_failure)], settings.internal_audience, settings.pubsub_push_invoker_list))
+        app.include_router(
+            push.router([Dispatcher(handlers, contract, store, on_failure)], settings.internal_audience, settings.pubsub_push_invoker_list, hold=getattr(producer, "hold", None))
+        )
         app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
         consumer = None
         restore_connects = None

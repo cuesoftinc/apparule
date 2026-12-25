@@ -71,3 +71,12 @@ class PubSubProducer:
                 with contextlib.suppress(RuntimeError):
                     self._client.resume_publish(topic, key)
             raise
+
+    async def hold(self, data: bytes, attributes: dict[str, str]) -> str:
+        """Keeps a refused push on <prefix>-dead-letter (its hold subscription is never pulled) and returns the held copy's message ID
+        once Pub/Sub accepted it (app.push.Hold). No ordering key: a held message is replayed one at a time."""
+        if self._client is None:
+            raise RuntimeError("pubsub publisher is not started")
+        topic = self._client.topic_path(self._project, f"{self._topic_prefix}-dead-letter")
+        future = self._client.publish(topic, data, **attributes)
+        return await asyncio.wait_for(asyncio.wrap_future(future), PUBLISH_SECONDS)
