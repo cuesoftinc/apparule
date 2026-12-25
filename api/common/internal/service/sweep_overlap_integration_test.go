@@ -118,3 +118,39 @@ func TestASecondPayoutReleasedForOneOrderIsNotBookedTwice(t *testing.T) {
 		t.Fatalf("the second outcome is kept for a person: %d", n)
 	}
 }
+
+// A payout that failed (here refused at send, so nothing was booked) leaves the payment held. When the sweep retries it
+// and commerce releases it, the release is booked normally: the not-held guard is only for a second release.
+func TestAPayoutThatFailedThenIsRetriedAndReleasedIsBookedNormally(t *testing.T) {
+	r := unpaidDelivery(t, "failthenok1")
+	if got := r.paymentState(t); got != "held" {
+		t.Fatalf("a failed payout leaves the payment held: %q", got)
+	}
+	ctx := context.Background()
+	job := &sweep.Sweeper{DB: r.e.db, Services: r.e.s, Now: r.e.s.Now}
+	if err := job.Orders(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if sent := r.transitions(t); len(sent) != 1 {
+		t.Fatalf("the sweep asks for the payout again, once: %+v", sent)
+	}
+	if got := r.paymentState(t); got != "held" {
+		t.Fatalf("still held when the answer arrives: %q", got)
+	}
+	notes := countWhere(t, r.e, `SELECT count(*) FROM notification WHERE kind = 'payout' AND payload_ref = $1`, r.id)
+	r.outcomeTo(t, "retry-"+r.id, map[string]any{"kind": "payout_released", "reference": "po_" + r.id, "provider_ref": "TRF_1",
+		"amount": money(81_000), "fee": money(9_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -90_000}, {"account": "designer_payable", "amount": 81_000}, {"account": "platform_fee", "amount": 9_000}}})
+	if got := r.escrowBalance(t); got != -90_000 {
+		t.Fatalf("the release books the escrow out: %d", got)
+	}
+	if got := r.paymentState(t); got != "released" {
+		t.Fatalf("the payment is released: %q", got)
+	}
+	if n := countWhere(t, r.e, `SELECT count(*) FROM payment_outcome WHERE request_id = $1 AND attention = 'not_applied'`, r.id); n != 0 {
+		t.Fatalf("nothing is set aside: %d", n)
+	}
+	if got := countWhere(t, r.e, `SELECT count(*) FROM notification WHERE kind = 'payout' AND payload_ref = $1`, r.id); got != notes+1 {
+		t.Fatalf("the designer is told once: %d, was %d", got, notes)
+	}
+}
