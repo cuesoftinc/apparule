@@ -87,15 +87,40 @@ def test_a_message_that_keeps_failing_is_recorded_and_acknowledged(contract, sto
     assert pool.failed == [(topics.ORDERS_TRANSITION, message["request_id"])]
 
 
-def test_the_failure_recorder_failing_is_still_acknowledged_as_kafka_commits(contract, store):
-    pool = Pool(contract, store, fail=RuntimeError("paystack away"), record_fails=True)
-    assert pool.client().post("/internal/pubsub", json=push_body(example("orders.transition")), headers=AUTH).status_code == 204
+def test_a_failure_the_recorder_could_not_record_is_redelivered(contract, store):
+    pool = Pool(contract, store, fail=RuntimeError("away"), record_fails=True)
+    assert pool.client().post("/internal/pubsub", json=push_body(example("orders.transition")), headers=AUTH).status_code == 503
 
 
-def test_an_invalid_envelope_is_acknowledged_and_dropped(pool):
+def test_a_failure_with_no_recorder_is_redelivered(contract, store):
+    pool = Pool(contract, store, fail=RuntimeError("away"))
+    pool.dispatcher._on_failure = None
+    assert pool.client().post("/internal/pubsub", json=push_body(example("orders.transition")), headers=AUTH).status_code == 503
+
+
+class BrokenStore:
+    bucket = "test-bucket"
+
+    async def get(self, key: str) -> bytes:
+        raise ConnectionError("storage away")
+
+
+def test_a_claim_check_that_never_loads_is_redelivered_not_dropped(contract):
+    pool = Pool(contract, BrokenStore())
+    message = {k: v for k, v in example("orders.transition").items() if k != "data"}
+    message["data_ref"] = {"bucket": "test-bucket", "key": "x/compute/m.json", "size": 2, "content_type": "application/json"}
+    assert pool.client().post("/internal/pubsub", json=push_body(message), headers=AUTH).status_code == 503
+    assert pool.handled == [] and pool.failed == [] and pool.held == []
+
+
+def test_an_off_contract_envelope_is_kept_on_the_hold_then_acknowledged(pool):
     message = example("orders.transition") | {"version": "2.0"}
     assert pool.client().post("/internal/pubsub", json=push_body(message), headers=AUTH).status_code == 204
     assert pool.handled == [] and pool.failed == []
+    [(data, attributes)] = pool.held
+    assert json.loads(data) == message and attributes["refused_reason"] == "invalid"
+    pool.hold_error = RuntimeError("pubsub away")
+    assert pool.client().post("/internal/pubsub", json=push_body(message), headers=AUTH).status_code == 503
 
 
 def test_events_that_are_not_this_pools_are_kept_on_the_hold_then_acknowledged(pool):
@@ -106,21 +131,25 @@ def test_events_that_are_not_this_pools_are_kept_on_the_hold_then_acknowledged(p
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "kept"),
     [
-        b"not json",
-        b"[]",
-        json.dumps({"subscription": "s"}).encode(),
-        json.dumps({"message": {"attributes": {}}}).encode(),
-        json.dumps({"message": {"data": "!!not base64!!"}}).encode(),
-        json.dumps({"message": {"data": base64.b64encode(b"not json").decode()}}).encode(),
-        json.dumps({"message": {"data": base64.b64encode(b"[1]").decode()}}).encode(),
+        (b"not json", 0),
+        (b"[]", 0),
+        (json.dumps({"subscription": "s"}).encode(), 0),
+        (json.dumps({"message": {"attributes": {}}}).encode(), 0),
+        (json.dumps({"message": {"data": "!!not base64!!"}}).encode(), 0),
+        # Message data that is no envelope is still kept, unchanged, for a person.
+        (json.dumps({"message": {"data": base64.b64encode(b"not json").decode()}}).encode(), 1),
+        (json.dumps({"message": {"data": base64.b64encode(b"[1]").decode()}}).encode(), 1),
     ],
 )
-def test_a_push_body_redelivery_cannot_fix_is_acknowledged_and_any_data_kept(pool, body):
+def test_a_push_body_redelivery_cannot_fix_is_acknowledged_and_any_data_kept(pool, body, kept):
     response = pool.client().post("/internal/pubsub", content=body, headers=AUTH | {"Content-Type": "application/json"})
     assert response.status_code == 204
     assert pool.handled == [] and pool.failed == []
+    assert len(pool.held) == kept
+    if kept:
+        assert pool.held[0][1]["refused_reason"] == "not_ours"
 
 
 def test_cancelled_work_is_not_acknowledged(contract, store):

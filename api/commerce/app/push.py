@@ -4,9 +4,10 @@ A push subscription (IaC filters on the `type` attribute) posts each message her
 account. The route checks that token the way /internal/settle does (INTERNAL_AUDIENCE, but the callers are PUBSUB_PUSH_INVOKERS),
 decodes the envelope and runs the same per-message routine the Kafka consumer runs (kafka.consumer.Dispatcher.handle).
 
-The answer is the acknowledgement: 204 whenever the Kafka consumer would have committed: handled, failed and recorded,
-off-contract, or a push body that holds no message at all. A message this service does not act on (no handler for its type, an
-unreadable envelope) is never acknowledged and dropped: it is first kept on the dead-letter hold (`hold`, the dead-letter topic
+The answer is the acknowledgement: 204 once a message is handled, its failure recorded, or kept on the hold, and for a push body
+that holds no message data at all (nothing to keep). A failure nothing recorded (no recorder, or a claim check that never loaded)
+is answered 503, so Pub/Sub redelivers and at the end dead-letters it. A message this service does not act on (no handler for its
+type, an unreadable or off-contract envelope) is never acknowledged and dropped: it is first kept on the dead-letter hold (`hold`, the dead-letter topic
 whose hold subscription is never pulled) with why and where it was refused, so it can be replayed; when it cannot be kept the
 answer is 503. Otherwise 5xx only when it would not have committed: the work was cancelled mid-message, so Pub/Sub redelivers (and
 dead-letters after its attempts). 401 and 403 are refused callers; Pub/Sub retries those, so a wrong push account shows up as
@@ -24,7 +25,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from kafka import envelope
-from kafka.consumer import Dispatcher
+from kafka.consumer import INVALID, UNRECORDED, Dispatcher
 from kafka.topics import TOPIC_FOR
 from settle import _error, authorize, verify_google_token
 
@@ -34,6 +35,7 @@ log = logging.getLogger(__name__)
 Hold = Callable[[bytes, dict[str, str]], Awaitable[str]]
 
 REASON_NOT_OURS = "not_ours"
+REASON_INVALID = "invalid"  # off-contract for this service: can never succeed, kept for a person (as Go's DeadMessage)
 
 
 async def _envelope_of(request: Request) -> tuple[dict | None, dict, bytes | None, dict[str, str]]:
@@ -61,15 +63,15 @@ async def _envelope_of(request: Request) -> tuple[dict | None, dict, bytes | Non
     return (value if isinstance(value, dict) else None), where, raw or None, attributes
 
 
-async def _keep(hold: Hold | None, raw: bytes, attributes: dict[str, str], where: dict, event: str | None, route: str) -> Response:
+async def _keep(hold: Hold | None, raw: bytes, attributes: dict[str, str], where: dict, event: str | None, route: str, reason: str = REASON_NOT_OURS) -> Response:
     """Keeps a refused message on the dead-letter hold: 204 once held, 503 (redeliver) when it could not be kept. Logs IDs, the type
     and the route only, never the body."""
-    ids = {"message_id": where.get("message_id", ""), "event": event, "route": route, "reason": REASON_NOT_OURS}
+    ids = {"message_id": where.get("message_id", ""), "event": event, "route": route, "reason": reason}
     if hold is None:
         log.error("refused message not kept; redelivering", extra=ids | {"error": "no hold configured"})
         return _error(503, "unavailable", "Not kept; redeliver")
     held_attrs = attributes | {
-        "refused_reason": REASON_NOT_OURS,
+        "refused_reason": reason,
         "refused_route": route,
         "refused_subscription": where.get("subscription", ""),
         "refused_message_id": where.get("message_id", ""),
@@ -103,10 +105,15 @@ def router(dispatchers: Sequence[Dispatcher], audience: str, invokers: Sequence[
             log.warning("push message is not ours; acknowledging", extra=where | {"event": event})
             return await _keep(hold, raw, attributes, where, event, request.url.path)
         try:
-            await dispatcher.handle(TOPIC_FOR[event], value)
+            outcome = await dispatcher.handle(TOPIC_FOR[event], value)
         except asyncio.CancelledError:
             log.warning("push handling cancelled; not acknowledging", extra=where | {"event": event})
             return _error(503, "unavailable", "Cancelled; redeliver")
+        if outcome == INVALID:
+            return await _keep(hold, raw, attributes, where, event, request.url.path, REASON_INVALID)
+        if outcome == UNRECORDED:
+            log.error("push message failed unrecorded; redelivering", extra=where | {"event": event})
+            return _error(503, "unavailable", "Failed unrecorded; redeliver")
         log.info("push message done", extra=where | {"event": event})
         return Response(status_code=204)
 
