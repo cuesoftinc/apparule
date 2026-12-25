@@ -257,3 +257,25 @@ func TestEveryEventHasATopicToReplayTo(t *testing.T) {
 		t.Fatal("money events go to payments, the rest to their lane")
 	}
 }
+
+func TestTheHoldSweepRemovesOnlyAppliedMoneyEventsAndNeverPublishes(t *testing.T) {
+	hold := newFakeHold(t)
+	hold.limit = 1 // the sweep must walk past the first pull
+	hold.msgs = append(hold.msgs, Held{AckID: "a4", ID: "h4", Data: example(t, "payments.outcome"), Attributes: map[string]string{}})
+	applied := func(_ context.Context, m Held) (bool, error) {
+		if m.ID == "h4" {
+			return false, errors.New("db away")
+		}
+		return m.ID == "h1", nil
+	}
+	resolved, left, err := ResolveApplied(context.Background(), hold, applied)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved != 1 || left != 3 || len(hold.acked) != 1 || hold.acked[0] != "a1" {
+		t.Fatalf("resolved %d left %d acked %v; want only the applied money event removed", resolved, left, hold.acked)
+	}
+	if len(hold.leased) != 0 {
+		t.Fatalf("%d left leased; want everything else handed back", len(hold.leased))
+	}
+}

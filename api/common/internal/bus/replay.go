@@ -161,6 +161,56 @@ func Resolve(ctx context.Context, store HeldStore, applied Applied, heldID strin
 	return m, nil
 }
 
+// ResolveApplied walks the whole hold and removes every money event whose
+// outcome applied says is in place (the hold sweep): commerce decided it again
+// and common applied it, so the held copy is spent. Nothing is ever published.
+// Every other message, money not yet applied included, is handed back
+// untouched at the end. It returns how many it removed and how many it left.
+func ResolveApplied(ctx context.Context, store HeldStore, applied Applied) (resolved, left int, err error) {
+	var leased []string
+	defer func() {
+		if len(leased) == 0 {
+			return
+		}
+		if rerr := store.Release(context.WithoutCancel(ctx), leased); rerr != nil {
+			slog.WarnContext(ctx, "held messages not released; they return when their lease ends", "count", len(leased), "error", rerr)
+		}
+	}()
+	for round := 0; round < pullRounds; round++ {
+		batch, perr := store.Pull(ctx)
+		if perr != nil {
+			return resolved, left, fmt.Errorf("pull the hold: %w", perr)
+		}
+		if len(batch) == 0 {
+			break
+		}
+		for _, m := range batch {
+			event := envelopeType(m.Data)
+			if !IsMoney(event) {
+				leased, left = append(leased, m.AckID), left+1
+				continue
+			}
+			ok, aerr := applied(ctx, m)
+			if aerr != nil || !ok {
+				if aerr != nil {
+					slog.WarnContext(ctx, "held money event not checked; left on the hold", "held_id", m.ID, "type", event, "error", aerr)
+				}
+				leased, left = append(leased, m.AckID), left+1
+				continue
+			}
+			if aerr := store.Ack(ctx, m.AckID); aerr != nil {
+				slog.WarnContext(ctx, "held money event applied but not removed; the next sweep tries again", "held_id", m.ID, "error", aerr)
+				leased, left = append(leased, m.AckID), left+1
+				continue
+			}
+			resolved++
+			slog.InfoContext(ctx, "held money event resolved", "held_id", m.ID, "type", event,
+				"refused_route", m.Attributes["refused_route"])
+		}
+	}
+	return resolved, left, nil
+}
+
 func replayOne(ctx context.Context, store HeldStore, publish Republish, m Held) error {
 	event := envelopeType(m.Data)
 	if IsMoney(event) {
