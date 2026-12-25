@@ -622,3 +622,96 @@ func TestPaymentSweepCompletesOnAOneConnectionPool(t *testing.T) {
 		t.Fatalf("the sweep did not finish on a one-connection pool: %v", err)
 	}
 }
+
+// A payment whose decision never came back (commerce's answer was refused on a push route and held, or lost) is put
+// right by the pending-payment sweep without that route: Paystack still says success, the stored event has no decision
+// after providerEventResendAfter, so the sweep hands the same event to commerce again. Both answers carry the same
+// outcome id, and the order is paid once. A fresh undecided event is never raced, and a paid order is never re-sent.
+func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	designer := e.signIn(t, "uid-resend-designer", "resend-designer@example.com")
+	if _, err := enableAdultDesigner(e.s, ctx, designer, "Resend Test Designer", ""); err != nil {
+		t.Fatal(err)
+	}
+	designer = e.refresh(t, designer)
+	customer := e.signIn(t, "uid-resend-customer", "resend-customer@example.com")
+	reference := "apr_lost_decision_1"
+	order := insertPaymentOrder(t, e, customer, designer, reference, "pending", "quoted")
+	e.s.PaystackBaseURL = "https://api.paystack.test"
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		body := fmt.Sprintf(`{"status":true,"data":{"id":%d,"status":"success","reference":%q,"amount":1000,"currency":"NGN","domain":"test"}}`,
+			transactionIDFor(reference), reference)
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})}
+	reopen := func(age string) {
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE payment_attempt SET last_verification_at = NULL WHERE reference = $1`, reference); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `UPDATE provider_event SET received_at = now() - $2::interval WHERE payload->>'reference' = $1`, reference, age)
+			return err
+		})
+	}
+
+	// First sweep: stored and handed to commerce once. Its decision is lost: nothing applies it.
+	if requested, err := e.s.VerifyPendingPayment(ctx, reference); err != nil || !requested {
+		t.Fatalf("first sweep: requested=%v err=%v", requested, err)
+	}
+	// e.outbox marks what it returns published, so each read is what was queued since the last one.
+	first := e.outbox(t, kafka.EventPaymentsProviderEvent)
+	if len(first) != 1 {
+		t.Fatalf("first sweep queued %d provider events, want 1", len(first))
+	}
+	// Still undecided but only a minute old: a decision may be on its way, so nothing is sent again.
+	reopen("1 minute")
+	if _, err := e.s.VerifyPendingPayment(ctx, reference); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.outbox(t, kafka.EventPaymentsProviderEvent)); n != 0 {
+		t.Fatalf("a fresh undecided event was sent again: %d provider events", n)
+	}
+	// Undecided past the wait: the same event goes to commerce again.
+	reopen("11 minutes")
+	if _, err := e.s.VerifyPendingPayment(ctx, reference); err != nil {
+		t.Fatal(err)
+	}
+	again := e.outbox(t, kafka.EventPaymentsProviderEvent)
+	if len(again) != 1 || again[0]["provider_event_id"] != first[0]["provider_event_id"] {
+		t.Fatalf("want the same stored event queued again, got %v", again)
+	}
+	events := append(first, again...)
+
+	// Commerce answers both with the one outcome id it derives from the event; the order is paid once.
+	eventID := fmt.Sprint(events[0]["provider_event_id"])
+	outcome := map[string]any{
+		"outcome_id": uuid.NewSHA1(uuid.NameSpaceURL, []byte("apparule:payments:"+eventID)).String(), "kind": "charge_settled",
+		"request_id": order, "reference": reference, "provider_ref": fmt.Sprint(transactionIDFor(reference)),
+		"provider_event_id": eventID,
+		"amount":            map[string]any{"amount": 1000, "currency": "NGN"},
+		"fee":               map[string]any{"amount": 100, "currency": "NGN"},
+		"ledger":            []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}},
+	}
+	raw, err := json.Marshal(outcome)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.contract.Validate(kafka.EventPaymentsOutcome, raw); err != nil {
+		t.Fatal(err)
+	}
+	for range events {
+		if err := e.s.OnPaymentOutcome(kafka.WithRequestID(ctx, uuid.NewString()), raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertSingleSettlement(t, e, order, reference)
+
+	// Paid: the sweep no longer claims it, so nothing is sent a third time.
+	reopen("11 minutes")
+	if requested, err := e.s.VerifyPendingPayment(ctx, reference); err != nil || requested {
+		t.Fatalf("paid order swept again: requested=%v err=%v", requested, err)
+	}
+	if n := len(e.outbox(t, kafka.EventPaymentsProviderEvent)); n != 0 {
+		t.Fatalf("paid order was sent again: %d provider events", n)
+	}
+}
