@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import types
 from pathlib import Path
@@ -131,3 +132,35 @@ def test_the_image_sets_the_hub_offline_after_the_weights_are_fetched():
     text = (Path(__file__).resolve().parents[1] / "Dockerfile").read_text(encoding="utf-8")
     assert text.index("python fetch_weights.py") < text.index("HF_HUB_OFFLINE=1")
     assert "MODEL_OFFLINE=true" in text and "TRANSFORMERS_OFFLINE=1" in text
+
+
+def test_the_image_takes_torch_only_from_the_cpu_index_at_the_one_pinned_version():
+    root = Path(__file__).resolve().parents[1]
+    text = (root / "Dockerfile").read_text(encoding="utf-8")
+    pins = [line for line in (root / "requirements-model.txt").read_text(encoding="utf-8").splitlines() if line.startswith("torch==")]
+    assert len(pins) == 1
+    # No second torch version in the image: the version comes from requirements-model.txt alone.
+    assert re.search(r"torch==\d", text) is None
+    assert "--index-url https://download.pytorch.org/whl/cpu" in text and "torch.version.cuda" in text
+    assert text.index("fetch_weights.py /models") < text.index("classifier.siglip bake /models")
+
+
+def _fake_bake(tmp_path, key: str) -> None:
+    np.savez(tmp_path / siglip.PROMPTS_FILE, key=np.array(key), **{name: np.full((len(p), 4), 0.5, np.float32) for name, p in siglip.prompt_sets().items()})
+
+
+def test_baked_prompts_are_read_only_when_made_for_this_model_prompts_and_torch(tmp_path):
+    assert siglip.read_baked(str(tmp_path), "2.16.0+cpu") is None
+    _fake_bake(tmp_path, siglip.prompts_key("2.16.0+cpu"))
+    baked = siglip.read_baked(str(tmp_path), "2.16.0+cpu")
+    assert baked is not None and set(baked) == set(siglip.prompt_sets())
+    assert all(baked[name].shape[0] == len(prompts) for name, prompts in siglip.prompt_sets().items())
+    # Another torch, or no cache dir: encode at start.
+    assert siglip.read_baked(str(tmp_path), "2.17.0+cpu") is None
+    assert siglip.read_baked(None, "2.16.0+cpu") is None
+
+
+def test_changing_any_prompt_invalidates_the_bake(monkeypatch):
+    before = siglip.prompts_key("2.16.0+cpu")
+    monkeypatch.setattr(siglip, "SAFE_REFERENCE", (*siglip.SAFE_REFERENCE, "a photo of a hat"))
+    assert siglip.prompts_key("2.16.0+cpu") != before

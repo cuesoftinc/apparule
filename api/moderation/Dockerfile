@@ -19,8 +19,16 @@ RUN for i in 1 2 3 4 5; do \
 ARG WITH_MODEL=true
 COPY api/moderation/requirements.txt api/moderation/requirements-model.txt ./
 RUN pip install -r requirements.txt
+# torch comes only from the CPU index, at the version requirements-model.txt pins (one pin, so a dependency bump cannot
+# pull the CUDA build from PyPI: on 22 Dec 2026 that tripled the image to 5.2 GB and slowed every cold start). The build
+# fails if the installed torch carries CUDA.
 RUN if [ "$WITH_MODEL" = "true" ]; then \
-      pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu && pip install -r requirements-model.txt; \
+      TORCH="$(grep -E '^torch==' requirements-model.txt)" && [ -n "$TORCH" ] \
+      && pip install "$TORCH" --index-url https://download.pytorch.org/whl/cpu \
+      && grep -v -E '^torch==' requirements-model.txt > /tmp/rest.txt \
+      && pip install -r /tmp/rest.txt "$TORCH" --extra-index-url https://download.pytorch.org/whl/cpu \
+      && rm /tmp/rest.txt \
+      && python -c "import sys, torch; sys.exit('torch has CUDA: ' + str(torch.version.cuda) if torch.version.cuda else 0)"; \
     fi
 
 # Only weights.py is copied first, so the weights layer is rebuilt only when a pinned revision changes.
@@ -30,6 +38,12 @@ RUN useradd -m -u 10001 appuser && mkdir -p /models && if [ "$WITH_MODEL" = "tru
 
 COPY api/moderation/ ./
 COPY api/common/contract/*.schema.json ./contract/
+# The fixed prompt texts encoded once with the baked weights (classifier/siglip.py PROMPTS_FILE): a cold start reads them
+# instead of running the text model. A start whose torch, weights or prompts differ ignores the file and encodes them.
+# Only the new file changes owner: a recursive chown here would copy every weight file into this layer again.
+RUN if [ "$WITH_MODEL" = "true" ]; then \
+      HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m classifier.siglip bake /models && chown appuser /models/prompt-embeddings.npz; \
+    fi
 RUN chown -R appuser /app
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
 USER appuser
