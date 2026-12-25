@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A held payout could be booked twice when two runs of the hourly orders sweep overlapped. Cloud Scheduler retries an hourly job whose answer is late, and a cold start can take longer than its deadline, so a retry could start while the first run was still working. Both runs then asked commerce for the same payout. Paystack paid once, by the shared transfer reference, but common booked the escrow out twice and told the designer twice. Now one orders run holds a transaction-level lock, and a run that overlaps it skips its work. A `payout_released` for a payment that is no longer held writes no ledger lines and is kept for a person (`not_applied`). Tests prove both, and fail on the old code.
+
 ## [1.2.35] - 2026-12-24
 
 ### Fixed
