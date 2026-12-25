@@ -1479,6 +1479,14 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		if m.Kind == "charge_settled" {
 			return s.settleCharge(ctx, tx, o, m, &confirmedAfter)
 		}
+		if m.Kind == "payout_released" && (o.Payment == nil || o.Payment.State != "held") {
+			// A payout is released from a held payment only. A second payout_released for the same order (two asks
+			// for one payout, each answered under its own outcome id; Paystack paid once by the shared transfer
+			// reference) must not book the escrow out again or tell the designer twice: keep it for a person.
+			slog.ErrorContext(ctx, "money needs attention", "step", "outcome", "kind", m.Kind, "request_id", o.ID,
+				"outcome_id", m.OutcomeID, "reason", "payout_released_when_not_held")
+			return repository.FlagOutcomeAs(ctx, tx, m.OutcomeID, "not_applied", "payout_released_when_not_held")
+		}
 		if err := repository.AppendLedger(ctx, tx, m.OutcomeID, o.ID, m.Amount.Currency, m.Ledger); err != nil {
 			return err
 		}
