@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -301,6 +302,32 @@ func TestARedeliveredSpendBatchDoesNotCloseATopUpAgain(t *testing.T) {
 	a.batchState(t, id, batch, "budget_used", "NGN", 3000000, 0)
 	if st, _, _, cs, _ := a.campaignRow(t, id); st != "budget_used" || cs != "budget_used" {
 		t.Fatalf("after the batch used the budget: %s %s", st, cs)
+	}
+	// A held copy of that batch's state (commerce read it later, so its as_of is later) is applied:
+	// the hold sweep may remove it. One for a batch common never took is spent too; a newer plain state is not.
+	heldState := func(batchID string, asOf time.Time) []byte {
+		data := map[string]any{"campaign_id": id, "state": "budget_used", "as_of": asOf.UTC().Format(time.RFC3339Nano),
+			"spent": map[string]any{"total": map[string]any{"amount": 3000000, "currency": "NGN"}, "feed": 3000000, "story": 0}}
+		if batchID != "" {
+			data["batch_id"] = batchID
+		}
+		raw, err := json.Marshal(map[string]any{"type": kafka.EventAdsCampaignState, "data": data})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	for name, c := range map[string]struct {
+		env  []byte
+		want bool
+	}{
+		"the applied batch, read later": {heldState(batch, time.Now().Add(time.Minute)), true},
+		"an unknown batch":              {heldState(newUUID(), time.Now()), true},
+		"a newer state not yet applied": {heldState("", time.Now().Add(time.Hour)), false},
+	} {
+		if applied, err := a.s.HeldMoneyApplied(context.Background(), c.env); err != nil || applied != c.want {
+			t.Fatalf("%s: applied=%v err=%v; want %v", name, applied, err, c.want)
+		}
 	}
 	// A top-up's charge says active again, after the batch was taken.
 	a.commerceState(t, id, "active", "NGN", 3000000, 0, time.Now())

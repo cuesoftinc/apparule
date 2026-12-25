@@ -680,6 +680,40 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 	if len(again) != 1 || again[0]["provider_event_id"] != first[0]["provider_event_id"] {
 		t.Fatalf("want the same stored event queued again, got %v", again)
 	}
+	// A held copy of that command may be replayed to the requests topic only when common's outbox vouches for it:
+	// the same type, request id and data. A changed one (perhaps forged by a worker) is not.
+	var rowRequest string
+	var rowData []byte
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT request_id, payload FROM outbox WHERE event = $1 AND published_at IS NOT NULL ORDER BY id LIMIT 1`,
+			kafka.EventPaymentsProviderEvent).Scan(&rowRequest, &rowData)
+	})
+	command := func(requestID string, data []byte) []byte {
+		raw, err := json.Marshal(map[string]any{"type": kafka.EventPaymentsProviderEvent, "request_id": requestID, "data": json.RawMessage(data)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	var forgedData map[string]any
+	if err := json.Unmarshal(rowData, &forgedData); err != nil {
+		t.Fatal(err)
+	}
+	forgedData["order"] = "00000000-0000-4000-8000-000000000000"
+	forgedRaw, _ := json.Marshal(forgedData)
+	for name, c := range map[string]struct {
+		env  []byte
+		want bool
+	}{
+		"common's own command":       {command(rowRequest, rowData), true},
+		"a changed body":             {command(rowRequest, forgedRaw), false},
+		"another request id":         {command(uuid.NewString(), rowData), false},
+		"no data and no claim check": {[]byte(`{"type":"` + kafka.EventPaymentsProviderEvent + `"}`), false},
+	} {
+		if vouched, err := e.s.OutboxVouches(ctx, c.env); err != nil || vouched != c.want {
+			t.Fatalf("%s: vouched=%v err=%v; want %v", name, vouched, err, c.want)
+		}
+	}
 	events := append(first, again...)
 
 	// Commerce answers both with the one outcome id it derives from the event; the order is paid once.

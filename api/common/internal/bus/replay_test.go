@@ -99,7 +99,7 @@ func TestReplaySendsTheHeldMessageToItsOwnTopicThenRemovesIt(t *testing.T) {
 	hold := newFakeHold(t)
 	var out []published
 	logs := captureLogs(t)
-	if _, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), "h2"); err != nil {
+	if _, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), noVouch, "h2"); err != nil {
 		t.Fatal(err)
 	}
 	if len(out) != 1 || out[0].suffix != "results" || string(out[0].data) != string(example(t, "capture.measured")) {
@@ -125,7 +125,7 @@ func TestReplaySendsTheHeldMessageToItsOwnTopicThenRemovesIt(t *testing.T) {
 func TestReplayNeverSendsAMoneyEvent(t *testing.T) {
 	hold := newFakeHold(t)
 	var out []published
-	_, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), "h1")
+	_, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), noVouch, "h1")
 	if !errors.Is(err, ErrMoneyHeld) {
 		t.Fatalf("err %v; want ErrMoneyHeld", err)
 	}
@@ -175,7 +175,7 @@ func TestReplayFindsAMessageFarBeyondTheFirstPull(t *testing.T) {
 			Data: example(t, "capture.measured"), Attributes: map[string]string{"type": kafka.EventCaptureMeasured}})
 	}
 	var out []published
-	if _, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), "h449"); err != nil {
+	if _, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), noVouch, "h449"); err != nil {
 		t.Fatal(err)
 	}
 	if len(out) != 1 || len(hold.msgs) != 449 {
@@ -188,19 +188,19 @@ func TestReplayFindsAMessageFarBeyondTheFirstPull(t *testing.T) {
 
 func TestReplayLeavesTheMessageHeldWhenItCannotBeSent(t *testing.T) {
 	hold := newFakeHold(t)
-	if _, err := Replay(context.Background(), hold, recordPublish(new([]published), &sync.Mutex{}, errors.New("pubsub away")), "h2"); err == nil {
+	if _, err := Replay(context.Background(), hold, recordPublish(new([]published), &sync.Mutex{}, errors.New("pubsub away")), noVouch, "h2"); err == nil {
 		t.Fatal("want an error when the publish fails")
 	}
 	if len(hold.acked) != 0 || len(hold.msgs) != 3 || hold.leased["a2"] {
 		t.Fatal("a message whose publish failed left the hold, or stayed leased")
 	}
-	if _, err := Replay(context.Background(), hold, recordPublish(new([]published), &sync.Mutex{}, nil), "h3"); err == nil || len(hold.msgs) != 3 {
+	if _, err := Replay(context.Background(), hold, recordPublish(new([]published), &sync.Mutex{}, nil), noVouch, "h3"); err == nil || len(hold.msgs) != 3 {
 		t.Fatalf("a type no topic carries: err %v, %d held; want an error and still held", err, len(hold.msgs))
 	}
 }
 
 func TestReplayOfAnIDNotHeldSaysSo(t *testing.T) {
-	_, err := Replay(context.Background(), newFakeHold(t), recordPublish(new([]published), &sync.Mutex{}, nil), "gone")
+	_, err := Replay(context.Background(), newFakeHold(t), recordPublish(new([]published), &sync.Mutex{}, nil), noVouch, "gone")
 	if !errors.Is(err, ErrNotHeld) {
 		t.Fatalf("err %v; want ErrNotHeld", err)
 	}
@@ -216,7 +216,7 @@ func TestTwoReplaysOfOneIDAtOnceSendItOnce(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := Replay(context.Background(), hold, recordPublish(&out, &mu, nil), "h2")
+			_, err := Replay(context.Background(), hold, recordPublish(&out, &mu, nil), noVouch, "h2")
 			errs <- err
 		}()
 	}
@@ -241,7 +241,7 @@ func TestTwoReplaysOfOneIDAtOnceSendItOnce(t *testing.T) {
 func TestReplayThatCannotRemoveItSaysReplayingAgainIsSafe(t *testing.T) {
 	hold := newFakeHold(t)
 	hold.ackErr = errors.New("ack failed")
-	_, err := Replay(context.Background(), hold, recordPublish(new([]published), &sync.Mutex{}, nil), "h2")
+	_, err := Replay(context.Background(), hold, recordPublish(new([]published), &sync.Mutex{}, nil), noVouch, "h2")
 	if err == nil || !strings.Contains(err.Error(), "replaying it again is safe") {
 		t.Fatalf("err %v", err)
 	}
@@ -277,5 +277,38 @@ func TestTheHoldSweepRemovesOnlyAppliedMoneyEventsAndNeverPublishes(t *testing.T
 	}
 	if len(hold.leased) != 0 {
 		t.Fatalf("%d left leased; want everything else handed back", len(hold.leased))
+	}
+}
+
+var noVouch Vouch = func(context.Context, Held) (bool, error) { return false, nil }
+
+// The dead-letter topic is open to every worker: a held command bound for a
+// topic only common may publish to is replayed only when common's own outbox
+// vouches for it, and an uploads message never (only the uploads service sends those).
+func TestReplaySendsACommandOnlyWhenItsOwnPublisherVouchesForIt(t *testing.T) {
+	cmd := Held{AckID: "c1", ID: "hc", Data: example(t, "payments.provider_event"), Attributes: map[string]string{}}
+	upl := Held{AckID: "u1", ID: "hu", Data: example(t, "media.uploaded"), Attributes: map[string]string{}}
+	hold := &fakeHold{leased: map[string]bool{}, msgs: []Held{cmd, upl}}
+	var out []published
+	publish := recordPublish(&out, &sync.Mutex{}, nil)
+	if _, err := Replay(context.Background(), hold, publish, noVouch, "hc"); !errors.Is(err, ErrUnvouched) {
+		t.Fatalf("unvouched command: err %v; want ErrUnvouched", err)
+	}
+	broken := func(context.Context, Held) (bool, error) { return false, errors.New("db away") }
+	if _, err := Replay(context.Background(), hold, publish, broken, "hc"); err == nil {
+		t.Fatal("want an error when the outbox cannot be read")
+	}
+	yes := func(_ context.Context, m Held) (bool, error) { return true, nil }
+	if _, err := Replay(context.Background(), hold, publish, yes, "hu"); !errors.Is(err, ErrUnvouched) {
+		t.Fatalf("uploads message: err %v; want ErrUnvouched even when vouched", err)
+	}
+	if len(out) != 0 || len(hold.msgs) != 2 || len(hold.leased) != 0 {
+		t.Fatalf("published %d held %d leased %d; want nothing sent, both held, none leased", len(out), len(hold.msgs), len(hold.leased))
+	}
+	if _, err := Replay(context.Background(), hold, publish, yes, "hc"); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].suffix != "requests" || len(hold.msgs) != 1 {
+		t.Fatalf("published %+v held %d; want the vouched command sent to requests and removed", out, len(hold.msgs))
 	}
 }

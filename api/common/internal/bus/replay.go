@@ -60,7 +60,15 @@ const pullRounds = 100
 
 // ErrNotHeld means no message with that ID is on the hold now: it was replayed
 // already, it expired after 7 days, or another replay holds its lease.
-var ErrNotHeld = errors.New("not on the hold: replayed already, expired (7 days), or being replayed by someone else")
+var ErrNotHeld = errors.New("not on the hold: replayed already, expired (7 days), or leased by another replay or the 15-minute hold sweep (try again in a minute)")
+
+// ErrUnvouched refuses to replay a message bound for a topic only one service
+// may publish to (requests: common; uploads: the uploads service) when nothing
+// proves that service sent it: the dead-letter topic is open to every worker,
+// so a held command could be forged, and replaying it would publish it with
+// the replayer's rights. A requests command is vouched for by a matching row in
+// common's outbox (kept 7 days, as the hold).
+var ErrUnvouched = errors.New("not replayed: nothing proves its topic's own publisher sent it (no matching outbox row)")
 
 // ErrMoneyHeld refuses to replay a money event (payments.outcome,
 // ads.campaign_state): only commerce may decide money, so its stored body is
@@ -114,17 +122,24 @@ func find(ctx context.Context, store HeldStore, heldID string) (Held, error) {
 	return Held{}, ErrNotHeld
 }
 
+// Vouch reports whether the held message m was sent by its topic's own
+// publisher (for a requests command: a matching row in common's outbox).
+type Vouch func(ctx context.Context, m Held) (bool, error)
+
 // Replay sends the held message heldID once more to the topic its type
 // belongs on, with its original attributes, and only then removes it from the
-// hold. Anything that stops it (a money event, no topic for its type, the
-// publish failing) leaves it held. Safe to repeat: the receivers keep one
-// result per event, so a message replayed twice is applied once.
-func Replay(ctx context.Context, store HeldStore, publish Republish, heldID string) (Held, error) {
+// hold. Only what cannot raise anyone's rights is sent: a results message
+// (every worker may publish there already), or a requests command vouch
+// proves common sent. Anything else (a money event, an uploads message, an
+// unvouched command, no topic for its type, the publish failing) stays held.
+// Safe to repeat: the receivers keep one result per event, so a message
+// replayed twice is applied once.
+func Replay(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, heldID string) (Held, error) {
 	m, err := find(ctx, store, heldID)
 	if err != nil {
 		return Held{}, err
 	}
-	return m, replayOne(ctx, store, publish, m)
+	return m, replayOne(ctx, store, publish, vouch, m)
 }
 
 // Applied reports whether common has already applied what the held money
@@ -211,16 +226,31 @@ func ResolveApplied(ctx context.Context, store HeldStore, applied Applied) (reso
 	return resolved, left, nil
 }
 
-func replayOne(ctx context.Context, store HeldStore, publish Republish, m Held) error {
+func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, m Held) error {
 	event := envelopeType(m.Data)
 	if IsMoney(event) {
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("held message %s (%s): %w", m.ID, event, ErrMoneyHeld)
 	}
 	suffix := TopicSuffix(event)
-	if suffix == "" {
+	switch suffix {
+	case "":
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("held message %s has type %q, which no topic carries; left on the hold", m.ID, event)
+	case "results":
+	case "requests":
+		ok, err := vouch(ctx, m)
+		if err != nil {
+			_ = store.Release(ctx, []string{m.AckID})
+			return fmt.Errorf("check held message %s: %w; left on the hold", m.ID, err)
+		}
+		if !ok {
+			_ = store.Release(ctx, []string{m.AckID})
+			return fmt.Errorf("held message %s (%s): %w; left on the hold", m.ID, event, ErrUnvouched)
+		}
+	default:
+		_ = store.Release(ctx, []string{m.AckID})
+		return fmt.Errorf("held message %s (%s on %s): %w; left on the hold for a person", m.ID, event, suffix, ErrUnvouched)
 	}
 	attrs := make(map[string]string, len(m.Attributes))
 	for k, v := range m.Attributes {
@@ -279,9 +309,20 @@ func (h *PubSubHold) Ack(ctx context.Context, ackID string) error {
 	return h.client.SubscriptionAdminClient.Acknowledge(ctx, &pubsubpb.AcknowledgeRequest{Subscription: h.subscription, AckIds: []string{ackID}})
 }
 
+// releaseChunk keeps each ModifyAckDeadline request well under Pub/Sub's
+// request size limit (ack IDs run to about 200 bytes).
+const releaseChunk = 1000
+
 func (h *PubSubHold) Release(ctx context.Context, ackIDs []string) error {
-	return h.client.SubscriptionAdminClient.ModifyAckDeadline(ctx, &pubsubpb.ModifyAckDeadlineRequest{
-		Subscription: h.subscription, AckIds: ackIDs, AckDeadlineSeconds: 0})
+	var errs []error
+	for start := 0; start < len(ackIDs); start += releaseChunk {
+		end := min(start+releaseChunk, len(ackIDs))
+		if err := h.client.SubscriptionAdminClient.ModifyAckDeadline(ctx, &pubsubpb.ModifyAckDeadlineRequest{
+			Subscription: h.subscription, AckIds: ackIDs[start:end], AckDeadlineSeconds: 0}); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Publish republishes to <prefix>-<suffix> (Republish).

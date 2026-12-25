@@ -45,7 +45,7 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if len(args) > 0 && (args[0] == "held" || args[0] == "replay") {
+	if len(args) > 0 && args[0] == "held" {
 		return runHold(ctx, cfg, args)
 	}
 	a, err := app.New(ctx, cfg)
@@ -56,6 +56,9 @@ func run(args []string) error {
 
 	if len(args) > 0 && args[0] == "resolve" {
 		return runResolve(ctx, cfg, a.Services, args)
+	}
+	if len(args) > 0 && args[0] == "replay" {
+		return runReplay(ctx, cfg, a.Services, args)
 	}
 	if len(args) > 0 && args[0] == "staff" {
 		return runStaff(ctx, a.Services, args[1:])
@@ -93,8 +96,7 @@ func runStaff(ctx context.Context, s *service.Services, args []string) error {
 	return nil
 }
 
-// runHold lists or replays the dead-letter hold (bus.Replay). It needs no
-// database: only the hold subscription and the topics to send to.
+// runHold lists the dead-letter hold. It needs no database.
 func runHold(ctx context.Context, cfg *config.Config, args []string) error {
 	if cfg.BusDriver != config.DriverPubSub {
 		return fmt.Errorf("%s: the hold exists only on Pub/Sub (BUS_DRIVER=%s)", args[0], cfg.BusDriver)
@@ -104,13 +106,26 @@ func runHold(ctx context.Context, cfg *config.Config, args []string) error {
 		return err
 	}
 	defer hold.Close()
-	if args[0] == "held" {
-		return listHeld(ctx, hold)
+	return listHeld(ctx, hold)
+}
+
+// runReplay is `jobs replay <held_id>` (bus.Replay): a results message, or a
+// requests command common's outbox vouches for; never money or an uploads message.
+func runReplay(ctx context.Context, cfg *config.Config, s *service.Services, args []string) error {
+	if cfg.BusDriver != config.DriverPubSub {
+		return fmt.Errorf("replay: the hold exists only on Pub/Sub (BUS_DRIVER=%s)", cfg.BusDriver)
 	}
 	if len(args) != 2 || args[1] == "" {
 		return fmt.Errorf("usage: jobs replay <held_id> (from the \"refused message kept for replay\" line, or jobs held)")
 	}
-	m, err := bus.Replay(ctx, hold, hold.Publish, args[1])
+	hold, err := bus.NewPubSubHold(ctx, cfg.PubSub.Project, cfg.PubSub.TopicPrefix)
+	if err != nil {
+		return err
+	}
+	defer hold.Close()
+	m, err := bus.Replay(ctx, hold, hold.Publish, func(ctx context.Context, m bus.Held) (bool, error) {
+		return s.OutboxVouches(ctx, m.Data)
+	}, args[1])
 	if err != nil {
 		return err
 	}
