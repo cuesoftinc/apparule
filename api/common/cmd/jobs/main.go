@@ -2,6 +2,8 @@
 //
 //	jobs captures | orders | payments | retention | reconcile | migrate
 //	jobs staff grant|revoke <email>
+//	jobs held             (list the dead-letter hold: IDs, types, why; never bodies)
+//	jobs replay <held_id> (send one held message again, then remove it from the hold)
 //
 // Cloud Scheduler reaches the same jobs over POST /internal/jobs/<name> on the
 // common service; this command runs them by hand and applies migrations.
@@ -19,6 +21,7 @@ import (
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/app"
+	"github.com/cuesoftinc/apparule/api/common/internal/bus"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
@@ -41,6 +44,9 @@ func run(args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	if len(args) > 0 && (args[0] == "held" || args[0] == "replay") {
+		return runHold(ctx, cfg, args)
+	}
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -81,4 +87,54 @@ func runStaff(ctx context.Context, s *service.Services, args []string) error {
 	}
 	slog.Info("staff "+args[0], "account", id, "changed", changed)
 	return nil
+}
+
+// runHold lists or replays the dead-letter hold (bus.Replay). It needs no
+// database: only the hold subscription and the topics to send to.
+func runHold(ctx context.Context, cfg *config.Config, args []string) error {
+	if cfg.BusDriver != config.DriverPubSub {
+		return fmt.Errorf("%s: the hold exists only on Pub/Sub (BUS_DRIVER=%s)", args[0], cfg.BusDriver)
+	}
+	hold, err := bus.NewPubSubHold(ctx, cfg.PubSub.Project, cfg.PubSub.TopicPrefix)
+	if err != nil {
+		return err
+	}
+	defer hold.Close()
+	if args[0] == "held" {
+		return listHeld(ctx, hold)
+	}
+	if len(args) != 2 || args[1] == "" {
+		return fmt.Errorf("usage: jobs replay <held_id> (from the \"refused message kept for replay\" line, or jobs held)")
+	}
+	m, err := bus.Replay(ctx, hold, hold.Publish, args[1])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("replayed %s (%s, refused on %s)\n", m.ID, m.Attributes["type"], m.Attributes["refused_route"])
+	return nil
+}
+
+// listHeld prints every held message's ID, type, why and when, never its
+// body, then hands them all back untouched.
+func listHeld(ctx context.Context, hold *bus.PubSubHold) error {
+	var leased []string
+	defer func() {
+		if len(leased) > 0 {
+			_ = hold.Release(context.WithoutCancel(ctx), leased)
+		}
+	}()
+	for {
+		batch, err := hold.Pull(ctx)
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		for _, m := range batch {
+			leased = append(leased, m.AckID)
+			fmt.Printf("%s\t%s\t%s\t%s\t%s\n", m.ID, m.Published.UTC().Format(time.RFC3339), m.Attributes["type"],
+				m.Attributes["refused_reason"], m.Attributes["refused_route"])
+		}
+	}
 }

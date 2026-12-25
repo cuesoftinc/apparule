@@ -1,0 +1,178 @@
+package bus
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"cloud.google.com/go/pubsub/v2"
+	"cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+)
+
+// HoldSubscription is the dead-letter hold under PUBSUB_TOPIC_PREFIX: it keeps
+// every refused or dead-lettered message for 7 days and nothing pulls it but
+// an engineer's replay.
+const HoldSubscription = "dead-letter-hold"
+
+// ownTopic are the events that ride their own Pub/Sub topic rather than their
+// lane's (commerce's money events, together so they stay in order).
+var ownTopic = map[string]string{
+	kafka.EventPaymentsOutcome:  "payments",
+	kafka.EventAdsCampaignState: "payments",
+}
+
+// TopicSuffix is the topic, under PUBSUB_TOPIC_PREFIX, an event belongs on;
+// "" for a type no topic carries.
+func TopicSuffix(event string) string {
+	if s, ok := ownTopic[event]; ok {
+		return s
+	}
+	return laneTopic[kafka.TopicFor[event]]
+}
+
+// Held is one message on the hold, leased to this replay.
+type Held struct {
+	AckID, ID  string
+	Data       []byte
+	Attributes map[string]string
+	Published  time.Time
+}
+
+// HeldStore is where held messages wait: Pull leases a batch, Ack removes one
+// for good, Release hands leased ones back untouched.
+type HeldStore interface {
+	Pull(ctx context.Context) ([]Held, error)
+	Ack(ctx context.Context, ackID string) error
+	Release(ctx context.Context, ackIDs []string) error
+}
+
+// Republish publishes data with attrs to <prefix>-<suffix> and returns once
+// Pub/Sub has accepted it.
+type Republish func(ctx context.Context, suffix string, data []byte, attrs map[string]string) error
+
+// pullRounds bounds how many batches a replay looks through for its message.
+const pullRounds = 20
+
+// ErrNotHeld means no message with that ID is on the hold now: it was replayed
+// already, it expired after 7 days, or another replay holds its lease.
+var ErrNotHeld = errors.New("not on the hold: replayed already, expired (7 days), or being replayed by someone else")
+
+// Replay sends the held message heldID once more to the topic its type
+// belongs on, with its original attributes, and only then removes it from the
+// hold. Anything that stops it (no topic for its type, the publish failing)
+// leaves it held. Every other message leased on the way is released
+// untouched. Safe to repeat: the receivers keep one result per event, so a
+// message replayed twice is applied once.
+func Replay(ctx context.Context, store HeldStore, publish Republish, heldID string) (Held, error) {
+	for round := 0; round < pullRounds; round++ {
+		batch, err := store.Pull(ctx)
+		if err != nil {
+			return Held{}, fmt.Errorf("pull the hold: %w", err)
+		}
+		if len(batch) == 0 {
+			break
+		}
+		var others []string
+		var found *Held
+		for i := range batch {
+			if batch[i].ID == heldID && found == nil {
+				found = &batch[i]
+				continue
+			}
+			others = append(others, batch[i].AckID)
+		}
+		if len(others) > 0 {
+			if err := store.Release(ctx, others); err != nil {
+				slog.WarnContext(ctx, "held messages not released; they return when their lease ends", "count", len(others), "error", err)
+			}
+		}
+		if found != nil {
+			return *found, replayOne(ctx, store, publish, *found)
+		}
+	}
+	return Held{}, ErrNotHeld
+}
+
+func replayOne(ctx context.Context, store HeldStore, publish Republish, m Held) error {
+	event := envelopeType(m.Data)
+	suffix := TopicSuffix(event)
+	if suffix == "" {
+		_ = store.Release(ctx, []string{m.AckID})
+		return fmt.Errorf("held message %s has type %q, which no topic carries; left on the hold", m.ID, event)
+	}
+	attrs := make(map[string]string, len(m.Attributes))
+	for k, v := range m.Attributes {
+		if !strings.HasPrefix(k, "refused_") {
+			attrs[k] = v
+		}
+	}
+	attrs["replayed_from"] = m.ID
+	if err := publish(ctx, suffix, m.Data, attrs); err != nil {
+		_ = store.Release(ctx, []string{m.AckID})
+		return fmt.Errorf("publish held message %s: %w; left on the hold", m.ID, err)
+	}
+	slog.InfoContext(ctx, "dead message replayed", "held_id", m.ID, "type", event, "topic", suffix,
+		"refused_route", m.Attributes["refused_route"])
+	if err := store.Ack(ctx, m.AckID); err != nil {
+		// Published, so a second replay is harmless (applied once); say so.
+		return fmt.Errorf("held message %s replayed but still on the hold (%w): replaying it again is safe", m.ID, err)
+	}
+	return nil
+}
+
+// PubSubHold is the hold on Pub/Sub: synchronous pull, ack and release
+// through the subscription admin API.
+type PubSubHold struct {
+	client       *pubsub.Client
+	subscription string
+	prefix       string
+	project      string
+}
+
+// NewPubSubHold reads <prefix>-dead-letter-hold in project.
+func NewPubSubHold(ctx context.Context, project, prefix string) (*PubSubHold, error) {
+	client, err := pubsub.NewClient(ctx, project)
+	if err != nil {
+		return nil, fmt.Errorf("pubsub client: %w", err)
+	}
+	return &PubSubHold{client: client, project: project, prefix: prefix,
+		subscription: fmt.Sprintf("projects/%s/subscriptions/%s-%s", project, prefix, HoldSubscription)}, nil
+}
+
+func (h *PubSubHold) Pull(ctx context.Context) ([]Held, error) {
+	res, err := h.client.SubscriptionAdminClient.Pull(ctx, &pubsubpb.PullRequest{Subscription: h.subscription, MaxMessages: 100})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Held, 0, len(res.ReceivedMessages))
+	for _, r := range res.ReceivedMessages {
+		m := r.GetMessage()
+		out = append(out, Held{AckID: r.GetAckId(), ID: m.GetMessageId(), Data: m.GetData(), Attributes: m.GetAttributes(),
+			Published: m.GetPublishTime().AsTime()})
+	}
+	return out, nil
+}
+
+func (h *PubSubHold) Ack(ctx context.Context, ackID string) error {
+	return h.client.SubscriptionAdminClient.Acknowledge(ctx, &pubsubpb.AcknowledgeRequest{Subscription: h.subscription, AckIds: []string{ackID}})
+}
+
+func (h *PubSubHold) Release(ctx context.Context, ackIDs []string) error {
+	return h.client.SubscriptionAdminClient.ModifyAckDeadline(ctx, &pubsubpb.ModifyAckDeadlineRequest{
+		Subscription: h.subscription, AckIds: ackIDs, AckDeadlineSeconds: 0})
+}
+
+// Publish republishes to <prefix>-<suffix> (Republish).
+func (h *PubSubHold) Publish(ctx context.Context, suffix string, data []byte, attrs map[string]string) error {
+	p := h.client.Publisher(h.prefix + "-" + suffix)
+	defer p.Stop()
+	_, err := p.Publish(ctx, &pubsub.Message{Data: data, Attributes: attrs}).Get(ctx)
+	return err
+}
+
+func (h *PubSubHold) Close() error { return h.client.Close() }
