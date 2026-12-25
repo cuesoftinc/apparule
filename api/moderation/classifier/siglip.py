@@ -144,6 +144,43 @@ log = logging.getLogger("moderation")
 # The side of the blank frame warm_up scores once; the processors resize every frame to the models' own input.
 WARM_FRAME_PX = 256
 
+# The prompt texts never change for a model version, so the image encodes them once at build time
+# (`python -m classifier.siglip bake DIR`) and a cold start reads them from here instead of running
+# the text model (10 to 13 s of every production cold start, 21-25 Dec 2026).
+PROMPTS_FILE = "prompt-embeddings.npz"
+
+
+def prompt_sets() -> dict[str, Sequence[str]]:
+    return {
+        "fashion": FASHION_PROMPTS,
+        "non_fashion": NON_FASHION_PROMPTS,
+        "reference": SAFE_REFERENCE,
+        **{f"safety.{name}": prompts for name, prompts in SAFETY_PROMPTS.items()},
+    }
+
+
+def prompts_key(torch_version: str) -> str:
+    """What the baked file must match to be used: the model version, the exact prompts and the torch that encoded them."""
+    import hashlib
+    import json
+
+    body = json.dumps({"version": VERSION, "torch": torch_version, "prompts": prompt_sets()}, sort_keys=True)
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def read_baked(cache_dir: str | None, torch_version: str) -> dict[str, np.ndarray] | None:
+    """The baked prompt embeddings, or None when there is no file or it was made for other prompts, weights or torch."""
+    if not cache_dir:
+        return None
+    path = os.path.join(cache_dir, PROMPTS_FILE)
+    if not os.path.exists(path):
+        return None
+    with np.load(path, allow_pickle=False) as data:
+        if str(data["key"]) != prompts_key(torch_version):
+            log.warning("baked prompt embeddings do not match; encoding them at start", extra={"step": "warm_up"})
+            return None
+        return {name: data[name] for name in prompt_sets()}
+
 
 class SiglipClassifier:
     version = VERSION
@@ -175,7 +212,7 @@ class SiglipClassifier:
         # prompts and the warm inference together), so the next one shows where its minutes go.
         log.info("classifier warm", extra={"step": "warm_up", **phases})
 
-    def _load(self, phases: dict[str, int] | None = None) -> None:
+    def _load(self, phases: dict[str, int] | None = None, use_baked: bool = True) -> None:
         phases = {} if phases is None else phases
         mark = time.monotonic()
 
@@ -201,11 +238,18 @@ class SiglipClassifier:
             raise RuntimeError("the safety classifier has no 'nsfw' label")
         self.nsfw_index = labels["nsfw"]
         lap("weights_ms")
-        with torch.no_grad():
-            self.fashion_text = self._text(FASHION_PROMPTS)
-            self.non_fashion_text = self._text(NON_FASHION_PROMPTS)
-            self.reference_text = self._text(SAFE_REFERENCE)
-            self.safety_text = {name: self._text(prompts) for name, prompts in SAFETY_PROMPTS.items()}
+        baked = read_baked(self.cache_dir, torch.__version__) if use_baked else None
+        if baked is None:
+            with torch.no_grad():
+                texts = {name: self._text(prompts) for name, prompts in prompt_sets().items()}
+        else:
+            texts = {name: torch.from_numpy(values) for name, values in baked.items()}
+        phases["prompts_baked"] = baked is not None
+        self.fashion_text = texts["fashion"]
+        self.non_fashion_text = texts["non_fashion"]
+        self.reference_text = texts["reference"]
+        self.safety_text = {name: texts[f"safety.{name}"] for name in SAFETY_PROMPTS}
+        self.prompt_texts = texts
         lap("prompts_ms")
         self._loaded = True
 
@@ -243,3 +287,23 @@ class SiglipClassifier:
 
 def create(settings: "Settings") -> SiglipClassifier:
     return SiglipClassifier(settings)
+
+
+def bake(cache_dir: str) -> str:
+    """Encode every prompt set with the pinned weights and write them beside the weights (image build only)."""
+    from app.config import Settings
+
+    model = SiglipClassifier(Settings(model_cache_dir=cache_dir, model_offline=True))
+    model._load(use_baked=False)  # encode, never read an older bake
+    import torch
+
+    texts = {name: values.numpy() for name, values in model.prompt_texts.items()}
+    path = os.path.join(cache_dir, PROMPTS_FILE)
+    np.savez(path, key=np.array(prompts_key(torch.__version__)), **texts)
+    return path
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] != "bake":
+        sys.exit("usage: python -m classifier.siglip bake CACHE_DIR")
+    print(f"baked {bake(os.path.abspath(sys.argv[2]))}")
