@@ -40,8 +40,9 @@ COPY api/moderation/ ./
 COPY api/common/contract/*.schema.json ./contract/
 # The fixed prompt texts encoded once with the baked weights (classifier/siglip.py PROMPTS_FILE): a cold start reads them
 # instead of running the text model. A start whose torch, weights or prompts differ ignores the file and encodes them.
+# Only the new file changes owner: a recursive chown here would copy every weight file into this layer again.
 RUN if [ "$WITH_MODEL" = "true" ]; then \
-      HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m classifier.siglip bake /models && chown -R appuser /models; \
+      HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python -m classifier.siglip bake /models && chown appuser /models/prompt-embeddings.npz; \
     fi
 RUN chown -R appuser /app
 COPY --from=gcr.io/datadoghq/serverless-init:1 /datadog-init /app/datadog-init
