@@ -1185,6 +1185,7 @@ class _ReviewStepState extends State<_ReviewStep> {
               OrderErrorCode.addressInvalid ||
               OrderErrorCode.shippingInvalid ||
               OrderErrorCode.shippingFailed ||
+              OrderErrorCode.labelUnavailable ||
               OrderErrorCode.networkFailed => l10n.requestSubmitFailed,
             },
             tone: BannerTone.error,

@@ -47,7 +47,7 @@ func TestReviewSignUpPaysOnlyThroughTheGate(t *testing.T) {
 			cfg := &config.Config{}
 			cfg.Auth.ReviewSignUpEmail = email
 			cfg.Auth.ReviewSignUpCode = "135790"
-			cfg.Paystack.SecretKey = c.key
+			cfg.Paystack.SecretKey, cfg.Paystack.APIKey = c.key, c.key
 			s := &Services{Config: cfg}
 			p := &Principal{Email: email}
 			if err := s.refuseReviewSignUp(p, reviewSignUpBuy); (err != nil) != c.wantPayRefused {

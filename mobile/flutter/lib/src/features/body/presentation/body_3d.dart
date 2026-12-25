@@ -1,14 +1,8 @@
-import 'dart:async';
-
 import 'package:apparule/src/core/l10n/l10n.dart';
-import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/body_viewer.dart';
 import 'package:apparule/src/core/ui/empty_state.dart';
-import 'package:apparule/src/core/ui/menu_item.dart';
-import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
-import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,42 +74,6 @@ class Body3D extends ConsumerWidget {
                   overlay: overlay,
                 ),
         );
-  }
-}
-
-/// The row that opens the look sheet: the hairstyle and skin tone the body
-/// wears now, or the ask for a tone until one is chosen. Empty until the
-/// body has loaded.
-class BodyLookRow extends ConsumerWidget {
-  const BodyLookRow({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final look = ref.watch(body3dProvider).value?.look;
-    if (look == null) return const SizedBox.shrink();
-    final l10n = context.l10n;
-    return MenuItem(
-      key: const Key('body-look-row'),
-      icon: AppIcons.user,
-      label: l10n.bodyLookRowTitle,
-      detail: look.skinToneChosen
-          ? l10n.bodyLookRowDetail(
-              bodyHairLabel(l10n, look.hair),
-              bodyToneLabel(l10n, look.skinTone),
-            )
-          : l10n.bodyLookRowAsk,
-      onPressed: () => unawaited(
-        Sheet.show<void>(
-          context,
-          title: l10n.bodyLookSheetTitle,
-          child: Consumer(
-            builder: (context, ref, _) => BodyLookPicker(
-              look: ref.watch(body3dProvider).value?.look ?? look,
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

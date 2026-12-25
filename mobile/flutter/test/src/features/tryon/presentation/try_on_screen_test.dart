@@ -5,6 +5,7 @@ import 'package:apparule/src/core/ui/scroll_inset.dart';
 import 'package:apparule/src/core/ui/swatch.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
+import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
@@ -413,6 +414,63 @@ void main() {
       expect(repo.calls, 2);
     });
   });
+
+  for (final platform in <TargetPlatform>[
+    TargetPlatform.iOS,
+    TargetPlatform.android,
+  ]) {
+    testWidgets('${platform.name}: Pick Skin Tone opens the tone picker, and '
+        'a chosen tone closes it and asks for the picture again', (
+      tester,
+    ) async {
+      final looks = BodyLookRepositoryMemory();
+      final repo = _Look(photo: true)
+        ..noPerson = true
+        ..noPersonNext = NoPersonError.chooseLook;
+      _drawn.clear();
+      await pumpFitScreen(
+        tester,
+        TryOnScreen(
+          postId: 'p1',
+          onBack: () {},
+          onOrder: (_, _) {},
+          onTakeMeasurements: () {},
+          surfaceBuilder: _surface,
+        ),
+        brightness: Brightness.light,
+        platform: platform,
+        size: Size(platform == TargetPlatform.iOS ? 393 : 412, 1300),
+        overrides: <Override>[
+          ..._with(repo),
+          bodyLookRepositoryProvider.overrideWithValue(looks),
+        ],
+      );
+      await _settle(tester);
+      expect(find.text('Pick Your Skin Tone'), findsOneWidget);
+      final asked = repo.rendered.length;
+
+      await tester.tap(find.text('Pick Skin Tone'));
+      await _settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BodyLookPicker), findsOneWidget);
+      expect(find.text('Skin Tone'), findsOneWidget);
+
+      // The server builds the picture once a tone is saved.
+      repo.noPerson = false;
+      await tester.ensureVisible(find.bySemanticsLabel('Deep'));
+      await tester.tap(find.bySemanticsLabel('Deep'));
+      await _settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await _settle(tester);
+
+      expect(looks.look.skinTone, 'deep');
+      expect(looks.look.skinToneChosen, isTrue);
+      expect(find.byType(BodyLookPicker), findsNothing);
+      expect(repo.rendered.length, greaterThan(asked));
+      expect(find.text('Pick Your Skin Tone'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('on an iPad in landscape the stage sits beside the controls', (
     tester,

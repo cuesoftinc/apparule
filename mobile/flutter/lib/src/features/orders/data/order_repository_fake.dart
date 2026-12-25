@@ -202,9 +202,7 @@ class OrderRepositoryFake with FailNextSeam implements OrderRepository {
       orderId: json['request_id'] as String,
       authorId: authorId,
       body: json['body'] as String,
-      imageUrls: <String>[
-        if (json['image_url'] case final String url) url,
-      ],
+      imageUrls: <String>[if (json['image_url'] case final String url) url],
       own: _isViewerAccount(authorId),
       createdAt: seedDaysAgoAt(
         now,

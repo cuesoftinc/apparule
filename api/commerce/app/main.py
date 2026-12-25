@@ -72,7 +72,7 @@ async def _serve(app: FastAPI):
     fcm = FCM(settings.google_cloud_project) if settings.google_cloud_project else None
     brevo = Brevo(settings.brevo_api_key, settings.brevo_from_email, settings.brevo_from_name) if settings.brevo_api_key else None
     notifier = Notifier(fcm, brevo, composer(settings.contract_dir, settings.web_url), settings.social_window_seconds)
-    paystack = Paystack(settings.paystack_secret_key, settings.paystack_base_url) if settings.paystack_secret_key else None
+    paystack = Paystack(settings.paystack_key, settings.paystack_base_url) if settings.paystack_key else None
     stripe = Stripe(settings.stripe_secret_key, settings.stripe_base_url) if settings.stripe_secret_key else None
     log.info("starting", extra={"payments": settings.payments_enabled, "stripe": stripe is not None, "push": fcm is not None, "email": brevo is not None})
 

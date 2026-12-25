@@ -29,6 +29,7 @@ import 'package:apparule/src/core/ui/ui_kit.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/features/body/domain/body_profile.dart';
+import 'package:apparule/src/features/body/presentation/body_look_picker.dart';
 import 'package:apparule/src/features/body/presentation/fit_screen_frame.dart';
 import 'package:apparule/src/features/measurements/presentation/measure_when_needed.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
@@ -130,8 +131,10 @@ class _TryOnScreenState extends ConsumerState<TryOnScreen> {
     }
   }
 
+  /// Pick Skin Tone: the look sheet, closed by the tone once saved; the
+  /// picture is asked for again when the sheet closes.
   Future<void> _chooseLook() async {
-    await const BodySettingsRoute().push<void>(context);
+    await showBodyLookSheet(context, closeOnTone: true);
     if (mounted) _vm.retryPhoto();
   }
 

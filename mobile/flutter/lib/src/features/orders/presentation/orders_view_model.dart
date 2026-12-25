@@ -47,10 +47,7 @@ class OrdersViewModel extends PagedNotifier<Order> {
         ? _merge = _OrderMerge(ref.read(orderRepositoryProvider))
         : _merge!;
     final items = await merge.next(20);
-    return PagedPage<Order>(
-      items,
-      merge.hasMore ? '${merge.emitted}' : null,
-    );
+    return PagedPage<Order>(items, merge.hasMore ? '${merge.emitted}' : null);
   }
 
   @override

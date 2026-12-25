@@ -51,10 +51,40 @@ Future<void> _pump(
 class _Looks implements BodyLookRepository {
   final List<BodyLookChange> saved = <BodyLookChange>[];
 
+  /// The look the saved changes add up to, as the server keeps it.
+  BodyLook get look {
+    var look = BodyLook.neutral;
+    for (final change in saved) {
+      look = BodyLook(
+        hair: change.hair ?? look.hair,
+        hairColour: change.hairColour ?? look.hairColour,
+        skinTone: change.skinTone ?? look.skinTone,
+        skinToneChosen: look.skinToneChosen || change.skinTone != null,
+      );
+    }
+    return look;
+  }
+
+  /// How many times the look was read.
+  int loads = 0;
+
+  /// The next reads fail while this many are left.
+  int failNext = 0;
+
+  @override
+  Future<BodyLook> load() async {
+    loads++;
+    if (failNext > 0) {
+      failNext--;
+      throw StateError('offline');
+    }
+    return look;
+  }
+
   @override
   Future<BodyLook> save(BodyLookChange change) async {
     saved.add(change);
-    return BodyLook.neutral;
+    return look;
   }
 }
 
@@ -68,20 +98,11 @@ class _Following extends BodyRepositoryFake {
   @override
   Future<Body3DModel?> body3d() async {
     reads++;
-    var look = BodyLook.neutral;
-    for (final change in looks.saved) {
-      look = BodyLook(
-        hair: change.hair ?? look.hair,
-        hairColour: change.hairColour ?? look.hairColour,
-        skinTone: change.skinTone ?? look.skinTone,
-        skinToneChosen: look.skinToneChosen || change.skinTone != null,
-      );
-    }
     return Body3DModel(
       url: 'https://x/body-$reads.glb',
       key: 'k$reads',
       sex: 'men',
-      look: look,
+      look: looks.look,
     );
   }
 }
@@ -263,6 +284,54 @@ void main() {
       await tapInSheet(tester, find.bySemanticsLabel('Deep'));
       expect(looks.saved.last.skinTone, 'deep');
       expect(find.byKey(const Key('skin-ask')), findsNothing);
+    });
+
+    testWidgets('the row opens the picker while the body is still built', (
+      tester,
+    ) async {
+      final looks = _Looks();
+      await tester.pumpApp(
+        const SingleChildScrollView(child: BodyLookRow()),
+        overrides: [
+          bodyRepositoryProvider.overrideWithValue(
+            _Body(() => Completer<Body3DModel?>().future),
+          ),
+          bodyLookRepositoryProvider.overrideWithValue(looks),
+        ],
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('body-look-row')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(BodyLookPicker), findsOneWidget);
+      await tapInSheet(tester, find.bySemanticsLabel('Ebony'));
+      expect(looks.saved.single.skinTone, 'ebony');
+      // Opened from the row, the sheet stays for the other choices.
+      expect(find.byType(BodyLookPicker), findsOneWidget);
+      expect(find.byKey(const Key('skin-ask')), findsNothing);
+      // The look the save answered is kept: no second read, and the body
+      // nobody shows is neither read nor built.
+      expect(looks.loads, 1);
+    });
+
+    testWidgets('a look that cannot be read says so, and Retry reads it', (
+      tester,
+    ) async {
+      final looks = _Looks()..failNext = 1;
+      await tester.pumpApp(
+        const SingleChildScrollView(child: BodyLookRow()),
+        overrides: [bodyLookRepositoryProvider.overrideWithValue(looks)],
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('body-look-row-failed')), findsOneWidget);
+      expect(find.text('Your look could not be loaded.'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(looks.loads, 2);
+      expect(find.byKey(const Key('body-look-row')), findsOneWidget);
     });
 
     testWidgets('a wrap is coloured with fabrics, and bald has no colour', (

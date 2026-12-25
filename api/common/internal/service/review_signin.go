@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	mrand "math/rand/v2"
-	"strings"
 	"sync"
 	"time"
 
@@ -203,13 +202,13 @@ const (
 // that holds a live key, stays closed. Staging's test key moves no real money, which is what lets the
 // commission journey (quote, payment, refund) be proven there with the review designer.
 func reviewMoneyTestAllowed(env, paystackSecretKey string) bool {
-	return env == "staging" && strings.HasPrefix(strings.TrimSpace(paystackSecretKey), "sk_test_")
+	return env == "staging" && testKey(paystackSecretKey)
 }
 
 // allowReviewPayouts opens the database's review-account payout trigger (migration 0138) for this transaction when
 // reviewMoneyTestAllowed says so; everywhere else it does nothing and the trigger stays closed.
 func (s *Services) allowReviewPayouts(ctx context.Context, tx pgx.Tx) error {
-	if !reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
+	if !reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.APIKey) {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `SELECT set_config('app.review_payouts', 'on', true)`)
@@ -220,7 +219,7 @@ func (s *Services) allowReviewPayouts(ctx context.Context, tx pgx.Tx) error {
 func (s *Services) refuseReviewSignUp(p *Principal, message string) error {
 	// Paying is the one refusal staging opens, with the payout details (R167, one gate): on a Paystack test key no
 	// real money moves, so the sign-up account may pay there. Selling, designing and payouts stay refused.
-	if message == reviewSignUpBuy && reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.SecretKey) {
+	if message == reviewSignUpBuy && reviewMoneyTestAllowed(logging.Env(), s.Config.Paystack.APIKey) {
 		return nil
 	}
 	if s.reviewSignUp(p) {

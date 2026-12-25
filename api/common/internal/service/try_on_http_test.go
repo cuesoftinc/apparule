@@ -154,7 +154,7 @@ func TestPayoutBanksWithoutAProviderKey(t *testing.T) {
 	g := glueSetup(t)
 	ada := g.maker(t, "ada")
 	g.exec(t, `UPDATE account SET profile_location = '{"city":"Ikeja","state":"Lagos","country":"NG"}' WHERE id = $1`, ada.AccountID)
-	g.s.Config.Paystack.SecretKey = ""
+	g.s.Config.Paystack.SecretKey, g.s.Config.Paystack.APIKey = "", ""
 
 	// The local stack (off Cloud Run) keeps the seeded list, and a submit against it works.
 	g.s.Config.OnCloudRun = false

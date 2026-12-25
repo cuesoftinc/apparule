@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -214,7 +215,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &config.Config{UploadsURL: "/api/v1/uploads", Paystack: config.Paystack{SecretKey: paystackSecret, PublicKey: "pk_test"},
+	cfg := &config.Config{UploadsURL: "/api/v1/uploads", Paystack: config.Paystack{SecretKey: paystackSecret, APIKey: paystackSecret, PublicKey: "pk_test"},
 		Limits: config.Limits{ImageMaxBytes: 10 << 20, UploadBytesDay: 100 << 20, CapturesPerMin: 10, CapturesPerDay: 100,
 			SocialPerMin: 60, PublicReadsPerMin: 120, CommentsPerMin: 10, RequestsPerDay: 20, OpenRequests: 10, PostsPerDay: 20,
 			ProcessingResend: time.Minute, ProcessingFail: 3 * time.Minute, RefusalsPerHour: 5, RefusalPause: time.Hour}}
@@ -901,35 +902,30 @@ func TestCommissionMoneyFlow(t *testing.T) {
 		t.Fatalf("a second checkout needs a new reference: %v %+v", err, retried.Checkout)
 	}
 
-	// A signed success webhook without a transaction ID is retained and
-	// rejected. Redelivery of its exact body is deduplicated; a later valid
-	// event for the charge remains eligible for settlement.
-	malformedBody := []byte(fmt.Sprintf(`{"event":"charge.success","data":{"reference":%q,"amount":4500000,"currency":"NGN","status":"success"}}`, paid.Checkout.Reference))
-	malformedMAC := hmac.New(sha512.New, []byte(paystackSecret))
-	_, _ = malformedMAC.Write(malformedBody)
-	malformedSignature := hex.EncodeToString(malformedMAC.Sum(nil))
-	for range 2 {
-		if err := e.s.ReceiveWebhook(ctx, malformedBody, malformedSignature); err != nil {
-			t.Fatal(err)
-		}
+	// A signed success webhook is not taken at its word: Paystack's own answer for the reference decides. The
+	// first checkout was abandoned there, so its webhook changes nothing.
+	answers := map[string]string{paid.Checkout.Reference: "abandoned", retried.Checkout.Reference: "success"}
+	e.s.PaystackHTTPClient = &http.Client{Transport: verificationRoundTripper(func(r *http.Request) (*http.Response, error) {
+		ref := strings.TrimPrefix(r.URL.Path, "/transaction/verify/")
+		body := fmt.Sprintf(`{"status":true,"data":{"id":4099260516,"status":%q,"reference":%q,"amount":4500000,"currency":"NGN","domain":"test"}}`, answers[ref], ref)
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})}
+	claimedBody := []byte(fmt.Sprintf(`{"event":"charge.success","data":{"id":4099260777,"reference":%q,"amount":4500000,"currency":"NGN","status":"success"}}`, paid.Checkout.Reference))
+	claimedMAC := hmac.New(sha512.New, []byte(paystackSecret))
+	_, _ = claimedMAC.Write(claimedBody)
+	if err := e.s.ReceiveWebhook(ctx, claimedBody, hex.EncodeToString(claimedMAC.Sum(nil))); err != nil {
+		t.Fatal(err)
 	}
-	malformedEvents := e.outbox(t, kafka.EventPaymentsProviderEvent)
-	if len(malformedEvents) != 1 {
-		t.Fatalf("malformed webhook should be preserved once for investigation, got %d events", len(malformedEvents))
+	if events := e.outbox(t, kafka.EventPaymentsProviderEvent); len(events) != 0 {
+		t.Fatalf("a charge Paystack calls abandoned reached commerce: %v", events)
 	}
-	malformedEventID := malformedEvents[0]["provider_event_id"].(string)
-	malformedOutcomeID := uuid.NewSHA1(uuid.MustParse("6f1c3a2e-9b4d-4e8f-a1c7-3d5b2e9f0a41"), []byte("charge_rejected:"+malformedEventID)).String()
-	e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{
-		"outcome_id": malformedOutcomeID, "kind": "charge_rejected", "request_id": order.ID,
-		"provider_event_id": malformedEventID, "reference": paid.Checkout.Reference, "reason": "invalid_transaction_id",
-	}, e.s.OnPaymentOutcome)
 	stillPending, err := e.s.Order(ctx, customer, order.ID)
 	if err != nil || stillPending.Status != "quoted" || stillPending.Payment == nil || stillPending.Payment.State != "pending" {
-		t.Fatalf("malformed successful webhook changed the pending payment: err=%v order=%+v", err, stillPending)
+		t.Fatalf("an unconfirmed webhook changed the pending payment: err=%v order=%+v", err, stillPending)
 	}
 
-	// Paystack's webhook: verified, stored, handed to commerce once. The
-	// current checkout reference still finds the order.
+	// Paystack's webhook: signature checked, the charge verified with Paystack, stored and handed to commerce
+	// once. The current checkout reference still finds the order.
 	body := []byte(fmt.Sprintf(`{"event":"charge.success","data":{"id":4099260516,"reference":%q,"amount":4500000,"currency":"NGN","status":"success"}}`,
 		retried.Checkout.Reference))
 	mac := hmac.New(sha512.New, []byte(paystackSecret))

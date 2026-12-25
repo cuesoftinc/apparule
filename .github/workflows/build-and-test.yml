@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: build-and-test-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # A push to main whose tree already passed on its pull request (same tree SHA, so a squash merge of an up-to-date branch)
@@ -1449,6 +1449,13 @@ jobs:
       # their lint).
       - name: No test that checks nothing
         run: dart run tool/check_test_assertions.dart
+
+      # A screen or widget that is built but that nothing puts on screen:
+      # every public widget under lib/src/features/**/presentation must be
+      # used somewhere else in lib, or be listed with its reason in
+      # tool/unused_widgets_allowlist.txt.
+      - name: No widget built but never shown
+        run: dart run tool/check_unused_widgets.dart
 
       # The store preflight's sample-data scan, run on every change so a fake
       # outside a _fake.dart file fails here instead of at a store release.

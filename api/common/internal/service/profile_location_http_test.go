@@ -7,7 +7,7 @@ import "testing"
 func TestProfileLocationCountryAlone(t *testing.T) {
 	g := glueSetup(t)
 	ada := g.maker(t, "ada")
-	g.s.Config.Paystack.SecretKey = ""
+	g.s.Config.Paystack.SecretKey, g.s.Config.Paystack.APIKey = "", ""
 	g.s.Config.OnCloudRun = false
 	g.exec(t, `UPDATE account SET profile_location = NULL WHERE id = $1`, ada.AccountID) // no country yet
 

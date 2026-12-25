@@ -11,6 +11,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - On Pub/Sub, commerce's money events (payment outcomes and ad campaign states) travel on their own topic, `apparule-payments`, which only commerce may publish to; sharing one topic keeps an ad charge and the campaign state after it in order. common takes them from its new `/internal/pubsub/payments` route, which accepts nothing else. This is phase 1: the shared results route still handles them so none is lost while services roll, and logs a warning (`commerce money event on the shared results route`) for each; a later release makes it refuse them. During the roll, outcomes for one order can arrive on both topics; outcome slots are idempotent. Kafka (self-host) is unchanged. The topic and its push subscription must exist before commerce publishes there.
 
+### Fixed
+
+- A held payout could be booked twice when two runs of the hourly orders sweep overlapped. Cloud Scheduler retries an hourly job whose answer is late, and a cold start can take longer than its deadline, so a retry could start while the first run was still working. Both runs then asked commerce for the same payout. Paystack paid once, by the shared transfer reference, but common booked the escrow out twice and told the designer twice. Now one orders run holds a transaction-level lock, and a run that overlaps it skips its work. A `payout_released` for a payment that is no longer held writes no ledger lines and is kept for a person (`not_applied`). Tests prove both, and fail on the old code.
+
+## [1.2.35] - 2026-12-24
+
+### Fixed
+
+- Notifications about a client's consent, an instance request, a report update, a wholesale sample request or a wholesale order now reach people. Their reference kinds (`customer`, `instance_request`, `report`, `sample_request`, `wholesale_order`) were missing from the `notifications.created` contract, so the outbox parked every one and no push or email was sent (ENG-234). A test now fails the build when the service sends a reference kind the contract does not list.
+
+### Changed
+
+- A release is server only unless its notes say `Apps: ship` on a line of their own: without it neither store workflow builds, and both show a `release skipped` job (`release-apps.sh`; an unreadable release event fails the job, so nothing uploads). A release that ships compares the app with the last release whose store run really uploaded (`release-changes.sh`, `SHIPPED_JOB`, read from the runs, not the notes), so app changes in a server-only release go with the next app release. `make check-production-release` fails the build if either store workflow builds without the marker. Found preparing v1.2.35: a server-only release would have uploaded an unchanged app, because a journey pass existed on its `mobile/` tree.
+- The Google Play and TestFlight uploads now need the customer journey to have passed on both phones: each store workflow refuses to build unless a successful `mobile-journey` run on the release's exact `mobile/` tree holds a report of at least 13 steps PASS, none FAIL or NOT RUN, from both the Android emulator and the iOS simulator (`release-journeys.sh`). A missing or expired report refuses the upload. It gates only the two store uploads, never the API or website release; a refused upload is re-run with the workflow's failed jobs once a pass exists, without a new tag. `make check-production-release` fails the build if either store workflow drops this. v1.2.34 reached Google Play before any journey had passed on its code.
+
+## [1.2.34] - 2026-12-23
+
+### Security
+
+- Outside production, api/common and api/commerce refuse to start with a live payment or shipping key (sk_live_, rk_live_, pk_live_ in PAYSTACK_*, STRIPE_SECRET_KEY, SHIPPING_*_API_KEY) or with a carrier adapter (Terminal, DHL) on its live API as the adapter resolves its URL, naming the setting and never its value (commerce also stops pydantic echoing its settings into a start-up error). Staging once ran production's live shipping pair. The Helm chart sets APP_ENV=production for the services that read these keys; any other self-hosted production must set it too, and a DD_ENV other than production overrides it.
+- The Paystack webhook keeps only Apparule's own events (its charges, payouts, and refunds and disputes of its own charges). Every other event on the shared Paystack account is answered 200 and logged in one line, never stored, forwarded or raised as money needing attention.
+- The Paystack webhook verifies the `Paystack-Signature` header with `whsec_` signing secrets (`PAYSTACK_WEBHOOK_SECRETS`, comma-separated, two during a rotation). The legacy `X-Paystack-Signature` header stays accepted only while `PAYSTACK_SECRET_KEY` is set. Each event logs which header verified it.
+- A charge.success webhook no longer settles from its own fields: common asks Paystack for the transaction (`/transaction/verify`) and settles from that answer, through the same path as the customer's return.
+- Every Paystack call (common and commerce) sends `PAYSTACK_API_KEY`, a restricted key, when set, and the secret key until then.
+
+### Fixed
+
+- A delivery label the carrier does not sell (for example when its prepaid wallet is empty) now tells the designer plainly that delivery can't be booked right now and that the team is on it (`503 label_unavailable`), on web and mobile, instead of saying the carrier could not be reached. The order stays in progress, so a later try may buy. Each such failure logs one `label not bought` error line with the reason's class (wallet, rate, address, auth or other), never the carrier's words.
+
+### Added
+
+- The 15-minute shipping poll reads each carrier wallet once an hour (Terminal: `SHIPPING_ACCOUNT_NUMBER` names the user whose wallet pays) and logs `carrier wallet low` below `SHIPPING_WALLET_LOW_BELOW`, or once the wallet is empty.
+
 ## [1.2.33] - 2026-12-22
 
 ### Fixed

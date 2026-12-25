@@ -525,7 +525,7 @@ paths:
   /api/v1/requests/{id}/decline:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Designer decline (reason required), responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/status:
-    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first, from the adapter that quoted the rate, and sets tracking from it; an optional parcel is the piece as weighed. A parcel or declaration changed since the quote, or a quote the carrier no longer holds, is quoted again and the same carrier and service bought if it costs no more than was paid. 409 shipping_mismatch | shipping_rate_gone, 422 customs_invalid | parcel_invalid, 502 shipping_unavailable", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
+    post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Designer progress: in_progress | shipped only (delivered is customer/system-only). Shipping on a paid shipping choice buys the label first, from the adapter that quoted the rate, and sets tracking from it; an optional parcel is the piece as weighed. A parcel or declaration changed since the quote, or a quote the carrier no longer holds, is quoted again and the same carrier and service bought if it costs no more than was paid. 409 shipping_mismatch | shipping_rate_gone, 422 customs_invalid | parcel_invalid, 503 label_unavailable when the carrier did not sell the label (the order stays in progress; a later try may buy)", requestBody: { content: { application/json: { schema: { type: object, required: [status], properties: { status: { enum: [in_progress, shipped] }, tracking: { type: string } } } } } }, responses: { "200": { description: Request } } }
   /api/v1/requests/{id}/pay:
     post: { tags: [requests], parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/IdempotencyKey" }], summary: "Start the hosted checkout (Paystack or Stripe by currency); a verified successful charge settles through webhook or reference verification", responses: { "200": { description: "The order (still quoted) with checkout {provider, reference, amount_cents, currency, email, public_key, url}" } } }
   /api/v1/requests/{id}/verify-payment:
@@ -936,7 +936,7 @@ paths:
   /webhooks/payments:
     post:
       tags: [webhooks]
-      summary: "Paystack (X-Paystack-Signature) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
+      summary: "Paystack (Paystack-Signature with a whsec_ signing secret, or X-Paystack-Signature while the secret key is set; events about other products on the shared account answer 200 and are dropped; a charge.success settles from Paystack's /transaction/verify answer) and Stripe (Stripe-Signature, STRIPE_WEBHOOK_SECRET) webhooks, signature-auth only (never bearer); unverified => 401 + ops alert. Stripe events read: checkout.session.completed and checkout.session.async_payment_succeeded (ad and order charges), account.updated (a designer's Connect account: pending, needs_info or active), transfer.created, transfer.updated and transfer.reversed (payout transfers; a reversal fails the payout for a human)"
       security: []
       responses: { "200": { description: Processed (idempotent by provider reference) }, "401": { description: Invalid signature } }
   /webhooks/apple:
@@ -1985,6 +1985,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthenticated" }
         "429": { description: "rate_limited (Retry-After): 30 reads a minute or 40 builds a day", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/me/body/look:
+    get:
+      tags: [vault]
+      summary: "The hair, hair colour and skin tone the caller's 3D body wears, resolved as GET /me/body resolves them; reads only: no body build is started and the body's limits are not spent"
+      responses:
+        "200": { description: "The look as resolved against the defaults of the body's sex", content: { application/json: { schema: { $ref: "#/components/schemas/BodyLook" } } } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
     put:
       tags: [vault]
       summary: "Set the hair, hair colour and skin tone the 3D body wears; fields sent replace the stored choice, the others stay; the next read of the body builds it again"

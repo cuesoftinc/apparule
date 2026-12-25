@@ -73,7 +73,8 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 }
 
 // paymentsBudget is how long one Payments pass starts new verifications: the
-// rest wait for the next pass, inside Cloud Scheduler's 60 s attempt deadline.
+// rest wait for the next pass, inside Cloud Scheduler's attempt deadline
+// (180 s from cuesoft-iac#1170, which leaves room for a cold start).
 const paymentsBudget = 45 * time.Second
 
 // Payments verifies a bounded mix of recent and retained pending Apparule attempts.
@@ -82,7 +83,7 @@ const paymentsBudget = 45 * time.Second
 // are safe: each reference is claimed by a conditional update, so only one
 // pass verifies it.
 func (s *Sweeper) Payments(ctx context.Context) error {
-	if s.Services.Config.Paystack.SecretKey == "" {
+	if s.Services.Config.Paystack.APIKey == "" {
 		slog.InfoContext(ctx, "payment verification sweep skipped", "step", "sweep", "reason", "Paystack is not configured")
 		return nil
 	}
@@ -213,11 +214,29 @@ func idleLevel(counts ...int64) slog.Level {
 	return slog.LevelDebug
 }
 
+// ordersLockKey names the Postgres advisory lock one Orders pass holds for its transaction.
+const ordersLockKey = "apparule.sweep.orders"
+
 // Orders runs hourly: the clocks of order-lifecycle.md §1.
+//
+// Only one pass runs at a time. Cloud Scheduler retries an hourly job whose answer is late (a cold start can take
+// longer than its deadline), so a retry can arrive while the first pass is still working. Two passes would both see
+// the same unpaid delivery held and ask commerce for its payout twice. The pass therefore takes a transaction-level
+// advisory lock first and leaves the work to the pass that holds it. The lock is on the pass's own transaction, never
+// a second connection: staging's pool has one.
 func (s *Sweeper) Orders(ctx context.Context) error {
 	const day = 24 * time.Hour
 	counts := map[string]int{}
+	skipped := false
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		var won bool
+		if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(hashtext($1))`, ordersLockKey).Scan(&won); err != nil {
+			return err
+		}
+		if !won {
+			skipped = true
+			return nil
+		}
 		run := func(status, clock string, age time.Duration, name string, fn func(id string) error) error {
 			ids, err := repository.DueOrders(ctx, tx, status, clock, age)
 			if err != nil {
@@ -298,6 +317,10 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 	})
 	if err != nil {
 		return err
+	}
+	if skipped {
+		slog.Info("orders sweep skipped", "step", "sweep", "reason", "another pass is running")
+		return nil
 	}
 	slog.Info("orders swept", "step", "sweep", "counts", counts)
 	return nil
