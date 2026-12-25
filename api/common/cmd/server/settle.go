@@ -16,9 +16,9 @@ const (
 	flushTimeout = 30 * time.Second
 	// settleBudget is one settle's longest time; inside a job it is also cut to what is left of jobDeadline.
 	settleBudget = 40 * time.Second
-	// jobDeadline is one scheduled job's whole time, its sweep and its settle. Cloud Scheduler waits 180 s
-	// (attemptDeadlineSeconds in the IaC stack), counted from its call, so a cold start of up to ~85 s plus this
-	// still answers in time.
+	// jobDeadline is one scheduled job's whole time, its sweep and its settle. Cloud Scheduler's wait
+	// (attemptDeadlineSeconds in the IaC stack) counts from its call, cold start included: 180 s from
+	// cuesoft-iac#1170 (a cold start of up to ~85 s plus this still answers), 60 s before it.
 	jobDeadline = 50 * time.Second
 	// settleRounds caps the drain-then-publish rounds of one settle.
 	settleRounds = 4

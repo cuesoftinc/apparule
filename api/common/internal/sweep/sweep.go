@@ -73,8 +73,8 @@ func (s *Sweeper) Jobs() map[string]func(context.Context) error {
 }
 
 // paymentsBudget is how long one Payments pass starts new verifications: the
-// rest wait for the next pass, well inside Cloud Scheduler's attempt deadline
-// (180 s in cuesoft-iac, which leaves room for a cold start).
+// rest wait for the next pass, inside Cloud Scheduler's attempt deadline
+// (180 s from cuesoft-iac#1170, which leaves room for a cold start).
 const paymentsBudget = 45 * time.Second
 
 // Payments verifies a bounded mix of recent and retained pending Apparule attempts.
@@ -221,8 +221,7 @@ const ordersLockKey = "apparule.sweep.orders"
 //
 // Only one pass runs at a time. Cloud Scheduler retries an hourly job whose answer is late (a cold start can take
 // longer than its deadline), so a retry can arrive while the first pass is still working. Two passes would both see
-// the same unpaid delivery held and ask commerce for its payout twice, and both would send the same reminder. The
-// pass therefore takes a transaction-level advisory lock first and leaves the work to the pass that holds it. The
+// the same unpaid delivery held and ask commerce for its payout twice. The pass therefore takes a transaction-level advisory lock first and leaves the work to the pass that holds it. The
 // lock is on the pass's own transaction, never a second connection: staging's pool has one.
 func (s *Sweeper) Orders(ctx context.Context) error {
 	const day = 24 * time.Hour
