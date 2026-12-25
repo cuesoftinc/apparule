@@ -699,12 +699,33 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 	if err := e.contract.Validate(kafka.EventPaymentsOutcome, raw); err != nil {
 		t.Fatal(err)
 	}
+	// A copy of that outcome refused on the wrong route waits on the hold: `jobs resolve` may remove it only once
+	// commerce's fresh decision is applied, and never for an outcome id nobody applied (a forged one).
+	held := func(o map[string]any) []byte {
+		b, err := json.Marshal(map[string]any{"type": kafka.EventPaymentsOutcome, "data": o})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	forged := map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": order}
+	for name, envelope := range map[string][]byte{"undecided": held(outcome), "forged": held(forged)} {
+		if applied, err := e.s.HeldMoneyApplied(ctx, envelope); err != nil || applied {
+			t.Fatalf("%s held outcome resolvable before it was applied: applied=%v err=%v", name, applied, err)
+		}
+	}
 	for range events {
 		if err := e.s.OnPaymentOutcome(kafka.WithRequestID(ctx, uuid.NewString()), raw); err != nil {
 			t.Fatal(err)
 		}
 	}
 	assertSingleSettlement(t, e, order, reference)
+	if applied, err := e.s.HeldMoneyApplied(ctx, held(outcome)); err != nil || !applied {
+		t.Fatalf("held outcome not resolvable once applied: applied=%v err=%v", applied, err)
+	}
+	if applied, err := e.s.HeldMoneyApplied(ctx, held(forged)); err != nil || applied {
+		t.Fatalf("a forged held outcome became resolvable: applied=%v err=%v", applied, err)
+	}
 
 	// Paid: the sweep no longer claims it, so nothing is sent a third time.
 	reopen("11 minutes")

@@ -55,20 +55,42 @@ type HeldStore interface {
 // Pub/Sub has accepted it.
 type Republish func(ctx context.Context, suffix string, data []byte, attrs map[string]string) error
 
-// pullRounds bounds how many batches a replay looks through for its message.
-const pullRounds = 20
+// pullRounds bounds how many batches (up to 100 each) a replay looks through.
+const pullRounds = 100
 
 // ErrNotHeld means no message with that ID is on the hold now: it was replayed
 // already, it expired after 7 days, or another replay holds its lease.
 var ErrNotHeld = errors.New("not on the hold: replayed already, expired (7 days), or being replayed by someone else")
 
-// Replay sends the held message heldID once more to the topic its type
-// belongs on, with its original attributes, and only then removes it from the
-// hold. Anything that stops it (no topic for its type, the publish failing)
-// leaves it held. Every other message leased on the way is released
-// untouched. Safe to repeat: the receivers keep one result per event, so a
-// message replayed twice is applied once.
-func Replay(ctx context.Context, store HeldStore, publish Republish, heldID string) (Held, error) {
+// ErrMoneyHeld refuses to replay a money event (payments.outcome,
+// ads.campaign_state): only commerce may decide money, so its stored body is
+// never published again by anyone else (a forged one on the dead-letter topic
+// would otherwise reach the payments topic). Commerce decides it again: the
+// payments sweep sends the stored payment event back to commerce once it has
+// waited 10 minutes undecided, and `jobs resolve <held_id>` then removes the
+// held copy once its outcome is applied.
+var ErrMoneyHeld = errors.New("a money event is never replayed: the payments sweep has commerce decide it again; once applied, remove the held copy with jobs resolve")
+
+// ErrNotApplied refuses to resolve a held money event whose outcome common
+// has not applied yet: it stays held.
+var ErrNotApplied = errors.New("its outcome is not applied yet; it stays on the hold")
+
+// IsMoney reports whether event is one of commerce's money events.
+func IsMoney(event string) bool { _, ok := ownTopic[event]; return ok }
+
+// find leases the held message heldID. Every other message leased on the way
+// keeps its lease until the search ends, so each pull reaches messages not
+// yet seen, and all of them are then handed back at once, untouched.
+func find(ctx context.Context, store HeldStore, heldID string) (Held, error) {
+	var others []string
+	defer func() {
+		if len(others) == 0 {
+			return
+		}
+		if err := store.Release(context.WithoutCancel(ctx), others); err != nil {
+			slog.WarnContext(ctx, "held messages not released; they return when their lease ends", "count", len(others), "error", err)
+		}
+	}()
 	for round := 0; round < pullRounds; round++ {
 		batch, err := store.Pull(ctx)
 		if err != nil {
@@ -77,7 +99,6 @@ func Replay(ctx context.Context, store HeldStore, publish Republish, heldID stri
 		if len(batch) == 0 {
 			break
 		}
-		var others []string
 		var found *Held
 		for i := range batch {
 			if batch[i].ID == heldID && found == nil {
@@ -86,20 +107,66 @@ func Replay(ctx context.Context, store HeldStore, publish Republish, heldID stri
 			}
 			others = append(others, batch[i].AckID)
 		}
-		if len(others) > 0 {
-			if err := store.Release(ctx, others); err != nil {
-				slog.WarnContext(ctx, "held messages not released; they return when their lease ends", "count", len(others), "error", err)
-			}
-		}
 		if found != nil {
-			return *found, replayOne(ctx, store, publish, *found)
+			return *found, nil
 		}
 	}
 	return Held{}, ErrNotHeld
 }
 
+// Replay sends the held message heldID once more to the topic its type
+// belongs on, with its original attributes, and only then removes it from the
+// hold. Anything that stops it (a money event, no topic for its type, the
+// publish failing) leaves it held. Safe to repeat: the receivers keep one
+// result per event, so a message replayed twice is applied once.
+func Replay(ctx context.Context, store HeldStore, publish Republish, heldID string) (Held, error) {
+	m, err := find(ctx, store, heldID)
+	if err != nil {
+		return Held{}, err
+	}
+	return m, replayOne(ctx, store, publish, m)
+}
+
+// Applied reports whether common has already applied what the held money
+// event m says (its outcome stored, or a campaign state as new or newer).
+type Applied func(ctx context.Context, m Held) (bool, error)
+
+// Resolve removes the held money event heldID once applied says its outcome
+// is in place: commerce decided it again and it reached common on its own
+// route, so the held copy is spent. Anything else leaves it held.
+func Resolve(ctx context.Context, store HeldStore, applied Applied, heldID string) (Held, error) {
+	m, err := find(ctx, store, heldID)
+	if err != nil {
+		return Held{}, err
+	}
+	event := envelopeType(m.Data)
+	if !IsMoney(event) {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("held message %s has type %q, not a money event: send it again with jobs replay", m.ID, event)
+	}
+	ok, err := applied(ctx, m)
+	if err != nil {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("check held message %s: %w; left on the hold", m.ID, err)
+	}
+	if !ok {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("held message %s (%s): %w", m.ID, event, ErrNotApplied)
+	}
+	if err := store.Ack(ctx, m.AckID); err != nil {
+		return m, fmt.Errorf("held message %s is applied but still on the hold (%w): resolving it again is safe", m.ID, err)
+	}
+	slog.InfoContext(ctx, "held money event resolved", "held_id", m.ID, "type", event,
+		"refused_route", m.Attributes["refused_route"])
+	return m, nil
+}
+
 func replayOne(ctx context.Context, store HeldStore, publish Republish, m Held) error {
 	event := envelopeType(m.Data)
+	if IsMoney(event) {
+		_ = store.Release(ctx, []string{m.AckID})
+		return fmt.Errorf("held message %s (%s): %w", m.ID, event, ErrMoneyHeld)
+	}
 	suffix := TopicSuffix(event)
 	if suffix == "" {
 		_ = store.Release(ctx, []string{m.AckID})

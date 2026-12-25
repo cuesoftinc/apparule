@@ -3,7 +3,8 @@
 //	jobs captures | orders | payments | retention | reconcile | migrate
 //	jobs staff grant|revoke <email>
 //	jobs held             (list the dead-letter hold: IDs, types, why; never bodies)
-//	jobs replay <held_id> (send one held message again, then remove it from the hold)
+//	jobs replay <held_id> (send one held message again, then remove it from the hold; never a money event)
+//	jobs resolve <held_id> (remove a held money event once commerce's fresh decision is applied)
 //
 // Cloud Scheduler reaches the same jobs over POST /internal/jobs/<name> on the
 // common service; this command runs them by hand and applies migrations.
@@ -53,6 +54,9 @@ func run(args []string) error {
 	}
 	defer a.Close()
 
+	if len(args) > 0 && args[0] == "resolve" {
+		return runResolve(ctx, cfg, a.Services, args)
+	}
 	if len(args) > 0 && args[0] == "staff" {
 		return runStaff(ctx, a.Services, args[1:])
 	}
@@ -111,6 +115,31 @@ func runHold(ctx context.Context, cfg *config.Config, args []string) error {
 		return err
 	}
 	fmt.Printf("replayed %s (%s, refused on %s)\n", m.ID, m.Attributes["type"], m.Attributes["refused_route"])
+	return nil
+}
+
+// runResolve is `jobs resolve <held_id>`: it removes a held money event once
+// common shows its outcome applied (commerce decided it again: the payments
+// sweep re-sends the stored payment event). Money is never replayed.
+func runResolve(ctx context.Context, cfg *config.Config, s *service.Services, args []string) error {
+	if cfg.BusDriver != config.DriverPubSub {
+		return fmt.Errorf("resolve: the hold exists only on Pub/Sub (BUS_DRIVER=%s)", cfg.BusDriver)
+	}
+	if len(args) != 2 || args[1] == "" {
+		return fmt.Errorf("usage: jobs resolve <held_id> (a held money event, from jobs held)")
+	}
+	hold, err := bus.NewPubSubHold(ctx, cfg.PubSub.Project, cfg.PubSub.TopicPrefix)
+	if err != nil {
+		return err
+	}
+	defer hold.Close()
+	m, err := bus.Resolve(ctx, hold, func(ctx context.Context, m bus.Held) (bool, error) {
+		return s.HeldMoneyApplied(ctx, m.Data)
+	}, args[1])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("resolved %s (%s, refused on %s): its outcome is applied\n", m.ID, m.Attributes["type"], m.Attributes["refused_route"])
 	return nil
 }
 
