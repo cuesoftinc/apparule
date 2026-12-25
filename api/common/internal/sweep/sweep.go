@@ -221,8 +221,9 @@ const ordersLockKey = "apparule.sweep.orders"
 //
 // Only one pass runs at a time. Cloud Scheduler retries an hourly job whose answer is late (a cold start can take
 // longer than its deadline), so a retry can arrive while the first pass is still working. Two passes would both see
-// the same unpaid delivery held and ask commerce for its payout twice. The pass therefore takes a transaction-level advisory lock first and leaves the work to the pass that holds it. The
-// lock is on the pass's own transaction, never a second connection: staging's pool has one.
+// the same unpaid delivery held and ask commerce for its payout twice. The pass therefore takes a transaction-level
+// advisory lock first and leaves the work to the pass that holds it. The lock is on the pass's own transaction, never
+// a second connection: staging's pool has one.
 func (s *Sweeper) Orders(ctx context.Context) error {
 	const day = 24 * time.Hour
 	counts := map[string]int{}
