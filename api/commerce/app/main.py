@@ -96,7 +96,7 @@ async def _serve(app: FastAPI):
         async def on_provider_event(msg: dict, request_id: str | None) -> None:
             start = time.monotonic()
             outcome = payments_settle.decide(msg, settings.platform_fee_bps)
-            key = outcome.get("request_id") or outcome.get("campaign_id") or msg["provider_event_id"] if outcome else ""
+            key = payments_settle.ordering_key(outcome, msg)
             await send(outcome, key, "payments.provider_event", start, request_id)
             if outcome and outcome["kind"] == "ad_charge_settled":
                 state = payments_ads.state_after_charge(msg, outcome)

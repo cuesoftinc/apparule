@@ -75,6 +75,24 @@ and `payments.provider_event` takes `provider: stripe` (L22) and an `ad_charge`
 lookup beside `order`. Social-set money uses `money_any` (any ISO 4217 code,
 C37); `money` takes any ISO 4217 code for the order events too.
 
+On Pub/Sub (hosted, `BUS_DRIVER=pubsub`, decisions.md X-12) each lane is one
+topic per product, `apparule-uploads`, `apparule-requests` and
+`apparule-results`, except commerce's money events: `payments.outcome` (marks
+orders paid and books the ledger) and `ads.campaign_state` (turns a paid ad on
+or off). They go to their own topic, `apparule-payments`, which only commerce
+may publish to (every worker may publish to `apparule-results`). They share it
+so an ad charge's outcome and the campaign state after it, both keyed by the
+campaign, stay in order. common takes them from `POST /internal/pubsub/payments`,
+which accepts nothing else. The move has two phases. Phase 1: commerce
+publishes to `apparule-payments`, and `POST /internal/pubsub/results` still
+handles a money event (an older commerce may still send one there during the
+roll) but logs a WARN line (`commerce money event on the shared results route`)
+for each. Phase 2, once that count stays at zero: the results route acks and
+refuses them with one error line (`commerce money event refused on a shared
+route`). During the roll, outcomes for one order can arrive on both topics;
+outcome slots are idempotent, so the second is a no-op. On Kafka both stay on
+`cuelabs.results`.
+
 There are no compacted topics (X-11): the measurement template travels inside
 `capture.ready`, and the ledger slice to reconcile inside
 `ledger.reconcile_requested`. Apparule sends no heartbeat; Expendit is the

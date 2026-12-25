@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- On Pub/Sub, commerce's money events (payment outcomes and ad campaign states) travel on their own topic, `apparule-payments`, which only commerce may publish to; sharing one topic keeps an ad charge and the campaign state after it in order. common takes them from its new `/internal/pubsub/payments` route, which accepts nothing else. This is phase 1: the shared results route still handles them so none is lost while services roll, and logs a warning (`commerce money event on the shared results route`) for each; a later release makes it refuse them. During the roll, outcomes for one order can arrive on both topics; outcome slots are idempotent. Kafka (self-host) is unchanged. The topic and its push subscription must exist before commerce publishes there.
+
 ### Fixed
 
 - A held payout could be booked twice when two runs of the hourly orders sweep overlapped. Cloud Scheduler retries an hourly job whose answer is late, and a cold start can take longer than its deadline, so a retry could start while the first run was still working. Both runs then asked commerce for the same payout. Paystack paid once, by the shared transfer reference, but common booked the escrow out twice and told the designer twice. Now one orders run holds a transaction-level lock, and a run that overlaps it skips its work. A `payout_released` for a payment that is no longer held writes no ledger lines and is kept for a person (`not_applied`). Tests prove both, and fail on the old code.

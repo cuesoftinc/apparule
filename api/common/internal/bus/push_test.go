@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -186,5 +187,125 @@ func TestPushWaitsForASlotNoLongerThanItsRequest(t *testing.T) {
 	defer cancel()
 	if code := rig.serve(ctx, pushOf(example(t, "capture.measured"))); code != http.StatusServiceUnavailable || rig.handled != 0 {
 		t.Fatalf("status %d handled %d; want 503 and nothing handled", code, rig.handled)
+	}
+}
+
+// typedRig counts handled messages per envelope type on a results lane that
+// handles both capture.measured and payments.outcome.
+func typedRig(t *testing.T) (*Push, map[string]int) {
+	t.Helper()
+	c, err := kafka.LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handled := map[string]int{}
+	count := func(event string) kafka.Handler {
+		return func(context.Context, json.RawMessage) error { handled[event]++; return nil }
+	}
+	router := kafka.NewRouter(kafka.TopicResults, map[string]kafka.Handler{
+		kafka.EventCaptureMeasured: count(kafka.EventCaptureMeasured),
+		kafka.EventPaymentsOutcome: count(kafka.EventPaymentsOutcome),
+	}, nil, c, nil)
+	router.SetBackoff(time.Millisecond)
+	return &Push{Topic: kafka.TopicResults, Processor: router}, handled
+}
+
+// captureLogs sends slog's default logger to a buffer for the test.
+func captureLogs(t *testing.T) *strings.Builder {
+	t.Helper()
+	var buf strings.Builder
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return &buf
+}
+
+func servePush(p *Push, path, body string) int {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	rec := httptest.NewRecorder()
+	p.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+func TestPushRefusesListedTypesAndStillHandlesTheRest(t *testing.T) {
+	push, handled := typedRig(t)
+	push.Refuse, push.Refusal = []string{kafka.EventPaymentsOutcome}, "commerce money event refused on a shared route"
+	logs := captureLogs(t)
+	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "payments.outcome"))); code != http.StatusNoContent {
+		t.Fatalf("refused message status %d; want 204 so it is not redelivered", code)
+	}
+	if handled[kafka.EventPaymentsOutcome] != 0 {
+		t.Fatal("a refused payment outcome reached its handler")
+	}
+	lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+	if len(lines) != 1 {
+		t.Fatalf("want one log line, got %q", logs.String())
+	}
+	var line map[string]any
+	if err := json.Unmarshal([]byte(lines[0]), &line); err != nil {
+		t.Fatal(err)
+	}
+	if line["level"] != "ERROR" || line["msg"] != "commerce money event refused on a shared route" || line["message_id"] != "m1" ||
+		line["type"] != kafka.EventPaymentsOutcome || line["route"] != "/internal/pubsub/results" {
+		t.Fatalf("log line %v", line)
+	}
+	if strings.Contains(logs.String(), "apr_") || strings.Contains(logs.String(), "4500000") {
+		t.Fatal("the refusal logged the payload")
+	}
+	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "capture.measured"))); code != http.StatusNoContent || handled[kafka.EventCaptureMeasured] != 1 {
+		t.Fatalf("another results event: status %d handled %d; want 204 and handled once", code, handled[kafka.EventCaptureMeasured])
+	}
+}
+
+func TestPushWithOnlyHandsOnThatTypeAlone(t *testing.T) {
+	push, handled := typedRig(t)
+	push.Only, push.Refusal = []string{kafka.EventPaymentsOutcome}, "event refused on the commerce money route"
+	logs := captureLogs(t)
+	if code := servePush(push, "/internal/pubsub/payments", pushOf(example(t, "payments.outcome"))); code != http.StatusNoContent || handled[kafka.EventPaymentsOutcome] != 1 {
+		t.Fatalf("payment outcome: status %d handled %d; want 204 and handled once", code, handled[kafka.EventPaymentsOutcome])
+	}
+	logs.Reset()
+	for _, body := range []string{pushOf(example(t, "capture.measured")), pushOf([]byte(`not an envelope`))} {
+		if code := servePush(push, "/internal/pubsub/payments", body); code != http.StatusNoContent {
+			t.Fatalf("status %d; want 204", code)
+		}
+	}
+	if handled[kafka.EventCaptureMeasured] != 0 {
+		t.Fatal("the payments route handed on another type")
+	}
+	if n := strings.Count(logs.String(), `"msg":"event refused on the commerce money route"`); n != 2 {
+		t.Fatalf("want two refusal lines, got %q", logs.String())
+	}
+}
+
+func TestPushWatchHandsOnTheTypeAndWarnsOnce(t *testing.T) {
+	push, handled := typedRig(t)
+	push.Watch, push.Warning = []string{kafka.EventPaymentsOutcome}, "commerce money event on the shared results route"
+	logs := captureLogs(t)
+	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "payments.outcome"))); code != http.StatusNoContent || handled[kafka.EventPaymentsOutcome] != 1 {
+		t.Fatalf("watched payment outcome: status %d handled %d; want 204 and handled once", code, handled[kafka.EventPaymentsOutcome])
+	}
+	var warnings []map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var line map[string]any
+		if json.Unmarshal([]byte(l), &line) == nil && line["msg"] == "commerce money event on the shared results route" {
+			warnings = append(warnings, line)
+		}
+	}
+	if len(warnings) != 1 {
+		t.Fatalf("want one warning line, got %q", logs.String())
+	}
+	w := warnings[0]
+	if w["level"] != "WARN" || w["message_id"] != "m1" || w["type"] != kafka.EventPaymentsOutcome ||
+		w["route"] != "/internal/pubsub/results" || w["subscription"] != "projects/p/subscriptions/s" {
+		t.Fatalf("warning line %v", w)
+	}
+	if strings.Contains(logs.String(), "apr_") || strings.Contains(logs.String(), "4500000") {
+		t.Fatal("the warning logged the payload")
+	}
+	logs.Reset()
+	if code := servePush(push, "/internal/pubsub/results", pushOf(example(t, "capture.measured"))); code != http.StatusNoContent ||
+		handled[kafka.EventCaptureMeasured] != 1 || strings.Contains(logs.String(), "shared results route") {
+		t.Fatalf("another results event: status %d handled %d logs %q; want handled with no warning", code, handled[kafka.EventCaptureMeasured], logs.String())
 	}
 }

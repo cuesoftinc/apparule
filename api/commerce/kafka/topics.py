@@ -45,7 +45,17 @@ PUBSUB_SUFFIX = {
     TOPIC_RESULTS: "results",
 }
 
+# On Pub/Sub only, commerce's money events go to their own topic, <prefix>-payments, which only commerce may publish to: a payment
+# outcome marks an order paid and books the ledger, and a campaign state turns a paid ad on or off, so neither may share a topic every
+# worker can write to. They share one topic so an ad charge's outcome and the campaign state after it (same key, the campaign) stay
+# in order. On Kafka (self-host) both stay on the results lane.
+PUBSUB_OWN_TOPIC = {
+    PAYMENTS_OUTCOME: "payments",
+    ADS_CAMPAIGN_STATE: "payments",
+}
+
 
 def pubsub_topic_id(prefix: str, event: str) -> str:
     """The Pub/Sub topic id an event is published to."""
-    return f"{prefix}-{PUBSUB_SUFFIX[TOPIC_FOR[event]]}"
+    suffix = PUBSUB_OWN_TOPIC.get(event) or PUBSUB_SUFFIX[TOPIC_FOR[event]]
+    return f"{prefix}-{suffix}"

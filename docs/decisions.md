@@ -361,7 +361,12 @@ gateway answers `503` with `Retry-After` while the bus is away.
   outbox, sweeps and idempotent handlers stay, and `/internal/settle` only flushes.
   Self-host (compose, Helm) keeps Kafka (`BUS_DRIVER=kafka`, the default), and the
   same switch is the production way back. Envelope, claim check and schemas are
-  unchanged. ☑
+  unchanged. Commerce's money events (`payments.outcome`, `ads.campaign_state`) have
+  their own topic, `apparule-payments`, that only commerce may publish to (they
+  mark orders paid and turn paid ads on, so no other worker may send them; one
+  topic keeps an ad charge and its state in order). Phase 1 moves the traffic and
+  common's results route only warns on them; phase 2 makes that route refuse them
+  (contract README). ☑
 
 ## Mobile (apparule-only)
 
