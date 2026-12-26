@@ -48,6 +48,9 @@ func run(args []string) error {
 	if len(args) > 0 && args[0] == "held" {
 		return runHold(ctx, cfg, args)
 	}
+	if len(args) > 0 && args[0] == "discard" {
+		return runDiscard(ctx, cfg, args)
+	}
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -155,6 +158,27 @@ func runResolve(ctx context.Context, cfg *config.Config, s *service.Services, ar
 		return err
 	}
 	fmt.Printf("resolved %s (%s, refused on %s): its outcome is applied\n", m.ID, bus.HeldType(m.Data), m.Attributes["refused_route"])
+	return nil
+}
+
+// runDiscard removes one handled, non-money held message: jobs discard <held_id> <reason>.
+func runDiscard(ctx context.Context, cfg *config.Config, args []string) error {
+	if cfg.BusDriver != config.DriverPubSub {
+		return fmt.Errorf("discard: the hold exists only on Pub/Sub (BUS_DRIVER=%s)", cfg.BusDriver)
+	}
+	if len(args) < 3 || args[1] == "" {
+		return fmt.Errorf("usage: jobs discard <held_id> <reason> (a handled message that is not money, from jobs held)")
+	}
+	hold, err := bus.NewPubSubHold(ctx, cfg.PubSub.Project, cfg.PubSub.TopicPrefix)
+	if err != nil {
+		return err
+	}
+	defer hold.Close()
+	m, err := bus.Discard(ctx, hold, args[1], strings.Join(args[2:], " "))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("discarded %s (%s, refused on %s)\n", m.ID, bus.HeldType(m.Data), m.Attributes["refused_route"])
 	return nil
 }
 

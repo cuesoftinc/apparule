@@ -502,3 +502,30 @@ func TestEveryContractEventIsClassifiedForTheHold(t *testing.T) {
 		t.Fatalf("events whose data names a stored object, by the contract:\n%v\nby namesObject:\n%v", want, got)
 	}
 }
+
+func TestDiscardRemovesOnlyAHandledMessageThatIsNotMoney(t *testing.T) {
+	blobs := newStagingBlobs()
+	money := realEnvelope(t, blobs, "payments.outcome")
+	other := realEnvelope(t, blobs, "orders.transition")
+	hold := &fakeHold{leased: map[string]bool{}, msgs: []Held{
+		{AckID: "a1", ID: "h1", Data: money, Attributes: map[string]string{}},
+		{AckID: "a2", ID: "n2", Data: other, Attributes: map[string]string{"held_from": "h2", "refused_reason": "invalid"}},
+	}}
+	if _, err := Discard(context.Background(), hold, "h1", "handled"); err == nil {
+		t.Fatal("a money event was discarded by hand")
+	}
+	if _, err := Discard(context.Background(), hold, "n2", " "); err == nil {
+		t.Fatal("discarded with no reason")
+	}
+	logs := captureLogs(t)
+	// Found by the ID it had before the sweep held it again.
+	if _, err := Discard(context.Background(), hold, "h2", "staging alert proof"); err != nil {
+		t.Fatal(err)
+	}
+	if len(hold.msgs) != 1 || hold.msgs[0].ID != "h1" {
+		t.Fatalf("left %+v; want only the money event", hold.msgs)
+	}
+	if l := logLine(t, logs, "held message discarded by hand"); l["held_id"] != "n2" || l["held_from"] != "h2" || l["reason"] != "staging alert proof" {
+		t.Fatalf("discard line %v", l)
+	}
+}

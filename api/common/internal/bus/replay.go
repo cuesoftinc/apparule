@@ -182,6 +182,32 @@ func Resolve(ctx context.Context, store HeldStore, applied Applied, heldID strin
 	return m, nil
 }
 
+// Discard removes one held message a person has handled, and logs who and
+// why. Never a money event: those leave only through Resolve, once their
+// outcome is applied (checked against the ledger), so no hand removal can
+// lose a payment.
+func Discard(ctx context.Context, store HeldStore, heldID, reason string) (Held, error) {
+	if strings.TrimSpace(reason) == "" {
+		return Held{}, errors.New("discard needs a reason")
+	}
+	m, err := find(ctx, store, heldID)
+	if err != nil {
+		return Held{}, err
+	}
+	event := HeldType(m.Data)
+	if IsMoney(event) {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("held message %s is a money event (%s): it leaves only through jobs resolve once applied", m.ID, event)
+	}
+	if err := store.Ack(ctx, m.AckID); err != nil {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("discard %s: %w", m.ID, err)
+	}
+	slog.WarnContext(ctx, "held message discarded by hand", "held_id", m.ID, "held_from", m.Attributes["held_from"], "type", event,
+		"route", m.Attributes["refused_route"], "refused_reason", m.Attributes["refused_reason"], "reason", reason)
+	return m, nil
+}
+
 // ResolveApplied walks the whole hold and removes every money event whose
 // outcome applied says is in place (the hold sweep): commerce decided it again
 // and common applied it, so the held copy is spent. Nothing is ever published.
