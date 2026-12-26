@@ -638,7 +638,7 @@ paths:
     delete: { tags: [notifications], summary: "Forget an FCM device token; the token travels in the body, never the path, so no request log holds it", requestBody: { content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }, responses: { "204": { description: Removed } } }
 
   /api/v1/designer-profile:
-    post: { tags: [designer], summary: Enable designer profile (username required; starts Paystack KYC), responses: { "201": { description: Profile } } }
+    post: { tags: [designer], summary: "Enable designer profile (display_name required; starts Paystack KYC)", requestBody: { required: true, content: { application/json: { schema: { type: object, required: [display_name], properties: { display_name: { type: string, minLength: 1 }, bio: { type: string, maxLength: 300 } } } } } }, responses: { "201": { description: Profile } } }
   /api/v1/designer/cueprise-store:
     get: { tags: [designer], summary: "The caller's connected Cueprise store (connected false before one is)", responses: { "200": { description: Shop } } }
     put: { tags: [designer], summary: "Connect a Cueprise store by the https address of its storefront API (api_url, optional storefront_url); the store's /store/config is read once", responses: { "200": { description: Store }, "422": { description: validation_failed or store_unreachable } } }

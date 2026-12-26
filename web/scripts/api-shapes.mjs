@@ -701,12 +701,17 @@ function readBalanced(text, i, open, close) {
 /** Every apiFetch<T>(path, { method }) in a file: { type, method, path, line }. */
 export function readApiCalls(text) {
   const out = [];
-  for (const m of text.matchAll(/apiFetch</g)) {
-    const generic = readBalanced(text, m.index + "apiFetch".length, "<", ">");
+  for (const m of text.matchAll(/\bapiFetch\s*[<(]/g)) {
+    const at = m.index + "apiFetch".length;
+    const generic =
+      text[m.index + m[0].length - 1] === "<"
+        ? readBalanced(text, at, "<", ">")
+        : { body: "unknown", end: m.index + m[0].length - 1 };
     if (!generic) continue;
     let i = generic.end;
     while (/\s/.test(text[i])) i += 1;
     if (text[i] !== "(") continue;
+    const argsStart = i;
     const args = readBalanced(text, i, "(", ")")?.body ?? "";
     i += 1;
     while (/\s/.test(text[i])) i += 1;
@@ -756,34 +761,44 @@ export function readApiCalls(text) {
     };
     let body = null;
     let inline = null;
-    const ident = /\bjson:\s*(\w+)\s*[,}]/.exec(args)?.[1];
+    let ident = /\bjson:\s*(\w+)\s*[,}]/.exec(args)?.[1] ?? null;
     if (ident) body = paramType(ident);
     const lit = /\bjson:\s*\{/.exec(args);
+    // Any other form (a ternary, a call, `x as T`, shorthand `json`) is not
+    // read: it is reported, never passed.
+    if (!ident && !lit && /\bjson\b/.test(args)) ident = "<expression>";
     if (lit) {
       const open = args.indexOf("{", lit.index);
       const b = readBalanced(args, open, "{", "}")?.body;
       if (b !== undefined) {
         inline = { keys: [], spreads: [] };
-        for (const part of splitTop(b.replace(/\n/g, " "), ",")) {
+        for (const part of splitValues(b.replace(/\n/g, " "), ",")) {
           const sp = /^\.\.\.\s*(\w+)$/.exec(part);
           if (sp) inline.spreads.push({ name: sp[1], type: paramType(sp[1]) });
           else if (/^\.\.\.\s*\(/.test(part)) {
-            // `...(cond ? { k: v } : {})`: the literals' keys, each optional.
-            const objs = [...part.matchAll(/\{([^{}]*)\}/g)];
-            if (objs.length === 0 || /\.\.\./.test(part.slice(3)))
-              inline.spreads.push({ name: part.slice(3), type: null });
-            for (const o of objs)
-              for (const q of splitTop(o[1], ",")) {
-                const k = /^["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(
-                  q,
-                )?.[1];
-                if (k) inline.keys.push(k);
-              }
+            // `...(cond ? { k: v } : {})`: each branch must be a literal; its
+            // keys count, each optional. Any other branch is not read.
+            const inner = part.replace(/^\.\.\.\s*\(([\s\S]*)\)$/, "$1");
+            const q = splitValues(inner, "?");
+            const branches = q.length === 2 ? splitValues(q[1], ":") : [];
+            const ok =
+              branches.length === 2 &&
+              branches.every((br) => br.startsWith("{") && br.endsWith("}"));
+            if (!ok) inline.spreads.push({ name: part.slice(3), type: null });
+            else
+              for (const br of branches)
+                for (const kv of splitValues(br.slice(1, -1), ",")) {
+                  const k = keyOf(kv);
+                  if (k) inline.keys.push(k);
+                  else if (kv.trim())
+                    inline.spreads.push({ name: kv, type: null });
+                }
           } else if (/^\.\.\./.test(part))
             inline.spreads.push({ name: part.slice(3), type: null });
           else {
-            const k = /^["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(part)?.[1];
+            const k = keyOf(part);
             if (k) inline.keys.push(k);
+            else inline.spreads.push({ name: part, type: null });
           }
         }
       }
@@ -797,6 +812,8 @@ export function readApiCalls(text) {
       bodyIdent: ident ?? null,
       inline,
       fn: fn.name,
+      argsStart,
+      argsEnd: argsStart + args.length + 2,
     });
   }
   return out;
@@ -860,9 +877,19 @@ export function bodyOfCall(spec, call, interfaces, file) {
       seg.includes("{p}") && seg !== "{p}" ? seg.replace(/\{p\}/g, "") : seg,
     );
   const template = matchPath(spec, `/api/${segments.join("/")}`);
-  if (!template) return null;
+  if (!template)
+    return {
+      unresolved: "a route the spec does not name",
+      template: call.path,
+      method: call.method,
+    };
   const schema = requestSchema(spec, call.method, template);
-  if (!schema) return null;
+  if (!schema)
+    return {
+      unresolved: "a body the spec does not document",
+      template,
+      method: call.method,
+    };
   if (call.inline) {
     const fields = new Map();
     for (const sp of call.inline.spreads) {
@@ -994,10 +1021,64 @@ function resolveBody(type, interfaces, file, call, template, depth = 0) {
  */
 export function enclosingFunction(text, index) {
   const head =
-    /\n(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=|  (?:async\s+)?(\w+)\s*(?::\s*(?:async\s*)?(?:<[^>]*>\s*)?\(|\(|=\s*(?:async\s*)?\())/g;
+    /\n(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=|  (?:async\s+)?(?!(?:if|for|while|switch|catch|return|await)\b)(\w+)\s*(?::\s*(?:async\s*)?(?:<[^>]*>\s*)?\(|\(|=\s*(?:async\s*)?\())/g;
   let found = { start: 0, name: null };
   for (const m of text.slice(0, index).matchAll(head)) {
     found = { start: m.index, name: m[1] ?? m[2] ?? m[3] };
   }
   return found;
+}
+
+/** An object literal member's key (`a`, `a: x`, `"a": x`), or null. */
+function keyOf(part) {
+  return (
+    /^["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(part.trim())?.[1] ?? null
+  );
+}
+
+/**
+ * Splits a value expression on a top-level separator: brackets nest, strings
+ * and template literals are skipped, `<` `>` and `=>` are not brackets.
+ */
+function splitValues(text, sep) {
+  const parts = [];
+  let d = 0;
+  let cur = "";
+  let quote = null;
+  for (let k = 0; k < text.length; k += 1) {
+    const c = text[k];
+    if (quote) {
+      cur += c;
+      if (c === "\\") {
+        cur += text[k + 1] ?? "";
+        k += 1;
+      } else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      quote = c;
+      cur += c;
+      continue;
+    }
+    if ("{([".includes(c)) d += 1;
+    if ("})]".includes(c)) d -= 1;
+    // `a?.b` and `a ?? b` are not a ternary's `?`.
+    const ternaryQ =
+      c === "?" &&
+      text[k + 1] !== "." &&
+      text[k + 1] !== "?" &&
+      text[k - 1] !== "?";
+    if (d === 0 && c === sep && (sep !== "?" || ternaryQ)) {
+      parts.push(cur.trim());
+      cur = "";
+      if (sep === "?") {
+        parts.push(text.slice(k + 1).trim());
+        return parts;
+      }
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts.filter(Boolean);
 }

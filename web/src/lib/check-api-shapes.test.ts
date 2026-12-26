@@ -210,7 +210,7 @@ export const odd = (id: string, input: Mystery<ReplyBody>) =>
       "ReplyBody.mood: the API's POST /api/v1/stories/{id}/reply request has no mood",
     );
     expect(res.out).toContain(
-      "the request body type Mystery<ReplyBody> is not one the check can read",
+      "the request body (Mystery<ReplyBody>) is not one the check can read",
     );
   });
 
@@ -257,5 +257,55 @@ export const reply = (id: string) => {
       "storiesRepo.quick.tone: the API's POST /api/v1/stories/{id}/reply request has no tone",
     );
     expect(res.out).toContain("is not one the check can read");
+  });
+
+  it("fails closed: ternary bodies, undocumented bodies, variable spreads and unparsed calls", () => {
+    const res = run(
+      `export interface StoryAccount { username: string }\n`,
+      `export const repo = {
+  pick: (id: string, a: boolean) =>
+    apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: a ? { body: "x" } : { reaction: "love" } }),
+  undocumented: (u: string) =>
+    apiFetch<unknown>(\`/v1/profiles/\${u}/stories\`, { method: "POST", json: { note: u } }),
+  partly: (id: string, extra: unknown, on: boolean) =>
+    apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: { body: "x", ...(on ? extra : {}) } }),
+  arrows: (id: string, ids: string[]) =>
+    apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: { body: ids.map((x) => x).join(","), shade: "a, b" } }),
+  varPath: (scope: string) =>
+    apiFetch<unknown>(scope ? "/v1/a" : "/v1/b", { method: "POST", json: { body: scope } }),
+};
+`,
+      SPEC2,
+    );
+    expect(res.code).toBe(3);
+    expect(res.out).toContain("storiesRepo.pick (POST");
+    expect(res.out).toContain(
+      "storiesRepo.undocumented (POST /api/v1/profiles/{username}/stories): the request body (a body the spec does not document)",
+    );
+    expect(res.out).toContain("storiesRepo.partly (POST");
+    // A key after an arrow function is still read; a comma inside a string is not a key.
+    expect(res.out).toContain(
+      "storiesRepo.arrows.shade: the API's POST /api/v1/stories/{id}/reply request has no shade",
+    );
+    expect(res.out).not.toContain(".b:");
+    expect(res.out).toContain(
+      "storiesRepo.varPath: a request body the check does not read",
+    );
+  });
+
+  it("never takes an if or for block for a function start", () => {
+    const res = run(
+      `export interface StoryAccount { username: string }\n`,
+      `export async function reply(id: string, input: { body?: string }) {
+  if (id) {
+    console.log(id);
+  }
+  return apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+}
+`,
+      SPEC2,
+    );
+    expect(res.out).not.toContain("no typed parameter found");
+    expect(res.code).toBe(0);
   });
 });

@@ -30,6 +30,7 @@ import {
   loadGoStructs,
   loadSpec,
   bodyOfCall,
+  enclosingFunction,
   readAliases,
   readApiCalls,
   readerOfCall,
@@ -136,7 +137,44 @@ export const NOT_SENT = {
  * Request bodies whose type the check cannot read, each with why. A body
  * neither read nor listed here fails, so none is skipped silently.
  */
-export const UNREAD_BODIES = {};
+export const UNREAD_BODIES = {
+  // The spec documents no request body for these routes yet (ticket pending:
+  // document each from the Go handler, then drop its line here).
+  "cloudRepo.request":
+    "POST /instance-requests: no request body in the spec yet",
+  "designerRepo.resolveBank":
+    "POST /designer/payout-account/resolve: no request body in the spec yet",
+  "designerRepo.connectDashboard":
+    "POST /designer/payout-account/connect/dashboard: no request body in the spec yet",
+  "notificationsRepo.markRead":
+    "POST /notifications/read: a ternary body, and no request body in the spec yet",
+  "ordersRepo.decline":
+    "POST /requests/{id}/decline: no request body in the spec yet",
+  "postsRepo.addComment":
+    "POST /posts/{id}/comments: no request body in the spec yet",
+  "reelsRepo.addComment":
+    "POST /posts/{id}/comments: no request body in the spec yet",
+  "reviewsRepo.uploadPhotos":
+    "POST /requests/{id}/review-photos/tickets: no request body in the spec yet",
+  "shopRepo.connect":
+    "PUT /designer/cueprise-store: no request body in the spec yet",
+  "vaultRepo.appendCorrections":
+    "PATCH /sessions/{id}/measurements: no request body in the spec yet",
+  // Forms the check does not parse (ticket pending).
+  "messagesRepo.uploadPhotos":
+    "the path's scope is a variable (/v1/${scope}/...)",
+  "tradeRepo.decideSample":
+    "the path's action is a variable (accept or decline)",
+  "vaultRepo.captureOnBackend": "the path is a ternary",
+  "accountRepo.setAgeBand": "a ternary body (self or parent)",
+  "moderationRepo.resolveDispute": "a ternary body (by outcome)",
+  "ticketingRepo.verifyPayment": "a ternary body (by provider)",
+};
+
+/** reels-repo.ts -> reelsRepo, the name a finding's key starts with. */
+function repoKey(file) {
+  return file.replace(/\.ts$/, "").replace(/-(\w)/g, (_, c) => c.toUpperCase());
+}
 
 /**
  * Compares every reader interface in `entitiesDir` (and, with `reposDir`, the
@@ -222,7 +260,14 @@ export function checkReaders(
     for (const name of readdirSync(reposDir).sort()) {
       if (!name.endsWith(".ts") || name.endsWith(".test.ts")) continue;
       const text = readFileSync(join(reposDir, name), "utf8");
-      for (const call of readApiCalls(text)) {
+      const handled = [];
+      const calls = readApiCalls(text);
+      // Every `json:` belongs to a call whose body is compared or reported.
+      const src = text
+        .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+        .replace(/\/\/[^\n]*/g, (c) => " ".repeat(c.length));
+      const jsonAt = [...src.matchAll(/\bjson\s*[:,}]/g)].map((j) => j.index);
+      for (const call of calls) {
         // What the call sends: its typed `json:` body against the route's request schema.
         const body = bodyOfCall(
           spec,
@@ -230,12 +275,13 @@ export function checkReaders(
           interfaces,
           relative(webRoot, join(reposDir, name)) || name,
         );
+        if (body) handled.push([call.argsStart, call.argsEnd]);
         if (body?.unresolved) {
           // A body the check cannot read is never passed silently.
-          const key = `${body.method} ${body.template}`;
+          const key = `${repoKey(name)}.${call.fn ?? "call"}`;
           if (!(key in UNREAD_BODIES))
             findings.push(
-              `${name}:${call.line} ${key}: the request body type ${body.unresolved} is not one the check can read; give it an interface, or list it in UNREAD_BODIES with why`,
+              `${name}:${call.line} ${key} (${body.method} ${body.template}): the request body (${body.unresolved}) is not one the check can read; give it a typed parameter or interface, document it in the spec, or list ${key} in UNREAD_BODIES with why`,
             );
           else usedBodies.add(key);
         } else if (body && !seen.has(`body ${name}:${call.line}`)) {
@@ -276,6 +322,17 @@ export function checkReaders(
           if (m && m[1] in NOT_SENT) used.add(m[1]);
           else findings.push(f);
         }
+      }
+      for (const at of jsonAt) {
+        if (handled.some(([a, b]) => at >= a && at <= b)) continue;
+        const key = `${repoKey(name)}.${enclosingFunction(text, at).name ?? "call"}`;
+        if (key in UNREAD_BODIES) {
+          usedBodies.add(key);
+          continue;
+        }
+        findings.push(
+          `${name}:${text.slice(0, at).split("\n").length} ${key}: a request body the check does not read (the call's path or form is not one it parses); rewrite it as apiFetch<T>("/v1/...", { method, json: typedParam }), or list ${key} in UNREAD_BODIES with why`,
+        );
       }
     }
   }
