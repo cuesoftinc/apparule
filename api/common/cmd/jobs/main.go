@@ -48,6 +48,9 @@ func run(args []string) error {
 	if len(args) > 0 && args[0] == "held" {
 		return runHold(ctx, cfg, args)
 	}
+	if len(args) > 0 && args[0] == "discard" {
+		return runDiscard(ctx, cfg, args)
+	}
 	a, err := app.New(ctx, cfg)
 	if err != nil {
 		return err
@@ -125,11 +128,11 @@ func runReplay(ctx context.Context, cfg *config.Config, s *service.Services, arg
 	defer hold.Close()
 	m, err := bus.Replay(ctx, hold, hold.Publish, func(ctx context.Context, m bus.Held) (bool, error) {
 		return s.OutboxVouches(ctx, m.Data)
-	}, args[1])
+	}, s.Store, args[1])
 	if err != nil {
 		return err
 	}
-	fmt.Printf("replayed %s (%s, refused on %s)\n", m.ID, bus.EnvelopeType(m.Data), m.Attributes["refused_route"])
+	fmt.Printf("replayed %s (%s, refused on %s)\n", m.ID, bus.HeldType(m.Data), m.Attributes["refused_route"])
 	return nil
 }
 
@@ -154,7 +157,28 @@ func runResolve(ctx context.Context, cfg *config.Config, s *service.Services, ar
 	if err != nil {
 		return err
 	}
-	fmt.Printf("resolved %s (%s, refused on %s): its outcome is applied\n", m.ID, bus.EnvelopeType(m.Data), m.Attributes["refused_route"])
+	fmt.Printf("resolved %s (%s, refused on %s): its outcome is applied\n", m.ID, bus.HeldType(m.Data), m.Attributes["refused_route"])
+	return nil
+}
+
+// runDiscard removes one handled, non-money held message: jobs discard <held_id> <reason>.
+func runDiscard(ctx context.Context, cfg *config.Config, args []string) error {
+	if cfg.BusDriver != config.DriverPubSub {
+		return fmt.Errorf("discard: the hold exists only on Pub/Sub (BUS_DRIVER=%s)", cfg.BusDriver)
+	}
+	if len(args) < 3 || args[1] == "" {
+		return fmt.Errorf("usage: jobs discard <held_id> <reason> (a handled message that is not money, from jobs held)")
+	}
+	hold, err := bus.NewPubSubHold(ctx, cfg.PubSub.Project, cfg.PubSub.TopicPrefix)
+	if err != nil {
+		return err
+	}
+	defer hold.Close()
+	m, err := bus.Discard(ctx, hold, args[1], strings.Join(args[2:], " "))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("discarded %s (%s, refused on %s)\n", m.ID, bus.HeldType(m.Data), m.Attributes["refused_route"])
 	return nil
 }
 
@@ -177,8 +201,9 @@ func listHeld(ctx context.Context, hold *bus.PubSubHold) error {
 		}
 		for _, m := range batch {
 			leased = append(leased, m.AckID)
-			fmt.Printf("%s\t%s\t%s\t%s\t%s\n", m.ID, m.Published.UTC().Format(time.RFC3339), m.Attributes["type"],
-				m.Attributes["refused_reason"], m.Attributes["refused_route"])
+			// The type is read from the envelope (a try-on dead-letter record unwrapped), never the attributes.
+			fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.ID, m.Published.UTC().Format(time.RFC3339), bus.HeldType(m.Data),
+				m.Attributes["refused_reason"], m.Attributes["refused_route"], m.Attributes[bus.HeldDataAttr], m.Attributes["held_from"])
 		}
 	}
 }

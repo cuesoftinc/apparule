@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -219,7 +220,8 @@ func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]fu
 	return jobs
 }
 
-// holdSweep removes held money events whose outcome is applied (bus.ResolveApplied):
+// holdSweep copies the data of every message held without a copy (bus.SecureHeld),
+// then removes held money events whose outcome is applied (bus.ResolveApplied):
 // a payment refused on a wrong route waits on the dead-letter hold until the
 // payments sweep has commerce decide it again, then this removes the spent copy.
 // Money is never replayed; anything else on the hold waits for a person.
@@ -229,11 +231,14 @@ func (a *App) holdSweep(ctx context.Context) error {
 		return err
 	}
 	defer hold.Close()
+	// First keep the data of anything held without a copy (by another service, or by Pub/Sub itself):
+	// a claim check lasts a day, the hold 7.
+	copied, pointer, missing, serr := bus.SecureHeld(ctx, hold, hold.Rehold, a.Store, a.Contract.Validate)
 	resolved, left, err := bus.ResolveApplied(ctx, hold, func(ctx context.Context, m bus.Held) (bool, error) {
 		return a.Services.HeldMoneyApplied(ctx, m.Data)
 	})
-	slog.InfoContext(ctx, "hold swept", "step", "hold", "resolved", resolved, "left", left)
-	return err
+	slog.InfoContext(ctx, "hold swept", "step", "hold", "copied", copied, "pointer", pointer, "missing", missing, "resolved", resolved, "left", left)
+	return errors.Join(serr, err)
 }
 
 func (a *App) Close() {

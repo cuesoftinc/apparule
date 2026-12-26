@@ -12,6 +12,7 @@ import (
 	"cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // HoldSubscription is the dead-letter hold under PUBSUB_TOPIC_PREFIX: it keeps
@@ -99,28 +100,61 @@ func find(ctx context.Context, store HeldStore, heldID string) (Held, error) {
 			slog.WarnContext(ctx, "held messages not released; they return when their lease ends", "count", len(others), "error", err)
 		}
 	}()
+	// The exact held ID wins at once. An earlier ID (held_from, set when the
+	// hold sweep held it again) or the refused message's own ID
+	// (refused_message_id) is taken only when exactly one message answers to it:
+	// neither attribute is vouched for, and a failed ack can leave two copies.
+	var aliases []Held
+	pick := func(chosen Held) Held {
+		for _, a := range aliases {
+			if a.AckID != chosen.AckID {
+				others = append(others, a.AckID)
+			}
+		}
+		return chosen
+	}
 	for round := 0; round < pullRounds; round++ {
 		batch, err := store.Pull(ctx)
 		if err != nil {
+			for _, a := range aliases {
+				others = append(others, a.AckID)
+			}
 			return Held{}, fmt.Errorf("pull the hold: %w", err)
 		}
 		if len(batch) == 0 {
 			break
 		}
-		var found *Held
+		var exact *Held
 		for i := range batch {
-			if batch[i].ID == heldID && found == nil {
-				found = &batch[i]
-				continue
+			switch {
+			case batch[i].ID == heldID && exact == nil:
+				exact = &batch[i]
+			case batch[i].ID != heldID && (batch[i].Attributes["held_from"] == heldID || batch[i].Attributes["refused_message_id"] == heldID):
+				aliases = append(aliases, batch[i])
+			default:
+				others = append(others, batch[i].AckID)
 			}
-			others = append(others, batch[i].AckID)
 		}
-		if found != nil {
-			return *found, nil
+		if exact != nil {
+			return pick(*exact), nil
 		}
 	}
-	return Held{}, ErrNotHeld
+	switch len(aliases) {
+	case 0:
+		return Held{}, ErrNotHeld
+	case 1:
+		return aliases[0], nil
+	}
+	ids := make([]string, len(aliases))
+	for i, a := range aliases {
+		ids[i] = a.ID
+		others = append(others, a.AckID)
+	}
+	return Held{}, fmt.Errorf("%w: %s answer to %s; name one of them", ErrAmbiguous, strings.Join(ids, ", "), heldID)
 }
+
+// ErrAmbiguous refuses an ID that more than one held message answers to.
+var ErrAmbiguous = errors.New("more than one held message answers to that id")
 
 // Vouch reports whether the held message m was sent by its topic's own
 // publisher (for a requests command: a matching row in common's outbox).
@@ -134,13 +168,17 @@ type Vouch func(ctx context.Context, m Held) (bool, error)
 // unvouched command, no topic for its type, the publish failing) stays held.
 // Safe to repeat: the receivers keep one result per event, so a message
 // replayed twice is applied once.
-func Replay(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, heldID string) (Held, error) {
+func Replay(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, blobs Blobs, heldID string) (Held, error) {
 	m, err := find(ctx, store, heldID)
 	if err != nil {
 		return Held{}, err
 	}
-	return m, replayOne(ctx, store, publish, vouch, m)
+	return m, replayOne(ctx, store, publish, vouch, blobs, m)
 }
+
+// ErrDataGone refuses to replay a message whose data is gone (a claim check
+// past its day, never copied): nobody could read what was sent.
+var ErrDataGone = errors.New("its data is gone (claim check expired and never copied): handle it by hand")
 
 // Applied reports whether common has already applied what the held money
 // event m says (its outcome stored, or a campaign state as new or newer).
@@ -154,7 +192,7 @@ func Resolve(ctx context.Context, store HeldStore, applied Applied, heldID strin
 	if err != nil {
 		return Held{}, err
 	}
-	event := envelopeType(m.Data)
+	event := HeldType(m.Data)
 	if !IsMoney(event) {
 		_ = store.Release(ctx, []string{m.AckID})
 		return m, fmt.Errorf("held message %s has type %q, not a money event: send it again with jobs replay", m.ID, event)
@@ -173,6 +211,32 @@ func Resolve(ctx context.Context, store HeldStore, applied Applied, heldID strin
 	}
 	slog.InfoContext(ctx, "held money event resolved", "held_id", m.ID, "type", event,
 		"refused_route", m.Attributes["refused_route"])
+	return m, nil
+}
+
+// Discard removes one held message a person has handled, and logs who and
+// why. Never a money event: those leave only through Resolve, once their
+// outcome is applied (checked against the ledger), so no hand removal can
+// lose a payment.
+func Discard(ctx context.Context, store HeldStore, heldID, reason string) (Held, error) {
+	if strings.TrimSpace(reason) == "" {
+		return Held{}, errors.New("discard needs a reason")
+	}
+	m, err := find(ctx, store, heldID)
+	if err != nil {
+		return Held{}, err
+	}
+	event := HeldType(m.Data)
+	if IsMoney(event) {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("held message %s is a money event (%s): it leaves only through jobs resolve once applied", m.ID, event)
+	}
+	if err := store.Ack(ctx, m.AckID); err != nil {
+		_ = store.Release(ctx, []string{m.AckID})
+		return m, fmt.Errorf("discard %s: %w", m.ID, err)
+	}
+	slog.WarnContext(ctx, "held message discarded by hand", "held_id", m.ID, "held_from", m.Attributes["held_from"], "type", event,
+		"route", m.Attributes["refused_route"], "refused_reason", m.Attributes["refused_reason"], "reason", reason)
 	return m, nil
 }
 
@@ -200,7 +264,7 @@ func ResolveApplied(ctx context.Context, store HeldStore, applied Applied) (reso
 			break
 		}
 		for _, m := range batch {
-			event := envelopeType(m.Data)
+			event := HeldType(m.Data)
 			if !IsMoney(event) {
 				leased, left = append(leased, m.AckID), left+1
 				continue
@@ -226,8 +290,8 @@ func ResolveApplied(ctx context.Context, store HeldStore, applied Applied) (reso
 	return resolved, left, nil
 }
 
-func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, m Held) error {
-	event := envelopeType(m.Data)
+func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, blobs Blobs, m Held) error {
+	event := HeldType(m.Data)
 	if IsMoney(event) {
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("held message %s (%s): %w", m.ID, event, ErrMoneyHeld)
@@ -252,9 +316,17 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("held message %s (%s on %s): %w; left on the hold for a person", m.ID, event, suffix, ErrUnvouched)
 	}
+	// What is sent is the original envelope (a try-on dead-letter record unwrapped), and only once
+	// its data can still be read: a held copy is restored to the claim-check key it came from, under
+	// compute/, which its receivers read.
+	data, err := replayable(ctx, blobs, m.Data)
+	if err != nil {
+		_ = store.Release(ctx, []string{m.AckID})
+		return fmt.Errorf("held message %s (%s): %w; left on the hold", m.ID, event, err)
+	}
 	attrs := make(map[string]string, len(m.Attributes))
 	for k, v := range m.Attributes {
-		if !strings.HasPrefix(k, "refused_") {
+		if !strings.HasPrefix(k, "refused_") && k != HeldDataAttr && k != "held_from" {
 			attrs[k] = v
 		}
 	}
@@ -262,7 +334,7 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 	// held attributes, which whoever published the held copy chose.
 	attrs["type"] = event
 	attrs["replayed_from"] = m.ID
-	if err := publish(ctx, suffix, m.Data, attrs); err != nil {
+	if err := publish(ctx, suffix, data, attrs); err != nil {
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("publish held message %s: %w; left on the hold", m.ID, err)
 	}
@@ -273,6 +345,45 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 		return fmt.Errorf("held message %s replayed but still on the hold (%w): replaying it again is safe", m.ID, err)
 	}
 	return nil
+}
+
+// replayable returns the envelope to send again for held bytes raw: the
+// original (unwrapped from a try-on dead-letter record), its data checked
+// readable, a held copy restored to its claim-check key under compute/.
+func replayable(ctx context.Context, blobs Blobs, raw []byte) ([]byte, error) {
+	h := readHeld(raw)
+	if !h.readable {
+		return nil, errors.New("unreadable envelope")
+	}
+	if h.Data != nil {
+		return h.envelope("")
+	}
+	if h.DataRef == nil {
+		return nil, errors.New("the envelope carries neither data nor a claim check")
+	}
+	if blobs == nil {
+		return nil, errors.New("no storage to check its claim check")
+	}
+	key := h.DataRef.Key
+	if src := computeKey(blobs.Prefix(), key); src != "" {
+		if src != ownClaimCheck(blobs.Prefix(), h) {
+			return nil, errors.New("its held data is not its own claim check's copy; left for a person")
+		}
+		if err := blobs.Copy(ctx, key, src); err != nil {
+			if errors.Is(err, storage.ErrMissing) {
+				return nil, ErrDataGone
+			}
+			return nil, fmt.Errorf("restore its claim check: %w", err)
+		}
+		return h.envelope(src)
+	}
+	if _, err := blobs.Get(ctx, key); err != nil {
+		if errors.Is(err, storage.ErrMissing) {
+			return nil, ErrDataGone
+		}
+		return nil, fmt.Errorf("read its claim check: %w", err)
+	}
+	return h.envelope("")
 }
 
 // PubSubHold is the hold on Pub/Sub: synchronous pull, ack and release
@@ -326,6 +437,13 @@ func (h *PubSubHold) Release(ctx context.Context, ackIDs []string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Rehold publishes to the dead-letter topic, the hold (bus.Rehold), and returns the new held copy's ID.
+func (h *PubSubHold) Rehold(ctx context.Context, data []byte, attrs map[string]string) (string, error) {
+	p := h.client.Publisher(h.prefix + "-dead-letter")
+	defer p.Stop()
+	return p.Publish(ctx, &pubsub.Message{Data: data, Attributes: attrs}).Get(ctx)
 }
 
 // Publish republishes to <prefix>-<suffix> (Republish).

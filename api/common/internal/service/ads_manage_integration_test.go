@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -311,11 +310,7 @@ func TestARedeliveredSpendBatchDoesNotCloseATopUpAgain(t *testing.T) {
 		if batchID != "" {
 			data["batch_id"] = batchID
 		}
-		raw, err := json.Marshal(map[string]any{"type": kafka.EventAdsCampaignState, "data": data})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
+		return heldCopy(t, a.s.Store, sentEnvelope(t, a.s.Store, kafka.EventAdsCampaignState, "", data))
 	}
 	for name, c := range map[string]struct {
 		env  []byte
@@ -325,8 +320,8 @@ func TestARedeliveredSpendBatchDoesNotCloseATopUpAgain(t *testing.T) {
 		"an unknown batch":              {heldState(newUUID(), time.Now()), true},
 		"a newer state not yet applied": {heldState("", time.Now().Add(time.Hour)), false},
 		// A forged one naming no real campaign is spent at once, batch or not, never an error for 7 days.
-		"a campaign that is no uuid, with a batch": {[]byte(`{"type":"` + kafka.EventAdsCampaignState +
-			`","data":{"campaign_id":"x","state":"active","as_of":"2026-12-26T00:00:00Z","batch_id":"` + newUUID() + `"}}`), true},
+		"a campaign that is no uuid, with a batch": {forgedEnvelope(t, a.s.Store, kafka.EventAdsCampaignState, "",
+			map[string]any{"campaign_id": "x", "state": "active", "as_of": "2026-12-26T00:00:00Z", "batch_id": newUUID()}), true},
 	} {
 		if applied, err := a.s.HeldMoneyApplied(context.Background(), c.env); err != nil || applied != c.want {
 			t.Fatalf("%s: applied=%v err=%v; want %v", name, applied, err, c.want)

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app import push
 from kafka import topics
 from kafka.consumer import Dispatcher
+from kafka.envelope import wrap
 from tests.conftest import example
 
 INVOKER = "apparule-push@p.iam.gserviceaccount.com"
@@ -317,3 +318,22 @@ def test_a_refused_message_that_cannot_be_kept_is_redelivered(pool, caplog, setu
     assert pool.held == []
     assert [r.levelname for r in caplog.records if r.getMessage() == "refused message not kept; redelivering"] == ["ERROR"]
     assert "refused message kept for replay" not in caplog.text
+
+
+def test_a_refused_real_message_is_held_for_the_sweep_to_copy_its_claim_check(pool, contract, store, caplog):
+    # As every producer sends it (kafka.envelope.wrap): the data is a claim check under compute/, the message only the pointer.
+
+    value = asyncio.run(wrap("apparule.payments.outcome", example("payments.outcome")["data"], contract, store, "apparule/stg", "r-1"))
+    assert "data" not in value and value["data_ref"]["key"].startswith("apparule/stg/compute/")
+    response = pool.client().post("/internal/pubsub", json=push_body(value), headers=AUTH)
+    assert response.status_code == 204
+    [(data, attributes)] = pool.held
+    assert json.loads(data) == value and attributes["held_data"] == "pending"
+    kept = [r for r in caplog.records if r.getMessage() == "refused message kept for replay"]
+    assert len(kept) == 1 and kept[0].held_data == "pending"
+
+
+def test_a_refused_message_with_its_data_inside_is_held_inline(pool):
+    raw = json.dumps({"type": "expendit.import.ready", "version": "1.0", "id": "1", "data": {"a": 1}}).encode()
+    assert pool.client().post("/internal/pubsub", json=push_body(raw), headers=AUTH).status_code == 204
+    assert pool.held[0][1]["held_data"] == "inline"
