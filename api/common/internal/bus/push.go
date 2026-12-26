@@ -102,11 +102,11 @@ func (p *Push) allows(event string) bool {
 	return !slices.Contains(p.Refuse, event)
 }
 
-// envelopeType is the type of an envelope, "" when unreadable (the same
-// peek the Kafka consumer does before anything else).
 // EnvelopeType is the `type` inside an envelope ("" when unreadable).
 func EnvelopeType(raw []byte) string { return envelopeType(raw) }
 
+// envelopeType is the type of an envelope, "" when unreadable (the same
+// peek the Kafka consumer does before anything else).
 func envelopeType(raw []byte) string {
 	var head struct {
 		Type string `json:"type"`
