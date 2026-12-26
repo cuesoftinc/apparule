@@ -8,6 +8,11 @@ from payments import outcome_id
 
 REASON = "processing_failed"
 
+# Events acknowledged after their in-process attempts though they have no failed outcome: a notification sends its push
+# before it composes the rest, so redelivering one would push the same message to a customer on every Pub/Sub attempt.
+# Every other event without a failed outcome is redelivered (safe to repeat) and in the end kept on the dead-letter hold.
+ACK_WITHOUT_OUTCOME = frozenset({topics.NOTIFICATION_CREATED})
+
 
 def failed_outcome(event: str, msg: dict) -> dict | None:
     if event == topics.PROVIDER_EVENT and msg.get("event") == "charge.success":

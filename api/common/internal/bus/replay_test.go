@@ -312,3 +312,16 @@ func TestReplaySendsACommandOnlyWhenItsOwnPublisherVouchesForIt(t *testing.T) {
 		t.Fatalf("published %+v held %d; want the vouched command sent to requests and removed", out, len(hold.msgs))
 	}
 }
+
+// Replay routes by the type inside the envelope it checked, never by the held copy's attributes.
+func TestReplayTakesTheTypeFromTheEnvelopeNotTheHeldAttributes(t *testing.T) {
+	m := Held{AckID: "x1", ID: "hx", Data: example(t, "capture.measured"), Attributes: map[string]string{"type": kafka.EventPaymentsOutcome}}
+	hold := &fakeHold{leased: map[string]bool{}, msgs: []Held{m}}
+	var out []published
+	if _, err := Replay(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), noVouch, "hx"); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].attrs["type"] != kafka.EventCaptureMeasured {
+		t.Fatalf("published %+v; want the envelope's type on the attributes", out)
+	}
+}

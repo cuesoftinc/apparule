@@ -324,6 +324,9 @@ func TestARedeliveredSpendBatchDoesNotCloseATopUpAgain(t *testing.T) {
 		"the applied batch, read later": {heldState(batch, time.Now().Add(time.Minute)), true},
 		"an unknown batch":              {heldState(newUUID(), time.Now()), true},
 		"a newer state not yet applied": {heldState("", time.Now().Add(time.Hour)), false},
+		// A forged one naming no real campaign is spent at once, batch or not, never an error for 7 days.
+		"a campaign that is no uuid, with a batch": {[]byte(`{"type":"` + kafka.EventAdsCampaignState +
+			`","data":{"campaign_id":"x","state":"active","as_of":"2026-12-26T00:00:00Z","batch_id":"` + newUUID() + `"}}`), true},
 	} {
 		if applied, err := a.s.HeldMoneyApplied(context.Background(), c.env); err != nil || applied != c.want {
 			t.Fatalf("%s: applied=%v err=%v; want %v", name, applied, err, c.want)

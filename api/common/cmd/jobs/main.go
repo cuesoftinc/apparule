@@ -129,7 +129,7 @@ func runReplay(ctx context.Context, cfg *config.Config, s *service.Services, arg
 	if err != nil {
 		return err
 	}
-	fmt.Printf("replayed %s (%s, refused on %s)\n", m.ID, m.Attributes["type"], m.Attributes["refused_route"])
+	fmt.Printf("replayed %s (%s, refused on %s)\n", m.ID, bus.EnvelopeType(m.Data), m.Attributes["refused_route"])
 	return nil
 }
 
@@ -154,7 +154,7 @@ func runResolve(ctx context.Context, cfg *config.Config, s *service.Services, ar
 	if err != nil {
 		return err
 	}
-	fmt.Printf("resolved %s (%s, refused on %s): its outcome is applied\n", m.ID, m.Attributes["type"], m.Attributes["refused_route"])
+	fmt.Printf("resolved %s (%s, refused on %s): its outcome is applied\n", m.ID, bus.EnvelopeType(m.Data), m.Attributes["refused_route"])
 	return nil
 }
 

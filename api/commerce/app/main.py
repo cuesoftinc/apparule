@@ -34,7 +34,7 @@ from notify.brevo import Brevo
 from notify.fcm import FCM
 from payments import ads as payments_ads
 from payments import settle as payments_settle
-from payments.failed import failed_outcome
+from payments.failed import ACK_WITHOUT_OUTCOME, failed_outcome
 from payments.movements import Movements
 from paystack import Paystack
 from storage import from_settings
@@ -148,9 +148,12 @@ async def _serve(app: FastAPI):
         }
 
     async def on_failure(event: str, msg: dict, request_id: str | None) -> bool:
+        if event in ACK_WITHOUT_OUTCOME:
+            return True
         outcome = failed_outcome(event, msg)
         if outcome is None:
-            # Nothing to decide, so nothing is recorded: on Pub/Sub it comes again, then dead-letters to the hold (never dropped).
+            # Nothing to decide, so nothing is recorded: on Pub/Sub it comes again (each of these is safe to repeat), then
+            # dead-letters to the hold (never dropped).
             return False
         key = outcome.get("request_id") or outcome.get("designer_id") or ""
         await send(outcome, key, event.removeprefix("apparule."), time.monotonic(), request_id)

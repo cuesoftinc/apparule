@@ -2,7 +2,7 @@ import pytest
 
 from kafka import topics
 from kafka.consumer import Dispatcher
-from payments.failed import failed_outcome
+from payments.failed import ACK_WITHOUT_OUTCOME, failed_outcome
 from tests.conftest import example
 
 
@@ -86,3 +86,10 @@ def test_events_that_ask_for_no_money_decision_have_no_failed_outcome():
     assert failed_outcome(topics.NOTIFICATION_CREATED, example("notifications.created")["data"]) is None
     assert failed_outcome(topics.ORDERS_TRANSITION, example("orders.transition")["data"] | {"to": "shipped"}) is None
     assert failed_outcome(topics.RECONCILE_REQUESTED, example("ledger.reconcile_requested")["data"]) is None
+
+
+def test_only_a_notification_is_acknowledged_without_a_failed_outcome():
+    # A notification pushes before it composes: redelivering it would push again. Every other event without a failed outcome
+    # is safe to repeat, so on Pub/Sub it is redelivered and in the end kept on the hold.
+    assert ACK_WITHOUT_OUTCOME == {topics.NOTIFICATION_CREATED}
+    assert failed_outcome(topics.NOTIFICATION_CREATED, example("notifications.created")["data"]) is None

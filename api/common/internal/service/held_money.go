@@ -63,24 +63,25 @@ func (s *Services) HeldMoneyApplied(ctx context.Context, envelope []byte) (bool,
 			return false, errors.New("campaign state without a campaign id or as_of")
 		}
 		err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
-			// Dated as OnAdsCampaignState dates it: a spend batch's state by the batch, any other by as_of.
-			at := m.AsOf
-			if m.BatchID != "" {
-				var err error
-				if at, err = repository.AdSpendBatchAt(ctx, tx, m.CampaignID, m.BatchID); errors.Is(err, repository.ErrNotFound) {
-					applied = true // OnAdsCampaignState ignores a state for an unknown batch: nothing is left to apply
-					return nil
-				} else if err != nil {
-					return err
-				}
-			}
+			// OnAdsCampaignState ignores a state for an unknown campaign: nothing is left to apply.
 			var known bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ad_campaign WHERE id::text = $1)`, m.CampaignID).Scan(&known); err != nil {
 				return err
 			}
 			if !known {
-				applied = true // and one for an unknown campaign
+				applied = true
 				return nil
+			}
+			// Dated as OnAdsCampaignState dates it: a spend batch's state by the batch, any other by as_of.
+			at := m.AsOf
+			if m.BatchID != "" {
+				var err error
+				if at, err = repository.AdSpendBatchAt(ctx, tx, m.CampaignID, m.BatchID); errors.Is(err, repository.ErrNotFound) {
+					applied = true // and one for an unknown batch
+					return nil
+				} else if err != nil {
+					return err
+				}
 			}
 			return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM ad_campaign WHERE id::text = $1 AND commerce_state_at >= $2)`,
 				m.CampaignID, at).Scan(&applied)
@@ -92,7 +93,9 @@ func (s *Services) HeldMoneyApplied(ctx context.Context, envelope []byte) (bool,
 
 // OutboxVouches reports whether a held command was sent by common: its type,
 // request id and data (inline, or the claim check it points to) match a row in
-// common's outbox, which keeps published rows 7 days, as long as the hold. The
+// common's outbox (published rows kept 7 days). Claim checks under compute/
+// expire after a day, so in practice a command can be vouched for, and read by
+// its receiver, for about a day; after that it stays held for a person. The
 // dead-letter topic is open to every worker, so this is what lets `jobs
 // replay` send a command to the requests topic, which only common may publish to.
 func (s *Services) OutboxVouches(ctx context.Context, envelope []byte) (bool, error) {

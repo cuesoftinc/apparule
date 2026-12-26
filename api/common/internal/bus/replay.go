@@ -258,6 +258,9 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 			attrs[k] = v
 		}
 	}
+	// The subscriptions route on `type`: take it from the envelope that was checked, never from the
+	// held attributes, which whoever published the held copy chose.
+	attrs["type"] = event
 	attrs["replayed_from"] = m.ID
 	if err := publish(ctx, suffix, m.Data, attrs); err != nil {
 		_ = store.Release(ctx, []string{m.AckID})

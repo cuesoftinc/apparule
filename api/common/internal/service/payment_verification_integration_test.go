@@ -695,6 +695,18 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 		}
 		return raw
 	}
+	// Every real command carries its data as a claim check: the vouch reads the object it points to.
+	claimCheck := func(requestID, key string, data []byte) []byte {
+		if err := e.s.Store.Put(ctx, key, data, "application/json"); err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(map[string]any{"type": kafka.EventPaymentsProviderEvent, "request_id": requestID,
+			"data_ref": map[string]any{"bucket": "b", "key": key, "size": len(data), "content_type": "application/json"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
 	var forgedData map[string]any
 	if err := json.Unmarshal(rowData, &forgedData); err != nil {
 		t.Fatal(err)
@@ -705,10 +717,12 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 		env  []byte
 		want bool
 	}{
-		"common's own command":       {command(rowRequest, rowData), true},
-		"a changed body":             {command(rowRequest, forgedRaw), false},
-		"another request id":         {command(uuid.NewString(), rowData), false},
-		"no data and no claim check": {[]byte(`{"type":"` + kafka.EventPaymentsProviderEvent + `"}`), false},
+		"common's own command":                {command(rowRequest, rowData), true},
+		"a changed body":                      {command(rowRequest, forgedRaw), false},
+		"another request id":                  {command(uuid.NewString(), rowData), false},
+		"no data and no claim check":          {[]byte(`{"type":"` + kafka.EventPaymentsProviderEvent + `"}`), false},
+		"common's own command by claim check": {claimCheck(rowRequest, "compute/vouch-own.json", rowData), true},
+		"a changed body by claim check":       {claimCheck(rowRequest, "compute/vouch-forged.json", forgedRaw), false},
 	} {
 		if vouched, err := e.s.OutboxVouches(ctx, c.env); err != nil || vouched != c.want {
 			t.Fatalf("%s: vouched=%v err=%v; want %v", name, vouched, err, c.want)
