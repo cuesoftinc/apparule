@@ -267,8 +267,8 @@ for wf in "$staging" "$prod"; do
     problem_in "$wf" "does not deploy api-tryon and prove it ready before it deploys api-common"
 done
 
-# commerce rolls out, and production proves it serving, before common: common refuses money events on the results route (#974), so the
-# commerce that still sent them there must be gone first. Until common is live they wait on its payments subscription.
+# commerce rolls out, and production proves it serving, before common: from #976 common refuses money events on the results route, so
+# the commerce that still sent them there must be gone first. Until common is live they wait on its payments subscription.
 for wf in "$staging" "$prod"; do
   names=$(grep -nE '^      - name: ' "$wf")
   commerce_at=$(awk -F: '/- name: Deploy api-commerce$/ { print $1; exit }' <<<"$names")
