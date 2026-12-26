@@ -110,7 +110,8 @@ func find(ctx context.Context, store HeldStore, heldID string) (Held, error) {
 		}
 		var found *Held
 		for i := range batch {
-			if batch[i].ID == heldID && found == nil {
+			// A message the hold sweep held again answers to its earlier ID too (held_from).
+			if (batch[i].ID == heldID || batch[i].Attributes["held_from"] == heldID) && found == nil {
 				found = &batch[i]
 				continue
 			}
@@ -307,6 +308,9 @@ func replayable(ctx context.Context, blobs Blobs, raw []byte) ([]byte, error) {
 	}
 	key := h.DataRef.Key
 	if src := computeKey(blobs.Prefix(), key); src != "" {
+		if src != ownClaimCheck(blobs.Prefix(), h) {
+			return nil, errors.New("its held data is not its own claim check's copy; left for a person")
+		}
 		if err := blobs.Copy(ctx, key, src); err != nil {
 			if errors.Is(err, storage.ErrMissing) {
 				return nil, ErrDataGone
@@ -375,6 +379,13 @@ func (h *PubSubHold) Release(ctx context.Context, ackIDs []string) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Rehold publishes to the dead-letter topic, the hold (bus.Rehold), and returns the new held copy's ID.
+func (h *PubSubHold) Rehold(ctx context.Context, data []byte, attrs map[string]string) (string, error) {
+	p := h.client.Publisher(h.prefix + "-dead-letter")
+	defer p.Stop()
+	return p.Publish(ctx, &pubsub.Message{Data: data, Attributes: attrs}).Get(ctx)
 }
 
 // Publish republishes to <prefix>-<suffix> (Republish).

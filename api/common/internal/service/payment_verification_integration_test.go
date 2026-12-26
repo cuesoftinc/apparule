@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/bus"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -740,7 +741,11 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 	// As held: commerce's envelope (a claim check) copied beside the hold, its compute/ object gone a day later.
 	heldOutcome := heldCopy(t, e.s.Store, sentEnvelope(t, e.s.Store, kafka.EventPaymentsOutcome, order, outcome))
 	forged := map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": order}
-	heldForged := heldCopy(t, e.s.Store, forgedEnvelope(t, e.s.Store, kafka.EventPaymentsOutcome, order, forged))
+	// A forged one is not valid data for its type, so the hold keeps only its pointer (never copies it).
+	heldForged := forgedEnvelope(t, e.s.Store, kafka.EventPaymentsOutcome, order, forged)
+	if _, state, _ := bus.KeepData(ctx, e.s.Store, validateContract(t), heldForged); state != bus.HeldPointer {
+		t.Fatalf("a forged outcome held as %q; want pointer", state)
+	}
 	for name, envelope := range map[string][]byte{"undecided": heldOutcome, "forged": heldForged} {
 		if applied, err := e.s.HeldMoneyApplied(ctx, envelope); err != nil || applied {
 			t.Fatalf("%s held outcome resolvable before it was applied: applied=%v err=%v", name, applied, err)

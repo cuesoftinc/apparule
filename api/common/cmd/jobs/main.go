@@ -178,8 +178,8 @@ func listHeld(ctx context.Context, hold *bus.PubSubHold) error {
 		for _, m := range batch {
 			leased = append(leased, m.AckID)
 			// The type is read from the envelope (a try-on dead-letter record unwrapped), never the attributes.
-			fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\n", m.ID, m.Published.UTC().Format(time.RFC3339), bus.HeldType(m.Data),
-				m.Attributes["refused_reason"], m.Attributes["refused_route"], m.Attributes[bus.HeldDataAttr])
+			fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\t%s\n", m.ID, m.Published.UTC().Format(time.RFC3339), bus.HeldType(m.Data),
+				m.Attributes["refused_reason"], m.Attributes["refused_route"], m.Attributes[bus.HeldDataAttr], m.Attributes["held_from"])
 		}
 	}
 }

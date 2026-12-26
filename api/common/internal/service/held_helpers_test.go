@@ -58,7 +58,7 @@ func forgedEnvelope(t *testing.T, store storage.Store, event, requestID string, 
 // claim check under compute/ then gone, as it is a day later.
 func heldCopy(t *testing.T, store storage.Store, env []byte) []byte {
 	t.Helper()
-	kept, state, err := bus.KeepData(context.Background(), store, env)
+	kept, state, err := bus.KeepData(context.Background(), store, validateContract(t), env)
 	if err != nil || state != bus.HeldCopied {
 		t.Fatalf("held_data %q, err %v; want copied", state, err)
 	}
@@ -82,4 +82,14 @@ func expireClaimCheck(t *testing.T, store storage.Store, env []byte) {
 	if err := store.Delete(context.Background(), e.DataRef.Key); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// validateContract is the contract check common holds with.
+func validateContract(t *testing.T) bus.Validate {
+	t.Helper()
+	c, err := kafka.LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.Validate
 }

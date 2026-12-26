@@ -233,11 +233,11 @@ func (a *App) holdSweep(ctx context.Context) error {
 	defer hold.Close()
 	// First keep the data of anything held without a copy (by another service, or by Pub/Sub itself):
 	// a claim check lasts a day, the hold 7.
-	copied, missing, serr := bus.SecureHeld(ctx, hold, hold.Publish, a.Store)
+	copied, pointer, missing, serr := bus.SecureHeld(ctx, hold, hold.Rehold, a.Store, a.Contract.Validate)
 	resolved, left, err := bus.ResolveApplied(ctx, hold, func(ctx context.Context, m bus.Held) (bool, error) {
 		return a.Services.HeldMoneyApplied(ctx, m.Data)
 	})
-	slog.InfoContext(ctx, "hold swept", "step", "hold", "copied", copied, "missing", missing, "resolved", resolved, "left", left)
+	slog.InfoContext(ctx, "hold swept", "step", "hold", "copied", copied, "pointer", pointer, "missing", missing, "resolved", resolved, "left", left)
 	return errors.Join(serr, err)
 }
 

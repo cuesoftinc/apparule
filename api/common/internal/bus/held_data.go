@@ -77,7 +77,26 @@ func NamesObject(event string) bool {
 type Blobs interface {
 	Prefix() string
 	Get(ctx context.Context, key string) ([]byte, error)
+	Put(ctx context.Context, key string, data []byte, contentType string) error
 	Copy(ctx context.Context, src, dst string) error
+}
+
+// Validate checks data against the contract for event (kafka.Contract.Validate).
+type Validate func(event string, data []byte) error
+
+// ownClaimCheck is where the producers write an envelope's claim check:
+// <prefix>/compute/<envelope id>.json, or compute/live/ for live events ("" for
+// an envelope whose id could not name one).
+func ownClaimCheck(prefix string, h heldEnvelope) string {
+	var id string
+	_ = json.Unmarshal(h.fields["id"], &id)
+	if id == "" || strings.ContainsAny(id, "/.\\") {
+		return ""
+	}
+	if strings.HasPrefix(h.Type, "apparule.live.") {
+		return prefix + "/compute/live/" + id + ".json"
+	}
+	return prefix + "/compute/" + id + ".json"
 }
 
 // heldEnvelope is the envelope a held message carries: the message itself, or
@@ -206,35 +225,48 @@ func computeKey(prefix, key string) string {
 // held_data state (HeldCopied, HeldPointer, HeldInline or HeldMissing). An
 // error means the copy could not be made now; the caller holds the message as
 // it came, HeldPending, for the hold sweep to copy.
-func KeepData(ctx context.Context, blobs Blobs, raw []byte) ([]byte, string, error) {
+func KeepData(ctx context.Context, blobs Blobs, validate Validate, raw []byte) ([]byte, string, error) {
 	h := readHeld(raw)
 	switch {
 	case !h.readable:
 		return raw, HeldInline, nil // the bytes are the whole message
 	case h.DataRef == nil:
 		return raw, HeldInline, nil
-	case strings.HasPrefix(h.DataRef.Key, blobs.Prefix()+"/held/"):
-		return raw, HeldCopied, nil // copied already (a held copy held again)
 	case NamesObject(h.Type):
 		return raw, HeldPointer, nil
-	case h.DataRef.Size > maxHeldCopy, h.DataRef.ContentType != "" && h.DataRef.ContentType != "application/json":
+	}
+	if strings.HasPrefix(h.DataRef.Key, blobs.Prefix()+"/held/") {
+		// A held copy held again: still only if it is the copy of this envelope's own claim check.
+		if computeKey(blobs.Prefix(), h.DataRef.Key) != ownClaimCheck(blobs.Prefix(), h) {
+			return raw, HeldPointer, nil
+		}
+		return raw, HeldCopied, nil
+	}
+	// Only the envelope's own claim check, where every producer writes it (<prefix>/compute/<envelope id>.json),
+	// is ever copied: never another object under compute/ (a body mesh, a try-on job) a forged pointer names.
+	if own := ownClaimCheck(blobs.Prefix(), h); own == "" || h.DataRef.Key != own {
 		return raw, HeldPointer, nil
 	}
 	dst := heldKey(blobs.Prefix(), h.DataRef.Key)
-	if dst == "" {
-		return raw, HeldPointer, nil
-	}
-	if err := blobs.Copy(ctx, h.DataRef.Key, dst); err != nil {
-		if !errors.Is(err, storage.ErrMissing) {
-			return raw, HeldPending, fmt.Errorf("copy the claim check: %w", err)
-		}
-		// Gone from compute/: a copy made earlier (a sweep that stopped before it
-		// republished) still serves.
+	data, err := blobs.Get(ctx, h.DataRef.Key)
+	if errors.Is(err, storage.ErrMissing) {
+		// Gone from compute/: a copy made earlier (a sweep that stopped before it republished) still serves.
 		if _, gerr := blobs.Get(ctx, dst); gerr != nil {
 			if errors.Is(gerr, storage.ErrMissing) {
 				return raw, HeldMissing, nil
 			}
 			return raw, HeldPending, fmt.Errorf("read the held copy: %w", gerr)
+		}
+	} else if err != nil {
+		return raw, HeldPending, fmt.Errorf("read the claim check: %w", err)
+	} else {
+		// What is kept is what the object really is, not what the pointer says: small, and valid data for
+		// the envelope's own type (so never a photo, a mesh, or another event's body naming one).
+		if len(data) > maxHeldCopy || validate == nil || validate(h.Type, data) != nil {
+			return raw, HeldPointer, nil
+		}
+		if err := blobs.Put(ctx, dst, data, "application/json"); err != nil {
+			return raw, HeldPending, fmt.Errorf("copy the claim check: %w", err)
 		}
 	}
 	out, err := h.withRef(dst)
@@ -265,13 +297,20 @@ func HeldEnvelopeData(ctx context.Context, blobs Blobs, raw []byte) (event strin
 	return h.Type, data, err
 }
 
-// SecureHeld walks the hold and keeps the data of every message held without
-// a copy (by another service, or dead-lettered by Pub/Sub itself, which no
-// code of ours sees): KeepData, then the message is published to the hold
-// again pointing at its copy, and only then is the old copy removed. One whose
-// claim check is already gone is published again marked HeldMissing, once, for
-// a person. Messages that need nothing are handed back untouched.
-func SecureHeld(ctx context.Context, store HeldStore, publish Republish, blobs Blobs) (copied, missing int, err error) {
+// Rehold publishes data with attrs to the dead-letter topic (the hold) and
+// returns the new held copy's ID once Pub/Sub has accepted it.
+type Rehold func(ctx context.Context, data []byte, attrs map[string]string) (string, error)
+
+// SecureHeld walks the hold and settles the data of every message held
+// without it settled (by another service, held_data pending, or dead-lettered
+// by Pub/Sub itself, with none): its claim check is copied (KeepData) and the
+// message held again pointing at the copy; one that names a stored object is
+// held again marked HeldPointer, to be handled the same day; one whose claim
+// check is already gone is held again marked HeldMissing, for a person. Each
+// is held again first and only then is the old copy removed, so it is never
+// without one; the new copy names the old in held_from. Messages that need
+// nothing are handed back untouched.
+func SecureHeld(ctx context.Context, store HeldStore, rehold Rehold, blobs Blobs, validate Validate) (copied, pointer, missing int, err error) {
 	var leased []string
 	defer func() {
 		if len(leased) == 0 {
@@ -284,7 +323,7 @@ func SecureHeld(ctx context.Context, store HeldStore, publish Republish, blobs B
 	for round := 0; round < pullRounds; round++ {
 		batch, perr := store.Pull(ctx)
 		if perr != nil {
-			return copied, missing, fmt.Errorf("pull the hold: %w", perr)
+			return copied, pointer, missing, fmt.Errorf("pull the hold: %w", perr)
 		}
 		if len(batch) == 0 {
 			break
@@ -294,14 +333,14 @@ func SecureHeld(ctx context.Context, store HeldStore, publish Republish, blobs B
 				leased = append(leased, m.AckID)
 				continue
 			}
-			data, state, kerr := KeepData(ctx, blobs, m.Data)
+			data, state, kerr := KeepData(ctx, blobs, validate, m.Data)
 			if kerr != nil {
 				slog.WarnContext(ctx, "held message data not copied; the next sweep tries again", "held_id", m.ID, "type", HeldType(m.Data), "error", kerr)
 				leased = append(leased, m.AckID)
 				continue
 			}
-			if state != HeldCopied && state != HeldMissing {
-				leased = append(leased, m.AckID) // inline or pointer: nothing to keep
+			if state == HeldInline {
+				leased = append(leased, m.AckID) // kept inside the message: nothing to do
 				continue
 			}
 			attrs := make(map[string]string, len(m.Attributes)+2)
@@ -309,7 +348,8 @@ func SecureHeld(ctx context.Context, store HeldStore, publish Republish, blobs B
 				attrs[k] = v
 			}
 			attrs[HeldDataAttr], attrs["held_from"] = state, m.ID
-			if perr := publish(ctx, "dead-letter", data, attrs); perr != nil {
+			id, perr := rehold(ctx, data, attrs)
+			if perr != nil {
 				slog.WarnContext(ctx, "held message data not kept; the next sweep tries again", "held_id", m.ID, "error", perr)
 				leased = append(leased, m.AckID)
 				continue
@@ -318,15 +358,19 @@ func SecureHeld(ctx context.Context, store HeldStore, publish Republish, blobs B
 			if aerr := store.Ack(ctx, m.AckID); aerr != nil {
 				slog.WarnContext(ctx, "held message kept twice; the older copy stays until it expires", "held_id", m.ID, "error", aerr)
 			}
-			if state == HeldMissing {
+			ids := []any{"held_id", id, "held_from", m.ID, "type", HeldType(m.Data), "route", m.Attributes["refused_route"], HeldDataAttr, state}
+			switch state {
+			case HeldMissing:
 				missing++
-				slog.WarnContext(ctx, "held message data already gone; handle by hand", "held_from", m.ID, "type", HeldType(m.Data),
-					"route", m.Attributes["refused_route"], HeldDataAttr, HeldMissing)
-				continue
+				slog.WarnContext(ctx, "held message data already gone; handle by hand", ids...)
+			case HeldPointer:
+				pointer++
+				slog.WarnContext(ctx, "held message keeps only its pointer; handle it the same day", ids...)
+			default:
+				copied++
+				slog.InfoContext(ctx, "held data copied", ids...)
 			}
-			copied++
-			slog.InfoContext(ctx, "held data copied", "held_from", m.ID, "type", HeldType(m.Data), HeldDataAttr, HeldCopied)
 		}
 	}
-	return copied, missing, nil
+	return copied, pointer, missing, nil
 }

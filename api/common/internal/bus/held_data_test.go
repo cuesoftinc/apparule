@@ -25,6 +25,24 @@ type stagingBlobs struct {
 	copyErr error
 }
 
+// validate is the contract check common holds with (kafka.Contract.Validate).
+func validate(t *testing.T) Validate {
+	t.Helper()
+	c, err := kafka.LoadContract()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.Validate
+}
+
+// recordRehold records what the sweep holds again and names each new held copy n1, n2, ...
+func recordRehold(out *[]published) Rehold {
+	return func(_ context.Context, data []byte, attrs map[string]string) (string, error) {
+		*out = append(*out, published{"dead-letter", data, attrs})
+		return "n" + string(rune('0'+len(*out))), nil
+	}
+}
+
 func newStagingBlobs() *stagingBlobs { return &stagingBlobs{objects: map[string][]byte{}} }
 
 func (b *stagingBlobs) Bucket() string { return "sandbox-e306a.firebasestorage.app" }
@@ -32,6 +50,9 @@ func (b *stagingBlobs) Prefix() string { return "apparule/stg" }
 func (b *stagingBlobs) Put(_ context.Context, key string, data []byte, _ string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if b.copyErr != nil {
+		return b.copyErr
+	}
 	b.objects[key] = append([]byte(nil), data...)
 	return nil
 }
@@ -115,7 +136,7 @@ func TestKeepDataCopiesAMoneyClaimCheckAndPointsTheHeldCopyAtIt(t *testing.T) {
 	blobs := newStagingBlobs()
 	raw := realEnvelope(t, blobs, "payments.outcome")
 	src := refOf(t, raw).Key
-	kept, state, err := KeepData(context.Background(), blobs, raw)
+	kept, state, err := KeepData(context.Background(), blobs, validate(t), raw)
 	if err != nil || state != HeldCopied {
 		t.Fatalf("state %q, err %v; want copied", state, err)
 	}
@@ -137,7 +158,7 @@ func TestKeepDataNeverCopiesAPhotoOrAnythingItCannotName(t *testing.T) {
 		blobs := newStagingBlobs()
 		raw := realEnvelope(t, blobs, name)
 		before := len(blobs.objects)
-		kept, state, err := KeepData(context.Background(), blobs, raw)
+		kept, state, err := KeepData(context.Background(), blobs, validate(t), raw)
 		if err != nil || state != HeldPointer || string(kept) != string(raw) || len(blobs.objects) != before {
 			t.Fatalf("%s: state %q, err %v, objects %d->%d; want the pointer only and nothing copied", name, state, err, before, len(blobs.objects))
 		}
@@ -146,12 +167,12 @@ func TestKeepDataNeverCopiesAPhotoOrAnythingItCannotName(t *testing.T) {
 	unknown := []byte(`{"type":"expendit.import.ready","version":"1.0","id":"x","produced_at":"2026-12-26T00:00:00Z",` +
 		`"data_ref":{"bucket":"b","key":"apparule/stg/compute/x.json"}}`)
 	blobs.objects["apparule/stg/compute/x.json"] = []byte(`{}`)
-	if _, state, _ := KeepData(context.Background(), blobs, unknown); state != HeldPointer {
+	if _, state, _ := KeepData(context.Background(), blobs, validate(t), unknown); state != HeldPointer {
 		t.Fatalf("an event the contract does not know: %q; want pointer", state)
 	}
 	outside := []byte(`{"type":"apparule.payments.outcome","version":"1.0","id":"x","produced_at":"2026-12-26T00:00:00Z",` +
 		`"data_ref":{"bucket":"b","key":"apparule/stg/media/x.json"}}`)
-	if _, state, _ := KeepData(context.Background(), blobs, outside); state != HeldPointer {
+	if _, state, _ := KeepData(context.Background(), blobs, validate(t), outside); state != HeldPointer {
 		t.Fatalf("a claim check outside compute/: %q; want pointer", state)
 	}
 }
@@ -160,13 +181,13 @@ func TestKeepDataSaysWhenTheDataIsAlreadyGoneOrCannotBeCopiedNow(t *testing.T) {
 	blobs := newStagingBlobs()
 	raw := realEnvelope(t, blobs, "orders.transition")
 	blobs.expire()
-	if _, state, err := KeepData(context.Background(), blobs, raw); err != nil || state != HeldMissing {
+	if _, state, err := KeepData(context.Background(), blobs, validate(t), raw); err != nil || state != HeldMissing {
 		t.Fatalf("state %q, err %v; want missing", state, err)
 	}
 	blobs = newStagingBlobs()
 	raw = realEnvelope(t, blobs, "orders.transition")
 	blobs.copyErr = errors.New("storage away")
-	if kept, state, err := KeepData(context.Background(), blobs, raw); err == nil || state != HeldPending || string(kept) != string(raw) {
+	if kept, state, err := KeepData(context.Background(), blobs, validate(t), raw); err == nil || state != HeldPending || string(kept) != string(raw) {
 		t.Fatalf("state %q, err %v; want pending with the message as it came", state, err)
 	}
 }
@@ -178,7 +199,9 @@ func TestPushHoldsARefusedPaymentPointingAtItsHeldCopy(t *testing.T) {
 	push.Only = []string{kafka.EventCaptureMeasured}
 	var held []heldMsg
 	push.Hold = holdInto(&held, nil)
-	push.Keep = func(ctx context.Context, raw []byte) ([]byte, string, error) { return KeepData(ctx, blobs, raw) }
+	push.Keep = func(ctx context.Context, raw []byte) ([]byte, string, error) {
+		return KeepData(ctx, blobs, validate(t), raw)
+	}
 	logs := captureLogs(t)
 	if code := servePush(push, "/internal/pubsub/uploads", pushOf(raw)); code != http.StatusNoContent || len(handled) != 0 {
 		t.Fatalf("status %d, handled %v; want 204, held, never handled", code, handled)
@@ -204,7 +227,9 @@ func TestPushMarksAPhotoAndGoneDataForAPerson(t *testing.T) {
 		push.Only = []string{kafka.EventCaptureMeasured}
 		var held []heldMsg
 		push.Hold = holdInto(&held, nil)
-		push.Keep = func(ctx context.Context, raw []byte) ([]byte, string, error) { return KeepData(ctx, blobs, raw) }
+		push.Keep = func(ctx context.Context, raw []byte) ([]byte, string, error) {
+			return KeepData(ctx, blobs, validate(t), raw)
+		}
 		logs := captureLogs(t)
 		servePush(push, "/internal/pubsub/payments", pushOf(tc.raw))
 		if len(held) != 1 || held[0].attrs[HeldDataAttr] != tc.state || string(held[0].data) != string(tc.raw) {
@@ -232,39 +257,83 @@ func TestTheSweepKeepsTheDataOfAMessageHeldByAnotherServiceOrByPubSub(t *testing
 	}}
 	var out []published
 	logs := captureLogs(t)
-	copied, missing, err := SecureHeld(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), blobs)
-	if err != nil || copied != 2 || missing != 1 {
-		t.Fatalf("copied %d, missing %d, err %v; want 2 and 1", copied, missing, err)
+	copied, pointer, missing, err := SecureHeld(context.Background(), hold, recordRehold(&out), blobs, validate(t))
+	if err != nil || copied != 2 || pointer != 1 || missing != 1 {
+		t.Fatalf("copied %d, pointer %d, missing %d, err %v; want 2, 1, 1", copied, pointer, missing, err)
 	}
-	if len(out) != 3 {
-		t.Fatalf("published %d; want the two copies and the gone one, re-held", len(out))
+	if len(out) != 4 {
+		t.Fatalf("held again %d; want all four, each marked", len(out))
 	}
+	states := map[string]string{}
 	for _, p := range out {
-		if p.suffix != "dead-letter" || p.attrs["held_from"] == "" {
-			t.Fatalf("published %+v; want it back on the hold, naming the copy it replaces", p)
-		}
+		states[p.attrs["held_from"]] = p.attrs[HeldDataAttr]
 		if p.attrs[HeldDataAttr] == HeldCopied && !strings.Contains(refOf(t, p.data).Key, "/held/") {
 			t.Fatalf("a copied message points at %s", refOf(t, p.data).Key)
 		}
 	}
-	if len(hold.msgs) != 1 || hold.msgs[0].ID != "h3" {
-		t.Fatalf("left on the old hold %+v; want only the photo (its replacements are published first)", hold.msgs)
+	if states["h1"] != HeldCopied || states["h2"] != HeldCopied || states["h3"] != HeldPointer || states["h4"] != HeldMissing {
+		t.Fatalf("states by old id %v", states)
 	}
-	if !strings.Contains(logs.String(), "held message data already gone; handle by hand") {
-		t.Fatal("no gone line")
+	if len(hold.msgs) != 0 {
+		t.Fatalf("left on the hold %+v; want every old copy gone once its replacement was held", hold.msgs)
 	}
-	// The next sweep finds nothing more to do with what it published.
-	hold.msgs = append(hold.msgs, Held{AckID: "a5", ID: "h5", Data: out[0].data, Attributes: out[0].attrs})
-	out = nil
-	if copied, missing, _ := SecureHeld(context.Background(), hold, recordPublish(&out, &sync.Mutex{}, nil), blobs); copied+missing != 0 || len(out) != 0 {
-		t.Fatalf("a second sweep republished %d", len(out))
+	// Each line names the new held copy (held_id) and the one it replaced (held_from).
+	if l := logLine(t, logs, "held message keeps only its pointer; handle it the same day"); l["held_id"] == "" || l["held_from"] != "h3" {
+		t.Fatalf("pointer line %v", l)
+	}
+	if l := logLine(t, logs, "held message data already gone; handle by hand"); l["held_id"] == "" || l["held_from"] != "h4" {
+		t.Fatalf("gone line %v", l)
+	}
+	// The next sweep finds nothing more to do with what it held again.
+	for i, p := range out {
+		hold.msgs = append(hold.msgs, Held{AckID: "b" + string(rune('0'+i)), ID: "n" + string(rune('1'+i)), Data: p.data, Attributes: p.attrs})
+	}
+	again := []published{}
+	if c, pt, m, _ := SecureHeld(context.Background(), hold, recordRehold(&again), blobs, validate(t)); c+pt+m != 0 || len(again) != 0 {
+		t.Fatalf("a second sweep held again %d", len(again))
+	}
+}
+
+func TestKeepDataCopiesOnlyTheEnvelopesOwnValidClaimCheck(t *testing.T) {
+	blobs := newStagingBlobs()
+	mesh := "apparule/stg/compute/body-0f1e2d3c-4b5a-4968-8776-655443322110.glb"
+	blobs.objects[mesh] = []byte("glTF\x02\x00\x00\x00 a shopper's body")
+	real := realEnvelope(t, blobs, "payments.outcome")
+	var e map[string]any
+	_ = json.Unmarshal(real, &e)
+	id := e["id"].(string)
+	forge := func(key string) []byte {
+		e["data_ref"] = map[string]any{"bucket": blobs.Bucket(), "key": key}
+		b, _ := json.Marshal(e)
+		return b
+	}
+	before := len(blobs.objects)
+	// A forged pointer at another object under compute/ (a body mesh): never copied.
+	if _, state, err := KeepData(context.Background(), blobs, validate(t), forge(mesh)); err != nil || state != HeldPointer {
+		t.Fatalf("mesh: %q %v; want pointer", state, err)
+	}
+	// The envelope's own key, but holding no valid data for its type (a mesh put there): never copied.
+	blobs.objects["apparule/stg/compute/"+id+".json"] = blobs.objects[mesh]
+	if _, state, err := KeepData(context.Background(), blobs, validate(t), forge("apparule/stg/compute/"+id+".json")); err != nil || state != HeldPointer {
+		t.Fatalf("invalid body: %q %v; want pointer", state, err)
+	}
+	// Another envelope's held/ copy: not this one's.
+	if _, state, _ := KeepData(context.Background(), blobs, validate(t), forge("apparule/stg/held/other.json")); state != HeldPointer {
+		t.Fatalf("someone else's held copy: %q; want pointer", state)
+	}
+	if len(blobs.objects) != before { // the own key was overwritten in place, nothing added
+		t.Fatalf("objects %d -> %d; nothing may be copied", before, len(blobs.objects))
+	}
+	// Replay never restores a held/ key that is not the envelope's own copy.
+	if _, err := replayable(context.Background(), blobs, forge("apparule/stg/held/body-0f1e2d3c-4b5a-4968-8776-655443322110.glb")); err == nil {
+		t.Fatal("replay restored a held object that is not the envelope's own copy")
 	}
 }
 
 func TestTheSweepResolvesAHeldPaymentFromItsCopyAfterTheClaimCheckExpired(t *testing.T) {
 	blobs := newStagingBlobs()
 	raw := realEnvelope(t, blobs, "payments.outcome")
-	kept, _, err := KeepData(context.Background(), blobs, raw)
+	kept, _, err := KeepData(context.Background(), blobs, validate(t), raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +361,7 @@ func TestReplayRestoresAHeldCopyAndRefusesWhenTheDataIsGone(t *testing.T) {
 	blobs := newStagingBlobs()
 	raw := realEnvelope(t, blobs, "capture.measured")
 	src := refOf(t, raw).Key
-	kept, state, err := KeepData(context.Background(), blobs, raw)
+	kept, state, err := KeepData(context.Background(), blobs, validate(t), raw)
 	if err != nil || state != HeldCopied {
 		t.Fatalf("keep: %q %v", state, err)
 	}
@@ -327,7 +396,7 @@ func TestATryOnDeadLetterRecordIsReadAndReplayedAsItsOriginal(t *testing.T) {
 	if HeldType(record) != kafka.EventCaptureMeasured {
 		t.Fatalf("type of a try-on record %q", HeldType(record))
 	}
-	if kept, state, err := KeepData(context.Background(), blobs, record); err != nil || state != HeldCopied || HeldType(kept) != kafka.EventCaptureMeasured {
+	if kept, state, err := KeepData(context.Background(), blobs, validate(t), record); err != nil || state != HeldCopied || HeldType(kept) != kafka.EventCaptureMeasured {
 		t.Fatalf("keep a try-on record: %q %v", state, err)
 	} else {
 		record = kept
