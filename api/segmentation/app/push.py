@@ -86,7 +86,8 @@ async def _keep(hold: Hold | None, raw: bytes, attributes: dict[str, str], where
     if hold is None:
         log.error("refused message not kept; redelivering", extra=ids | {"error": "no hold configured"})
         return _error(503, "unavailable", "Not kept; redeliver")
-    held_attrs = attributes | {
+    # The hold sets these itself; a sender's own (forged, or left from an earlier hold) never carry over.
+    held_attrs = {k: v for k, v in attributes.items() if k not in ("held_from", HELD_DATA)} | {
         "refused_reason": reason,
         "refused_route": route,
         "refused_subscription": where.get("subscription", ""),

@@ -100,29 +100,61 @@ func find(ctx context.Context, store HeldStore, heldID string) (Held, error) {
 			slog.WarnContext(ctx, "held messages not released; they return when their lease ends", "count", len(others), "error", err)
 		}
 	}()
+	// The exact held ID wins at once. An earlier ID (held_from, set when the
+	// hold sweep held it again) or the refused message's own ID
+	// (refused_message_id) is taken only when exactly one message answers to it:
+	// neither attribute is vouched for, and a failed ack can leave two copies.
+	var aliases []Held
+	pick := func(chosen Held) Held {
+		for _, a := range aliases {
+			if a.AckID != chosen.AckID {
+				others = append(others, a.AckID)
+			}
+		}
+		return chosen
+	}
 	for round := 0; round < pullRounds; round++ {
 		batch, err := store.Pull(ctx)
 		if err != nil {
+			for _, a := range aliases {
+				others = append(others, a.AckID)
+			}
 			return Held{}, fmt.Errorf("pull the hold: %w", err)
 		}
 		if len(batch) == 0 {
 			break
 		}
-		var found *Held
+		var exact *Held
 		for i := range batch {
-			// A message the hold sweep held again answers to its earlier ID too (held_from).
-			if (batch[i].ID == heldID || batch[i].Attributes["held_from"] == heldID) && found == nil {
-				found = &batch[i]
-				continue
+			switch {
+			case batch[i].ID == heldID && exact == nil:
+				exact = &batch[i]
+			case batch[i].ID != heldID && (batch[i].Attributes["held_from"] == heldID || batch[i].Attributes["refused_message_id"] == heldID):
+				aliases = append(aliases, batch[i])
+			default:
+				others = append(others, batch[i].AckID)
 			}
-			others = append(others, batch[i].AckID)
 		}
-		if found != nil {
-			return *found, nil
+		if exact != nil {
+			return pick(*exact), nil
 		}
 	}
-	return Held{}, ErrNotHeld
+	switch len(aliases) {
+	case 0:
+		return Held{}, ErrNotHeld
+	case 1:
+		return aliases[0], nil
+	}
+	ids := make([]string, len(aliases))
+	for i, a := range aliases {
+		ids[i] = a.ID
+		others = append(others, a.AckID)
+	}
+	return Held{}, fmt.Errorf("%w: %s answer to %s; name one of them", ErrAmbiguous, strings.Join(ids, ", "), heldID)
 }
+
+// ErrAmbiguous refuses an ID that more than one held message answers to.
+var ErrAmbiguous = errors.New("more than one held message answers to that id")
 
 // Vouch reports whether the held message m was sent by its topic's own
 // publisher (for a requests command: a matching row in common's outbox).

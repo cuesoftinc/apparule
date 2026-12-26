@@ -2,6 +2,7 @@ package bus
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -527,5 +528,51 @@ func TestDiscardRemovesOnlyAHandledMessageThatIsNotMoney(t *testing.T) {
 	}
 	if l := logLine(t, logs, "held message discarded by hand"); l["held_id"] != "n2" || l["held_from"] != "h2" || l["reason"] != "staging alert proof" {
 		t.Fatalf("discard line %v", l)
+	}
+}
+
+func TestFindPrefersTheExactIDAndRefusesAnAmbiguousEarlierOne(t *testing.T) {
+	blobs := newStagingBlobs()
+	a := realEnvelope(t, blobs, "orders.transition")
+	b := realEnvelope(t, blobs, "capture.measured")
+	hold := &fakeHold{leased: map[string]bool{}, msgs: []Held{
+		{AckID: "a1", ID: "f1", Data: b, Attributes: map[string]string{"held_from": "v1"}}, // forged, pulled first
+		{AckID: "a2", ID: "v1", Data: a, Attributes: map[string]string{}},
+		{AckID: "a3", ID: "q1", Data: a, Attributes: map[string]string{"held_from": "x1"}},
+		{AckID: "a4", ID: "q2", Data: a, Attributes: map[string]string{"held_from": "x1"}}, // a failed ack left two
+		{AckID: "a5", ID: "r1", Data: a, Attributes: map[string]string{"refused_message_id": "m-9"}},
+	}}
+	if m, err := find(context.Background(), hold, "v1"); err != nil || m.ID != "v1" {
+		t.Fatalf("v1 found %s, %v; want the exact match over a held_from one", m.ID, err)
+	}
+	hold.leased = map[string]bool{}
+	if _, err := find(context.Background(), hold, "x1"); !errors.Is(err, ErrAmbiguous) {
+		t.Fatalf("x1: %v; want ambiguous", err)
+	}
+	hold.leased = map[string]bool{}
+	if m, err := find(context.Background(), hold, "m-9"); err != nil || m.ID != "r1" {
+		t.Fatalf("by the refused message's id: %s %v", m.ID, err)
+	}
+}
+
+func TestPushLogsAPointerOnlyHoldForTheSameDayAndDropsASendersHoldMarks(t *testing.T) {
+	blobs := newStagingBlobs()
+	photo := realEnvelope(t, blobs, "media.uploaded")
+	push, _ := typedRig(t)
+	push.Only = []string{kafka.EventCaptureMeasured}
+	var held []heldMsg
+	push.Hold = holdInto(&held, nil)
+	push.Keep = func(ctx context.Context, raw []byte) ([]byte, string, error) {
+		return KeepData(ctx, blobs, validate(t), raw)
+	}
+	logs := captureLogs(t)
+	body := `{"message":{"data":"` + base64.StdEncoding.EncodeToString(photo) +
+		`","attributes":{"type":"apparule.media.uploaded","held_from":"victim","held_data":"copied"},"messageId":"m1"},"subscription":"projects/p/subscriptions/s","deliveryAttempt":1}`
+	servePush(push, "/internal/pubsub/uploads", body)
+	if len(held) != 1 || held[0].attrs["held_from"] != "" || held[0].attrs[HeldDataAttr] != HeldPointer {
+		t.Fatalf("held attrs %v; want the sender's marks dropped and held_data=pointer", held[0].attrs)
+	}
+	if l := logLine(t, logs, "held message keeps only its pointer; handle it the same day"); l["held_id"] == "" {
+		t.Fatalf("pointer line %v", l)
 	}
 }

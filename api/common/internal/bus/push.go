@@ -195,6 +195,7 @@ func (p *Push) hold(r *http.Request, body *pushBody, event, reason string) int {
 	if p.Keep != nil {
 		kept, s, err := p.Keep(ctx, data)
 		if err != nil {
+			// message_id finds it with the jobs too (refused_message_id), until the sweep names it.
 			slog.WarnContext(ctx, "refused message data not copied; the hold sweep copies it", "message_id", body.Message.MessageID, "type", event,
 				"route", r.URL.Path, "error", err)
 		} else {
@@ -205,6 +206,9 @@ func (p *Push) hold(r *http.Request, body *pushBody, event, reason string) int {
 	for k, v := range body.Message.Attributes {
 		attrs[k] = v
 	}
+	// The hold sets these itself; a sender's own (forged, or left from an earlier hold) never carry over.
+	delete(attrs, "held_from")
+	delete(attrs, HeldDataAttr)
 	attrs["refused_reason"] = reason
 	attrs["refused_route"] = r.URL.Path
 	attrs["refused_subscription"] = body.Subscription
@@ -219,9 +223,13 @@ func (p *Push) hold(r *http.Request, body *pushBody, event, reason string) int {
 	}
 	slog.WarnContext(ctx, "refused message kept for replay", "held_id", held, "message_id", body.Message.MessageID, "type", event,
 		"route", r.URL.Path, "reason", reason, "subscription", body.Subscription, HeldDataAttr, state)
-	if state == HeldMissing {
+	switch state {
+	case HeldMissing:
 		slog.WarnContext(ctx, "held message data already gone; handle by hand", "held_id", held, "type", event, "route", r.URL.Path,
 			HeldDataAttr, HeldMissing)
+	case HeldPointer:
+		slog.WarnContext(ctx, "held message keeps only its pointer; handle it the same day", "held_id", held, "type", event,
+			"route", r.URL.Path, HeldDataAttr, HeldPointer)
 	}
 	return http.StatusNoContent
 }
