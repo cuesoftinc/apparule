@@ -8,7 +8,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
-    return jsonResponse(getLiveStore().ticketTiers(actorUsername(request), id));
+    return jsonResponse({
+      ...getLiveStore().ticketTiers(actorUsername(request), id),
+      next_cursor: null,
+    });
   });
 }
 

@@ -1663,7 +1663,8 @@ describe("age band and parent consent", () => {
     expect(() =>
       store.setAgeBand("kiki.adeyemi", { ...teen, parent_consent: false }),
     ).toThrow(expect.objectContaining({ code: "parent_consent_required" }));
-    expect(store.me("kiki.adeyemi").age_band ?? null).toBeNull();
+    // Refused, the band is unchanged: the seed's left-out band reads as an adult that answered.
+    expect(store.me("kiki.adeyemi").age_band).toBe("18_plus");
   });
 
   it("18 and over needs no parent", () => {

@@ -570,6 +570,11 @@ function requireConsent(account: Account): void {
   }
 }
 
+/** A session as model.Session answers it: the weight it was taken with, always on the wire. */
+function sessionOut(s: MeasurementSession): MeasurementSession {
+  return deepClone({ input_weight_kg: null, weight_missing: false, ...s });
+}
+
 export class MockStore {
   accounts: Account[] = deepClone(seedAccounts);
   designers: DesignerProfile[] = deepClone(seedDesigners);
@@ -658,6 +663,11 @@ export class MockStore {
   private viewPost(post: Post, viewerId: string): Post {
     const modelTags = modelTagsFor(post.id);
     return {
+      // The fields the API's Post always sends (api/common/internal/model.Post, no omitempty).
+      garment_length_cm: null,
+      garment_length_wanted: false,
+      front_photo_wanted: false,
+      model_tags: [],
       ...deepClone(post),
       ...(modelTags.length > 0 ? { model_tags: deepClone(modelTags) } : {}),
       liked: this.likes.has(`${viewerId}:${post.id}`),
@@ -717,7 +727,27 @@ export class MockStore {
     const account = this.accountByUsername(username);
     const designer = this.designerByUsername(username);
     return deepClone({
+      // What the API's Account always sends (model.Account, no omitempty);
+      // a seed that leaves one out reads as an adult who finished onboarding.
+      sign_in_method: "google",
+      messaging_restricted_until: null,
+      parent_consent: null,
+      language: null,
+      measurement_unit: null,
       ...account,
+      age_band: account.age_band === undefined ? "18_plus" : account.age_band,
+      body_chosen: account.body_chosen ?? true,
+      body_step_done: account.body_step_done ?? true,
+      designer: { paused_at: null, ...account.designer },
+      notification_prefs: {
+        social: true,
+        new_requests: true,
+        fresh_outfits: true,
+        freshness_reminders: true,
+        email_digest: false,
+        ...account.notification_prefs,
+      },
+      consent: account.consent.map((c) => ({ granted: true, ...c })),
       display_name: designer?.display_name ?? account.display_name,
       bio: designer ? (designer.bio ?? account.bio) : account.bio,
       body_choice: bodyChoiceOf(account),
@@ -1947,9 +1977,24 @@ export class MockStore {
     }
     const designer = this.designerByUsername(username);
     if (designer) {
+      const projected = this.projectDesigner(designer);
+      const self = viewer.username === username;
       return {
         kind: "designer",
-        designer: this.projectDesigner(designer),
+        // As service.publicDesigner: someone else's profile hides the payout
+        // details and keeps only the KYC state.
+        designer: {
+          ...projected,
+          payout_account: self
+            ? { bank_code: null, ...projected.payout_account }
+            : {
+                provider_ref: null,
+                bank_code: null,
+                bank_name: null,
+                account_last4: null,
+                kyc_state: projected.payout_account.kyc_state,
+              },
+        } as DesignerProfile,
         viewer_follows: this.follows.has(`${viewer.id}:${username}`),
         viewer_is_self: viewer.username === username,
       };
@@ -2084,14 +2129,13 @@ export class MockStore {
 
   sessionsFor(username: string): MeasurementSession[] {
     const account = this.accountByUsername(username);
-    return deepClone(
-      this.sessions
-        .filter((s) => s.customer_id === account.id)
-        .sort(
-          (a, b) =>
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-        ),
-    );
+    return this.sessions
+      .filter((s) => s.customer_id === account.id)
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      )
+      .map(sessionOut);
   }
 
   createManualSession(
@@ -2319,7 +2363,7 @@ export class MockStore {
     );
     // cross-tenant access reads as not_found, never 403 (openapi.yaml)
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
-    return deepClone(session);
+    return sessionOut(session);
   }
 
   appendCorrections(
@@ -3493,7 +3537,9 @@ export class MockStore {
         .sort(
           (a, b) =>
             new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-        ),
+        )
+        // model.Notification always sends params (the values its text is built from).
+        .map((n) => ({ params: {}, ...n })),
     );
   }
 
@@ -3622,6 +3668,8 @@ export class MockStore {
     return {
       country,
       available,
+      // How the API pays a designer there (model.PayoutBanks.route).
+      route: available ? "paystack" : "none",
       items: available
         ? PAYOUT_BANKS.map(({ code, name }) => ({ code, name, country }))
         : [],
@@ -3810,7 +3858,7 @@ export class MockStore {
           comment?.body ??
           storyRow?.text_overlay ??
           subjectId,
-        thumb_url: post?.media[0]?.url ?? storyRow?.media_url ?? null,
+        thumb_url: post?.media[0]?.url ?? storyRow?.media.url ?? null,
         author_username:
           reviewRow?.reviewer.username ??
           post?.designer.username ??
@@ -4146,6 +4194,7 @@ export class MockStore {
           o.created_at,
         post_caption: o.post.caption,
         post_thumb_url: o.post.thumb_url,
+        order_status: o.status,
       }));
   }
 
@@ -4320,10 +4369,18 @@ export class MockStore {
     const answered = this.reports
       .filter((r) => r.status !== "open")
       .sort((a, b) => (b.actioned_at ?? "").localeCompare(a.actioned_at ?? ""));
-    return deepClone([
-      ...this.reports.filter((r) => r.status === "open"),
-      ...answered,
-    ]);
+    // model.Report always carries its source and the D86 review target.
+    return deepClone(
+      [...this.reports.filter((r) => r.status === "open"), ...answered].map(
+        (r) => ({
+          source: r.reporter ? "user" : "system",
+          due_at: new Date(
+            Date.parse(r.created_at) + 24 * 3_600_000,
+          ).toISOString(),
+          ...r,
+        }),
+      ),
+    );
   }
 
   actOnReport(
@@ -4457,7 +4514,10 @@ export class MockStore {
   // -- consent ----------------------------------------------------------------
 
   consentFor(username: string) {
-    return deepClone(this.accountByUsername(username).consent);
+    return this.accountByUsername(username).consent.map((c) => ({
+      granted: true,
+      ...deepClone(c),
+    }));
   }
 
   recordConsent(

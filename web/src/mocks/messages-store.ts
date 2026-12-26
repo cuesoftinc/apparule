@@ -145,6 +145,7 @@ function refOf(store: MockStore, username: string): AccountRef {
       display_name: known.display_name,
       avatar_url: known.avatar,
       is_designer: known.designer,
+      verified: store.designerByUsername(known.username)?.verified ?? false,
     };
   }
   const account = store.accounts.find((a) => a.username === username);
@@ -155,6 +156,7 @@ function refOf(store: MockStore, username: string): AccountRef {
     display_name: account.display_name,
     avatar_url: account.avatar_url,
     is_designer: account.designer.enabled,
+    verified: store.designerByUsername(account.username)?.verified ?? false,
   };
 }
 
@@ -422,12 +424,15 @@ function orderRows(store: MockStore, viewer: string): InboxItem[] {
         id: o.id,
         title,
         avatar_url: o.post.thumb_url,
+        // service.messaging orderItem: the other side, and a system line.
+        participants: [refOf(store, other.username)],
         last_message: {
           preview:
             amount === null
               ? label
               : `${label} · ${formatMoney(amount, o.currency)}`,
           at: last,
+          kind: "system",
         },
         unread: 0,
         muted: false,

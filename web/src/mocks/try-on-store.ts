@@ -104,7 +104,8 @@ function garmentOf(postId: string, ready: boolean): Garment3d | null {
     kind: attached ? "sketch" : "post",
     glb_url: MOCK_GLB,
     preview_url: null,
-    wearer: "woman",
+    // The API's Garment3D wearer is female, male or null.
+    wearer: "female",
     base_colour: BASE_COLOUR,
   };
 }
@@ -118,8 +119,11 @@ export function tryOnLook(postId: string, viewer: string): TryOnLook {
     post_id: post.id,
     title: post.caption.split(/[.\n]/)[0]!.slice(0, 60),
     designer: {
+      id: post.designer.id,
       username: post.designer.username,
       display_name: post.designer.display_name,
+      avatar_url: post.designer.avatar_url ?? null,
+      verified: post.designer.verified ?? false,
     },
     city: post.designer.city ?? "",
     fabrics: designed?.fabrics ?? [],
@@ -138,6 +142,7 @@ export function tryOnLook(postId: string, viewer: string): TryOnLook {
       ...garment,
       preview_url: post.media[0]?.url ?? null,
     },
+    takes_requests: post.base_price_cents !== null,
   };
 }
 

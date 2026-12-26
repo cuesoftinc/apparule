@@ -3,6 +3,7 @@ import { actorUsername, handle, jsonResponse, noContent } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
 import { getReelsStore, isReelId } from "@/mocks/reels-store";
 import { getLiveStore } from "@/mocks/live-store";
+import { asFeedItem } from "@/mocks/stories";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -11,7 +12,9 @@ export async function GET(request: Request, { params }: Params) {
     const { id } = await params;
     // A Reel answers in its own shape, as api/common PostOrReel does.
     if (isReelId(id)) return jsonResponse(getReelsStore().reel(id));
-    return jsonResponse(getStore().post(id, actorUsername(request)));
+    return jsonResponse(
+      asFeedItem(getStore().post(id, actorUsername(request))),
+    );
   });
 }
 

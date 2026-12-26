@@ -10,6 +10,7 @@ const person = (id: string, username: string, name: string): AccountRef => ({
   display_name: name,
   avatar_url: null,
   is_designer: false,
+  verified: false,
 });
 
 const SEED_PEOPLE: Record<string, AccountRef> = {
