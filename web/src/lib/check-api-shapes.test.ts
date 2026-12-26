@@ -228,4 +228,34 @@ export const reply = (id: string) => {
     );
     expect(res.out).not.toContain("nothing_here");
   });
+
+  it("reads inline bodies, conditional spreads and a body after another call in the same function", () => {
+    const res = run(
+      `export interface StoryAccount { username: string }\n`,
+      `export const repo = {
+  send: async (id: string, input: { mood: string }) => {
+    await apiFetch<unknown>(\`/v1/profiles/x/stories\`);
+    return apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+  },
+  quick: (id: string, note?: string) =>
+    apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, {
+      method: "POST",
+      json: { body: "hi", ...(note ? { tone: note } : {}) },
+    }),
+  spread: (id: string, input: unknown[]) =>
+    apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, {
+      method: "POST",
+      json: { ...input.at(0) },
+    }),
+};
+`,
+      SPEC2,
+    );
+    expect(res.code).toBe(3);
+    expect(res.out).toContain("request has no mood");
+    expect(res.out).toContain(
+      "storiesRepo.quick.tone: the API's POST /api/v1/stories/{id}/reply request has no tone",
+    );
+    expect(res.out).toContain("is not one the check can read");
+  });
 });

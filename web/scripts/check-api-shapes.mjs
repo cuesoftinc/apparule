@@ -91,9 +91,13 @@ export const NOT_SENT = {
   "AccountRef.viewer_follows":
     "the API's AccountRef carries no follow state (UserSummary and PublicProfile do); a Follow control on an AccountRef starts unfollowed",
   "RequestCreate.fabric_id":
-    "the Try On fabric pick; the API keeps only the request notes' text of it (ticket pending)",
+    "the Try On fabric pick's id; the API stores the fabric by name (fabric), not the id (ticket pending)",
   "RequestCreate.colour_id":
-    "the Try On colour pick; the API keeps only the request notes' text of it (ticket pending)",
+    "the Try On colour pick's id; the API stores the colour by name (colour), not the id (ticket pending)",
+  "reelsRepo.create.look_post_id":
+    "the look a reel links to; POST /posts drops it, only stories take look_post_id (ticket pending)",
+  "reelsRepo.create.duration_ms":
+    "the reel's length; POST /posts drops it and the API reads the length from the video",
   "AdAudience.age_range":
     "the designed Age Range select; the API holds every audience at 18 and over and keeps no range",
   "AdEstimate.audience_size":
@@ -234,8 +238,8 @@ export function checkReaders(
               `${name}:${call.line} ${key}: the request body type ${body.unresolved} is not one the check can read; give it an interface, or list it in UNREAD_BODIES with why`,
             );
           else usedBodies.add(key);
-        } else if (body && !seen.has(`body ${body.method} ${body.template}`)) {
-          seen.add(`body ${body.method} ${body.template}`);
+        } else if (body && !seen.has(`body ${name}:${call.line}`)) {
+          seen.add(`body ${name}:${call.line}`);
           compared += 1;
           for (const f of compareReader(
             { spec, interfaces, go: new Map() },

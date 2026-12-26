@@ -29,7 +29,10 @@ function receiptVat(vat: AdVat) {
   return {
     rate_bps: vat.rate_bp,
     amount_minor: vat.vat_minor,
-    reason: vat.rate_bp === 0 ? "Zero-rated export of services: advertiser outside Nigeria" : "advertiser in Nigeria",
+    reason:
+      vat.rate_bp === 0
+        ? "Zero-rated export of services: advertiser outside Nigeria"
+        : "VAT at 7.5% for advertisers in Nigeria",
   };
 }
 

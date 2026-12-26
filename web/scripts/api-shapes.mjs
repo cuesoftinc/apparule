@@ -701,7 +701,6 @@ function readBalanced(text, i, open, close) {
 /** Every apiFetch<T>(path, { method }) in a file: { type, method, path, line }. */
 export function readApiCalls(text) {
   const out = [];
-  let lastCallEnd = 0;
   for (const m of text.matchAll(/apiFetch</g)) {
     const generic = readBalanced(text, m.index + "apiFetch".length, "<", ">");
     if (!generic) continue;
@@ -725,30 +724,67 @@ export function readApiCalls(text) {
       path += text[i];
     }
     const method = /method:\s*["'](\w+)["']/.exec(args)?.[1] ?? "GET";
-    // `json: input`, where input is the method's own typed parameter: the
-    // request body's type (inline `{ ... }` or a named interface).
-    let body = null;
-    const ident = /\bjson:\s*(\w+)\s*[,}]/.exec(args)?.[1];
-    if (ident) {
-      // Only this call's own function: never a parameter of an earlier call's.
-      const from = Math.max(0, m.index - 1500, lastCallEnd);
-      const before = text.slice(from, m.index);
+    // The request body: `json: input` (the function's own typed parameter)
+    // or an inline literal `json: { a, b: x, ...input }` (its keys, plus the
+    // fields of each spread parameter's type).
+    const fn = enclosingFunction(text, m.index);
+    const paramType = (name) => {
+      const before = text.slice(fn.start, m.index);
       const decls = [
-        ...before.matchAll(new RegExp(`[(,]\\s*${ident}\\??\\s*:\\s*`, "g")),
+        ...before.matchAll(new RegExp(`[(,]\\s*${name}\\??\\s*:\\s*`, "g")),
       ];
       const last = decls.at(-1);
-      if (last) {
-        const at = from + last.index + last[0].length;
-        if (text[at] === "{") {
-          const b = readBalanced(text, at, "{", "}")?.body;
-          body = b === undefined ? null : `{${b}}`;
-        } else {
-          const name = /^\w+/.exec(text.slice(at))?.[0] ?? null;
-          const gen =
-            name && text[at + name.length] === "<"
-              ? readBalanced(text, at + name.length, "<", ">")
-              : null;
-          body = name && gen ? `${name}<${gen.body}>` : name;
+      if (!last) return null;
+      // The whole type, up to the `,` `)` or `=` that ends the parameter.
+      let d = 0;
+      let t = "";
+      const from = fn.start + last.index + last[0].length;
+      for (let k = from; k < text.length; k += 1) {
+        const c = text[k];
+        const ends =
+          c === "," || c === ")" || (c === "=" && text[k + 1] !== ">");
+        if (d === 0 && ends) break;
+        if ("{(<[".includes(c)) d += 1;
+        if ("})]".includes(c) || (c === ">" && text[k - 1] !== "=")) d -= 1;
+        t += c;
+      }
+      t = t
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^\|\s*/, "");
+      return t || null;
+    };
+    let body = null;
+    let inline = null;
+    const ident = /\bjson:\s*(\w+)\s*[,}]/.exec(args)?.[1];
+    if (ident) body = paramType(ident);
+    const lit = /\bjson:\s*\{/.exec(args);
+    if (lit) {
+      const open = args.indexOf("{", lit.index);
+      const b = readBalanced(args, open, "{", "}")?.body;
+      if (b !== undefined) {
+        inline = { keys: [], spreads: [] };
+        for (const part of splitTop(b.replace(/\n/g, " "), ",")) {
+          const sp = /^\.\.\.\s*(\w+)$/.exec(part);
+          if (sp) inline.spreads.push({ name: sp[1], type: paramType(sp[1]) });
+          else if (/^\.\.\.\s*\(/.test(part)) {
+            // `...(cond ? { k: v } : {})`: the literals' keys, each optional.
+            const objs = [...part.matchAll(/\{([^{}]*)\}/g)];
+            if (objs.length === 0 || /\.\.\./.test(part.slice(3)))
+              inline.spreads.push({ name: part.slice(3), type: null });
+            for (const o of objs)
+              for (const q of splitTop(o[1], ",")) {
+                const k = /^["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(
+                  q,
+                )?.[1];
+                if (k) inline.keys.push(k);
+              }
+          } else if (/^\.\.\./.test(part))
+            inline.spreads.push({ name: part.slice(3), type: null });
+          else {
+            const k = /^["']?([A-Za-z_$][\w$]*)["']?\s*(?::|$)/.exec(part)?.[1];
+            if (k) inline.keys.push(k);
+          }
         }
       }
     }
@@ -759,8 +795,9 @@ export function readApiCalls(text) {
       line: text.slice(0, m.index).split("\n").length,
       body,
       bodyIdent: ident ?? null,
+      inline,
+      fn: fn.name,
     });
-    lastCallEnd = i;
   }
   return out;
 }
@@ -814,7 +851,8 @@ export function requestSchema(spec, method, path) {
  * route's request schema. Null when either is unknown.
  */
 export function bodyOfCall(spec, call, interfaces, file) {
-  if (!call.body || call.method === "GET") return null;
+  if (call.method === "GET") return null;
+  if (!call.body && !call.bodyIdent && !call.inline) return null;
   const segments = call.path
     .split("/")
     .filter(Boolean)
@@ -825,6 +863,41 @@ export function bodyOfCall(spec, call, interfaces, file) {
   if (!template) return null;
   const schema = requestSchema(spec, call.method, template);
   if (!schema) return null;
+  if (call.inline) {
+    const fields = new Map();
+    for (const sp of call.inline.spreads) {
+      const base = sp.type
+        ? resolveBody(sp.type, interfaces, file, call, template)
+        : null;
+      if (!base)
+        return { unresolved: `...${sp.name}`, template, method: call.method };
+      for (const [k, v] of allFields(base, interfaces)) fields.set(k, v);
+    }
+    // An inline key's value type is not read: only that the API takes the key.
+    for (const k of call.inline.keys)
+      fields.set(k, { type: "unknown", optional: true, line: call.line });
+    const base = (file.split("/").pop() ?? file)
+      .replace(/\.ts$/, "")
+      .replace(/-(\w)/g, (_, c) => c.toUpperCase());
+    return {
+      iface: {
+        name: `${base}.${call.fn ?? "call"}`,
+        file,
+        line: call.line,
+        extends: [],
+        fields,
+      },
+      schema,
+      template,
+      method: call.method,
+    };
+  }
+  if (!call.body)
+    return {
+      unresolved: `${call.bodyIdent} (no typed parameter found)`,
+      template,
+      method: call.method,
+    };
   const iface = resolveBody(call.body, interfaces, file, call, template);
   if (!iface) return { unresolved: call.body, template, method: call.method };
   return { iface, schema, template, method: call.method };
@@ -858,6 +931,39 @@ function resolveBody(type, interfaces, file, call, template, depth = 0) {
       fields: parseMembers(t, 1, call.line),
     };
   }
+  const both = splitTop(t, "&");
+  if (both.length > 1) {
+    const fields = new Map();
+    for (const u of both) {
+      const r = resolveBody(u, interfaces, file, call, template, depth + 1);
+      if (!r) return null;
+      for (const [k, v] of allFields(r, interfaces)) fields.set(k, v);
+    }
+    return {
+      name: `${call.method} ${template} body`,
+      file,
+      line: call.line,
+      extends: [],
+      fields,
+    };
+  }
+  const union = splitTop(t, "|");
+  if (union.length > 1) {
+    const fields = new Map();
+    for (const u of union) {
+      const r = resolveBody(u, interfaces, file, call, template, depth + 1);
+      if (!r) return null;
+      for (const [k, v] of allFields(r, interfaces))
+        fields.set(k, { ...v, optional: true });
+    }
+    return {
+      name: `${call.method} ${template} body`,
+      file,
+      line: call.line,
+      extends: [],
+      fields,
+    };
+  }
   const g = /^(Partial|Required|Readonly)<([\s\S]+)>$/.exec(t);
   if (g) return resolveBody(g[2], interfaces, file, call, template, depth + 1);
   const o = /^(Omit|Pick)<\s*([\s\S]+?)\s*,\s*([\s\S]+)>$/.exec(t);
@@ -878,4 +984,20 @@ function resolveBody(type, interfaces, file, call, template, depth = 0) {
     };
   }
   return null;
+}
+
+/**
+ * The function an index sits in: the nearest earlier line that starts one
+ * (`export const f =`, `function f(`, or a repository method `  f: (` /
+ * `  async f(`), with its name. A body's parameter is looked up from there
+ * only, never in an earlier function.
+ */
+export function enclosingFunction(text, index) {
+  const head =
+    /\n(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=|  (?:async\s+)?(\w+)\s*(?::\s*(?:async\s*)?(?:<[^>]*>\s*)?\(|\(|=\s*(?:async\s*)?\())/g;
+  let found = { start: 0, name: null };
+  for (const m of text.slice(0, index).matchAll(head)) {
+    found = { start: m.index, name: m[1] ?? m[2] ?? m[3] };
+  }
+  return found;
 }
