@@ -4,7 +4,12 @@
 // the viewer list for the author, delete and reply. Playback timing lives in
 // the view; this owns data and optimistic seen/delete.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Story, StoryViewers } from "@/models";
+import type {
+  Story,
+  StoryReaction,
+  StoryViewerPage,
+  StoryViewers,
+} from "@/models";
 import { ApiError } from "@/lib/api";
 import { storiesRepo } from "@/models/repositories/stories-repo";
 
@@ -79,7 +84,7 @@ export function useStoryViewer(username: string) {
   }, []);
 
   const reply = useCallback(
-    (id: string, input: { body?: string; reaction?: string }) =>
+    (id: string, input: { body?: string; reaction?: StoryReaction }) =>
       storiesRepo.reply(id, input),
     [],
   );
@@ -89,8 +94,19 @@ export function useStoryViewer(username: string) {
 
 export type ViewersLoad = "loading" | "ready" | "error";
 
-export function useStoryViewers(storyId: string | null) {
-  const [data, setData] = useState<StoryViewers | null>(null);
+/**
+ * The author's viewer list. The API sends a page of viewers; the count is the
+ * story's view_count (author only) and the reactions are counted on the page.
+ */
+export function useStoryViewers(
+  storyId: string | null,
+  viewCount?: number,
+): {
+  data: StoryViewers | null;
+  status: ViewersLoad;
+  retry: () => void;
+} {
+  const [page, setData] = useState<StoryViewerPage | null>(null);
   const [status, setStatus] = useState<ViewersLoad>("loading");
   const [attempt, setAttempt] = useState(0);
 
@@ -117,5 +133,12 @@ export function useStoryViewers(storyId: string | null) {
     setAttempt((n) => n + 1);
   }, []);
 
+  const data = page
+    ? {
+        ...page,
+        seen_count: viewCount ?? page.items.length,
+        reaction_count: page.items.filter((v) => v.reaction).length,
+      }
+    : null;
   return { data, status, retry };
 }

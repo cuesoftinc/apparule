@@ -12,7 +12,6 @@ export async function GET(
     const { username } = await params;
     return jsonResponse({
       items: accountStories(getStore(), username, actorUsername(request)),
-      next_cursor: null,
     });
   });
 }
