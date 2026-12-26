@@ -249,6 +249,39 @@ func ActOnReportDays(ctx context.Context, tx pgx.Tx, id, action string, days int
 	return err
 }
 
+// ReportCaseParties are the accounts a staff decision on a reported subject is about: whoever the subject belongs to
+// (SubjectOwner), the designer a reported review is about, and everyone with an open report on it (block signals
+// included), since one decision answers them all.
+func ReportCaseParties(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]string, error) {
+	effective := kind
+	if kind == "live" && strings.HasPrefix(subjectID, "live_comment:") {
+		effective = "live_comment"
+	}
+	owner, err := SubjectOwner(ctx, tx, effective, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{owner}
+	if effective == "review" {
+		var designer string
+		err := tx.QueryRow(ctx, `SELECT designer_account_id::text FROM review WHERE id::text = $1`, subjectID).Scan(&designer)
+		if err != nil && translate(err) != ErrNotFound {
+			return nil, err
+		}
+		out = append(out, designer)
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT reporter_id::text FROM report WHERE subject_kind = $1 AND subject_id = $2
+		AND status = 'open' AND reporter_id IS NOT NULL`, kind, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	reporters, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	return append(out, reporters...), nil
+}
+
 // OpenReporters are the accounts with an open report on a subject that a
 // staff decision answers: people's own reports, not block signals.
 // keepChildSafety leaves out the child safety reports a dismissal of another

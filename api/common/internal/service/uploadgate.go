@@ -215,6 +215,9 @@ func (s *Services) actOnUpload(ctx context.Context, p *Principal, reportID, acti
 	}); err != nil {
 		return nil, err
 	}
+	if err := refuseOwnCase(p, d.AccountID); err != nil {
+		return nil, err
+	}
 	// The copies hold no connection and no row lock; the second transaction
 	// re-checks the appeal before it fills the batch.
 	var dsts []string

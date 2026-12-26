@@ -106,6 +106,9 @@ func (s *Services) StaffPostMessage(ctx context.Context, p *Principal, id string
 		if err != nil {
 			return err
 		}
+		if err := refuseOwnCase(p, o.CustomerAccountID, o.DesignerAccountID); err != nil {
+			return err
+		}
 		msgID, at, err := repository.InsertStaffMessage(ctx, tx, id, p.AccountID, body)
 		if err != nil {
 			return err

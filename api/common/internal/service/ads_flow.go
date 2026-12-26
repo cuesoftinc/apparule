@@ -308,6 +308,9 @@ func (s *Services) DecideAd(ctx context.Context, p *Principal, creativeID, outco
 		if err != nil {
 			return err
 		}
+		if err := refuseOwnCase(p, c.AccountID); err != nil {
+			return err
+		}
 		if !awaitsReview(c) {
 			return adNotEditable("This ad isn't waiting for a decision")
 		}

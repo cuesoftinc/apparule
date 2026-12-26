@@ -1101,6 +1101,9 @@ func (s *Services) CutLive(ctx context.Context, p *Principal, id, reason string)
 		if row, err = repository.LiveByID(ctx, tx, "", id, true); err != nil {
 			return err
 		}
+		if err := refuseOwnCase(p, row.HostAccountID); err != nil {
+			return err
+		}
 		drop, err = s.cutLive(ctx, tx, row, reason, true, peak, unique)
 		return err
 	})

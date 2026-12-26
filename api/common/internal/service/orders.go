@@ -812,6 +812,9 @@ func (s *Services) ResolveDisputeWith(ctx context.Context, p *Principal, id, out
 		if err != nil {
 			return err
 		}
+		if err := refuseOwnCase(p, o.CustomerAccountID, o.DesignerAccountID); err != nil {
+			return err
+		}
 		if o.Status != "disputed" {
 			return conflict("invalid_transition", "Only a disputed order can be resolved")
 		}

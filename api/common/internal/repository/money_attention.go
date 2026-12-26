@@ -69,6 +69,28 @@ func ResolveMoney(ctx context.Context, tx pgx.Tx, id, staffID, note string) (*mo
 	return scanMoneyOutcome(tx.QueryRow(ctx, `SELECT `+moneyOutcomeCols+moneyOutcomeFrom+` WHERE o.outcome_id = $1`, id))
 }
 
+// MoneyOutcomeParties are the accounts a stored money outcome is about: the shopper and designer of its order, the
+// owner of its ad campaign and the designer it names, as far as it names them. ErrNotFound when there is no such outcome.
+func MoneyOutcomeParties(ctx context.Context, tx pgx.Tx, outcomeID string) ([]string, error) {
+	var customer, designer, advertiser, payee *string
+	err := tx.QueryRow(ctx, `SELECT r.customer_account_id::text, r.designer_account_id::text, c.account_id::text, d.account_id::text
+		FROM payment_outcome o
+		LEFT JOIN request r ON r.id = o.request_id
+		LEFT JOIN ad_campaign c ON c.id = o.campaign_id
+		LEFT JOIN designer_profile d ON d.id = o.designer_id
+		WHERE o.outcome_id = $1`, outcomeID).Scan(&customer, &designer, &advertiser, &payee)
+	if err != nil {
+		return nil, translate(err)
+	}
+	var out []string
+	for _, a := range []*string{customer, designer, advertiser, payee} {
+		if a != nil {
+			out = append(out, *a)
+		}
+	}
+	return out, nil
+}
+
 // OutcomeRequest is the order a stored money outcome names; ErrNotFound when it names none.
 func OutcomeRequest(ctx context.Context, tx pgx.Tx, outcomeID string) (string, error) {
 	var id *string
