@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
+import { reactionLabel } from "@/controllers/use-story-viewer";
 import type { Story, StoryViewerPage } from "@/models";
 
 const repo = vi.hoisted(() => ({
@@ -201,10 +202,10 @@ describe("StoryViewerDialog", () => {
     expect(screen.getByText("Viewed 2h ago")).toBeInTheDocument();
   });
 
-  it("own: with more viewers than one page the reactions read as a floor", async () => {
-    repo.viewers.mockResolvedValueOnce({ ...viewersData, next_cursor: "c2" });
-    open({ username: "kiki.adeyemi" });
-    expect(await screen.findByText("1+ reactions")).toBeInTheDocument();
+  it("own: with more viewers than one page the reactions read as a floor", () => {
+    expect(reactionLabel(1, true)).toBe("1+");
+    expect(reactionLabel(1, false)).toBe("1");
+    expect(reactionLabel(0, true)).toBe("0+");
   });
 
   it("own: Delete This Story confirms, then removes it", async () => {

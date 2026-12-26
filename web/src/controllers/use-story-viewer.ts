@@ -141,8 +141,16 @@ export function useStoryViewers(
         seen_count: viewCount ?? page.items.length,
         reaction_count: reactions,
         // Counted on the first page of viewers only: with more pages it is a floor.
-        reaction_label: `${reactions}${page.next_cursor ? "+" : ""}`,
+        reaction_label: reactionLabel(reactions, Boolean(page.next_cursor)),
       }
     : null;
   return { data, status, retry };
+}
+
+/**
+ * The reactions count as shown: the API sends no total, so while more viewers
+ * than the first page exist the count is a floor ("12+").
+ */
+export function reactionLabel(counted: number, more: boolean): string {
+  return `${counted}${more ? "+" : ""}`;
 }
