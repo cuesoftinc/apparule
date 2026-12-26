@@ -52,7 +52,9 @@ func scanDesigner(r pgx.Row) (*DesignerRow, error) {
 	if err != nil {
 		return nil, translate(err)
 	}
-	switch {
+	// Attempt columns count only beside a verified (or since lapsed) account; on any other row they are stale.
+	switch beside := pa.KYCState == "verified" || pa.KYCState == "lapsed"; {
+	case !beside:
 	case attempt.BankCode != nil:
 		attempt.State, attempt.Reason = "checking", nil
 		pa.Attempt = &attempt
@@ -107,6 +109,7 @@ func EnableDesigner(ctx context.Context, tx pgx.Tx, accountID, displayName, bio 
 // pending with the new details; a verified account is left as it is and keeps
 // taking requests and payouts, and the new one waits beside it in the
 // payout_attempt_* columns (every right-hand side reads the row as it was).
+// For anyone else the attempt columns are cleared, so stale ones never count.
 func StartPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID, bankCode, bankName, last4 string) error {
 	TouchAuthAll(tx)
 	_, err := tx.Exec(ctx, `UPDATE designer_profile SET payout_attempt_id = $2,
@@ -126,26 +129,32 @@ func StartPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID, b
 	return err
 }
 
+// besideVerified says the current attempt waits beside a verified account. Attempt columns on any other row are stale
+// (a revision before 0146 started that attempt in the main columns, or a rollback left them), and are ignored.
+const besideVerified = `(kyc_state = 'verified' AND payout_attempt_bank_code IS NOT NULL)`
+
+// swapsIn says a verified answer takes its bank code from the attempt columns: an attempt started beside a verified
+// account, which the provider may have lapsed meanwhile (only this revision starts one beside a lapsed account).
+const swapsIn = `($3 AND payout_attempt_bank_code IS NOT NULL AND kyc_state IN ('verified', 'lapsed'))`
+
 // FinishPayoutAttempt stores commerce's verdict for the current attempt; an
 // outcome for an older attempt changes nothing. An attempt that waited beside
-// a verified account (payout_attempt_bank_code set) swaps its details and
-// recipient in when verified; refused, it leaves the account as it was
-// (verified, or lapsed if the provider dropped it meanwhile) and keeps only the
-// reason. Any other attempt sets the account verified or none, as before.
+// a verified account swaps its details and recipient in when verified;
+// refused, it leaves the account as it was and keeps only the reason. Any
+// other attempt sets the account verified or none from the main columns, as
+// before. The attempt columns are cleared either way.
 func FinishPayoutAttempt(ctx context.Context, tx pgx.Tx, designerID, attemptID string, verified bool, recipientCode, accountName, bankName, last4, reason *string) (bool, error) {
 	TouchAuthAll(tx)
+	keep := besideVerified + ` AND NOT $3`
 	tag, err := tx.Exec(ctx, `UPDATE designer_profile SET
-			kyc_state = CASE WHEN $3 THEN 'verified' WHEN payout_attempt_bank_code IS NOT NULL THEN kyc_state ELSE 'none' END,
-			recipient_code = CASE WHEN payout_attempt_bank_code IS NULL OR $3 THEN $4 ELSE recipient_code END,
-			account_name = CASE WHEN payout_attempt_bank_code IS NULL THEN coalesce($5, account_name)
-				WHEN $3 THEN $5 ELSE account_name END,
-			bank_code = CASE WHEN payout_attempt_bank_code IS NOT NULL AND $3 THEN payout_attempt_bank_code ELSE bank_code END,
-			bank_name = CASE WHEN payout_attempt_bank_code IS NULL THEN coalesce($6, bank_name)
-				WHEN $3 THEN coalesce($6, payout_attempt_bank_name) ELSE bank_name END,
-			account_last4 = CASE WHEN payout_attempt_bank_code IS NULL THEN coalesce($7, account_last4)
-				WHEN $3 THEN coalesce($7, payout_attempt_last4) ELSE account_last4 END,
-			kyc_reason = CASE WHEN payout_attempt_bank_code IS NULL OR $3 THEN $8 ELSE kyc_reason END,
-			payout_attempt_reason = CASE WHEN payout_attempt_bank_code IS NOT NULL AND NOT $3 THEN coalesce($8, 'provider_error') END,
+			kyc_state = CASE WHEN $3 THEN 'verified' WHEN `+besideVerified+` THEN kyc_state ELSE 'none' END,
+			recipient_code = CASE WHEN `+keep+` THEN recipient_code ELSE $4 END,
+			account_name = CASE WHEN `+keep+` THEN account_name WHEN `+besideVerified+` THEN $5 ELSE coalesce($5, account_name) END,
+			bank_code = CASE WHEN `+swapsIn+` THEN payout_attempt_bank_code ELSE bank_code END,
+			bank_name = CASE WHEN `+keep+` THEN bank_name WHEN `+swapsIn+` THEN coalesce($6, payout_attempt_bank_name) ELSE coalesce($6, bank_name) END,
+			account_last4 = CASE WHEN `+keep+` THEN account_last4 WHEN `+swapsIn+` THEN coalesce($7, payout_attempt_last4) ELSE coalesce($7, account_last4) END,
+			kyc_reason = CASE WHEN `+keep+` THEN kyc_reason ELSE $8 END,
+			payout_attempt_reason = CASE WHEN `+keep+` THEN coalesce($8, 'provider_error') END,
 			payout_attempt_bank_code = NULL, payout_attempt_bank_name = NULL, payout_attempt_last4 = NULL
 		WHERE id = $1 AND payout_attempt_id = $2`, designerID, attemptID, verified, recipientCode, accountName, bankName, last4, reason)
 	return tag.RowsAffected() > 0, err
