@@ -766,7 +766,9 @@ export function readApiCalls(text) {
     const lit = /\bjson:\s*\{/.exec(args);
     // Any other form (a ternary, a call, `x as T`, shorthand `json`) is not
     // read: it is reported, never passed.
-    if (!ident && !lit && /\bjson\b/.test(args)) ident = "<expression>";
+    // Only an options key named json, never "json" in a path or a header.
+    if (!ident && !lit && /[{,]\s*json\s*(?::|[,}])/.test(args))
+      ident = "<expression>";
     if (lit) {
       const open = args.indexOf("{", lit.index);
       const b = readBalanced(args, open, "{", "}")?.body;
@@ -1021,10 +1023,10 @@ function resolveBody(type, interfaces, file, call, template, depth = 0) {
  */
 export function enclosingFunction(text, index) {
   const head =
-    /\n(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=|  (?:async\s+)?(?!(?:if|for|while|switch|catch|return|await)\b)(\w+)\s*(?::\s*(?:async\s*)?(?:<[^>]*>\s*)?\(|\(|=\s*(?:async\s*)?\())/g;
+    /\n(?:export\s+)?(?:async\s+)?(?:function\s+(\w+)|const\s+(\w+)\s*=|  (?:async\s+)?(\w+)\s*(?::\s*(?:async\s*)?(?:<[^>]*>\s*)?\(|=\s*(?:async\s*)?\()|  (?:async\s+)?(?!(?:if|for|while|switch|catch|return|await)\b)(\w+)\s*\([^;\n]*\)\s*(?::[^;\n{]*)?\{[ \t]*(?=\n))/g;
   let found = { start: 0, name: null };
   for (const m of text.slice(0, index).matchAll(head)) {
-    found = { start: m.index, name: m[1] ?? m[2] ?? m[3] };
+    found = { start: m.index, name: m[1] ?? m[2] ?? m[3] ?? m[4] };
   }
   return found;
 }

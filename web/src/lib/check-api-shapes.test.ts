@@ -308,4 +308,19 @@ export const reply = (id: string) => {
     expect(res.out).not.toContain("no typed parameter found");
     expect(res.code).toBe(0);
   });
+
+  it("passes json in a path or header, and a bare call before the body", () => {
+    const res = run(
+      `export interface StoryAccount { username: string }\n`,
+      `export async function reply(id: string, input: { body?: string }) {
+  validate(input);
+  await apiFetch<unknown>(\`/v1/stories/\${id}/reply?format=json\`, { method: "POST", headers: { Accept: "application/json" } });
+  return apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+}
+`,
+      SPEC2,
+    );
+    expect(res.out).not.toContain("not one the check can read");
+    expect(res.code).toBe(0);
+  });
 });
