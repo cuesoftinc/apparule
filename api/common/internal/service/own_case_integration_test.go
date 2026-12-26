@@ -211,3 +211,54 @@ func TestStaffCannotCutTheirOwnLiveStream(t *testing.T) {
 		t.Fatalf("another staff member cuts it: %d %s", r.Status, r.Body)
 	}
 }
+
+// A member of a reported conversation is a party to it: a staff member in the conversation can't decide its report,
+// even one they did not file and that names no account.
+func TestStaffInAReportedConversationCannotDecideItsReport(t *testing.T) {
+	g := glueSetup(t)
+	bob, rita, sam := g.person(t, "ocbob"), g.person(t, "ocrita"), g.person(t, "ocsam")
+	group, msgs := g.conversation(t, "group", []*service.Principal{bob, rita, sam}, 3)
+	st, b := g.call(t, sam, "POST", "/reports", map[string]any{"subject_kind": "conversation", "subject_id": group, "reason": "harassment"})
+	if st != 201 {
+		t.Fatalf("report: %d %v", st, b)
+	}
+	report := b["id"].(string)
+	g.exec(t, `UPDATE account SET is_staff = true WHERE id = $1`, rita.AccountID)
+	rita = g.refresh(t, rita)
+	for name, body := range map[string]map[string]any{
+		"dismiss":        {"action": "dismiss"},
+		"remove_message": {"action": "remove_message", "message_ids": []string{msgs[2]}},
+		"suspend bob":    {"action": "suspend_account", "account": bob.Username},
+	} {
+		if st, b := g.act(t, rita, report, body); st != http.StatusForbidden || b["error"].(map[string]any)["code"] != "own_case" {
+			t.Fatalf("%s by a member of the conversation: %d %v", name, st, b)
+		}
+	}
+	if n := g.count(t, `SELECT count(*) FROM report WHERE id = $1 AND status = 'open'`, report); n != 1 {
+		t.Fatal("a refused decision closed the report")
+	}
+	if st, b := g.act(t, g.staff(t), report, map[string]any{"action": "dismiss"}); st != 200 {
+		t.Fatalf("staff outside the conversation decide it: %d %v", st, b)
+	}
+}
+
+// The designer behind a suspended client agreement can't uphold or void it as staff.
+func TestStaffCannotSettleAConsentOfTheirOwnClient(t *testing.T) {
+	for _, outcome := range []string{"uphold", "void"} {
+		t.Run(outcome, func(t *testing.T) {
+			e := srSetup(t)
+			ada := e.cbDesigner(t, "ada")
+			id := e.consentClient(t, ada, "real@client.example.com")
+			c := e.conflictSetup(t, ada, id)
+			e.answer(t, c.oldLink, "withdraw")
+			e.exec(t, `UPDATE account SET is_staff = true WHERE id = $1`, ada.AccountID)
+			path := "/api/v1/moderation/consents/" + c.standing + "/" + outcome
+			if r := e.call(t, ada, "POST", path, nil); r.Status != http.StatusForbidden || r.errCode(t) != "own_case" {
+				t.Fatalf("the designer as staff %s their own client's agreement: %d %s", outcome, r.Status, r.Raw)
+			}
+			if r := e.call(t, e.staff(t), "POST", path, nil); r.Status != http.StatusOK {
+				t.Fatalf("another staff member %s it: %d %s", outcome, r.Status, r.Raw)
+			}
+		})
+	}
+}
