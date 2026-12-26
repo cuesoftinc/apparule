@@ -63,6 +63,22 @@ async def _envelope_of(request: Request) -> tuple[dict | None, dict, bytes | Non
     return (value if isinstance(value, dict) else None), where, raw or None, attributes
 
 
+HELD_DATA = "held_data"
+
+
+def _held_data(raw: bytes) -> str:
+    """inline when the data is inside the message (kept as long as it is), else pending: common's hold sweep copies the claim check."""
+    try:
+        envelope = json.loads(raw)
+    except (UnicodeDecodeError, ValueError):
+        return "inline"  # the bytes are the whole message
+    if isinstance(envelope, dict) and envelope.get("data") is not None:
+        return "inline"
+    if isinstance(envelope, dict) and isinstance(envelope.get("data_ref"), dict):
+        return "pending"
+    return "inline"
+
+
 async def _keep(hold: Hold | None, raw: bytes, attributes: dict[str, str], where: dict, event: str | None, route: str, reason: str = REASON_NOT_OURS) -> Response:
     """Keeps a refused message on the dead-letter hold: 204 once held, 503 (redeliver) when it could not be kept. Logs IDs, the type
     and the route only, never the body."""
@@ -76,13 +92,16 @@ async def _keep(hold: Hold | None, raw: bytes, attributes: dict[str, str], where
         "refused_subscription": where.get("subscription", ""),
         "refused_message_id": where.get("message_id", ""),
         "refused_type": event or "",
+        # Common's 15-minute hold sweep copies a claim check beside the hold (kept 7 days, as the hold) and holds it again pointing at
+        # the copy; data inside the message needs nothing.
+        HELD_DATA: _held_data(raw),
     }
     try:
         held = await hold(raw, held_attrs)
     except Exception as exc:  # any publish failure: Pub/Sub redelivers, and dead-letters it by the subscription's policy at the end
         log.error("refused message not kept; redelivering", extra=ids | {"error": type(exc).__name__})
         return _error(503, "unavailable", "Not kept; redeliver")
-    log.warning("refused message kept for replay", extra=ids | {"held_id": held, "subscription": where.get("subscription", "")})
+    log.warning("refused message kept for replay", extra=ids | {"held_id": held, "subscription": where.get("subscription", ""), HELD_DATA: held_attrs[HELD_DATA]})
     return Response(status_code=204)
 
 

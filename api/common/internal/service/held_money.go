@@ -9,8 +9,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/bus"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // HeldMoneyApplied reports whether common has already applied what a held
@@ -20,16 +22,18 @@ import (
 // processed, or a campaign state no newer than the one common holds. Anything
 // it cannot read stays held.
 func (s *Services) HeldMoneyApplied(ctx context.Context, envelope []byte) (bool, error) {
-	var env struct {
-		Type string          `json:"type"`
-		Data json.RawMessage `json:"data"`
+	// Every producer sends its data as a claim check: read it (the held copy, or compute/ while it lasts).
+	event, raw, err := bus.HeldEnvelopeData(ctx, s.Store, envelope)
+	if err != nil {
+		if errors.Is(err, storage.ErrMissing) {
+			return false, errors.New("its data is gone (claim check expired and never copied): check it against Paystack by hand")
+		}
+		return false, fmt.Errorf("read its data: %w", err)
 	}
-	if err := json.Unmarshal(envelope, &env); err != nil {
-		return false, fmt.Errorf("unreadable envelope: %w", err)
-	}
-	if len(env.Data) == 0 {
-		return false, errors.New("the envelope carries no inline data (claim check): check it by hand")
-	}
+	env := struct {
+		Type string
+		Data json.RawMessage
+	}{event, raw}
 	var applied bool
 	switch env.Type {
 	case kafka.EventPaymentsOutcome:
@@ -93,38 +97,31 @@ func (s *Services) HeldMoneyApplied(ctx context.Context, envelope []byte) (bool,
 
 // OutboxVouches reports whether a held command was sent by common: its type,
 // request id and data (inline, or the claim check it points to) match a row in
-// common's outbox (published rows kept 7 days). Claim checks under compute/
-// expire after a day, so in practice a command can be vouched for, and read by
-// its receiver, for about a day; after that it stays held for a person. The
+// common's outbox (published rows kept 7 days). The data is read from the held
+// copy (kept as long as the hold) or the claim check while it lasts. The
 // dead-letter topic is open to every worker, so this is what lets `jobs
 // replay` send a command to the requests topic, which only common may publish to.
 func (s *Services) OutboxVouches(ctx context.Context, envelope []byte) (bool, error) {
+	envelope = bus.UnwrapHeld(envelope)
 	var env struct {
-		Type      string          `json:"type"`
-		RequestID string          `json:"request_id"`
-		Data      json.RawMessage `json:"data"`
-		DataRef   *struct {
-			Key string `json:"key"`
-		} `json:"data_ref"`
+		Type      string `json:"type"`
+		RequestID string `json:"request_id"`
 	}
 	if err := json.Unmarshal(envelope, &env); err != nil {
 		return false, fmt.Errorf("unreadable envelope: %w", err)
 	}
-	data := env.Data
-	if len(data) == 0 {
-		if env.DataRef == nil || env.DataRef.Key == "" {
-			return false, nil
+	_, data, err := bus.HeldEnvelopeData(ctx, s.Store, envelope)
+	if err != nil {
+		if errors.Is(err, storage.ErrMissing) || errors.Is(err, bus.ErrNoData) {
+			return false, nil // nothing to compare: never vouched for
 		}
-		var err error
-		if data, err = s.Store.Get(ctx, env.DataRef.Key); err != nil {
-			return false, fmt.Errorf("read the claim check: %w", err)
-		}
+		return false, fmt.Errorf("read its data: %w", err)
 	}
 	if !json.Valid(data) {
 		return false, nil
 	}
 	var vouched bool
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM outbox WHERE event = $1 AND payload = $2::jsonb
 			AND coalesce(request_id, '') = $3 AND published_at IS NOT NULL)`, env.Type, string(data), env.RequestID).Scan(&vouched)
 	})

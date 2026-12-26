@@ -688,24 +688,12 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 		return tx.QueryRow(ctx, `SELECT request_id, payload FROM outbox WHERE event = $1 AND published_at IS NOT NULL ORDER BY id LIMIT 1`,
 			kafka.EventPaymentsProviderEvent).Scan(&rowRequest, &rowData)
 	})
+	// Every real command carries its data as a claim check, and so does a forged one.
 	command := func(requestID string, data []byte) []byte {
-		raw, err := json.Marshal(map[string]any{"type": kafka.EventPaymentsProviderEvent, "request_id": requestID, "data": json.RawMessage(data)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
+		return sentEnvelope(t, e.s.Store, kafka.EventPaymentsProviderEvent, requestID, json.RawMessage(data))
 	}
-	// Every real command carries its data as a claim check: the vouch reads the object it points to.
-	claimCheck := func(requestID, key string, data []byte) []byte {
-		if err := e.s.Store.Put(ctx, key, data, "application/json"); err != nil {
-			t.Fatal(err)
-		}
-		raw, err := json.Marshal(map[string]any{"type": kafka.EventPaymentsProviderEvent, "request_id": requestID,
-			"data_ref": map[string]any{"bucket": "b", "key": key, "size": len(data), "content_type": "application/json"}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return raw
+	forgedCommand := func(requestID string, data []byte) []byte {
+		return forgedEnvelope(t, e.s.Store, kafka.EventPaymentsProviderEvent, requestID, json.RawMessage(data))
 	}
 	var forgedData map[string]any
 	if err := json.Unmarshal(rowData, &forgedData); err != nil {
@@ -717,12 +705,12 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 		env  []byte
 		want bool
 	}{
-		"common's own command":                {command(rowRequest, rowData), true},
-		"a changed body":                      {command(rowRequest, forgedRaw), false},
-		"another request id":                  {command(uuid.NewString(), rowData), false},
-		"no data and no claim check":          {[]byte(`{"type":"` + kafka.EventPaymentsProviderEvent + `"}`), false},
-		"common's own command by claim check": {claimCheck(rowRequest, "compute/vouch-own.json", rowData), true},
-		"a changed body by claim check":       {claimCheck(rowRequest, "compute/vouch-forged.json", forgedRaw), false},
+		"common's own command":          {command(rowRequest, rowData), true},
+		"its held copy, a day later":    {heldCopy(t, e.s.Store, command(rowRequest, rowData)), true},
+		"a changed body":                {forgedCommand(rowRequest, forgedRaw), false},
+		"another request id":            {forgedCommand(uuid.NewString(), rowData), false},
+		"no data and no claim check":    {[]byte(`{"type":"` + kafka.EventPaymentsProviderEvent + `"}`), false},
+		"its claim check gone, no copy": {func() []byte { env := command(rowRequest, rowData); expireClaimCheck(t, e.s.Store, env); return env }(), false},
 	} {
 		if vouched, err := e.s.OutboxVouches(ctx, c.env); err != nil || vouched != c.want {
 			t.Fatalf("%s: vouched=%v err=%v; want %v", name, vouched, err, c.want)
@@ -749,15 +737,11 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 	}
 	// A copy of that outcome refused on the wrong route waits on the hold: `jobs resolve` may remove it only once
 	// commerce's fresh decision is applied, and never for an outcome id nobody applied (a forged one).
-	held := func(o map[string]any) []byte {
-		b, err := json.Marshal(map[string]any{"type": kafka.EventPaymentsOutcome, "data": o})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
+	// As held: commerce's envelope (a claim check) copied beside the hold, its compute/ object gone a day later.
+	heldOutcome := heldCopy(t, e.s.Store, sentEnvelope(t, e.s.Store, kafka.EventPaymentsOutcome, order, outcome))
 	forged := map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": order}
-	for name, envelope := range map[string][]byte{"undecided": held(outcome), "forged": held(forged)} {
+	heldForged := heldCopy(t, e.s.Store, forgedEnvelope(t, e.s.Store, kafka.EventPaymentsOutcome, order, forged))
+	for name, envelope := range map[string][]byte{"undecided": heldOutcome, "forged": heldForged} {
 		if applied, err := e.s.HeldMoneyApplied(ctx, envelope); err != nil || applied {
 			t.Fatalf("%s held outcome resolvable before it was applied: applied=%v err=%v", name, applied, err)
 		}
@@ -768,11 +752,17 @@ func TestSweepResendsAStoredPaymentEventWhoseDecisionWasLost(t *testing.T) {
 		}
 	}
 	assertSingleSettlement(t, e, order, reference)
-	if applied, err := e.s.HeldMoneyApplied(ctx, held(outcome)); err != nil || !applied {
+	if applied, err := e.s.HeldMoneyApplied(ctx, heldOutcome); err != nil || !applied {
 		t.Fatalf("held outcome not resolvable once applied: applied=%v err=%v", applied, err)
 	}
-	if applied, err := e.s.HeldMoneyApplied(ctx, held(forged)); err != nil || applied {
+	if applied, err := e.s.HeldMoneyApplied(ctx, heldForged); err != nil || applied {
 		t.Fatalf("a forged held outcome became resolvable: applied=%v err=%v", applied, err)
+	}
+	// One whose claim check expired before anything copied it cannot be read: it stays for a person.
+	gone := sentEnvelope(t, e.s.Store, kafka.EventPaymentsOutcome, order, outcome)
+	expireClaimCheck(t, e.s.Store, gone)
+	if applied, err := e.s.HeldMoneyApplied(ctx, gone); err == nil || applied {
+		t.Fatalf("a held outcome whose data is gone: applied=%v err=%v; want an error (stays held)", applied, err)
 	}
 
 	// Paid: the sweep no longer claims it, so nothing is sent a third time.

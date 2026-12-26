@@ -152,7 +152,8 @@ func run() error {
 	}
 	var internal []router.Internal
 	if cfg.BusDriver == config.DriverPubSub {
-		internal = pushRoutes(handler.NewGoogleVerifier(), cfg.SchedulerAudience, cfg.PushInvokers, routers, bus.NewSlots(cfg.PushConcurrency), parts.flushOutbox, holdOf(producer))
+		internal = pushRoutes(handler.NewGoogleVerifier(), cfg.SchedulerAudience, cfg.PushInvokers, routers, bus.NewSlots(cfg.PushConcurrency), parts.flushOutbox, holdOf(producer),
+			func(ctx context.Context, raw []byte) ([]byte, string, error) { return bus.KeepData(ctx, a.Store, raw) })
 	}
 	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, internal...), ReadHeaderTimeout: 10 * time.Second}
 

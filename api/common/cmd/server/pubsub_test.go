@@ -62,7 +62,7 @@ func buildPubSub(t *testing.T) (*pushed, http.Handler) {
 	routes := pushRoutes(tokenVerifier{}, audience, []string{pusher}, lanes, bus.NewSlots(2), p.flushOutbox, func(_ context.Context, _ []byte, attrs map[string]string) (string, error) {
 		p.held = append(p.held, attrs)
 		return "h", nil
-	})
+	}, nil)
 	return p, p.handler(&handler.Handlers{}, nil, func(next http.Handler) http.Handler { return next }, nil, routes...)
 }
 

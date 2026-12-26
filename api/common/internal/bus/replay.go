@@ -12,6 +12,7 @@ import (
 	"cloud.google.com/go/pubsub/v2/apiv1/pubsubpb"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/storage"
 )
 
 // HoldSubscription is the dead-letter hold under PUBSUB_TOPIC_PREFIX: it keeps
@@ -134,13 +135,17 @@ type Vouch func(ctx context.Context, m Held) (bool, error)
 // unvouched command, no topic for its type, the publish failing) stays held.
 // Safe to repeat: the receivers keep one result per event, so a message
 // replayed twice is applied once.
-func Replay(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, heldID string) (Held, error) {
+func Replay(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, blobs Blobs, heldID string) (Held, error) {
 	m, err := find(ctx, store, heldID)
 	if err != nil {
 		return Held{}, err
 	}
-	return m, replayOne(ctx, store, publish, vouch, m)
+	return m, replayOne(ctx, store, publish, vouch, blobs, m)
 }
+
+// ErrDataGone refuses to replay a message whose data is gone (a claim check
+// past its day, never copied): nobody could read what was sent.
+var ErrDataGone = errors.New("its data is gone (claim check expired and never copied): handle it by hand")
 
 // Applied reports whether common has already applied what the held money
 // event m says (its outcome stored, or a campaign state as new or newer).
@@ -154,7 +159,7 @@ func Resolve(ctx context.Context, store HeldStore, applied Applied, heldID strin
 	if err != nil {
 		return Held{}, err
 	}
-	event := envelopeType(m.Data)
+	event := HeldType(m.Data)
 	if !IsMoney(event) {
 		_ = store.Release(ctx, []string{m.AckID})
 		return m, fmt.Errorf("held message %s has type %q, not a money event: send it again with jobs replay", m.ID, event)
@@ -200,7 +205,7 @@ func ResolveApplied(ctx context.Context, store HeldStore, applied Applied) (reso
 			break
 		}
 		for _, m := range batch {
-			event := envelopeType(m.Data)
+			event := HeldType(m.Data)
 			if !IsMoney(event) {
 				leased, left = append(leased, m.AckID), left+1
 				continue
@@ -226,8 +231,8 @@ func ResolveApplied(ctx context.Context, store HeldStore, applied Applied) (reso
 	return resolved, left, nil
 }
 
-func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, m Held) error {
-	event := envelopeType(m.Data)
+func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vouch, blobs Blobs, m Held) error {
+	event := HeldType(m.Data)
 	if IsMoney(event) {
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("held message %s (%s): %w", m.ID, event, ErrMoneyHeld)
@@ -252,9 +257,17 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("held message %s (%s on %s): %w; left on the hold for a person", m.ID, event, suffix, ErrUnvouched)
 	}
+	// What is sent is the original envelope (a try-on dead-letter record unwrapped), and only once
+	// its data can still be read: a held copy is restored to the claim-check key it came from, under
+	// compute/, which its receivers read.
+	data, err := replayable(ctx, blobs, m.Data)
+	if err != nil {
+		_ = store.Release(ctx, []string{m.AckID})
+		return fmt.Errorf("held message %s (%s): %w; left on the hold", m.ID, event, err)
+	}
 	attrs := make(map[string]string, len(m.Attributes))
 	for k, v := range m.Attributes {
-		if !strings.HasPrefix(k, "refused_") {
+		if !strings.HasPrefix(k, "refused_") && k != HeldDataAttr && k != "held_from" {
 			attrs[k] = v
 		}
 	}
@@ -262,7 +275,7 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 	// held attributes, which whoever published the held copy chose.
 	attrs["type"] = event
 	attrs["replayed_from"] = m.ID
-	if err := publish(ctx, suffix, m.Data, attrs); err != nil {
+	if err := publish(ctx, suffix, data, attrs); err != nil {
 		_ = store.Release(ctx, []string{m.AckID})
 		return fmt.Errorf("publish held message %s: %w; left on the hold", m.ID, err)
 	}
@@ -273,6 +286,42 @@ func replayOne(ctx context.Context, store HeldStore, publish Republish, vouch Vo
 		return fmt.Errorf("held message %s replayed but still on the hold (%w): replaying it again is safe", m.ID, err)
 	}
 	return nil
+}
+
+// replayable returns the envelope to send again for held bytes raw: the
+// original (unwrapped from a try-on dead-letter record), its data checked
+// readable, a held copy restored to its claim-check key under compute/.
+func replayable(ctx context.Context, blobs Blobs, raw []byte) ([]byte, error) {
+	h := readHeld(raw)
+	if !h.readable {
+		return nil, errors.New("unreadable envelope")
+	}
+	if h.Data != nil {
+		return h.envelope("")
+	}
+	if h.DataRef == nil {
+		return nil, errors.New("the envelope carries neither data nor a claim check")
+	}
+	if blobs == nil {
+		return nil, errors.New("no storage to check its claim check")
+	}
+	key := h.DataRef.Key
+	if src := computeKey(blobs.Prefix(), key); src != "" {
+		if err := blobs.Copy(ctx, key, src); err != nil {
+			if errors.Is(err, storage.ErrMissing) {
+				return nil, ErrDataGone
+			}
+			return nil, fmt.Errorf("restore its claim check: %w", err)
+		}
+		return h.envelope(src)
+	}
+	if _, err := blobs.Get(ctx, key); err != nil {
+		if errors.Is(err, storage.ErrMissing) {
+			return nil, ErrDataGone
+		}
+		return nil, fmt.Errorf("read its claim check: %w", err)
+	}
+	return h.envelope("")
 }
 
 // PubSubHold is the hold on Pub/Sub: synchronous pull, ack and release

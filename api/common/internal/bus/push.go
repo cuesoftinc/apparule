@@ -92,6 +92,11 @@ type Push struct {
 	// Pub/Sub redelivers and finally dead-letters it by the subscription's own
 	// policy: a refused message is never acknowledged and dropped.
 	Hold Hold
+	// Keep, when set, readies a refused message for the hold before it is held
+	// (KeepData with the service's storage): its claim check is copied to held/
+	// and the held copy points at it. Without it the message is held as it came
+	// (held_data pending), for the hold sweep to copy.
+	Keep func(ctx context.Context, raw []byte) ([]byte, string, error)
 }
 
 // allows reports whether the route may hand on an envelope of type event.
@@ -186,7 +191,17 @@ func (p *Push) hold(r *http.Request, body *pushBody, event, reason string) int {
 			"route", r.URL.Path, "reason", reason, "error", "no hold configured")
 		return http.StatusServiceUnavailable
 	}
-	attrs := make(map[string]string, len(body.Message.Attributes)+5)
+	data, state := body.Message.Data, HeldPending
+	if p.Keep != nil {
+		kept, s, err := p.Keep(ctx, data)
+		if err != nil {
+			slog.WarnContext(ctx, "refused message data not copied; the hold sweep copies it", "message_id", body.Message.MessageID, "type", event,
+				"route", r.URL.Path, "error", err)
+		} else {
+			data, state = kept, s
+		}
+	}
+	attrs := make(map[string]string, len(body.Message.Attributes)+6)
 	for k, v := range body.Message.Attributes {
 		attrs[k] = v
 	}
@@ -195,13 +210,18 @@ func (p *Push) hold(r *http.Request, body *pushBody, event, reason string) int {
 	attrs["refused_subscription"] = body.Subscription
 	attrs["refused_message_id"] = body.Message.MessageID
 	attrs["refused_type"] = event
-	held, err := p.Hold(ctx, body.Message.Data, attrs)
+	attrs[HeldDataAttr] = state
+	held, err := p.Hold(ctx, data, attrs)
 	if err != nil {
 		slog.ErrorContext(ctx, "refused message not kept; redelivering", "message_id", body.Message.MessageID, "type", event,
 			"route", r.URL.Path, "reason", reason, "error", err)
 		return http.StatusServiceUnavailable
 	}
 	slog.WarnContext(ctx, "refused message kept for replay", "held_id", held, "message_id", body.Message.MessageID, "type", event,
-		"route", r.URL.Path, "reason", reason, "subscription", body.Subscription)
+		"route", r.URL.Path, "reason", reason, "subscription", body.Subscription, HeldDataAttr, state)
+	if state == HeldMissing {
+		slog.WarnContext(ctx, "held message data already gone; handle by hand", "held_id", held, "type", event, "route", r.URL.Path,
+			HeldDataAttr, HeldMissing)
+	}
 	return http.StatusNoContent
 }
