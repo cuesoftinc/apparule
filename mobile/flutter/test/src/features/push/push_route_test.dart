@@ -42,6 +42,16 @@ void main() {
     expect((post! as PostDetailRoute).id, 'post-1');
   });
 
+  test('a ready try-on push opens Try On for its post', () {
+    final route = pushRoute(<String, String>{
+      'kind': 'try_on_ready',
+      'notification_id': 'n-3',
+      'ref_kind': 'post',
+      'ref_id': 'post-1',
+    });
+    expect((route! as TryOnRoute).postId, 'post-1');
+  });
+
   test('a push that names no record opens the activity sheet', () {
     // The "N new likes" summary carries the kind and nothing else.
     expect(

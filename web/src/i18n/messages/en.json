@@ -998,6 +998,7 @@
   "tryOnErrorLine": "This look could not be loaded.",
   "tryOnErrorCta": "Try Again",
   "tryOnFitting": "Fitting to your body",
+  "tryOnFitWait": "Your first try-on can take a few minutes while we build your body and fit the look. You can leave this screen; we'll let you know when it's ready.",
   "tryOnFitTimeoutLine": "Fitting is taking longer than usual.",
   "tryOnNotReadyTitle": "3D try on isn’t ready yet",
   "tryOnNotReadyBody": "This look is still being made into 3D. You can order it now, made to your measurements.",

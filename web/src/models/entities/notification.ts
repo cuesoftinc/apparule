@@ -28,7 +28,9 @@ export type NotificationKind =
   | "wholesale_order"
   | "wholesale_order_decision"
   | "sample_request"
-  | "sample_decision";
+  | "sample_decision"
+  // A 3D try-on the account left while it was made is ready (payload the post id).
+  | "try_on_ready";
 
 /** The parent approval notices: they open Parent Approval and read the account again. */
 export const PARENT_CONSENT_NOTICES: readonly NotificationKind[] = [

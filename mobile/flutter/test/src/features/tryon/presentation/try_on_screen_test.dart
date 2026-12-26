@@ -350,9 +350,19 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.text('Fitting to your body'), findsOneWidget);
+      // How long it takes, and that the shopper may leave and will be told.
+      expect(
+        find.text(
+          'Your first try-on can take a few minutes while we build your '
+          "body and fit the look. You can leave this screen; we'll let you "
+          "know when it's ready.",
+        ),
+        findsOneWidget,
+      );
       expect(find.byType(TryOnBodyStage), findsNothing);
       await _settle(tester);
       expect(find.text('Fitting to your body'), findsNothing);
+      expect(find.byKey(const Key('try-on-fit-wait')), findsNothing);
       expect(find.byType(TryOnBodyStage), findsOneWidget);
       expect(repo.fitted.length, 3);
     });

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/data/not_found.dart';
 import 'package:apparule/src/features/body/data/body_repository.dart';
 import 'package:apparule/src/features/body/data/body_repository_fake.dart';
+import 'package:apparule/src/features/body/domain/body_profile.dart';
 import 'package:apparule/src/features/tryon/data/try_on_photo_cache.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository.dart';
 import 'package:apparule/src/features/tryon/data/try_on_repository_fake.dart';
@@ -501,6 +504,36 @@ void main() {
       expect(repo.fitted.length, 2);
     });
 
+    test('the fit is asked for while the body is still being built, and '
+        'the readouts follow the body', () async {
+      final repo = repoWith(<Object>[const TryOnFit.processing()]);
+      final body = _GatedBody();
+      final c = _container(repo, body: body);
+      await _until(c, (s) => s.phase == TryOnPhase.fitting);
+      await _until(c, (s) => repo.fitted.isNotEmpty, reason: 'fit asked');
+      expect(_state(c).body, isNull);
+
+      body.gate.complete(BodyRepositoryFake.figmaBody);
+      await _until(c, (s) => s.phase == TryOnPhase.ready);
+      expect(_state(c).body, BodyRepositoryFake.figmaBody);
+    });
+
+    test('a body that finds no measurements ends the fit', () async {
+      final repo = repoWith(
+        List<Object>.filled(40, const TryOnFit.processing()),
+      );
+      final body = _GatedBody();
+      final c = _container(repo, body: body);
+      await _until(c, (s) => repo.fitted.isNotEmpty, reason: 'fit asked');
+
+      body.gate.complete(null);
+      await _until(c, (s) => s.phase == TryOnPhase.noMeasurements);
+      final asked = repo.fitted.length;
+      await _pause();
+      expect(repo.fitted.length, asked);
+      expect(_state(c).phase, TryOnPhase.noMeasurements);
+    });
+
     test('a reload ends the old loop', () async {
       final repo = repoWith(<Object>[
         const TryOnFit.processing(),
@@ -549,4 +582,14 @@ class _NoGarment extends TryOnRepositoryFake {
       leadDays: base.leadDays,
     );
   }
+}
+
+/// A body that is still being built until [gate] completes.
+class _GatedBody extends BodyRepositoryFake {
+  _GatedBody();
+
+  final Completer<BodyProfile?> gate = Completer<BodyProfile?>();
+
+  @override
+  Future<BodyProfile?> currentBody() => gate.future;
 }

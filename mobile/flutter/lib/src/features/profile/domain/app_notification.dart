@@ -46,7 +46,11 @@ enum NotificationKind {
   /// A buyer asked for a sample, or the designer answered: the row opens the
   /// request.
   sampleRequest('sample_request'),
-  sampleDecision('sample_decision');
+  sampleDecision('sample_decision'),
+
+  /// The 3D try-on the shopper left while it was made is ready: the row opens
+  /// Try On for the post.
+  tryOnReady('try_on_ready');
 
   const NotificationKind(this.wireName);
 
@@ -83,7 +87,8 @@ enum NotificationKind {
     NotificationKind.wholesaleOrder ||
     NotificationKind.wholesaleOrderDecision ||
     NotificationKind.sampleRequest ||
-    NotificationKind.sampleDecision => false,
+    NotificationKind.sampleDecision ||
+    NotificationKind.tryOnReady => false,
   };
 
   /// A parent or guardian approved or declined the account, or the link

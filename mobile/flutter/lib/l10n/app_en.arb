@@ -2166,6 +2166,10 @@
   "@tryOnFitting": {
     "description": "Shown under the stage while the garment is fitted to the shopper's 3D body."
   },
+  "tryOnFitWait": "Your first try-on can take a few minutes while we build your body and fit the look. You can leave this screen; we'll let you know when it's ready.",
+  "@tryOnFitWait": {
+    "description": "Shown under the stage while the 3D fit is made: how long it takes, and that the shopper may leave and will be notified."
+  },
   "tryOnFitTimeoutLine": "Fitting is taking longer than usual.",
   "tryOnNotReadyTitle": "3D try on isn’t ready yet",
   "tryOnNotReadyBody": "This look is still being made into 3D. You can order it now, made to your measurements.",

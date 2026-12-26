@@ -72,3 +72,11 @@ describe("wholesale order and sample notices (R122)", () => {
     }
   });
 });
+
+describe("a ready try-on notice", () => {
+  it("opens the post it names", () => {
+    const n = of("try_on_ready", "post-1");
+    expect(postOf(n)).toBeNull();
+    expect(routeOf(n)).toBe("/p/post-1");
+  });
+});

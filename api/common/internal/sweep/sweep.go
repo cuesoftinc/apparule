@@ -176,6 +176,8 @@ func (s *Sweeper) Captures(ctx context.Context) error {
 	s.expireGarments(ctx)
 	s.Observe(ctx)
 	s.settle(ctx)
+	// Last: its asks wait on the worker, so the settle above never waits behind them.
+	s.finishTryOns(ctx)
 	return nil
 }
 
@@ -202,6 +204,18 @@ func (s *Sweeper) expireGarments(ctx context.Context) {
 	if posts+sketches > 0 {
 		slog.WarnContext(ctx, "garment 3D requests unanswered past the limit were failed", "step", "sweep", "posts", posts, "sketches", sketches, "after_s", int(GarmentIdleAfter.Seconds()))
 	}
+}
+
+// finishTryOns tells the shoppers who left Try On that their 3D fit is ready (service.FinishTryOnWatches). A failure
+// waits for the next pass.
+func (s *Sweeper) finishTryOns(ctx context.Context) {
+	n, err := s.Services.FinishTryOnWatches(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "try on watches not read; the next pass retries", "step", "sweep", "error", err)
+		return
+	}
+	slog.Log(ctx, idleLevel(n.Notified, n.Ended, n.Expired), "try on watches swept", "step", "sweep",
+		"asked", n.Asked, "notified", n.Notified, "ended", n.Ended, "expired", n.Expired)
 }
 
 // idleLevel is debug for a per-minute pass that changed nothing and info once it changed a row.

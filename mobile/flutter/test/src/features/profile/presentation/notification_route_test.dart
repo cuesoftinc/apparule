@@ -120,6 +120,11 @@ void main() {
           route as SampleRequestRoute;
           expect(route.id, 'post-ytc-ankara-bomber');
         },
+      // A try-on made after the shopper left opens Try On for the post.
+      NotificationKind.tryOnReady: (route) {
+        route as TryOnRoute;
+        expect(route.postId, 'post-ytc-ankara-bomber');
+      },
     };
 
     expect(

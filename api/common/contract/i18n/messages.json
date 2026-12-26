@@ -1664,5 +1664,12 @@
     "pt": "A taxa de processamento da Paystack não é reembolsada.",
     "sw": "Ada ya usindikaji ya Paystack hairejeshwi.",
     "ar": "رسوم المعالجة الخاصة بـ Paystack غير قابلة للاسترداد."
+  },
+  "n.try_on_ready": {
+    "en": "Your 3D try-on is ready. Tap to see the look on you.",
+    "fr": "Votre essayage 3D est prêt. Touchez pour voir la tenue sur vous.",
+    "pt": "O teu provador 3D está pronto. Toca para veres o look em ti.",
+    "sw": "Kujaribu kwako kwa 3D kuko tayari. Gusa uone mtindo ukiwa umeuvaa.",
+    "ar": "تجربتك ثلاثية الأبعاد جاهزة. اضغط لترى الإطلالة عليك."
   }
 }

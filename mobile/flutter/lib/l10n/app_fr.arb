@@ -2346,6 +2346,7 @@
   "customsMadeInHelp": "Code pays à deux lettres, par exemple NG.",
   "customsSave": "Enregistrer la douane",
   "tryOnFitting": "Ajustement à votre corps",
+  "tryOnFitWait": "Votre premier essayage peut prendre quelques minutes, le temps de créer votre corps et d’ajuster le look. Vous pouvez quitter cet écran ; nous vous préviendrons dès qu’il sera prêt.",
   "tryOnFitTimeoutLine": "L’ajustement prend plus de temps que d’habitude.",
   "tryOnNotReadyTitle": "L’essayage 3D n’est pas encore prêt",
   "tryOnNotReadyBody": "Ce look est encore en cours de conversion en 3D. Vous pouvez le commander dès maintenant, sur mesure.",

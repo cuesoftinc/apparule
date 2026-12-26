@@ -426,7 +426,10 @@ func wearerFromTemplate(template *string) string {
 // FitTryOn is POST /posts/{id}/try-on/fit: the caller's latest measurements
 // fitted to the post's ready 3D garment. A fit made before for the same
 // measurements is returned from the cache; otherwise the worker is asked,
-// and answers ready or processing (the app asks again).
+// and answers ready or processing (the app asks again). While it is
+// processing the fit is watched, so a shopper who leaves Try On is told when
+// it is ready (FinishTryOnWatches); a fit the app receives itself marks the
+// watch done with no notice.
 func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*model.TryOnFit, error) {
 	if err := active(p); err != nil {
 		return nil, err
@@ -440,15 +443,38 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "tryon_fit", Max: 30, Window: time.Minute}); err != nil {
 		return nil, err
 	}
+	key, hash, err := s.fitFor(ctx, p, postID, "")
+	if err != nil {
+		return nil, err
+	}
+	if err := s.as(ctx, p, func(tx pgx.Tx) error {
+		if key == "" {
+			return repository.WatchTryOn(ctx, tx, p.AccountID, postID, hash)
+		}
+		_, err := repository.DoneTryOnWatch(ctx, tx, p.AccountID, postID)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	if key == "" {
+		return &model.TryOnFit{Status: "processing"}, nil
+	}
+	return s.fitReady(ctx, key), nil
+}
+
+// fitFor is the stored key of p's fit of the post, asking the worker for it when none is cached ("" while the worker
+// is still making it), and the fit's measures hash.
+// want, when set, is the measures hash a watch asked about: a different one now (the shopper changed their measures or
+// look) is refused before any fit is started, so the sweep never makes or announces a fit nobody asked for.
+func (s *Services) fitFor(ctx context.Context, p *Principal, postID, want string) (key, hash string, err error) {
 	var (
 		garment  *repository.Garment3DRow
 		measures = map[string]float64{}
 		wearer   string
 		look     model.BodyLook
-		hash     string
 		cached   string
 	)
-	err := s.as(ctx, p, func(tx pgx.Tx) error {
+	err = s.as(ctx, p, func(tx pgx.Tx) error {
 		if _, err := repository.GetPost(ctx, tx, p.AccountID, postID, nil); err != nil {
 			return err
 		}
@@ -479,28 +505,43 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 		return err
 	})
 	if err != nil {
-		return nil, err
+		return "", "", err
+	}
+	if want != "" && hash != want {
+		return "", hash, conflict("measures_changed", "The measures changed since this fit was asked for")
 	}
 	if cached != "" {
-		return s.fitReady(ctx, cached), nil
+		return cached, hash, nil
 	}
 	res, err := s.TryOnFitter.Fit(ctx, tryon.FitRequest{PostID: postID, GarmentGLBKey: *garment.GLBKey, Wearer: wearer, Measures: measures, Look: &tryon.Look{Hair: look.Hair, HairColour: look.HairColour, SkinTone: look.SkinTone}, MeasuresHash: hash})
 	if err != nil {
 		slog.WarnContext(ctx, "try on fit failed", "step", "tryon", "post", postID, "error", err)
-		return nil, &Error{Status: http.StatusServiceUnavailable, Code: "tryon_unavailable", Message: "Try On is busy; try again in a moment"}
+		if errors.Is(err, tryon.ErrRefused) {
+			return "", hash, tryOnFitRefused()
+		}
+		return "", hash, tryOnBusy()
 	}
 	if res.Status != "ready" {
-		return &model.TryOnFit{Status: "processing"}, nil
+		return "", hash, nil
 	}
 	if res.GLBKey == "" || strings.Contains(res.GLBKey, "..") {
-		return nil, &Error{Status: http.StatusServiceUnavailable, Code: "tryon_unavailable", Message: "Try On is busy; try again in a moment"}
+		return "", hash, tryOnBusy()
 	}
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		return repository.PutGarmentFit(ctx, tx, postID, p.AccountID, hash, res.GLBKey)
 	}); err != nil {
-		return nil, err
+		return "", hash, err
 	}
-	return s.fitReady(ctx, res.GLBKey), nil
+	return res.GLBKey, hash, nil
+}
+
+// tryOnFitRefused answers the app as tryOnBusy does (it retries the same way), with its own code so a watch ends on it.
+func tryOnFitRefused() *Error {
+	return &Error{Status: http.StatusServiceUnavailable, Code: "tryon_fit_refused", Message: "Try On is busy; try again in a moment"}
+}
+
+func tryOnBusy() *Error {
+	return &Error{Status: http.StatusServiceUnavailable, Code: "tryon_unavailable", Message: "Try On is busy; try again in a moment"}
 }
 
 func noMeasurements() *Error {

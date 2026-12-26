@@ -59,6 +59,18 @@ func TestFitRefusesWhatItCannotTrust(t *testing.T) {
 	}
 }
 
+func TestA422IsARefusedFitNotAnOutage(t *testing.T) {
+	// The worker answers 422 for a fit that failed in this window or cannot be made; asking again starts a new job.
+	_, err := serve(t, 422, `{"status":"failed"}`, nil).Fit(context.Background(), FitRequest{})
+	if !errors.Is(err, ErrRefused) || errors.Is(err, ErrUnavailable) {
+		t.Fatalf("err = %v, want ErrRefused only", err)
+	}
+	// Other 4xx (a token the worker refuses) stay an outage to retry.
+	if _, err := serve(t, 403, `{}`, nil).Fit(context.Background(), FitRequest{}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("403: err = %v, want ErrUnavailable", err)
+	}
+}
+
 func TestFitSendsTheCallersIdentityToken(t *testing.T) {
 	var auth, audience string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -100,6 +112,29 @@ func TestAWorkerStillStartingIsAnsweredProcessing(t *testing.T) {
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Fatalf("Fit waited %s past a 50ms wait", time.Since(start))
+	}
+}
+
+func TestACallersWaitOverridesTheClients(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	c := NewHTTP(srv.URL)
+	c.Wait = time.Minute
+
+	start := time.Now()
+	got, err := c.Fit(WithWait(context.Background(), 50*time.Millisecond), FitRequest{})
+	if err != nil || got == nil || got.Status != "processing" {
+		t.Fatalf("got %+v, %v; want processing", got, err)
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("Fit waited %s past the caller's 50ms wait", time.Since(start))
 	}
 }
 
