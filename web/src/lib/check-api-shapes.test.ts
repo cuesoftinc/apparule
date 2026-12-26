@@ -30,12 +30,12 @@ components:
 `;
 const dirs: string[] = [];
 
-function run(entity: string, repo = "") {
+function run(entity: string, repo = "", spec = SPEC) {
   const dir = mkdtempSync(join(tmpdir(), "check-api-shapes-"));
   dirs.push(dir);
   mkdirSync(join(dir, "entities"));
   mkdirSync(join(dir, "repos"));
-  writeFileSync(join(dir, "spec.yaml"), SPEC);
+  writeFileSync(join(dir, "spec.yaml"), spec);
   writeFileSync(join(dir, "entities", "story.ts"), entity);
   writeFileSync(join(dir, "repos", "stories-repo.ts"), repo);
   try {
@@ -114,6 +114,81 @@ export interface StoryCard { id: string; media_url: string }
     );
     expect(res.out).toContain(
       "StoryCard.media_url: the API's GET /api/v1/stories/{id} has no media_url",
+    );
+  });
+
+  // Values, nesting and request bodies (review of #993): "heart" was a 422 on
+  // the reply body, and the stories route reads { items: Story[] }.
+  const SPEC2 = `openapi: 3.1.0
+paths:
+  /api/v1/profiles/{username}/stories:
+    get:
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Story" } } } }
+  /api/v1/stories/{id}/reply:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { body: { type: string }, reaction: { enum: [love, fire] } } }
+      responses: { "201": { description: ok } }
+components:
+  schemas:
+    Story:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { enum: [photo, video] }
+        author: { $ref: "#/components/schemas/AccountRef" }
+    AccountRef: { type: object, properties: { username: { type: string } } }
+    StoryViewer: { type: object, properties: { reaction: { enum: [love, fire, null] } } }
+`;
+
+  it("passes values the API allows, nested intersections and the items form", () => {
+    const res = run(
+      `export type StoryReaction = "love" | "fire";
+export interface StoryAccount { username: string }
+export interface Story { id: string; kind: "photo" | "video"; author: StoryAccount & { username: string } }
+export interface StoryViewer { reaction: StoryReaction | null }
+`,
+      `export const forAccount = (u: string) => apiFetch<{ items: Story[] }>(\`/v1/profiles/\${u}/stories\`);
+export const reply = (id: string, input: { body?: string; reaction?: StoryReaction }) =>
+  apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+`,
+      SPEC2,
+    );
+    expect(res.out).not.toContain("web allows");
+    expect(res.code).toBe(0);
+  });
+
+  it("fails a value the API never sends or takes, a nested intersection field, and an items-route reader", () => {
+    const res = run(
+      `export type StoryReaction = "love" | "fire" | "heart";
+export interface StoryAccount { username: string }
+export interface Story { id: string; kind: "image" | "video"; author: StoryAccount & { display: string } }
+export interface StoryViewer { reaction: StoryReaction | null }
+export interface StoryTile { id: string; media_url: string }
+`,
+      `export const forAccount = (u: string) => apiFetch<{ items: StoryTile[] }>(\`/v1/profiles/\${u}/stories\`);
+export const reply = (id: string, input: { body?: string; reaction?: StoryReaction }) =>
+  apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+`,
+      SPEC2,
+    );
+    expect(res.code).toBe(3);
+    expect(res.out).toContain('Story.kind: web allows ["image"]');
+    expect(res.out).toContain('StoryViewer.reaction: web allows ["heart"]');
+    expect(res.out).toContain(
+      'POST /api/v1/stories/{id}/reply body.reaction: web allows ["heart"]',
+    );
+    expect(res.out).toContain(
+      "Story.author.display: the API's Story.author has no display",
+    );
+    expect(res.out).toContain(
+      "StoryTile.media_url: the API's GET /api/v1/profiles/{username}/stories has no media_url",
     );
   });
 });

@@ -73,7 +73,7 @@ export interface LiveLook {
 }
 
 export type HighlightStatus =
-  "requested" | "ready" | "posting" | "posted" | "failed" | "discarded";
+  "requested" | "ready" | "posting" | "posted" | "failed";
 
 /** A clip of a stream, made by the host or picked from the room's pulses. */
 export interface LiveHighlight {

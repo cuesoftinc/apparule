@@ -43,13 +43,52 @@ const go = loadGoStructs(
  * why, in check-api-shapes NOT_SENT (the reported API gaps); the mock may keep
  * sending it so the screen that reads it can be built and tested.
  */
-const GAP_FIELDS = new Set(
-  Object.keys(NOT_SENT).map((k) => k.split(".").at(-1)),
-);
-const knownGap = (finding: string) => {
-  const m = /\.(\w+): the API does not send it$/.exec(finding);
-  return m !== null && GAP_FIELDS.has(m[1]!);
+/**
+ * The mock answers in the API's own type names; NOT_SENT names the reader's.
+ * Each key here is an exact API-type field the mock may still send, mapped to
+ * the reported gap (NOT_SENT) a reader of it depends on.
+ */
+const MOCK_GAPS: Record<string, keyof typeof NOT_SENT> = {
+  "FeedItem.fits_you": "Post.fits_you",
+  "ModelCard.cover_url": "ModelSummary.cover_url",
+  "ReportPreview.author_display_name":
+    "Report.subject_preview.author_display_name",
+  "ReportPreview.author_city": "Report.subject_preview.author_city",
+  "ReportPreview.author_prior_actions":
+    "Report.subject_preview.author_prior_actions",
+  "ReportPreview.subject_title": "Report.subject_preview.subject_title",
+  "ReportPreview.price_cents": "Report.subject_preview.price_cents",
+  "ReportPreview.currency": "Report.subject_preview.currency",
+  "ReportPreview.fits_you": "Report.subject_preview.fits_you",
 };
+const knownGap = (finding: string) => {
+  // The whole type-qualified key must be a reported gap, never a bare field
+  // name: a stray `email` or `currency` on any other type still fails.
+  const m = /: the API does not send it \[(.+)\]$/.exec(finding);
+  return (
+    m !== null &&
+    m[1]!.split(" | ").some((k) => k in NOT_SENT || k in MOCK_GAPS)
+  );
+};
+
+describe("mock gaps", () => {
+  it("each names a gap the readers still report", () => {
+    for (const [key, gap] of Object.entries(MOCK_GAPS))
+      expect(NOT_SENT, `${key} -> ${gap}`).toHaveProperty([gap]);
+  });
+  it("a bare field name that is a gap elsewhere is not let through", () => {
+    expect(
+      knownGap(
+        "GET /x.items[0].currency: the API does not send it [Profile.currency]",
+      ),
+    ).toBe(false);
+    expect(
+      knownGap(
+        "GET /x.items[0].currency: the API does not send it [ReportPreview.currency]",
+      ),
+    ).toBe(true);
+  });
+});
 
 type Handler = (request: Request, ctx: unknown) => Promise<Response>;
 type Lookup = (path: string, actor?: string) => Promise<unknown>;

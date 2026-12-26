@@ -100,5 +100,8 @@ export interface StoryViewerPage {
 /** The viewer page with the counts the web shows (from the story's view_count and the page). */
 export interface StoryViewers extends StoryViewerPage {
   seen_count: number;
+  /** Reactions on the viewers loaded so far; the API sends no total. */
   reaction_count: number;
+  /** "12+" while more viewers than the first page exist, else "12". */
+  reaction_label: string;
 }

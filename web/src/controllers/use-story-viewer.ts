@@ -96,7 +96,8 @@ export type ViewersLoad = "loading" | "ready" | "error";
 
 /**
  * The author's viewer list. The API sends a page of viewers; the count is the
- * story's view_count (author only) and the reactions are counted on the page.
+ * story's view_count (author only) and the reactions are counted on the page
+ * (shown as a floor, 12+, while more viewers than the page exist).
  */
 export function useStoryViewers(
   storyId: string | null,
@@ -133,11 +134,14 @@ export function useStoryViewers(
     setAttempt((n) => n + 1);
   }, []);
 
+  const reactions = page ? page.items.filter((v) => v.reaction).length : 0;
   const data = page
     ? {
         ...page,
         seen_count: viewCount ?? page.items.length,
-        reaction_count: page.items.filter((v) => v.reaction).length,
+        reaction_count: reactions,
+        // Counted on the first page of viewers only: with more pages it is a floor.
+        reaction_label: `${reactions}${page.next_cursor ? "+" : ""}`,
       }
     : null;
   return { data, status, retry };

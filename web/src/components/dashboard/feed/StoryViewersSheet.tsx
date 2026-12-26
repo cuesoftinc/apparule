@@ -92,7 +92,7 @@ export function StoryViewersSheet({
       ) : (
         <>
           <p className="px-4 pb-1 text-micro text-text-2">
-            {t("Seen by")} {data.seen_count} · {data.reaction_count}{" "}
+            {t("Seen by")} {data.seen_count} · {data.reaction_label}{" "}
             {t("reactions")}
           </p>
           <ul className="overflow-y-auto px-4">

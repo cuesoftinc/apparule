@@ -193,7 +193,6 @@ function AddItemDialog({
               title: title.trim(),
               occurred_on: day,
               media_id: picture?.id ?? null,
-              media_url: picture?.url ?? null,
             });
             setBusy(false);
             if (done) onOpenChange(false);

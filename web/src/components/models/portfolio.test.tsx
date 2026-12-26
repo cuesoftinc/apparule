@@ -196,9 +196,10 @@ describe("portfolio upload in the editor", () => {
         expect.objectContaining({
           title: "Spring show",
           media_id: "m1",
-          media_url: "/media/m1",
         }),
       ),
     );
+    // The API takes the upload's id only (PortfolioInput.media_id).
+    expect(addPortfolio.mock.calls[0]![0]).not.toHaveProperty("media_url");
   });
 });

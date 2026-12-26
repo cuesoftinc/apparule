@@ -106,6 +106,10 @@ export function validate(spec, schema, value, where, findings, opts = {}) {
     opts.goName ??
     schema?.["x-go"] ??
     (go.has(GO_NAMES[named] ?? named) ? (GO_NAMES[named] ?? named) : null);
+  // The type-qualified paths of this value (Report.subject_preview), from the
+  // nearest named schema or Go struct: one per name it goes by.
+  const names = [named, goName].filter(Boolean);
+  const typed = names.length > 0 ? [...new Set(names)] : (opts.typed ?? []);
   const s = deref(spec, schema);
   const kinds = schemaKinds(spec, s);
   const kind = kindOfValue(value);
@@ -120,7 +124,7 @@ export function validate(spec, schema, value, where, findings, opts = {}) {
       `${where}: ${JSON.stringify(value)} is not one of ${JSON.stringify(s.enum)}`,
     );
   }
-  const next = () => ({ go, depth: depth + 1 });
+  const next = () => ({ go, depth: depth + 1, typed });
   if (kind === "array") {
     const items =
       s.items ?? s.oneOf?.map((b) => deref(spec, b).items).find(Boolean);
@@ -177,7 +181,10 @@ export function validate(spec, schema, value, where, findings, opts = {}) {
   for (const [key, v] of Object.entries(value)) {
     const goField = goFields?.get(key);
     if (!(key in props) && goField === undefined) {
-      findings.push(`${where}.${key}: the API does not send it`);
+      const as = typed.map((t) => `${t}.${key}`).join(" | ");
+      findings.push(
+        `${where}.${key}: the API does not send it${as ? ` [${as}]` : ""}`,
+      );
       continue;
     }
     if (v === undefined) continue;
@@ -188,6 +195,7 @@ export function validate(spec, schema, value, where, findings, opts = {}) {
       go,
       depth: depth + 1,
       goName: nested && go.has(nested.name) ? nested.name : undefined,
+      typed: typed.map((t) => `${t}.${key}`),
     });
   }
 }
@@ -335,6 +343,21 @@ export function readInterfaces(text, file) {
 }
 
 /**
+ * Literal type aliases (`export type StoryReaction = "love" | "fire"`): name ->
+ * the alias's type text, so a field typed with one is compared like the union.
+ */
+export function readAliases(text) {
+  const src = text
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/\/\/[^\n]*/g, " ");
+  const out = new Map();
+  for (const m of src.matchAll(/^export type (\w+)\s*=\s*([^;{}=]+);/gm)) {
+    out.set(m[1], m[2].replace(/\s+/g, " ").trim());
+  }
+  return out;
+}
+
+/**
  * The fields of an object type's body, read from `src` at `from` (just past
  * its `{`) to the matching `}`: name -> { type, optional, line }.
  */
@@ -391,20 +414,54 @@ function inlineObject(iface, name, field) {
     (p) => p !== "null" && p !== "undefined",
   );
   if (parts.length !== 1) return null;
-  let body = parts[0].replace(/^\((.*)\)$/s, "$1").trim();
-  const list = /^\{[\s\S]*\}\s*\[\]$/.test(body);
-  if (list) body = body.replace(/\[\]$/, "").trim();
-  if (!body.startsWith("{") || !body.endsWith("}")) return null;
+  let body = parts[0].trim();
+  let list = false;
+  if (/\[\]$/.test(body)) {
+    list = true;
+    body = body.replace(/\[\]$/, "").trim();
+  }
+  body = body.replace(/^\(([\s\S]*)\)$/, "$1").trim();
+  // An intersection (StoryAccount & { id: string }): the named parts are
+  // extended, the inline parts' fields added.
+  const pieces = splitTop(body, "&");
+  const ext = [];
+  const fields = new Map();
+  for (const piece of pieces) {
+    if (piece.startsWith("{") && piece.endsWith("}")) {
+      for (const [k, v] of parseMembers(piece, 1, field.line)) fields.set(k, v);
+    } else if (/^\w+$/.test(piece)) ext.push(piece);
+    else return null;
+  }
+  if (fields.size === 0 && (pieces.length < 2 || ext.length === 0)) return null;
   return {
     list,
     iface: {
       name: `${iface.name}.${name}`,
       file: iface.file,
       line: field.line,
-      extends: [],
-      fields: parseMembers(body, 1, field.line),
+      extends: ext,
+      fields,
     },
   };
+}
+
+/** Splits a type on a top-level separator (`|` or `&`). */
+function splitTop(type, sep) {
+  const parts = [];
+  let d = 0;
+  let cur = "";
+  for (const c of type) {
+    if ("{(<[".includes(c)) d += 1;
+    if ("})>]".includes(c)) d -= 1;
+    if (c === sep && d === 0) {
+      parts.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts.filter(Boolean);
 }
 
 /** Splits a type on top-level `|`. */
@@ -430,39 +487,84 @@ function unionParts(type) {
  * What a TS field type says about the JSON: its kinds and, when it names an
  * interface (or an array of one), that interface.
  */
-export function tsShape(type, interfaces) {
+export function tsShape(type, interfaces, depth = 0) {
   const kinds = new Set();
   let ref = null;
   let itemRef = null;
+  // The literal values the web allows ("photo" | "video"); null once any part
+  // is an open string or number.
+  let literals = new Set();
+  let itemLiterals = null;
+  const aliases = interfaces.aliases ?? new Map();
+  const none = {
+    kinds: new Set(),
+    ref: null,
+    itemRef: null,
+    literals: null,
+    itemLiterals: null,
+  };
   for (const raw of unionParts(type)) {
     const p = /\[\]$/.test(raw) ? raw : raw.replace(/^\(|\)$/g, "").trim();
     if (p === "null") kinds.add("null");
     else if (p === "undefined") continue;
-    else if (p === "string" || /^["'`]/.test(p)) kinds.add("string");
-    else if (p === "number" || /^-?\d/.test(p)) kinds.add("number");
-    else if (p === "boolean" || p === "true" || p === "false")
+    else if (/^["'`]/.test(p)) {
+      kinds.add("string");
+      literals?.add(p.slice(1, -1));
+    } else if (p === "string") {
+      kinds.add("string");
+      literals = null;
+    } else if (/^-?\d/.test(p)) {
+      kinds.add("number");
+      literals?.add(Number(p));
+    } else if (p === "number") {
+      kinds.add("number");
+      literals = null;
+    } else if (p === "boolean" || p === "true" || p === "false") {
       kinds.add("boolean");
-    else if (
+      literals = null;
+    } else if (aliases.has(p) && depth < 4) {
+      const a = tsShape(aliases.get(p), interfaces, depth + 1);
+      if (a.kinds.size === 0) return none;
+      for (const k of a.kinds) kinds.add(k);
+      if (a.literals && literals) for (const v of a.literals) literals.add(v);
+      else literals = null;
+      ref ??= a.ref;
+      itemRef ??= a.itemRef;
+      itemLiterals ??= a.itemLiterals;
+    } else if (
       /\[\]$/.test(p) ||
       /^(?:readonly\s+)?(?:Array|ReadonlyArray)</.test(p)
     ) {
       kinds.add("array");
+      literals = null;
       const inner = p
         .replace(/^(?:readonly\s+)?(?:Array|ReadonlyArray)<([\s\S]+)>$/, "$1")
         .replace(/\[\]$/, "")
         .replace(/^\(|\)$/g, "")
         .trim();
       if (interfaces.has(inner)) itemRef = inner;
-    } else if (p.startsWith("{") || p.startsWith("Record<"))
+      else {
+        const items = tsShape(inner, interfaces, depth + 1);
+        if (items.literals && items.literals.size > 0)
+          itemLiterals = items.literals;
+      }
+    } else if (
+      p.startsWith("{") ||
+      p.startsWith("Record<") ||
+      splitTop(p, "&").length > 1
+    ) {
       kinds.add("object");
-    else if (interfaces.has(p)) {
+      literals = null;
+    } else if (interfaces.has(p)) {
       kinds.add("object");
+      literals = null;
       ref = p;
     } else {
-      return { kinds: new Set(), ref: null, itemRef: null }; // an alias we do not follow
+      return none; // an alias we do not follow
     }
   }
-  return { kinds, ref, itemRef };
+  if (literals && literals.size === 0) literals = null;
+  return { kinds, ref, itemRef, literals, itemLiterals };
 }
 
 /** All fields of an interface, its `extends` included. */
@@ -532,6 +634,21 @@ export function compareReader(
           `${at} ${iface.name}.${name}: web reads ${want.join("|")}, the API's ${where}.${name} is ${[...kinds].join("|")}`,
         );
         continue;
+      }
+      // A value the web allows that the API never sends or takes ("heart").
+      const p = deref(spec, prop);
+      const allowed =
+        (shape.literals ? p.enum : null) ??
+        (shape.itemLiterals ? deref(spec, p.items ?? {}).enum : null);
+      const mine = shape.literals ?? shape.itemLiterals;
+      if (allowed && mine) {
+        const extra = [...mine].filter((v) => !allowed.includes(v));
+        if (extra.length > 0) {
+          findings.push(
+            `${at} ${iface.name}.${name}: web allows ${JSON.stringify(extra)}, the API's ${where}.${name} is one of ${JSON.stringify(allowed.filter((v) => v !== null))}`,
+          );
+          continue;
+        }
       }
     }
     const nestedGo = goTypeRef(goType);
@@ -607,11 +724,29 @@ export function readApiCalls(text) {
       path += text[i];
     }
     const method = /method:\s*["'](\w+)["']/.exec(args)?.[1] ?? "GET";
+    // `json: input`, where input is the method's own typed parameter: the
+    // request body's type (inline `{ ... }` or a named interface).
+    let body = null;
+    const ident = /\bjson:\s*(\w+)\s*[,}]/.exec(args)?.[1];
+    if (ident) {
+      const before = text.slice(Math.max(0, m.index - 1500), m.index);
+      const decls = [
+        ...before.matchAll(new RegExp(`[(,]\\s*${ident}\\??\\s*:\\s*`, "g")),
+      ];
+      const last = decls.at(-1);
+      if (last) {
+        const at = Math.max(0, m.index - 1500) + last.index + last[0].length;
+        if (text[at] === "{") body = readBalanced(text, at, "{", "}")?.body;
+        else body = /^\w+/.exec(text.slice(at))?.[0] ?? null;
+        if (body && text[at] === "{") body = `{${body}}`;
+      }
+    }
     out.push({
       type: generic.body.trim(),
       method,
       path: path.split("?")[0],
       line: text.slice(0, m.index).split("\n").length,
+      body,
     });
   }
   return out;
@@ -625,7 +760,9 @@ export function readApiCalls(text) {
 export function readerOfCall(spec, call, interfaces) {
   let type = call.type.replace(/\s*\|\s*(undefined|null)\b/g, "").trim();
   let wrap = "one";
-  const page = /^Page<(\w+)>$/.exec(type);
+  const page =
+    /^Page<(\w+)>$/.exec(type) ??
+    /^\{\s*items\s*:\s*(\w+)\[\]\s*;?\s*\}$/.exec(type);
   if (page) {
     type = page[1];
     wrap = "page";
@@ -649,4 +786,42 @@ export function readerOfCall(spec, call, interfaces) {
     schema = schema && deref(spec, schema).items;
   if (!schema) return null;
   return { iface: type, schema, template, method: call.method };
+}
+
+/** The schema of a route's JSON request body, or null. */
+export function requestSchema(spec, method, path) {
+  const op = spec.paths?.[path]?.[method.toLowerCase()];
+  const body = deref(spec, op?.requestBody);
+  return body?.content?.["application/json"]?.schema ?? null;
+}
+
+/**
+ * The request body a call sends and the schema it must meet: the call's
+ * `json:` parameter type (a named interface or an inline object) and the
+ * route's request schema. Null when either is unknown.
+ */
+export function bodyOfCall(spec, call, interfaces, file) {
+  if (!call.body || call.method === "GET") return null;
+  const segments = call.path
+    .split("/")
+    .filter(Boolean)
+    .map((seg) =>
+      seg.includes("{p}") && seg !== "{p}" ? seg.replace(/\{p\}/g, "") : seg,
+    );
+  const template = matchPath(spec, `/api/${segments.join("/")}`);
+  if (!template) return null;
+  const schema = requestSchema(spec, call.method, template);
+  if (!schema) return null;
+  let iface = interfaces.get(call.body);
+  if (!iface && call.body.startsWith("{")) {
+    iface = {
+      name: `${call.method} ${template} body`,
+      file,
+      line: call.line,
+      extends: [],
+      fields: parseMembers(call.body, 1, call.line),
+    };
+  }
+  if (!iface) return null;
+  return { iface, schema, template, method: call.method };
 }

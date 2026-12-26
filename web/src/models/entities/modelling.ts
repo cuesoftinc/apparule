@@ -34,7 +34,6 @@ export interface PortfolioWrite {
   occurred_on: string;
   event_id?: string | null;
   media_id?: string | null;
-  media_url?: string | null;
 }
 
 /** One tile of the discovery grid (GET /models). */

@@ -201,6 +201,12 @@ describe("StoryViewerDialog", () => {
     expect(screen.getByText("Viewed 2h ago")).toBeInTheDocument();
   });
 
+  it("own: with more viewers than one page the reactions read as a floor", async () => {
+    repo.viewers.mockResolvedValueOnce({ ...viewersData, next_cursor: "c2" });
+    open({ username: "kiki.adeyemi" });
+    expect(await screen.findByText("1+ reactions")).toBeInTheDocument();
+  });
+
   it("own: Delete This Story confirms, then removes it", async () => {
     repo.remove.mockResolvedValue(undefined);
     const h = open({ username: "kiki.adeyemi" });

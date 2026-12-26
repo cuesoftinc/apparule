@@ -527,7 +527,7 @@ function ViewerBody({
                   {t("Seen by")} {viewerCount}
                 </span>
                 <span className="text-micro text-on-media-soft">
-                  {viewers.data?.reaction_count ?? 0} {t("reactions")}
+                  {viewers.data?.reaction_label ?? "0"} {t("reactions")}
                 </span>
               </span>
             </Pressable>

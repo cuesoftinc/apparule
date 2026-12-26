@@ -528,7 +528,7 @@ export class ModelsStore {
       event_id: body.event_id ?? null,
       media_id: body.media_id ?? null,
       media_url:
-        body.media_url ?? PICS[(record.portfolio.length * 3 + 2) % PICS.length],
+        PICS[(record.portfolio.length * 3 + 2) % PICS.length],
       created_at: new Date().toISOString(),
     };
     record.portfolio.unshift(item);

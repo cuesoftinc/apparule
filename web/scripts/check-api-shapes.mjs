@@ -29,6 +29,8 @@ import {
   GO_PACKAGES,
   loadGoStructs,
   loadSpec,
+  bodyOfCall,
+  readAliases,
   readApiCalls,
   readerOfCall,
   readInterfaces,
@@ -98,8 +100,6 @@ export const NOT_SENT = {
     "the API sends the buyer badge on the public profile (ProfileAccount), not on /designer-profile",
   "LiveStream.look":
     "the API carries look_post_id only; the pinned look's card is drawn only from the mock",
-  "EventWrite.guest_list_visible":
-    "the API takes it (service/events.go); openapi.yaml does not document it",
   "FashionWeek.runways":
     "the API sends events (each with its live) and runway_count; the runways strip is drawn only from the mock",
   "Conversation.request_sent":
@@ -139,13 +139,15 @@ export function checkReaders(
 ) {
   const schemas = spec?.components?.schemas ?? {};
   const interfaces = new Map();
+  const aliases = new Map();
+  interfaces.aliases = aliases;
   for (const name of readdirSync(entitiesDir).sort()) {
     if (!name.endsWith(".ts") || name.endsWith(".test.ts")) continue;
     const path = join(entitiesDir, name);
     const file = relative(webRoot, path) || path;
-    for (const [k, v] of readInterfaces(readFileSync(path, "utf8"), file)) {
-      interfaces.set(k, v);
-    }
+    const text = readFileSync(path, "utf8");
+    for (const [k, v] of readInterfaces(text, file)) interfaces.set(k, v);
+    for (const [k, v] of readAliases(text)) aliases.set(k, v);
   }
   const findings = [];
   let compared = 0;
@@ -191,6 +193,28 @@ export function checkReaders(
       if (!name.endsWith(".ts") || name.endsWith(".test.ts")) continue;
       const text = readFileSync(join(reposDir, name), "utf8");
       for (const call of readApiCalls(text)) {
+        // What the call sends: its typed `json:` body against the route's request schema.
+        const body = bodyOfCall(
+          spec,
+          call,
+          interfaces,
+          relative(webRoot, join(reposDir, name)) || name,
+        );
+        if (body && !seen.has(`body ${body.method} ${body.template}`)) {
+          seen.add(`body ${body.method} ${body.template}`);
+          compared += 1;
+          for (const f of compareReader(
+              { spec, interfaces, go: new Map() },
+              body.iface,
+              body.schema,
+              null,
+              `${body.method} ${body.template} request`,
+          )) {
+            const m = / ([\w.]+): the API's /.exec(f);
+            if (m && m[1] in NOT_SENT) used.add(m[1]);
+            else findings.push(f);
+          }
+        }
         const reader = readerOfCall(spec, call, interfaces);
         if (!reader) continue;
         const key = `${reader.iface} ${reader.method} ${reader.template}`;

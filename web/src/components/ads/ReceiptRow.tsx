@@ -16,13 +16,18 @@ export function receiptPaid(receipt: AdReceipt): number {
   return receipt.amount_minor + (receipt.vat?.amount_minor ?? 0);
 }
 
-/** "VAT 7.5% included" or the zero-rated reason. */
+/**
+ * "VAT 7.5% included", or at a 0% rate the API's own reason: a zero-rated
+ * export, promotion credit, or tax Apple collects. Only a 0% line that gives
+ * no reason says zero-rated.
+ */
 export function receiptVatNote(receipt: AdReceipt): string {
   const rate = receipt.vat?.rate_bps;
   if (rate === undefined) return "";
-  return rate === 0
-    ? tNow("VAT 0% (zero-rated)")
-    : tNow("VAT {vatRate} included", { vatRate: formatVatRate(rate) });
+  if (rate !== 0)
+    return tNow("VAT {vatRate} included", { vatRate: formatVatRate(rate) });
+  const reason = receipt.vat?.reason?.trim();
+  return reason ? reason : tNow("VAT 0% (zero-rated)");
 }
 
 // From 1024 the receipts read as a table: the campaign, the date, the
