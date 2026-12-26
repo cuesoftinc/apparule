@@ -50,9 +50,14 @@ func heldOrder(t *testing.T, tag, status string) heldRig {
 		_, err := tx.Exec(ctx, `INSERT INTO order_event (request_id, kind, actor) VALUES ($1, 'paid', 'customer')`, id)
 		return err
 	})
-	staff := *customer
-	staff.IsStaff = true
-	return heldRig{e: e, designer: designer, customer: customer, staff: &staff, id: id}
+	// Support is its own account: staff never decide a case they are part of (403 own_case).
+	staff := e.signIn(t, "uid-"+tag+"-staff", tag+"-staff@example.com")
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET is_staff = true WHERE id = $1`, staff.AccountID)
+		return err
+	})
+	staff = e.refresh(t, staff)
+	return heldRig{e: e, designer: designer, customer: customer, staff: staff, id: id}
 }
 
 func (r heldRig) earnings(t *testing.T) (balance, pending, frozen int64) {

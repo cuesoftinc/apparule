@@ -92,6 +92,13 @@ func (s *Services) ClearDesignerPause(ctx context.Context, p *Principal, usernam
 		return newErr(http.StatusForbidden, "forbidden", "Clearing a pause is staff-only")
 	}
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+		designer, err := repository.AccountIDByUsername(ctx, tx, username)
+		if err != nil {
+			return err
+		}
+		if err := refuseOwnCase(p, designer); err != nil {
+			return err
+		}
 		cleared, err := repository.ClearDesignerStrikes(ctx, tx, username, p.AccountID)
 		if err != nil {
 			return err

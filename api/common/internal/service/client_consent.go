@@ -923,6 +923,9 @@ func (s *Services) reviewClientConsent(ctx context.Context, p *Principal, id, ou
 		if err != nil {
 			return ErrNotFound
 		}
+		if err := refuseOwnCase(p, row.DesignerID); err != nil { // DesignerID is the designer's account
+			return err
+		}
 		if consentRowState(row, s.Now()) != "suspended" {
 			return conflict("consent_not_suspended", "This agreement is not waiting for review")
 		}

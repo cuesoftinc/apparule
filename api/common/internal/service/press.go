@@ -290,6 +290,9 @@ func (s *Services) DecideVerification(ctx context.Context, p *Principal, kind, u
 			if err != nil {
 				return err
 			}
+			if err := refuseOwnCase(p, id); err != nil {
+				return err
+			}
 			ok, err := repository.DecideVerification(ctx, tx, table, id, status, why)
 			if err != nil {
 				return err

@@ -49,6 +49,13 @@ func (s *Services) ResolveMoney(ctx context.Context, p *Principal, id string, in
 	}
 	var out *model.StaffMoneyOutcome
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) (err error) {
+		parties, err := repository.MoneyOutcomeParties(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err := refuseOwnCase(p, parties...); err != nil {
+			return err
+		}
 		out, err = repository.ResolveMoney(ctx, tx, id, p.AccountID, note)
 		return err
 	})
@@ -88,6 +95,9 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 			return err
 		}
 		if o, err = repository.GetOrder(ctx, tx, requestID); err != nil {
+			return err
+		}
+		if err := refuseOwnCase(p, o.CustomerAccountID, o.DesignerAccountID); err != nil {
 			return err
 		}
 		var resends int

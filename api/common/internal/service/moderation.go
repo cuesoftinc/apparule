@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"path"
@@ -369,6 +370,21 @@ func (s *Services) ActOnReportWith(ctx context.Context, p *Principal, id string,
 		eff := effectiveKind(r.SubjectKind, r.SubjectID)
 		if !contains(staffActions[action], eff) {
 			return invalid("that action does not apply to a " + eff + " report")
+		}
+		parties, err := repository.ReportCaseParties(ctx, tx, r.SubjectKind, r.SubjectID)
+		if err != nil {
+			return err
+		}
+		if eff == "conversation" && account != "" {
+			// The member a conversation decision acts on is a party too; a name that is no member fails below.
+			if member, err := repository.ConversationMemberID(ctx, tx, r.SubjectID, account); err == nil {
+				parties = append(parties, member)
+			} else if !errors.Is(err, repository.ErrNotFound) {
+				return err
+			}
+		}
+		if err := refuseOwnCase(p, parties...); err != nil {
+			return err
 		}
 		// Read before the rows close: every person whose report this answers.
 		// A block signal answers no one's report, and dismissing another report

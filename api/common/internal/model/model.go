@@ -420,6 +420,20 @@ type PayoutAccount struct {
 	Currency string `json:"currency,omitempty"`
 	// Connect is the Stripe Connect status; null unless the route is stripe.
 	Connect *ConnectStatus `json:"connect,omitempty"`
+	// Attempt is a new bank account submitted while a verified one keeps taking requests: checking while commerce
+	// checks it, refused (with its reason) when it was turned down. Null when there is none; a designer with no
+	// verified account is checked in the fields above instead (kyc_state pending).
+	Attempt *PayoutAttempt `json:"attempt,omitempty"`
+}
+
+// PayoutAttempt is a replacement payout account and where its check stands: checking or refused. A refused one keeps
+// only its reason; the verified account above is untouched either way.
+type PayoutAttempt struct {
+	State        string  `json:"state"`
+	BankCode     *string `json:"bank_code,omitempty"`
+	BankName     *string `json:"bank_name,omitempty"`
+	AccountLast4 *string `json:"account_last4,omitempty"`
+	Reason       *string `json:"reason,omitempty"`
 }
 
 // ConnectStatus is a designer's Stripe Connect Express account as Stripe last
