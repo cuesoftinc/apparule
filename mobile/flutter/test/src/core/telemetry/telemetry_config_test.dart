@@ -38,6 +38,34 @@ void main() {
   });
 
   group('redactTokenQuery', () {
+    test('hides X-Goog-Signature and X-Goog-Credential of a storage link', () {
+      final out = redactTokenQuery(
+        'https://storage.googleapis.com/b/o.jpg?X-Goog-Algorithm=GOOG4-RSA-SHA256'
+        '&X-Goog-Credential=sa%40p.iam%2F20261226&X-Goog-Expires=3600'
+        '&X-Goog-Signature=abc123def',
+      );
+      expect(out, contains('X-Goog-Signature=redacted'));
+      expect(out, contains('X-Goog-Credential=redacted'));
+      expect(out, isNot(contains('abc123def')));
+      expect(out, contains('X-Goog-Expires=3600'));
+    });
+
+    test('hides Signature of a signed CDN video link', () {
+      final out = redactTokenQuery(
+        'https://video.apparule.com/v/a.m3u8?Expires=1767000000&KeyName=k1&Signature=zz_yy-xx',
+      );
+      expect(out, contains('Signature=redacted'));
+      expect(out, isNot(contains('zz_yy-xx')));
+      expect(out, contains('KeyName=k1'));
+    });
+
+    test('matches the names without case', () {
+      expect(
+        redactTokenQuery('https://x.test/a?SIGNATURE=s1&x-goog-signature=s2'),
+        allOf(isNot(contains('s1')), isNot(contains('=s2'))),
+      );
+    });
+
     test('replaces a token value and keeps the other parameters', () {
       expect(
         redactTokenQuery('https://x.test/track?order=7&token=abc123'),
