@@ -34,7 +34,7 @@ from notify.brevo import Brevo
 from notify.fcm import FCM
 from payments import ads as payments_ads
 from payments import settle as payments_settle
-from payments.failed import failed_outcome
+from payments.failed import ACK_WITHOUT_OUTCOME, failed_outcome
 from payments.movements import Movements
 from paystack import Paystack
 from storage import from_settings
@@ -147,12 +147,17 @@ async def _serve(app: FastAPI):
             topics.RECONCILE_REQUESTED: on_reconcile,
         }
 
-    async def on_failure(event: str, msg: dict, request_id: str | None) -> None:
+    async def on_failure(event: str, msg: dict, request_id: str | None) -> bool:
+        if event in ACK_WITHOUT_OUTCOME:
+            return True
         outcome = failed_outcome(event, msg)
         if outcome is None:
-            return  # nothing to decide: logged by the consumer and dropped
+            # Nothing to decide, so nothing is recorded: on Pub/Sub it comes again (each of these is safe to repeat), then
+            # dead-letters to the hold (never dropped).
+            return False
         key = outcome.get("request_id") or outcome.get("designer_id") or ""
         await send(outcome, key, event.removeprefix("apparule."), time.monotonic(), request_id)
+        return True
 
     if pubsub:
         # No consumer, no broker and nothing to drain: Pub/Sub pushes each message to /internal/pubsub. /internal/settle stays for the
@@ -162,7 +167,9 @@ async def _serve(app: FastAPI):
 
         if not settings.internal_audience or not settings.pubsub_push_invoker_list:
             log.error("INTERNAL_AUDIENCE and PUBSUB_PUSH_INVOKERS must be set: every push will be refused")
-        app.include_router(push.router([Dispatcher(handlers, contract, store, on_failure)], settings.internal_audience, settings.pubsub_push_invoker_list))
+        app.include_router(
+            push.router([Dispatcher(handlers, contract, store, on_failure)], settings.internal_audience, settings.pubsub_push_invoker_list, hold=getattr(producer, "hold", None))
+        )
         app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
         consumer = None
         restore_connects = None

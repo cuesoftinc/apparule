@@ -11,6 +11,7 @@ import (
 
 	"github.com/cuesoftinc/apparule/api/common/internal/ads"
 	"github.com/cuesoftinc/apparule/api/common/internal/auth"
+	"github.com/cuesoftinc/apparule/api/common/internal/bus"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 	"github.com/cuesoftinc/apparule/api/common/internal/hls"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
@@ -212,7 +213,27 @@ func (a *App) Jobs(withMigrate bool, settle func(context.Context)) map[string]fu
 	if withMigrate {
 		jobs["migrate"] = func(ctx context.Context) error { return migrations.Apply(ctx, a.DB.Pool) }
 	}
+	if a.Config.BusDriver == config.DriverPubSub {
+		jobs["hold"] = a.holdSweep
+	}
 	return jobs
+}
+
+// holdSweep removes held money events whose outcome is applied (bus.ResolveApplied):
+// a payment refused on a wrong route waits on the dead-letter hold until the
+// payments sweep has commerce decide it again, then this removes the spent copy.
+// Money is never replayed; anything else on the hold waits for a person.
+func (a *App) holdSweep(ctx context.Context) error {
+	hold, err := bus.NewPubSubHold(ctx, a.Config.PubSub.Project, a.Config.PubSub.TopicPrefix)
+	if err != nil {
+		return err
+	}
+	defer hold.Close()
+	resolved, left, err := bus.ResolveApplied(ctx, hold, func(ctx context.Context, m bus.Held) (bool, error) {
+		return a.Services.HeldMoneyApplied(ctx, m.Data)
+	})
+	slog.InfoContext(ctx, "hold swept", "step", "hold", "resolved", resolved, "left", left)
+	return err
 }
 
 func (a *App) Close() {

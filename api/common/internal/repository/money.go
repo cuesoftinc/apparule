@@ -458,6 +458,18 @@ func InsertProviderEvent(ctx context.Context, tx pgx.Tx, provider, key, event st
 	return id, receivedAt, true, err
 }
 
+// ProviderEventUnsettled reports whether a stored provider event has had no decision applied for at least olderThan:
+// commerce's answer to it was lost (a refused or dropped push), so sending it to commerce again is what settles it.
+func ProviderEventUnsettled(ctx context.Context, tx pgx.Tx, id string, olderThan time.Duration) (bool, error) {
+	var unsettled bool
+	err := tx.QueryRow(ctx, `SELECT processed_at IS NULL AND received_at < now() - make_interval(secs => $2)
+		FROM provider_event WHERE id = $1`, id, olderThan.Seconds()).Scan(&unsettled)
+	if err == pgx.ErrNoRows {
+		return false, nil
+	}
+	return unsettled, err
+}
+
 func MarkProviderEvent(ctx context.Context, tx pgx.Tx, id, outcome string) error {
 	_, err := tx.Exec(ctx, `UPDATE provider_event SET processed_at = now(), outcome = $2 WHERE id = $1`, id, outcome)
 	return err

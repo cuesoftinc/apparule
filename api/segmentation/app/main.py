@@ -122,7 +122,7 @@ async def _serve(app: FastAPI):
             Dispatcher({topics.CAPTURE_READY: on_capture_ready}, contract, store, on_failure),
             Dispatcher({topics.BODY_MESH_REQUESTED: bodies.on_requested}, contract, store, bodies.on_failure),
         ]
-        app.include_router(push.router(dispatchers, settings.internal_audience, settings.pubsub_push_invoker_list))
+        app.include_router(push.router(dispatchers, settings.internal_audience, settings.pubsub_push_invoker_list, hold=getattr(producer, "hold", None)))
         app.include_router(settle.router(run_settle, settings.internal_audience, settings.internal_invoker_list))
         await producer.start()
         app.state.ready = lambda: True

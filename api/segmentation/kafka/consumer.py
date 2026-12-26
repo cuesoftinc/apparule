@@ -25,10 +25,16 @@ from storage import ObjectStore
 
 log = logging.getLogger(__name__)
 
+# What Dispatcher.handle did with a message, for the Pub/Sub push route (the Kafka consumer commits after any of them).
+DONE = "done"  # handled, or its failure recorded
+INVALID = "invalid"  # off-contract: can never succeed; push keeps it on the dead-letter hold
+UNRECORDED = "unrecorded"  # failed and nothing was recorded: push answers 503 so Pub/Sub redelivers, then dead-letters it
+
 # A handler gets the payload and the request_id its results must carry.
 Handler = Callable[[dict, str | None], Awaitable[None]]
 # Called with (event, data, request_id) once a handler has kept failing.
-FailureHandler = Callable[[str, dict, str | None], Awaitable[None]]
+# Answers a message whose handler kept failing; returns False when it had nothing to record (then the message is UNRECORDED).
+FailureHandler = Callable[[str, dict, str | None], Awaitable[bool | None]]
 
 ATTEMPTS = 3
 BACKOFF_SECONDS = 1.0
@@ -73,39 +79,46 @@ class Dispatcher:
         """Whether a record is one of this pool's events, read before any validation."""
         return envelope.event_of(value) in self.handlers
 
-    async def handle(self, topic: str, value: object) -> None:
+    async def handle(self, topic: str, value: object) -> str:
         event = envelope.event_of(value)
         if event not in self.handlers:
             # The lanes are shared: another product's event, or one another
             # pool handles. Skip it without a word.
-            return
+            return DONE
         request_id = value.get("request_id") if isinstance(value, dict) else None
         data: dict | None = None
         error: Exception | None = None
         for attempt in range(1, self._attempts + 1):
             try:
                 event, data, request_id = await envelope.unwrap(topic, value, self._contract, self._store)
-            except (ContractError, ValueError, KeyError):
-                # Can never succeed. Never log the payload (never-log list).
-                log.exception("dropping invalid message", extra={"topic": topic, "request_id": request_id})
-                return
+            except (ContractError, ValueError, KeyError) as exc:
+                # Can never succeed. Never log the payload (never-log list): the error type and
+                # the schema path only, no traceback and no value. On Pub/Sub it is kept on the hold.
+                log.warning(
+                    "dropping invalid message", extra={"topic": topic, "request_id": request_id, "error": type(exc).__name__, "schema_path": getattr(exc, "schema_path", None)}
+                )
+                return INVALID
             except Exception as exc:  # storage: worth another try
                 error = exc
             else:
                 try:
                     await self.handlers[event](data, request_id)
-                    return
+                    return DONE
                 except Exception as exc:
                     error = exc
             if attempt < self._attempts:
                 log.warning("handler failed; retrying", extra={"topic": topic, "event": event, "request_id": request_id, "attempt": attempt, "error": type(error).__name__})
                 await asyncio.sleep(self._backoff * 2 ** (attempt - 1))
         log.error("handler kept failing; recorded and skipped", exc_info=error, extra={"topic": topic, "event": event, "request_id": request_id, "attempts": self._attempts})
-        if self._on_failure is not None and data is not None:
-            try:
-                await self._on_failure(event, data, request_id)
-            except Exception:
-                log.exception("recording the failure failed", extra={"event": event, "request_id": request_id})
+        if self._on_failure is None or data is None:
+            # Nothing can be recorded (no recorder, or the claim check never loaded): on Pub/Sub it must come again.
+            return UNRECORDED
+        try:
+            recorded = await self._on_failure(event, data, request_id)
+        except Exception:
+            log.exception("recording the failure failed", extra={"event": event, "request_id": request_id})
+            return UNRECORDED
+        return UNRECORDED if recorded is False else DONE
 
 
 class Consumer:

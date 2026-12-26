@@ -804,6 +804,14 @@ func sleep(ctx context.Context, d time.Duration) bool {
 // speak). Any other error (storage, say) is worth retrying.
 var ErrContract = errors.New("violates the contract")
 
+// Handles reports whether Process would act on raw: false for another
+// product's envelope, a type this lane has no handler for, or one that belongs
+// on another topic. The Pub/Sub push route keeps those instead of dropping them.
+func (c *Consumer) Handles(raw []byte) bool {
+	_, err := c.unwrap(raw)
+	return !errors.Is(err, errNotOurs)
+}
+
 // errNotOurs marks a message this consumer skips without a word: the lanes
 // are shared, so most messages on them belong to someone else.
 var errNotOurs = errors.New("not handled here")

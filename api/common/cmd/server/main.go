@@ -152,7 +152,7 @@ func run() error {
 	}
 	var internal []router.Internal
 	if cfg.BusDriver == config.DriverPubSub {
-		internal = pushRoutes(handler.NewGoogleVerifier(), cfg.SchedulerAudience, cfg.PushInvokers, routers, bus.NewSlots(cfg.PushConcurrency), parts.flushOutbox)
+		internal = pushRoutes(handler.NewGoogleVerifier(), cfg.SchedulerAudience, cfg.PushInvokers, routers, bus.NewSlots(cfg.PushConcurrency), parts.flushOutbox, holdOf(producer))
 	}
 	srv := &http.Server{Addr: ":" + cfg.Port, Handler: parts.handler(&handler.Handlers{S: s, RealtimeGuard: handler.InternalGuard(handler.NewGoogleVerifier(), cfg.SchedulerAudience, []string{cfg.RealtimeInvokerEmail})}, sso, middleware.Authenticate(cfg, s), cfg.CORSOrigins, internal...), ReadHeaderTimeout: 10 * time.Second}
 
@@ -197,4 +197,13 @@ func keepDeadMessage(db *repository.DB) kafka.DeadLetter {
 		}
 		return err
 	}
+}
+
+// holdOf is the producer's dead-letter hold on Pub/Sub; nil on Kafka, whose
+// consumers take no pushes.
+func holdOf(p bus.Producer) bus.Hold {
+	if ps, ok := p.(*bus.PubSubProducer); ok {
+		return ps.Hold
+	}
+	return nil
 }

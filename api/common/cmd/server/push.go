@@ -26,10 +26,12 @@ var commerceMoney = []string{kafka.EventPaymentsOutcome, kafka.EventAdsCampaignS
 // token for audience from one of invokers (the push service account); slots
 // bounds the handlers running at once, and flush publishes the outbox rows a
 // handled message queued.
-func pushRoutes(v handler.Verifier, audience string, invokers []string, lanes map[string]*kafka.Consumer, slots bus.Slots, flush func(context.Context)) []router.Internal {
+// hold keeps every message a route refuses (bus.Push.Hold); nil answers 503 so
+// Pub/Sub redelivers and dead-letters it by the subscription's policy.
+func pushRoutes(v handler.Verifier, audience string, invokers []string, lanes map[string]*kafka.Consumer, slots bus.Slots, flush func(context.Context), hold bus.Hold) []router.Internal {
 	guard := handler.InternalGuard(v, audience, invokers)
 	push := func(topic string) *bus.Push {
-		return &bus.Push{Topic: topic, Processor: lanes[topic], Slots: slots, Flush: flush}
+		return &bus.Push{Topic: topic, Processor: lanes[topic], Slots: slots, Flush: flush, Hold: hold}
 	}
 	results := push(kafka.TopicResults)
 	results.Watch, results.Warning = commerceMoney, "commerce money event on the shared results route"

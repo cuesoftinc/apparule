@@ -20,7 +20,22 @@ const flushTimeout = 30 * time.Second
 // Processor is the one per-message routine both buses run: kafka.Consumer.Process.
 type Processor interface {
 	Process(ctx context.Context, raw []byte, attrs ...any) bool
+	// Handles reports whether Process would act on raw; false for a type the
+	// lane has no handler for or that belongs on another topic.
+	Handles(raw []byte) bool
 }
+
+// Hold keeps a message a route refused: it publishes data with attrs to the
+// dead-letter topic, whose hold subscription is never pulled, and returns the
+// held copy's message ID once Pub/Sub has accepted it. Only then may the push
+// be acknowledged; an error leaves it to Pub/Sub to redeliver.
+type Hold func(ctx context.Context, data []byte, attrs map[string]string) (string, error)
+
+// Reasons a push is refused, as the held copy's refused_reason attribute.
+const (
+	ReasonRoute   = "route"    // the route does not take this type (Only, Refuse)
+	ReasonNotOurs = "not_ours" // the lane has no handler for the type, or it belongs on another topic
+)
 
 // pushBody is the Pub/Sub push format: the message with its data base64
 // encoded (which encoding/json decodes into Data).
@@ -71,6 +86,12 @@ type Push struct {
 	// can reach zero before the route moves the type to Refuse.
 	Watch   []string
 	Warning string
+	// Hold keeps every refused message (a type the route does not take, one the
+	// lane does not handle, an unreadable envelope) on the dead-letter hold, so
+	// it can be replayed instead of lost. Without it a refusal answers 503, so
+	// Pub/Sub redelivers and finally dead-letters it by the subscription's own
+	// policy: a refused message is never acknowledged and dropped.
+	Hold Hold
 }
 
 // allows reports whether the route may hand on an envelope of type event.
@@ -80,6 +101,9 @@ func (p *Push) allows(event string) bool {
 	}
 	return !slices.Contains(p.Refuse, event)
 }
+
+// EnvelopeType is the `type` inside an envelope ("" when unreadable).
+func EnvelopeType(raw []byte) string { return envelopeType(raw) }
 
 // envelopeType is the type of an envelope, "" when unreadable (the same
 // peek the Kafka consumer does before anything else).
@@ -110,7 +134,14 @@ func (p *Push) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		slog.ErrorContext(r.Context(), refusal, "message_id", body.Message.MessageID, "type", event, "route", r.URL.Path,
 			"topic", p.Topic, "subscription", body.Subscription)
-		w.WriteHeader(http.StatusNoContent)
+		w.WriteHeader(p.hold(r, &body, event, ReasonRoute))
+		return
+	}
+	if !p.Processor.Handles(body.Message.Data) {
+		event := envelopeType(body.Message.Data)
+		slog.WarnContext(r.Context(), "push message is not ours; acknowledging", "message_id", body.Message.MessageID, "type", event,
+			"route", r.URL.Path, "subscription", body.Subscription)
+		w.WriteHeader(p.hold(r, &body, event, ReasonNotOurs))
 		return
 	}
 	if event := envelopeType(body.Message.Data); slices.Contains(p.Watch, event) {
@@ -141,4 +172,36 @@ func (p *Push) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		cancel()
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// hold keeps a refused push on the dead-letter hold and returns the status to
+// answer: 204 once it is held, 503 (redeliver) when it could not be kept. The
+// held copy carries the original data and attributes unchanged, plus why and
+// where it was refused; the log lines name IDs, the type and the route only,
+// never the body.
+func (p *Push) hold(r *http.Request, body *pushBody, event, reason string) int {
+	ctx := r.Context()
+	if p.Hold == nil {
+		slog.ErrorContext(ctx, "refused message not kept; redelivering", "message_id", body.Message.MessageID, "type", event,
+			"route", r.URL.Path, "reason", reason, "error", "no hold configured")
+		return http.StatusServiceUnavailable
+	}
+	attrs := make(map[string]string, len(body.Message.Attributes)+5)
+	for k, v := range body.Message.Attributes {
+		attrs[k] = v
+	}
+	attrs["refused_reason"] = reason
+	attrs["refused_route"] = r.URL.Path
+	attrs["refused_subscription"] = body.Subscription
+	attrs["refused_message_id"] = body.Message.MessageID
+	attrs["refused_type"] = event
+	held, err := p.Hold(ctx, body.Message.Data, attrs)
+	if err != nil {
+		slog.ErrorContext(ctx, "refused message not kept; redelivering", "message_id", body.Message.MessageID, "type", event,
+			"route", r.URL.Path, "reason", reason, "error", err)
+		return http.StatusServiceUnavailable
+	}
+	slog.WarnContext(ctx, "refused message kept for replay", "held_id", held, "message_id", body.Message.MessageID, "type", event,
+		"route", r.URL.Path, "reason", reason, "subscription", body.Subscription)
+	return http.StatusNoContent
 }

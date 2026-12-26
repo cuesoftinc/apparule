@@ -216,10 +216,22 @@ func (s *Services) VerifyPendingPayment(ctx context.Context, reference string) (
 	if data.Reference != reference || data.Status != "success" {
 		return true, nil
 	}
-	return true, s.enqueueVerified(ctx, data)
+	return true, s.enqueueVerifiedOrResend(ctx, data, true)
 }
 
+// providerEventResendAfter is how long a stored, still-undecided provider event waits before the pending-payment
+// sweep sends it to commerce again: well past a normal round trip (seconds), so a decision still on its way is not raced.
+const providerEventResendAfter = 10 * time.Minute
+
 func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction) error {
+	return s.enqueueVerifiedOrResend(ctx, data, false)
+}
+
+// enqueueVerifiedOrResend stores Paystack's verified success and hands it to commerce once. With resend (the
+// pending-payment sweep only, whose claim already holds the order quoted and unpaid), an event stored earlier whose
+// decision never came back is handed to commerce again: commerce's outcome id is derived from the event, and common
+// applies an outcome once, so a repeat settles the order once whatever happened to the first answer.
+func (s *Services) enqueueVerifiedOrResend(ctx context.Context, data verifiedTransaction, resend bool) error {
 	if err := s.sameMode(data); err != nil {
 		return err
 	}
@@ -233,8 +245,19 @@ func (s *Services) enqueueVerified(ctx context.Context, data verifiedTransaction
 	}
 	return s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		id, received, stored, err := repository.InsertProviderEvent(ctx, tx, "paystack", key, "charge.success", raw)
-		if err != nil || !stored {
+		if err != nil {
 			return err
+		}
+		if !stored {
+			if !resend || strings.HasPrefix(data.Reference, "adc_") {
+				return nil
+			}
+			unsettled, err := repository.ProviderEventUnsettled(ctx, tx, id, providerEventResendAfter)
+			if err != nil || !unsettled {
+				return err
+			}
+			slog.WarnContext(ctx, "stored payment event sent to commerce again", "step", "sweep", "provider_event_id", id,
+				"reference", data.Reference)
 		}
 		if strings.HasPrefix(data.Reference, "adc_") {
 			adCharge, err := adChargeLookup(ctx, tx, data.Reference)
