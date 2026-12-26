@@ -74,6 +74,9 @@ export interface EventSales {
 
 export type InviteState = "pending" | "accepted" | "declined" | "withdrawn";
 
+/** What the invited designer sees: a withdrawn invite is gone from their list. */
+export type MyInviteState = "pending" | "accepted" | "declined";
+
 /** One invite as the host reads it (GET /events/{id}/invites). */
 export interface EventInvite {
   id: string;
@@ -88,7 +91,7 @@ export interface EventInvite {
 /** One invite as the invited designer reads it (GET /me/event-invites). */
 export interface MyEventInvite {
   id: string;
-  state: InviteState;
+  state: MyInviteState;
   message: string;
   event: {
     id: string;

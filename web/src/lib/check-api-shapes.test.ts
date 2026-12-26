@@ -191,4 +191,41 @@ export const reply = (id: string, input: { body?: string; reaction?: StoryReacti
       "StoryTile.media_url: the API's GET /api/v1/profiles/{username}/stories has no media_url",
     );
   });
+
+  it("reads bodies declared in a repository, Partial bodies, and fails a body it cannot read", () => {
+    const res = run(
+      `export interface StoryAccount { username: string }\n`,
+      `interface ReplyBody { body?: string; mood?: string }
+export const reply = (id: string, input: ReplyBody) =>
+  apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+export const edit = (id: string, input: Partial<ReplyBody>) =>
+  apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+export const odd = (id: string, input: Mystery<ReplyBody>) =>
+  apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+`,
+      SPEC2,
+    );
+    expect(res.code).toBe(3);
+    expect(res.out).toContain(
+      "ReplyBody.mood: the API's POST /api/v1/stories/{id}/reply request has no mood",
+    );
+    expect(res.out).toContain(
+      "the request body type Mystery<ReplyBody> is not one the check can read",
+    );
+  });
+
+  it("takes a body's type from its own call, never an earlier function's parameter", () => {
+    const res = run(
+      `export interface StoryAccount { username: string }\n`,
+      `export const other = (input: { nothing_here: string }) =>
+  apiFetch<unknown>(\`/v1/profiles/x/stories\`);
+export const reply = (id: string) => {
+  const input = { body: "hi" };
+  return apiFetch<unknown>(\`/v1/stories/\${id}/reply\`, { method: "POST", json: input });
+};
+`,
+      SPEC2,
+    );
+    expect(res.out).not.toContain("nothing_here");
+  });
 });

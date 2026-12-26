@@ -323,7 +323,7 @@ export function readInterfaces(text, file) {
     .replace(/\/\/[^\n]*/g, (c) => " ".repeat(c.length));
   const out = new Map();
   const head =
-    /^export interface (\w+)(?:<[^>]*>)?(?: extends ([^{]+))?\s*\{/gm;
+    /^(?:export )?interface (\w+)(?:<[^>]*>)?(?: extends ([^{]+))?\s*\{/gm;
   for (const m of src.matchAll(head)) {
     const startLine = src.slice(0, m.index).split("\n").length;
     const fields = parseMembers(
@@ -351,7 +351,7 @@ export function readAliases(text) {
     .replace(/\/\*[\s\S]*?\*\//g, " ")
     .replace(/\/\/[^\n]*/g, " ");
   const out = new Map();
-  for (const m of src.matchAll(/^export type (\w+)\s*=\s*([^;{}=]+);/gm)) {
+  for (const m of src.matchAll(/^(?:export )?type (\w+)\s*=\s*([^;{}=]+);/gm)) {
     out.set(m[1], m[2].replace(/\s+/g, " ").trim());
   }
   return out;
@@ -701,6 +701,7 @@ function readBalanced(text, i, open, close) {
 /** Every apiFetch<T>(path, { method }) in a file: { type, method, path, line }. */
 export function readApiCalls(text) {
   const out = [];
+  let lastCallEnd = 0;
   for (const m of text.matchAll(/apiFetch</g)) {
     const generic = readBalanced(text, m.index + "apiFetch".length, "<", ">");
     if (!generic) continue;
@@ -729,16 +730,26 @@ export function readApiCalls(text) {
     let body = null;
     const ident = /\bjson:\s*(\w+)\s*[,}]/.exec(args)?.[1];
     if (ident) {
-      const before = text.slice(Math.max(0, m.index - 1500), m.index);
+      // Only this call's own function: never a parameter of an earlier call's.
+      const from = Math.max(0, m.index - 1500, lastCallEnd);
+      const before = text.slice(from, m.index);
       const decls = [
         ...before.matchAll(new RegExp(`[(,]\\s*${ident}\\??\\s*:\\s*`, "g")),
       ];
       const last = decls.at(-1);
       if (last) {
-        const at = Math.max(0, m.index - 1500) + last.index + last[0].length;
-        if (text[at] === "{") body = readBalanced(text, at, "{", "}")?.body;
-        else body = /^\w+/.exec(text.slice(at))?.[0] ?? null;
-        if (body && text[at] === "{") body = `{${body}}`;
+        const at = from + last.index + last[0].length;
+        if (text[at] === "{") {
+          const b = readBalanced(text, at, "{", "}")?.body;
+          body = b === undefined ? null : `{${b}}`;
+        } else {
+          const name = /^\w+/.exec(text.slice(at))?.[0] ?? null;
+          const gen =
+            name && text[at + name.length] === "<"
+              ? readBalanced(text, at + name.length, "<", ">")
+              : null;
+          body = name && gen ? `${name}<${gen.body}>` : name;
+        }
       }
     }
     out.push({
@@ -747,7 +758,9 @@ export function readApiCalls(text) {
       path: path.split("?")[0],
       line: text.slice(0, m.index).split("\n").length,
       body,
+      bodyIdent: ident ?? null,
     });
+    lastCallEnd = i;
   }
   return out;
 }
@@ -812,16 +825,57 @@ export function bodyOfCall(spec, call, interfaces, file) {
   if (!template) return null;
   const schema = requestSchema(spec, call.method, template);
   if (!schema) return null;
-  let iface = interfaces.get(call.body);
-  if (!iface && call.body.startsWith("{")) {
-    iface = {
+  const iface = resolveBody(call.body, interfaces, file, call, template);
+  if (!iface) return { unresolved: call.body, template, method: call.method };
+  return { iface, schema, template, method: call.method };
+}
+
+/**
+ * The interface a body type text stands for: a named interface, an inline
+ * object, Partial<X> (X's fields: a partial body sends a subset), Omit<X, K>
+ * (X's fields less K), or an alias of one of these. Null when unknown.
+ */
+function resolveBody(type, interfaces, file, call, template, depth = 0) {
+  const aliases = interfaces.aliases ?? new Map();
+  const t = type.trim();
+  if (depth > 4) return null;
+  if (interfaces.has(t)) return interfaces.get(t);
+  if (aliases.has(t))
+    return resolveBody(
+      aliases.get(t),
+      interfaces,
+      file,
+      call,
+      template,
+      depth + 1,
+    );
+  if (t.startsWith("{") && t.endsWith("}")) {
+    return {
       name: `${call.method} ${template} body`,
       file,
       line: call.line,
       extends: [],
-      fields: parseMembers(call.body, 1, call.line),
+      fields: parseMembers(t, 1, call.line),
     };
   }
-  if (!iface) return null;
-  return { iface, schema, template, method: call.method };
+  const g = /^(Partial|Required|Readonly)<([\s\S]+)>$/.exec(t);
+  if (g) return resolveBody(g[2], interfaces, file, call, template, depth + 1);
+  const o = /^(Omit|Pick)<\s*([\s\S]+?)\s*,\s*([\s\S]+)>$/.exec(t);
+  if (o) {
+    const base = resolveBody(o[2], interfaces, file, call, template, depth + 1);
+    if (!base) return null;
+    const keys = new Set([...o[3].matchAll(/["'](\w+)["']/g)].map((k) => k[1]));
+    const fields = new Map();
+    for (const [k, v] of allFields(base, interfaces)) {
+      if ((o[1] === "Omit") !== keys.has(k)) fields.set(k, v);
+    }
+    return {
+      name: `${base.name} (${o[1]})`,
+      file: base.file,
+      line: base.line,
+      extends: [],
+      fields,
+    };
+  }
+  return null;
 }

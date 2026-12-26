@@ -90,6 +90,10 @@ export const NOT_SENT = {
     "staff reporting (repository/shipping.go variance rows); an order's shipping (model.Shipment) never has it",
   "AccountRef.viewer_follows":
     "the API's AccountRef carries no follow state (UserSummary and PublicProfile do); a Follow control on an AccountRef starts unfollowed",
+  "RequestCreate.fabric_id":
+    "the Try On fabric pick; the API keeps only the request notes' text of it (ticket pending)",
+  "RequestCreate.colour_id":
+    "the Try On colour pick; the API keeps only the request notes' text of it (ticket pending)",
   "AdAudience.age_range":
     "the designed Age Range select; the API holds every audience at 18 and over and keeps no range",
   "AdEstimate.audience_size":
@@ -125,6 +129,12 @@ export const NOT_SENT = {
 };
 
 /**
+ * Request bodies whose type the check cannot read, each with why. A body
+ * neither read nor listed here fails, so none is skipped silently.
+ */
+export const UNREAD_BODIES = {};
+
+/**
  * Compares every reader interface in `entitiesDir` (and, with `reposDir`, the
  * reader each repository call reads its route into) with the API's answers.
  * `lists` also fails NOT_SENT, READERS and NOT_READERS entries that went stale;
@@ -149,6 +159,21 @@ export function checkReaders(
     for (const [k, v] of readInterfaces(text, file)) interfaces.set(k, v);
     for (const [k, v] of readAliases(text)) aliases.set(k, v);
   }
+  // Repositories declare some request bodies (AccountPatch, PostCreate) themselves.
+  const repoInterfaces = new Map();
+  if (reposDir) {
+    for (const name of readdirSync(reposDir).sort()) {
+      if (!name.endsWith(".ts") || name.endsWith(".test.ts")) continue;
+      const path = join(reposDir, name);
+      const text = readFileSync(path, "utf8");
+      const file = relative(webRoot, path) || path;
+      for (const [k, v] of readInterfaces(text, file))
+        if (!interfaces.has(k)) repoInterfaces.set(k, v);
+      for (const [k, v] of readAliases(text))
+        if (!aliases.has(k)) aliases.set(k, v);
+    }
+  }
+  const usedBodies = new Set();
   const findings = [];
   let compared = 0;
   for (const [name, iface] of interfaces) {
@@ -186,6 +211,7 @@ export function checkReaders(
   });
   findings.length = 0;
   findings.push(...kept);
+  for (const [k, v] of repoInterfaces) interfaces.set(k, v);
   // Each repository call ties its reader type to its route's answer.
   if (reposDir) {
     const seen = new Set();
@@ -200,15 +226,23 @@ export function checkReaders(
           interfaces,
           relative(webRoot, join(reposDir, name)) || name,
         );
-        if (body && !seen.has(`body ${body.method} ${body.template}`)) {
+        if (body?.unresolved) {
+          // A body the check cannot read is never passed silently.
+          const key = `${body.method} ${body.template}`;
+          if (!(key in UNREAD_BODIES))
+            findings.push(
+              `${name}:${call.line} ${key}: the request body type ${body.unresolved} is not one the check can read; give it an interface, or list it in UNREAD_BODIES with why`,
+            );
+          else usedBodies.add(key);
+        } else if (body && !seen.has(`body ${body.method} ${body.template}`)) {
           seen.add(`body ${body.method} ${body.template}`);
           compared += 1;
           for (const f of compareReader(
-              { spec, interfaces, go: new Map() },
-              body.iface,
-              body.schema,
-              null,
-              `${body.method} ${body.template} request`,
+            { spec, interfaces, go: new Map() },
+            body.iface,
+            body.schema,
+            null,
+            `${body.method} ${body.template} request`,
           )) {
             const m = / ([\w.]+): the API's /.exec(f);
             if (m && m[1] in NOT_SENT) used.add(m[1]);
@@ -247,6 +281,12 @@ export function checkReaders(
         `${name}: NOT_SENT lists it, but the reader no longer declares it or the API now sends it`,
       );
     }
+  }
+  for (const key of lists ? Object.keys(UNREAD_BODIES) : []) {
+    if (!usedBodies.has(key))
+      findings.push(
+        `${key}: UNREAD_BODIES lists it, but its body is read now or the call is gone`,
+      );
   }
   for (const name of lists
     ? [...Object.keys(READERS), ...Object.keys(NOT_READERS)]

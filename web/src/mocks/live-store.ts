@@ -1728,7 +1728,7 @@ export class LiveStore {
   myInvites(viewer: string, state?: string | null): Page<MyEventInvite> {
     const items = this.invites
       .filter(
-        (i) =>
+        (i): i is StoredInvite & { state: MyEventInvite["state"] } =>
           i.invitee === viewer &&
           i.state !== "withdrawn" &&
           (!state || i.state === state),
@@ -1738,7 +1738,9 @@ export class LiveStore {
     return { items, next_cursor: null };
   }
 
-  private myInviteView(i: StoredInvite): MyEventInvite {
+  private myInviteView(
+    i: StoredInvite & { state: MyEventInvite["state"] },
+  ): MyEventInvite {
     const e = this.findEvent(i.event_id).event;
     return {
       id: i.id,
