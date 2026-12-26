@@ -151,6 +151,7 @@ func TestDeletingADesignerWhoBoughtABoostKeepsTheLedgerAndFinishes(t *testing.T)
 	}
 	wantDesigner := map[string]any{"display_name": "Deleted user", "bio": "", "verified": false, "kyc_state": "none", "kyc_reason": nil,
 		"recipient_code": nil, "bank_code": nil, "bank_name": nil, "account_last4": nil, "account_name": nil, "payout_attempt_id": nil,
+		"payout_attempt_bank_code": nil, "payout_attempt_bank_name": nil, "payout_attempt_last4": nil, "payout_attempt_reason": nil,
 		"stripe_account_id": nil, "stripe_state": "none", "stripe_due": []any{}, "ship_from": nil}
 	for name, rows := range map[string]struct {
 		sql      string
