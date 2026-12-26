@@ -1,0 +1,652 @@
+// The API's response shapes as docs/api/openapi.yaml writes them, and the two
+// comparisons check:api-shapes makes with them: a web reader type against a
+// schema, and a mock answer against the schema of its route. Shared by
+// scripts/check-api-shapes.mjs (readers, in `npm run lint`) and
+// src/mocks/api-shapes.test.ts (mock answers, in `npm run test`).
+
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
+import { parse } from "yaml";
+
+export function loadSpec(path) {
+  return parse(readFileSync(path, "utf8"));
+}
+
+/** Follows a local $ref ("#/components/schemas/X") to its schema. */
+export function deref(spec, schema) {
+  let s = schema;
+  for (let hops = 0; s && s.$ref && hops < 20; hops += 1) {
+    const path = s.$ref.replace(/^#\//, "").split("/");
+    s = path.reduce((node, key) => node?.[key], spec);
+  }
+  return s ?? {};
+}
+
+const kindOfValue = (v) =>
+  v === null
+    ? "null"
+    : Array.isArray(v)
+      ? "array"
+      : typeof v === "number"
+        ? "number"
+        : typeof v;
+
+/** The JSON kinds a schema allows (string, number, boolean, object, array, null); empty when it does not say. */
+export function schemaKinds(spec, schema) {
+  const s = deref(spec, schema);
+  const out = new Set();
+  const types = Array.isArray(s.type) ? s.type : s.type ? [s.type] : [];
+  for (const t of types) out.add(t === "integer" ? "number" : t);
+  if (s.enum) for (const v of s.enum) out.add(kindOfValue(v));
+  if ("const" in s) out.add(kindOfValue(s.const));
+  if (s.properties && types.length === 0) out.add("object");
+  if (s.items && types.length === 0) out.add("array");
+  for (const branch of [...(s.oneOf ?? []), ...(s.anyOf ?? [])]) {
+    for (const k of schemaKinds(spec, branch)) out.add(k);
+  }
+  for (const branch of s.allOf ?? []) {
+    for (const k of schemaKinds(spec, branch)) out.add(k);
+  }
+  return out;
+}
+
+/** The object properties a schema declares, allOf and oneOf branches merged. */
+export function schemaProps(spec, schema) {
+  const s = deref(spec, schema);
+  const props = { ...(s.properties ?? {}) };
+  const required = new Set(s.required ?? []);
+  for (const branch of [
+    ...(s.allOf ?? []),
+    ...(s.oneOf ?? []),
+    ...(s.anyOf ?? []),
+  ]) {
+    const inner = schemaProps(spec, branch);
+    Object.assign(props, inner.props);
+    if (s.allOf?.includes(branch)) {
+      for (const r of inner.required) required.add(r);
+    }
+  }
+  return { props, required };
+}
+
+/** True when a schema leaves its keys open (a map, or an object with no properties named). */
+export function openObject(spec, schema) {
+  const s = deref(spec, schema);
+  if (s.additionalProperties && s.additionalProperties !== false) return true;
+  const { props } = schemaProps(spec, s);
+  return Object.keys(props).length === 0;
+}
+
+/** The Go packages whose structs are the API's answers (api/common/internal/<pkg>), model first. */
+export const GO_PACKAGES = ["model", "ads", "shipping"];
+
+/** Schemas whose Go struct has another name. */
+export const GO_NAMES = {
+  MeasurementSession: "Session",
+  ModerationQueueItem: "Report",
+  Message: "ChatMessage",
+};
+
+const refName = (schema) =>
+  schema?.$ref?.startsWith("#/components/schemas/")
+    ? schema.$ref.slice("#/components/schemas/".length)
+    : null;
+
+/**
+ * Checks a JSON value against a schema the way the API means it: every
+ * required key is present, no key the API does not send (the schema's, or the
+ * Go struct's of the same name: `go` from loadGoStructs), and each value of an
+ * allowed kind. Pushes one line per difference onto `findings`.
+ */
+export function validate(spec, schema, value, where, findings, opts = {}) {
+  const { go = new Map(), depth = 0 } = opts;
+  if (depth > 12) return;
+  const named = refName(schema);
+  const goName =
+    opts.goName ??
+    schema?.["x-go"] ??
+    (go.has(GO_NAMES[named] ?? named) ? (GO_NAMES[named] ?? named) : null);
+  const s = deref(spec, schema);
+  const kinds = schemaKinds(spec, s);
+  const kind = kindOfValue(value);
+  if (kinds.size > 0 && !kinds.has(kind)) {
+    findings.push(
+      `${where}: is ${kind}, the API sends ${[...kinds].join("|")}`,
+    );
+    return;
+  }
+  if (s.enum && !s.enum.some((v) => v === value)) {
+    findings.push(
+      `${where}: ${JSON.stringify(value)} is not one of ${JSON.stringify(s.enum)}`,
+    );
+  }
+  const next = () => ({ go, depth: depth + 1 });
+  if (kind === "array") {
+    const items =
+      s.items ?? s.oneOf?.map((b) => deref(spec, b).items).find(Boolean);
+    if (items) {
+      value.forEach((item, i) =>
+        validate(spec, items, item, `${where}[${i}]`, findings, {
+          ...next(),
+          goName: opts.goName,
+        }),
+      );
+    }
+    return;
+  }
+  if (kind !== "object") return;
+  const branches = [...(s.oneOf ?? []), ...(s.anyOf ?? [])];
+  if (branches.length > 0 && !s.properties) {
+    // The value must match one branch; report the closest when none does.
+    let best = null;
+    for (const branch of branches) {
+      if (!schemaKinds(spec, branch).has("object")) continue;
+      const out = [];
+      validate(spec, branch, value, where, out, next());
+      if (out.length === 0) return;
+      if (!best || out.length < best.length) best = out;
+    }
+    if (best) findings.push(...best);
+    return;
+  }
+  if (s.additionalProperties && s.additionalProperties !== false) {
+    if (typeof s.additionalProperties === "object") {
+      for (const [k, v] of Object.entries(value)) {
+        validate(
+          spec,
+          s.additionalProperties,
+          v,
+          `${where}.${k}`,
+          findings,
+          next(),
+        );
+      }
+    }
+    return;
+  }
+  const { props, required } = schemaProps(spec, s);
+  const goFields = goName ? go.get(goName) : undefined;
+  if (Object.keys(props).length === 0 && !goFields) return;
+  // Always sent: what the schema requires, and every Go field without omitempty.
+  const always = new Set(required);
+  for (const [key, f] of goFields ?? []) if (!f.omit) always.add(key);
+  for (const key of always) {
+    if (!(key in value))
+      findings.push(`${where}.${key}: the API always sends it, missing`);
+  }
+  for (const [key, v] of Object.entries(value)) {
+    const goField = goFields?.get(key);
+    if (!(key in props) && goField === undefined) {
+      findings.push(`${where}.${key}: the API does not send it`);
+      continue;
+    }
+    if (v === undefined) continue;
+    // A Go pointer is null on the wire when unset, whatever the document says.
+    if (v === null && goField?.type.startsWith("*")) continue;
+    const nested = goTypeRef(goField);
+    validate(spec, props[key] ?? {}, v, `${where}.${key}`, findings, {
+      go,
+      depth: depth + 1,
+      goName: nested && go.has(nested.name) ? nested.name : undefined,
+    });
+  }
+}
+
+/** The schema of a route's success answer, or null when it documents no JSON body. */
+export function responseSchema(spec, method, path) {
+  const op = spec.paths?.[path]?.[method.toLowerCase()];
+  if (!op) return null;
+  for (const status of ["200", "201", "202"]) {
+    const res = deref(spec, op.responses?.[status]);
+    const schema = res?.content?.["application/json"]?.schema;
+    if (schema) return schema;
+  }
+  return null;
+}
+
+/** The documented path template a concrete path matches ("/api/v1/stories/x" -> "/api/v1/stories/{id}"). */
+export function matchPath(spec, path) {
+  if (spec.paths?.[path]) return path;
+  const parts = path.split("/");
+  let best = null;
+  for (const template of Object.keys(spec.paths ?? {})) {
+    const tparts = template.split("/");
+    if (tparts.length !== parts.length) continue;
+    let literal = 0;
+    const ok = tparts.every((t, i) => {
+      if (/^\{.+\}$/.test(t)) return true;
+      if (t === parts[i]) {
+        literal += 1;
+        return true;
+      }
+      return false;
+    });
+    if (ok && (!best || literal > best.literal)) best = { template, literal };
+  }
+  return best?.template ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// The Go structs api/common answers with (api/common/internal/model), the
+// second witness: openapi.yaml leaves out some fields the API does send (the
+// Account fields model/account_contract_test.go names, for one), so a field
+// is the API's when the schema or the Go struct of the same name has it.
+
+/**
+ * Every struct in the Go files of `dirs`: name -> Map(json key -> { type, omit }),
+ * embedded structs flattened; omit is omitempty (sent only when set). Each
+ * struct is kept as "pkg.Name" and, for the first package that has it, "Name";
+ * a field type that names a struct of its own package is written "pkg.Name".
+ */
+export function loadGoStructs(dirs) {
+  const raw = new Map();
+  for (const dir of dirs) {
+    const pkg = basename(dir);
+    const local = (type) =>
+      type.replace(
+        /^([*\[\]]*)([A-Z]\w*)$/,
+        (_, pre, name) => `${pre}${pkg}.${name}`,
+      );
+    for (const name of readdirSync(dir).sort()) {
+      if (!name.endsWith(".go") || name.endsWith("_test.go")) continue;
+      const src = readFileSync(join(dir, name), "utf8");
+      for (const m of src.matchAll(/^type (\w+) struct \{\n([\s\S]*?)^\}/gm)) {
+        const fields = new Map();
+        const embeds = [];
+        for (const line of m[2].split("\n")) {
+          const tagged =
+            /^\s+\w+\s+([^\s`]+)\s+`[^`]*json:"([^",]*)(,[^"]*)?"/.exec(line);
+          if (tagged) {
+            if (tagged[2] && tagged[2] !== "-") {
+              fields.set(tagged[2], {
+                type: local(tagged[1]),
+                omit: /omitempty|omitzero/.test(tagged[3] ?? ""),
+              });
+            }
+            continue;
+          }
+          const embed = /^\s+\*?(\w+\.)?([A-Z]\w*)\s*(?:\/\/.*)?$/.exec(line);
+          if (embed)
+            embeds.push(
+              embed[1] ? `${embed[1]}${embed[2]}` : `${pkg}.${embed[2]}`,
+            );
+        }
+        raw.set(`${pkg}.${m[1]}`, { fields, embeds });
+        if (!raw.has(m[1])) raw.set(m[1], { fields, embeds });
+      }
+    }
+  }
+  const flat = new Map();
+  const resolve = (name, seen = new Set()) => {
+    if (flat.has(name)) return flat.get(name);
+    const entry = raw.get(name);
+    if (!entry || seen.has(name)) return new Map();
+    seen.add(name);
+    const out = new Map();
+    for (const e of entry.embeds)
+      for (const [k, v] of resolve(e, seen)) out.set(k, v);
+    for (const [k, v] of entry.fields) out.set(k, v);
+    flat.set(name, out);
+    return out;
+  };
+  for (const name of raw.keys()) resolve(name);
+  return flat;
+}
+
+/** The struct a Go field type names ("*[]model.StoryMedia" -> "StoryMedia"), and whether it is a list of them. */
+export function goTypeRef(field) {
+  const type = field?.type;
+  if (!type || type.startsWith("map[")) return null;
+  const list = /\[\]/.test(type);
+  const name = type.replace(/^[*\[\]]+/, "").replace(/^model\./, "");
+  return /^(\w+\.)?[A-Z]\w*$/.test(name) ? { name, list } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Web reader types (src/models/entities/*.ts), read without a TypeScript
+// install: exported interfaces, their top-level fields and the text of each
+// field's type.
+
+/** Every `export interface Name [extends A, B] { ... }` in a file, with its fields. */
+export function readInterfaces(text, file) {
+  // Blank out comments, keeping newlines so line numbers hold.
+  const src = text
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+    .replace(/\/\/[^\n]*/g, (c) => " ".repeat(c.length));
+  const out = new Map();
+  const head =
+    /^export interface (\w+)(?:<[^>]*>)?(?: extends ([^{]+))?\s*\{/gm;
+  for (const m of src.matchAll(head)) {
+    const startLine = src.slice(0, m.index).split("\n").length;
+    const fields = parseMembers(
+      src,
+      m.index + m[0].length,
+      startLine + (m[0].match(/\n/g) ?? []).length,
+    );
+    out.set(m[1], {
+      name: m[1],
+      file,
+      line: startLine,
+      extends: m[2] ? m[2].split(",").map((s) => s.trim()) : [],
+      fields,
+    });
+  }
+  return out;
+}
+
+/**
+ * The fields of an object type's body, read from `src` at `from` (just past
+ * its `{`) to the matching `}`: name -> { type, optional, line }.
+ */
+function parseMembers(src, from, firstLine) {
+  let line = firstLine;
+  const members = [];
+  let member = "";
+  let memberLine = line;
+  let depth = 0;
+  for (let i = from; i < src.length; i += 1) {
+    const c = src[i];
+    if (depth === 0 && c === "}") break;
+    if ("{([".includes(c)) depth += 1;
+    if ("})]".includes(c)) depth -= 1;
+    if (c === "<") depth += 1;
+    if (c === ">" && src[i - 1] !== "=") depth -= 1;
+    const continues =
+      c === "\n" &&
+      (/[:|&]\s*$/.test(member) || /^\s*[|&]/.test(src.slice(i + 1, i + 200)));
+    if (depth === 0 && !continues && (c === ";" || c === "\n" || c === ",")) {
+      if (member.trim())
+        members.push({ text: member.trim(), line: memberLine });
+      member = "";
+      if (c === "\n") line += 1;
+      continue;
+    }
+    if (!member.trim()) memberLine = line;
+    if (c === "\n") line += 1;
+    member += c;
+  }
+  if (member.trim()) members.push({ text: member.trim(), line: memberLine });
+  const fields = new Map();
+  for (const { text, line: at } of members) {
+    const fm =
+      /^(?:readonly\s+)?["']?([A-Za-z_$][\w$]*)["']?(\?)?\s*:\s*([\s\S]+)$/.exec(
+        text,
+      );
+    if (!fm) continue;
+    fields.set(fm[1], {
+      type: fm[3].trim(),
+      optional: Boolean(fm[2]),
+      line: at,
+    });
+  }
+  return fields;
+}
+
+/**
+ * A field typed with an inline object (`{ a: string } | null`, or a list of
+ * one), read as an interface of its own so it is compared like a named one.
+ */
+function inlineObject(iface, name, field) {
+  const parts = unionParts(field.type).filter(
+    (p) => p !== "null" && p !== "undefined",
+  );
+  if (parts.length !== 1) return null;
+  let body = parts[0].replace(/^\((.*)\)$/s, "$1").trim();
+  const list = /^\{[\s\S]*\}\s*\[\]$/.test(body);
+  if (list) body = body.replace(/\[\]$/, "").trim();
+  if (!body.startsWith("{") || !body.endsWith("}")) return null;
+  return {
+    list,
+    iface: {
+      name: `${iface.name}.${name}`,
+      file: iface.file,
+      line: field.line,
+      extends: [],
+      fields: parseMembers(body, 1, field.line),
+    },
+  };
+}
+
+/** Splits a type on top-level `|`. */
+function unionParts(type) {
+  const parts = [];
+  let d = 0;
+  let cur = "";
+  for (const c of type) {
+    if ("{(<[".includes(c)) d += 1;
+    if ("})>]".includes(c)) d -= 1;
+    if (c === "|" && d === 0) {
+      parts.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    cur += c;
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  return parts.filter(Boolean);
+}
+
+/**
+ * What a TS field type says about the JSON: its kinds and, when it names an
+ * interface (or an array of one), that interface.
+ */
+export function tsShape(type, interfaces) {
+  const kinds = new Set();
+  let ref = null;
+  let itemRef = null;
+  for (const raw of unionParts(type)) {
+    const p = /\[\]$/.test(raw) ? raw : raw.replace(/^\(|\)$/g, "").trim();
+    if (p === "null") kinds.add("null");
+    else if (p === "undefined") continue;
+    else if (p === "string" || /^["'`]/.test(p)) kinds.add("string");
+    else if (p === "number" || /^-?\d/.test(p)) kinds.add("number");
+    else if (p === "boolean" || p === "true" || p === "false")
+      kinds.add("boolean");
+    else if (
+      /\[\]$/.test(p) ||
+      /^(?:readonly\s+)?(?:Array|ReadonlyArray)</.test(p)
+    ) {
+      kinds.add("array");
+      const inner = p
+        .replace(/^(?:readonly\s+)?(?:Array|ReadonlyArray)<([\s\S]+)>$/, "$1")
+        .replace(/\[\]$/, "")
+        .replace(/^\(|\)$/g, "")
+        .trim();
+      if (interfaces.has(inner)) itemRef = inner;
+    } else if (p.startsWith("{") || p.startsWith("Record<"))
+      kinds.add("object");
+    else if (interfaces.has(p)) {
+      kinds.add("object");
+      ref = p;
+    } else {
+      return { kinds: new Set(), ref: null, itemRef: null }; // an alias we do not follow
+    }
+  }
+  return { kinds, ref, itemRef };
+}
+
+/** All fields of an interface, its `extends` included. */
+export function allFields(iface, interfaces, seen = new Set()) {
+  const out = new Map();
+  if (!iface || seen.has(iface.name)) return out;
+  seen.add(iface.name);
+  for (const base of iface.extends) {
+    const name = base.replace(/<.*$/, "").trim();
+    for (const [k, v] of allFields(interfaces.get(name), interfaces, seen))
+      out.set(k, v);
+  }
+  for (const [k, v] of iface.fields) out.set(k, v);
+  return out;
+}
+
+/**
+ * Compares one reader interface with an API answer: every field the web
+ * declares is a property the API sends (in the schema, or in the Go struct of
+ * the same name), of a kind the API sends, and nested reader types follow the
+ * nested answers the same way. Returns findings with file:line.
+ *
+ * ctx: { spec, interfaces, go } (go: loadGoStructs output, may be empty).
+ */
+export function compareReader(
+  ctx,
+  iface,
+  schema,
+  goName,
+  where,
+  seen = new Set(),
+) {
+  const { spec, interfaces, go } = ctx;
+  const findings = [];
+  const key = `${iface.name}@${where}`;
+  if (seen.has(key)) return findings;
+  seen.add(key);
+  const s = schema ? deref(spec, schema) : null;
+  const goFields = goName ? go.get(goName) : undefined;
+  if (s && openObject(spec, s) && !goFields) return findings;
+  if (!s && !goFields) return findings;
+  const props = s ? schemaProps(spec, s).props : {};
+  const refName = (prop) =>
+    prop?.$ref?.startsWith("#/components/schemas/")
+      ? prop.$ref.slice("#/components/schemas/".length)
+      : null;
+  for (const [name, field] of allFields(iface, interfaces)) {
+    const at = `${iface.file}:${field.line}`;
+    const prop = props[name];
+    const goType = goFields?.get(name);
+    if (!prop && goType === undefined) {
+      findings.push(
+        `${at} ${iface.name}.${name}: the API's ${where} has no ${name}`,
+      );
+      continue;
+    }
+    const shape = tsShape(field.type, interfaces);
+    if (prop) {
+      const kinds = schemaKinds(spec, prop);
+      const want = [...shape.kinds].filter((k) => k !== "null");
+      if (
+        want.length > 0 &&
+        kinds.size > 0 &&
+        !want.some((k) => kinds.has(k))
+      ) {
+        findings.push(
+          `${at} ${iface.name}.${name}: web reads ${want.join("|")}, the API's ${where}.${name} is ${[...kinds].join("|")}`,
+        );
+        continue;
+      }
+    }
+    const nestedGo = goTypeRef(goType);
+    const inline =
+      shape.ref || shape.itemRef ? null : inlineObject(iface, name, field);
+    const innerIface =
+      inline?.iface ?? interfaces.get(shape.ref ?? shape.itemRef);
+    if (!innerIface) continue;
+    const isList = inline ? inline.list : Boolean(shape.itemRef);
+    let innerSchema = prop ?? null;
+    if (isList && innerSchema)
+      innerSchema = deref(spec, innerSchema).items ?? null;
+    const innerGo =
+      (nestedGo && go.has(nestedGo.name) ? nestedGo.name : null) ??
+      (innerSchema && go.has(refName(innerSchema))
+        ? refName(innerSchema)
+        : null);
+    findings.push(
+      ...compareReader(
+        ctx,
+        innerIface,
+        innerSchema,
+        innerGo,
+        `${where}.${name}${isList ? "[]" : ""}`,
+        seen,
+      ),
+    );
+  }
+  return findings;
+}
+
+// ---------------------------------------------------------------------------
+// The repositories (src/models/repositories) say which reader type each route
+// is read into: apiFetch<Type>("/v1/path", { method }). That ties a reader to
+// its route's answer whatever the reader is called.
+
+function readBalanced(text, i, open, close) {
+  let depth = 0;
+  const start = i;
+  for (; i < text.length; i += 1) {
+    if (text[i] === open) depth += 1;
+    if (text[i] === close && text[i - 1] !== "=") {
+      depth -= 1;
+      if (depth === 0) return { body: text.slice(start + 1, i), end: i + 1 };
+    }
+  }
+  return null;
+}
+
+/** Every apiFetch<T>(path, { method }) in a file: { type, method, path, line }. */
+export function readApiCalls(text) {
+  const out = [];
+  for (const m of text.matchAll(/apiFetch</g)) {
+    const generic = readBalanced(text, m.index + "apiFetch".length, "<", ">");
+    if (!generic) continue;
+    let i = generic.end;
+    while (/\s/.test(text[i])) i += 1;
+    if (text[i] !== "(") continue;
+    const args = readBalanced(text, i, "(", ")")?.body ?? "";
+    i += 1;
+    while (/\s/.test(text[i])) i += 1;
+    const quote = text[i];
+    if (!"`\"'".includes(quote)) continue;
+    let path = "";
+    for (i += 1; i < text.length && text[i] !== quote; i += 1) {
+      if (quote === "`" && text[i] === "$" && text[i + 1] === "{") {
+        const expr = readBalanced(text, i + 1, "{", "}");
+        if (!expr) break;
+        path += "{p}";
+        i = expr.end - 1;
+        continue;
+      }
+      path += text[i];
+    }
+    const method = /method:\s*["'](\w+)["']/.exec(args)?.[1] ?? "GET";
+    out.push({
+      type: generic.body.trim(),
+      method,
+      path: path.split("?")[0],
+      line: text.slice(0, m.index).split("\n").length,
+    });
+  }
+  return out;
+}
+
+/**
+ * The reader a call's type names and the schema it reads: Page<X> reads the
+ * items of the answer, X[] each element, X the answer. Null when the type is
+ * not one reader interface or the route documents no answer.
+ */
+export function readerOfCall(spec, call, interfaces) {
+  let type = call.type.replace(/\s*\|\s*(undefined|null)\b/g, "").trim();
+  let wrap = "one";
+  const page = /^Page<(\w+)>$/.exec(type);
+  if (page) {
+    type = page[1];
+    wrap = "page";
+  } else if (/^\w+\[\]$/.test(type)) {
+    type = type.slice(0, -2);
+    wrap = "list";
+  }
+  if (!interfaces.has(type)) return null;
+  const segments = call.path
+    .split("/")
+    .filter(Boolean)
+    .map((seg) =>
+      seg.includes("{p}") && seg !== "{p}" ? seg.replace(/\{p\}/g, "") : seg,
+    );
+  const template = matchPath(spec, `/api/${segments.join("/")}`);
+  if (!template) return null;
+  let schema = responseSchema(spec, call.method, template);
+  if (!schema) return null;
+  if (wrap === "page") schema = schemaProps(spec, schema).props.items;
+  if (wrap === "page" || wrap === "list")
+    schema = schema && deref(spec, schema).items;
+  if (!schema) return null;
+  return { iface: type, schema, template, method: call.method };
+}
