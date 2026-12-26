@@ -250,8 +250,9 @@ func ActOnReportDays(ctx context.Context, tx pgx.Tx, id, action string, days int
 }
 
 // ReportCaseParties are the accounts a staff decision on a reported subject is about: whoever the subject belongs to
-// (SubjectOwner), the designer a reported review is about, and everyone with an open report on it (block signals
-// included), since one decision answers them all.
+// (SubjectOwner), the designer a reported review is about, every member a reported conversation has had (whoever's
+// messages or membership the decision acts on), and everyone with an open report on it (block signals included),
+// since one decision answers them all.
 func ReportCaseParties(ctx context.Context, tx pgx.Tx, kind, subjectID string) ([]string, error) {
 	effective := kind
 	if kind == "live" && strings.HasPrefix(subjectID, "live_comment:") {
@@ -269,6 +270,17 @@ func ReportCaseParties(ctx context.Context, tx pgx.Tx, kind, subjectID string) (
 			return nil, err
 		}
 		out = append(out, designer)
+	}
+	if effective == "conversation" {
+		rows, err := tx.Query(ctx, `SELECT account_id::text FROM conversation_member WHERE conversation_id::text = $1`, subjectID)
+		if err != nil {
+			return nil, err
+		}
+		members, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, members...)
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT reporter_id::text FROM report WHERE subject_kind = $1 AND subject_id = $2
 		AND status = 'open' AND reporter_id IS NOT NULL`, kind, subjectID)
