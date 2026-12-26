@@ -50,6 +50,10 @@ type Client interface {
 // ErrUnavailable is any failure to get an answer from the worker.
 var ErrUnavailable = errors.New("tryon worker unavailable")
 
+// ErrRefused is the worker's 422 answer: this fit failed or cannot be made (no draped garment), so asking again
+// within its window gets the same answer and a later ask starts a new fit job.
+var ErrRefused = errors.New("tryon worker refused the fit")
+
 // HTTP calls the worker at BaseURL. When Token is set, each request carries
 // the Google ID token it returns for the worker's URL, which the worker checks.
 type HTTP struct {
@@ -154,6 +158,9 @@ func (h *HTTP) fit(ctx context.Context, req FitRequest) (*FitResult, error) {
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+	}
+	if resp.StatusCode == http.StatusUnprocessableEntity {
+		return nil, fmt.Errorf("%w: status %d", ErrRefused, resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
 		return nil, fmt.Errorf("%w: status %d", ErrUnavailable, resp.StatusCode)

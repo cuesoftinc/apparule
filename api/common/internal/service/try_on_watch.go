@@ -104,10 +104,10 @@ func (s *Services) finishTryOnWatch(ctx context.Context, w repository.TryOnWatch
 	if p.DeletionPending || p.Suspended {
 		return end()
 	}
-	key, _, err := s.fitFor(ctx, p, w.PostID)
+	key, _, err := s.fitFor(ctx, p, w.PostID, w.MeasuresHash)
 	if err != nil {
 		var e *Error
-		if errors.Is(err, repository.ErrNotFound) || (errors.As(err, &e) && e.Status < http.StatusInternalServerError) {
+		if errors.Is(err, repository.ErrNotFound) || (errors.As(err, &e) && (e.Status < http.StatusInternalServerError || e.Code == "tryon_fit_refused")) {
 			return end()
 		}
 		return false, false, err

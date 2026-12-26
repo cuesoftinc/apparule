@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -206,5 +207,43 @@ func TestALeftTryOnFitIsNotifiedOnceWhenReady(t *testing.T) {
 	e.exec(t, `UPDATE try_on_watch SET created_at = now() - interval '2 hours' WHERE account_id = $1`, viewer.AccountID)
 	if n := pass(); n.Expired != 1 || watches() != 0 {
 		t.Fatalf("an old watch: %+v", n)
+	}
+
+	// A fit the worker refused (422: failed in its window, or no draped garment) ends the watch: asking every pass for
+	// the rest of the hour would start a new fit job in every window.
+	if r := e.call(t, viewer, "PUT", "/api/v1/me/body/look", map[string]any{"skin_tone": "light_medium"}); r.Status != 200 {
+		t.Fatalf("choose a skin tone: %d %s", r.Status, r.Raw)
+	}
+	if r := fit(); r.Status != 202 || open() != 1 {
+		t.Fatalf("fifth fit: %d, %d open", r.Status, open())
+	}
+	fake.Answer = func(tryon.FitRequest) (*tryon.FitResult, error) {
+		return nil, fmt.Errorf("%w: status 422", tryon.ErrRefused)
+	}
+	leave()
+	before := len(fake.Calls())
+	if n := pass(); n.Ended != 1 || watches() != 0 || len(fake.Calls()) != before+1 || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
+		t.Fatalf("a refused fit: %+v, %d watches, %d calls", n, watches(), len(fake.Calls())-before)
+	}
+	if r := fit(); r.Status != 503 {
+		t.Fatalf("the app still sees a refused fit as busy: %d %s", r.Status, r.Raw)
+	}
+
+	// The shopper changed their look after asking: the sweep ends the watch without starting the new fit or announcing it.
+	fake.Answer = processing
+	e.exec(t, `DELETE FROM try_on_watch WHERE account_id = $1`, viewer.AccountID)
+	if r := e.call(t, viewer, "PUT", "/api/v1/me/body/look", map[string]any{"skin_tone": "very_deep"}); r.Status != 200 {
+		t.Fatalf("choose a skin tone: %d %s", r.Status, r.Raw)
+	}
+	if r := fit(); r.Status != 202 || open() != 1 {
+		t.Fatalf("sixth fit: %d, %d open", r.Status, open())
+	}
+	if r := e.call(t, viewer, "PUT", "/api/v1/me/body/look", map[string]any{"skin_tone": "ebony"}); r.Status != 200 {
+		t.Fatalf("change the look: %d %s", r.Status, r.Raw)
+	}
+	leave()
+	before = len(fake.Calls())
+	if n := pass(); n.Ended != 1 || watches() != 0 || len(fake.Calls()) != before || e.notices2(t, viewer.AccountID, service.KindTryOnReady) != 1 {
+		t.Fatalf("changed measures: %+v, %d watches, %d new calls", n, watches(), len(fake.Calls())-before)
 	}
 }

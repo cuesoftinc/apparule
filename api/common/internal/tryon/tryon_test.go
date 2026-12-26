@@ -59,6 +59,18 @@ func TestFitRefusesWhatItCannotTrust(t *testing.T) {
 	}
 }
 
+func TestA422IsARefusedFitNotAnOutage(t *testing.T) {
+	// The worker answers 422 for a fit that failed in this window or cannot be made; asking again starts a new job.
+	_, err := serve(t, 422, `{"status":"failed"}`, nil).Fit(context.Background(), FitRequest{})
+	if !errors.Is(err, ErrRefused) || errors.Is(err, ErrUnavailable) {
+		t.Fatalf("err = %v, want ErrRefused only", err)
+	}
+	// Other 4xx (a token the worker refuses) stay an outage to retry.
+	if _, err := serve(t, 403, `{}`, nil).Fit(context.Background(), FitRequest{}); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("403: err = %v, want ErrUnavailable", err)
+	}
+}
+
 func TestFitSendsTheCallersIdentityToken(t *testing.T) {
 	var auth, audience string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

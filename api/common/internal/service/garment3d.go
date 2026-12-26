@@ -443,7 +443,7 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 	if err := s.take(ctx, p, ratelimit.Rule{Name: "tryon_fit", Max: 30, Window: time.Minute}); err != nil {
 		return nil, err
 	}
-	key, hash, err := s.fitFor(ctx, p, postID)
+	key, hash, err := s.fitFor(ctx, p, postID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +464,9 @@ func (s *Services) FitTryOn(ctx context.Context, p *Principal, postID string) (*
 
 // fitFor is the stored key of p's fit of the post, asking the worker for it when none is cached ("" while the worker
 // is still making it), and the fit's measures hash.
-func (s *Services) fitFor(ctx context.Context, p *Principal, postID string) (key, hash string, err error) {
+// want, when set, is the measures hash a watch asked about: a different one now (the shopper changed their measures or
+// look) is refused before any fit is started, so the sweep never makes or announces a fit nobody asked for.
+func (s *Services) fitFor(ctx context.Context, p *Principal, postID, want string) (key, hash string, err error) {
 	var (
 		garment  *repository.Garment3DRow
 		measures = map[string]float64{}
@@ -505,12 +507,18 @@ func (s *Services) fitFor(ctx context.Context, p *Principal, postID string) (key
 	if err != nil {
 		return "", "", err
 	}
+	if want != "" && hash != want {
+		return "", hash, conflict("measures_changed", "The measures changed since this fit was asked for")
+	}
 	if cached != "" {
 		return cached, hash, nil
 	}
 	res, err := s.TryOnFitter.Fit(ctx, tryon.FitRequest{PostID: postID, GarmentGLBKey: *garment.GLBKey, Wearer: wearer, Measures: measures, Look: &tryon.Look{Hair: look.Hair, HairColour: look.HairColour, SkinTone: look.SkinTone}, MeasuresHash: hash})
 	if err != nil {
 		slog.WarnContext(ctx, "try on fit failed", "step", "tryon", "post", postID, "error", err)
+		if errors.Is(err, tryon.ErrRefused) {
+			return "", hash, tryOnFitRefused()
+		}
 		return "", hash, tryOnBusy()
 	}
 	if res.Status != "ready" {
@@ -525,6 +533,11 @@ func (s *Services) fitFor(ctx context.Context, p *Principal, postID string) (key
 		return "", hash, err
 	}
 	return res.GLBKey, hash, nil
+}
+
+// tryOnFitRefused answers the app as tryOnBusy does (it retries the same way), with its own code so a watch ends on it.
+func tryOnFitRefused() *Error {
+	return &Error{Status: http.StatusServiceUnavailable, Code: "tryon_fit_refused", Message: "Try On is busy; try again in a moment"}
 }
 
 func tryOnBusy() *Error {

@@ -9,8 +9,9 @@ import (
 
 // TryOnWatch is a shopper's fit of one post still being made (migration 0145).
 type TryOnWatch struct {
-	AccountID string
-	PostID    string
+	AccountID    string
+	PostID       string
+	MeasuresHash string
 }
 
 // WatchTryOn watches the caller's fit of a post, named by its measures hash, or marks an open watch as asked for just
@@ -59,13 +60,13 @@ func ClaimTryOnWatches(ctx context.Context, tx pgx.Tx, expired, quiet time.Time,
 			WHERE notified_at IS NULL AND polled_at < $1
 			ORDER BY polled_at LIMIT $2
 			FOR UPDATE SKIP LOCKED)
-		RETURNING account_id::text, post_id::text`, quiet, limit)
+		RETURNING account_id::text, post_id::text, measures_hash`, quiet, limit)
 	if err != nil {
 		return 0, nil, err
 	}
 	due, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TryOnWatch, error) {
 		var w TryOnWatch
-		return w, r.Scan(&w.AccountID, &w.PostID)
+		return w, r.Scan(&w.AccountID, &w.PostID, &w.MeasuresHash)
 	})
 	return tag.RowsAffected(), due, err
 }
