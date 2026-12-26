@@ -64,11 +64,10 @@ export interface EventSales {
   sold: number;
   gross_minor: number;
   currency: string;
+  /** One row per tier: the tier as GET /events/{id}/ticket-tiers reads it, and its paid sales. */
   by_tier: {
-    tier_id: string;
-    name: string;
+    tier: TicketTier;
     sold: number;
-    quantity: number;
     gross_minor: number;
   }[];
 }

@@ -28,7 +28,13 @@ export interface TryOnColour {
 export interface TryOnLook {
   post_id: string;
   title: string;
-  designer: { username: string; display_name: string };
+  designer: {
+    id?: string;
+    username: string;
+    display_name: string;
+    avatar_url?: string | null;
+    verified?: boolean;
+  };
   city: string;
   fabrics: TryOnFabric[];
   colours: TryOnColour[];
@@ -41,6 +47,8 @@ export interface TryOnLook {
   garment_3d: Garment3d | null;
   /** The shopper's previous picture of this look (R59); null before the first. */
   render: TryOnRender | null;
+  /** Whether the designer takes requests on the look (Request this is offered). */
+  takes_requests?: boolean;
 }
 
 /** Who the picture shows: the shopper's own photo, or a render of their 3D body. */
