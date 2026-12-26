@@ -252,6 +252,15 @@ jobs:
       - name: Read back api-segmentation
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-segmentation "$SEGMENTATION"
 
+      # commerce before common: from #974 commerce sends its money events on <prefix>-payments, and the common that refuses them on the
+      # results route must never meet a commerce that still sends them there. Until common is live, those events wait on its payments
+      # subscription (retried, never lost). commerce reads no database, so common's migrations need not come first.
+      - name: Deploy api-commerce
+        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --project "$PROJECT" --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-commerce,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
+
+      - name: Read back api-commerce
+        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-commerce "$COMMERCE"
+
       # common next: it runs the database migrations on start.
       - name: Deploy api-common
         run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-common --project "$PROJECT" --region "$REGION" --image "$COMMON" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-common,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
@@ -271,12 +280,6 @@ jobs:
 
       - name: Read back api-uploads
         run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-uploads "$UPLOADS"
-
-      - name: Deploy api-commerce
-        run: .github/scripts/deploy-with-retry.sh gcloud run services update apparule-api-commerce --project "$PROJECT" --region "$REGION" --image "$COMMERCE" --update-env-vars "DD_VERSION=${VERSION},DD_GIT_COMMIT_SHA=${GITHUB_SHA},DD_ENV=production,DD_SERVICE=apparule-api-commerce,DD_TRACE_REMOVE_INTEGRATION_SERVICE_NAMES_ENABLED=true" --quiet
-
-      - name: Read back api-commerce
-        run: .github/scripts/verify-cloud-run-release.sh "$PROJECT" "$REGION" "$VERSION" apparule-api-commerce "$COMMERCE"
 
       # Each of these must exist in this project and have an image: deploy-if-exists.sh fails the release on a missing digest or
       # an undeclared service (REQUIRE_DECLARED), and skips only a job the stack leaves off (the GPU drape job).

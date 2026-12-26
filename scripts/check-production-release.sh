@@ -267,6 +267,21 @@ for wf in "$staging" "$prod"; do
     problem_in "$wf" "does not deploy api-tryon and prove it ready before it deploys api-common"
 done
 
+# commerce rolls out, and production proves it serving, before common: common refuses money events on the results route (#974), so the
+# commerce that still sent them there must be gone first. Until common is live they wait on its payments subscription.
+for wf in "$staging" "$prod"; do
+  names=$(grep -nE '^      - name: ' "$wf")
+  commerce_at=$(awk -F: '/- name: Deploy api-commerce$/ { print $1; exit }' <<<"$names")
+  common_at=$(awk -F: '/- name: Deploy api-common$/ { print $1; exit }' <<<"$names")
+  [ -n "$commerce_at" ] && [ -n "$common_at" ] && [ "$commerce_at" -lt "$common_at" ] ||
+    problem_in "$wf" "does not deploy api-commerce before it deploys api-common"
+done
+names=$(grep -nE '^      - name: ' "$prod")
+readback_at=$(awk -F: '/- name: Read back api-commerce$/ { print $1; exit }' <<<"$names")
+common_at=$(awk -F: '/- name: Deploy api-common$/ { print $1; exit }' <<<"$names")
+[ -n "$readback_at" ] && [ -n "$common_at" ] && [ "$readback_at" -lt "$common_at" ] ||
+  problem_in "$prod" "does not read api-commerce back before it deploys api-common"
+
 # Prints line:value for every environment a workflow declares, in scalar, flow or block form; a block with no name prints "".
 environments_of() {
   awk '

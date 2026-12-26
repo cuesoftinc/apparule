@@ -149,6 +149,21 @@ s = s[:i] + common + s[i:]
 open(p, "w").write(s)
 PY
 case_ "staging that deploys api-common before api-tryon fails" 3 "prove it ready before it deploys api-common"
+fresh; edit .github/workflows/release-production.yml "      - name: Read back api-commerce" "      - name: Read back api-commerce later"
+case_ "production without a commerce read-back before common fails" 3 "does not read api-commerce back before it deploys api-common"
+fresh
+# Moves staging's api-commerce step back below api-common.
+python3 - "$work/t/.github/workflows/release.yml" <<'PY'
+import sys
+p = sys.argv[1]; s = open(p).read()
+k = s.index("      - name: Deploy api-commerce\n"); end = s.index("      # common next:")
+commerce = s[k:end]
+s = s[:k] + s[end:]
+m = s.index("      # media is required:")
+s = s[:m] + commerce + s[m:]
+open(p, "w").write(s)
+PY
+case_ "staging that deploys api-common before api-commerce fails" 3 "does not deploy api-commerce before it deploys api-common"
 # A staging run that built nothing still deploys and records its digests, and a run that did not fails.
 fresh; edit .github/workflows/release.yml "    if: \${{ needs.guard.result == 'success' && !cancelled() && needs.images.result == 'success' }}"$'\n'"    runs-on: ubuntu-latest"$'\n'"    environment: Sandbox"$'\n'"    permissions:"$'\n'"      contents: read"$'\n'"      id-token: write # Workload Identity Federation: no JSON keys"$'\n'"    env:"$'\n'"      REGION:" "    runs-on: ubuntu-latest"$'\n'"    environment: Sandbox"$'\n'"    permissions:"$'\n'"      contents: read"$'\n'"      id-token: write # Workload Identity Federation: no JSON keys"$'\n'"    env:"$'\n'"      REGION:"
 case_ "staging deploy job without the status check fails" 3 "so a run that built nothing would skip it and record no staging-digests"
