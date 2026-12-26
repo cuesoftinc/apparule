@@ -4,7 +4,7 @@
 // scroll session ([Decided] ranked pagination).
 import { actorUsername, handle, jsonResponse, parseLimit } from "@/mocks/http";
 import { getStore } from "@/mocks/store";
-import { sponsoredPostId, withSponsored } from "@/mocks/stories";
+import { asFeedItem, sponsoredPostId, withSponsored } from "@/mocks/stories";
 
 export async function GET(request: Request) {
   return handle(() => {
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     return jsonResponse({
       ...page,
       items: page.items.map((p) =>
-        p.id === sponsoredId ? withSponsored(p) : p,
+        asFeedItem(p.id === sponsoredId ? withSponsored(p) : p),
       ),
     });
   });

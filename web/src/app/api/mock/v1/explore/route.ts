@@ -6,6 +6,7 @@
 import { actorUsername, handle, jsonResponse, parseLimit } from "@/mocks/http";
 import { parseCategory } from "@/mocks/post-category";
 import { getStore } from "@/mocks/store";
+import { asPost } from "@/mocks/stories";
 
 export async function GET(request: Request) {
   return handle(() => {
@@ -41,23 +42,22 @@ export async function GET(request: Request) {
       maxTurnaroundDays ?? "",
       nearMe ? "1" : "",
     ].join("|");
-    return jsonResponse(
-      store.rankedPage(
-        actor,
-        fingerprint,
-        () =>
-          store.explore(
-            actor,
-            q,
-            tags,
-            priceBand,
-            maxTurnaroundDays,
-            nearMe,
-            category,
-          ),
-        url.searchParams.get("cursor"),
-        parseLimit(url),
-      ),
+    const page = store.rankedPage(
+      actor,
+      fingerprint,
+      () =>
+        store.explore(
+          actor,
+          q,
+          tags,
+          priceBand,
+          maxTurnaroundDays,
+          nearMe,
+          category,
+        ),
+      url.searchParams.get("cursor"),
+      parseLimit(url),
     );
+    return jsonResponse({ ...page, items: page.items.map(asPost) });
   });
 }

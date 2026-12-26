@@ -7,6 +7,10 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(request: Request, { params }: Params) {
   return handle(async () => {
     const { id } = await params;
-    return jsonResponse(tryOnLook(id, actorUsername(request)));
+    // The API's TryOnLook always sends its fit points; the mock has none to show.
+    return jsonResponse({
+      fit_points: [],
+      ...tryOnLook(id, actorUsername(request)),
+    });
   });
 }

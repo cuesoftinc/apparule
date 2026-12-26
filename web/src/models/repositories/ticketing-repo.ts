@@ -88,15 +88,15 @@ export const invitesRepo = {
       `/v1/me/event-invites${state ? `?state=${state}` : ""}`,
     ),
 
-  /** POST /event-invites/{id}/accept */
+  /** POST /event-invites/{id}/accept: the API answers with the invite as the host reads it. */
   accept: (inviteId: string) =>
-    apiFetch<MyEventInvite>(`/v1/event-invites/${inviteId}/accept`, {
+    apiFetch<EventInvite>(`/v1/event-invites/${inviteId}/accept`, {
       method: "POST",
     }),
 
-  /** POST /event-invites/{id}/decline */
+  /** POST /event-invites/{id}/decline: the API answers with the invite as the host reads it. */
   decline: (inviteId: string) =>
-    apiFetch<MyEventInvite>(`/v1/event-invites/${inviteId}/decline`, {
+    apiFetch<EventInvite>(`/v1/event-invites/${inviteId}/decline`, {
       method: "POST",
     }),
 };

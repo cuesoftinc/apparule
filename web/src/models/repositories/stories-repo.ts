@@ -1,7 +1,12 @@
 // Stories repository — api.md §2.6: tray, an account's stories, views,
 // viewers (author only), delete, reply.
 import { ApiError, apiFetch, type Page } from "@/lib/api";
-import type { Story, StoryTrayItem, StoryViewers } from "../entities/story";
+import type {
+  Story,
+  StoryReaction,
+  StoryTrayItem,
+  StoryViewerPage,
+} from "../entities/story";
 import { uuid } from "@/lib/uuid";
 
 export const storiesRepo = {
@@ -10,11 +15,11 @@ export const storiesRepo = {
 
   /** GET /v1/profiles/{username}/stories — 404 when none or not allowed reads as an empty list. */
   forAccount: (username: string) =>
-    apiFetch<Page<Story>>(
+    apiFetch<{ items: Story[] }>(
       `/v1/profiles/${encodeURIComponent(username)}/stories`,
-    ).catch((e: unknown): Page<Story> => {
+    ).catch((e: unknown): { items: Story[] } => {
       if (e instanceof ApiError && (e.status === 404 || e.status === 410)) {
-        return { items: [], next_cursor: null };
+        return { items: [] };
       }
       throw e;
     }),
@@ -37,14 +42,15 @@ export const storiesRepo = {
     apiFetch<void>("/v1/stories/views", { method: "POST", json: { ids } }),
 
   /** GET /v1/stories/{id}/viewers — author only. */
-  viewers: (id: string) => apiFetch<StoryViewers>(`/v1/stories/${id}/viewers`),
+  viewers: (id: string) =>
+    apiFetch<StoryViewerPage>(`/v1/stories/${id}/viewers`),
 
   /** DELETE /v1/stories/{id} — the author removes it at once. */
   remove: (id: string) =>
     apiFetch<void>(`/v1/stories/${id}`, { method: "DELETE" }),
 
   /** POST /v1/stories/{id}/reply — a reply or a quick reaction. */
-  reply: (id: string, input: { body?: string; reaction?: string }) =>
+  reply: (id: string, input: { body?: string; reaction?: StoryReaction }) =>
     apiFetch<unknown>(`/v1/stories/${id}/reply`, {
       method: "POST",
       json: input,

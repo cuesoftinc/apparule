@@ -181,16 +181,24 @@ export interface AdReport {
   rows: AdReportRow[];
 }
 
+/** The VAT line of a receipt (API AdVat, C67). */
+export interface AdReceiptVat {
+  /** Basis points: 750 is 7.5%. */
+  rate_bps: number;
+  amount_minor: number;
+  reason: string;
+}
+
 export interface AdReceipt {
   id: string;
   number: string;
   campaign_id: string;
   campaign_name?: string;
+  /** The budget; VAT is its own line and the amount paid is the two. */
   amount_minor: number;
   currency: string;
-  vat_minor?: number;
-  vat_rate_bp?: number;
-  provider?: "paystack" | "stripe";
+  vat?: AdReceiptVat;
+  provider?: "paystack" | "stripe" | "apple_iap" | "promo_credit";
   provider_reference?: string;
   issued_at: string;
   pdf_url?: string;

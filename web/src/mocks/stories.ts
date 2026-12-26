@@ -5,19 +5,29 @@ import type {
   Post,
   Story,
   StoryAccount,
+  StoryLook,
+  StoryMedia,
   StoryTrayItem,
   StoryViewer,
-  StoryViewers,
+  StoryViewerPage,
 } from "@/models";
-import { lookTitle } from "@/lib/look-title";
 import { MockApiError } from "./http";
 import type { MockStore } from "./store";
 import { uuid } from "@/lib/uuid";
 
 const HOUR = 60 * 60 * 1000;
 
-export interface StoryRow extends Story {
+/** A stored story: the API's Story is read from it (`storyView`), with the look resolved at read time as the API does. */
+export interface StoryRow {
+  id: string;
   author: string;
+  kind: Story["kind"];
+  media: StoryMedia;
+  audience: Story["audience"];
+  text_overlay: string | null;
+  look_post_id: string | null;
+  created_at: string;
+  expires_at: string;
   deleted?: boolean;
 }
 
@@ -25,7 +35,7 @@ export interface ViewRow {
   story_id: string;
   username: string;
   viewed_at: string;
-  reaction?: string;
+  reaction: StoryViewer["reaction"];
   replied: boolean;
 }
 
@@ -41,17 +51,17 @@ function story(
   author: string,
   file: string,
   text: string | null,
-  look: Story["look"],
+  lookPostId: string | null,
   createdHoursAgo: number,
 ): StoryRow {
   return {
     id,
     author,
-    media_url: `/demo/${file}`,
-    media_kind: "photo",
+    kind: "photo",
+    media: { url: `/demo/${file}`, width: 1080, height: 1920 },
+    audience: "followers",
     text_overlay: text,
-    look,
-    seen: false,
+    look_post_id: lookPostId,
     created_at: hoursAgo(createdHoursAgo),
     expires_at: hoursAgo(createdHoursAgo - 24),
   };
@@ -64,12 +74,7 @@ export function seedStories(): StoryRow[] {
       "amara.designs",
       "outfit-w01.jpg",
       "Ankara maxi skirt, cut to your measure.",
-      {
-        post_id: "post-ankara-gown",
-        title: "Ankara Maxi Skirt",
-        price_minor: 4_500_000,
-        currency: "NGN",
-      },
+      "post-ankara-gown",
       5,
     ),
     story(
@@ -77,12 +82,7 @@ export function seedStories(): StoryRow[] {
       "amara.designs",
       "outfit-w16.jpg",
       "Matching prints for two.",
-      {
-        post_id: "post-print-couple",
-        title: "Print Couple Set",
-        price_minor: null,
-        currency: "NGN",
-      },
+      "post-print-couple",
       3,
     ),
     story(
@@ -98,12 +98,7 @@ export function seedStories(): StoryRow[] {
       "maisonbisi",
       "outfit-w13.jpg",
       "Little senator, ready in three weeks.",
-      {
-        post_id: "post-asooke-set",
-        title: "Little Senator",
-        price_minor: 6_200_000,
-        currency: "NGN",
-      },
+      "post-asooke-set",
       4,
     ),
     story("story-bisi-2", "maisonbisi", "outfit-w00.jpg", null, null, 1),
@@ -112,12 +107,7 @@ export function seedStories(): StoryRow[] {
       "tunde.o",
       "outfit-w17.jpg",
       "New grey agbada, ready in five days.",
-      {
-        post_id: "post-agbada",
-        title: "Aso Oke Agbada",
-        price_minor: 9_000_000,
-        currency: "NGN",
-      },
+      "post-agbada",
       7,
     ),
     story(
@@ -133,14 +123,14 @@ export function seedStories(): StoryRow[] {
 
 /** Viewers of amara.designs' stories (the own-story frames). */
 export function seedViews(): ViewRow[] {
-  const rows: [string, string, number, string | undefined, boolean][] = [
-    ["story-amara-1", "ada.eze", 2, "heart", false],
-    ["story-amara-1", "maisonbisi", 2, undefined, false],
-    ["story-amara-1", "kiki.adeyemi", 3, "heart", true],
-    ["story-amara-1", "tola.mak", 5, undefined, false],
-    ["story-amara-1", "chidi.n", 6, "heart", false],
-    ["story-amara-2", "funmi.b", 1, undefined, false],
-    ["story-amara-2", "ada.eze", 2, "heart", false],
+  const rows: [string, string, number, ViewRow["reaction"], boolean][] = [
+    ["story-amara-1", "ada.eze", 2, "love", false],
+    ["story-amara-1", "maisonbisi", 2, null, false],
+    ["story-amara-1", "kiki.adeyemi", 3, "love", true],
+    ["story-amara-1", "tola.mak", 5, null, false],
+    ["story-amara-1", "chidi.n", 6, "love", false],
+    ["story-amara-2", "funmi.b", 1, null, false],
+    ["story-amara-2", "ada.eze", 2, "love", false],
   ];
   return rows.map(([story_id, username, h, reaction, replied]) => ({
     story_id,
@@ -151,15 +141,71 @@ export function seedViews(): ViewRow[] {
   }));
 }
 
-function accountOf(store: MockStore, username: string): StoryAccount {
+/** The API's AccountRef of an account. */
+function accountOf(
+  store: MockStore,
+  username: string,
+): StoryAccount & { id: string; is_designer: boolean; verified: boolean } {
   const account = store.accountByUsername(username);
   const designer = store.designerByUsername(username);
   const post = store.posts.find((p) => p.designer.username === username);
   return {
+    id: account.id,
     username,
     display_name: account.display_name,
     avatar_url:
       account.avatar_url ?? designer?.avatar_url ?? post?.media[0]?.url ?? null,
+    is_designer: Boolean(designer),
+    verified: designer?.verified ?? false,
+  };
+}
+
+/** The tagged look as the API reads it from the post: caption, price in its currency, designer. */
+function storyLook(store: MockStore, postId: string | null): StoryLook | null {
+  if (!postId) return null;
+  const post = store.posts.find((p) => p.id === postId);
+  if (!post) return null;
+  return {
+    post_id: post.id,
+    caption: post.caption,
+    ...(post.base_price_cents !== null
+      ? {
+          price: {
+            amount_minor: post.base_price_cents,
+            currency: post.currency,
+          },
+        }
+      : {}),
+    designer: accountOf(store, post.designer.username),
+  };
+}
+
+/** One stored story as the API answers it to `viewerUsername`. */
+export function storyView(
+  store: MockStore,
+  row: StoryRow,
+  viewerUsername: string,
+): Story {
+  const viewer = store.accountByUsername(viewerUsername);
+  const own = row.author === viewerUsername;
+  const look = storyLook(store, row.look_post_id);
+  return {
+    id: row.id,
+    author: accountOf(store, row.author),
+    kind: row.kind,
+    media: row.media,
+    audience: row.audience,
+    text_overlay: row.text_overlay,
+    ...(look ? { look } : {}),
+    seen: own || store.storySeen.has(`${viewer.id}:${row.id}`),
+    ...(own
+      ? {
+          view_count: store.storyViews.filter((v) => v.story_id === row.id)
+            .length,
+        }
+      : {}),
+    created_at: row.created_at,
+    expires_at: row.expires_at,
   };
 }
 
@@ -279,21 +325,20 @@ export function accountStories(
   ) {
     throw new MockApiError("not_found", "Story not found", 404);
   }
-  return rows.map((row) => ({
-    id: row.id,
-    media_url: row.media_url,
-    media_kind: row.media_kind,
-    text_overlay: row.text_overlay,
-    look: row.look,
-    created_at: row.created_at,
-    expires_at: row.expires_at,
-    seen:
-      username === viewerUsername ||
-      store.storySeen.has(`${viewer.id}:${row.id}`),
-  }));
+  return rows.map((row) => storyView(store, row, viewerUsername));
 }
 
 export const STORIES_PER_DAY = 30;
+
+/** The quick reactions the API takes on a story (service/stories_reply.go). */
+export const STORY_REACTIONS: ViewRow["reaction"][] = [
+  "love",
+  "fire",
+  "clap",
+  "laugh",
+  "wow",
+  "sad",
+];
 
 /** POST /stories (api.md §2.6): one story from an uploaded item. */
 export function createStory(
@@ -339,7 +384,6 @@ export function createStory(
     );
   }
   const media = store.getMedia(input.media_id);
-  let look: Story["look"] = null;
   if (input.look_post_id) {
     const post = store.posts.find(
       (p) => p.id === input.look_post_id && p.designer.username === username,
@@ -347,22 +391,22 @@ export function createStory(
     if (!post) {
       throw new MockApiError("not_found", "Look not found", 404);
     }
-    look = {
-      post_id: post.id,
-      title: lookTitle(post.caption),
-      price_minor: post.base_price_cents,
-      currency: post.currency,
-    };
   }
   const now = new Date().toISOString();
+  const video = media.contentType.startsWith("video/");
   const row: StoryRow = {
     id: `story-${uuid()}`,
     author: username,
-    media_url: `/api/mock/v1/media/${input.media_id}`,
-    media_kind: media.contentType.startsWith("video/") ? "video" : "photo",
+    kind: video ? "video" : "photo",
+    media: {
+      url: `/api/mock/v1/media/${input.media_id}`,
+      width: 1080,
+      height: 1920,
+      ...(video ? { duration_ms: 15_000 } : {}),
+    },
+    audience,
     text_overlay: text || null,
-    look,
-    seen: false,
+    look_post_id: input.look_post_id ?? null,
     created_at: now,
     expires_at: new Date(Date.now() + 24 * HOUR).toISOString(),
   };
@@ -386,6 +430,7 @@ export function markSeen(
       story_id: id,
       username: viewerUsername,
       viewed_at: new Date().toISOString(),
+      reaction: null,
       replied: false,
     });
   }
@@ -395,7 +440,7 @@ export function storyViewers(
   store: MockStore,
   storyId: string,
   viewerUsername: string,
-): StoryViewers {
+): StoryViewerPage {
   const row = store.stories.find((s) => s.id === storyId);
   if (!row || row.author !== viewerUsername || !visible(row)) {
     throw new MockApiError("not_found", "Story not found", 404);
@@ -409,12 +454,7 @@ export function storyViewers(
     reaction: v.reaction,
     replied: v.replied,
   }));
-  return {
-    items,
-    seen_count: items.length,
-    reaction_count: items.filter((v) => v.reaction).length,
-    next_cursor: null,
-  };
+  return { items, next_cursor: null };
 }
 
 export function deleteStory(
@@ -442,12 +482,21 @@ export function replyToStory(
   if (!input.body?.trim() && !input.reaction) {
     throw new MockApiError("validation_failed", "Say something first", 422);
   }
+  const reaction = input.reaction as ViewRow["reaction"] | undefined;
+  if (reaction !== undefined && !STORY_REACTIONS.includes(reaction!)) {
+    // The API refuses any other name (service/stories_reply.go).
+    throw new MockApiError(
+      "validation_failed",
+      "reaction must be love, fire, clap, laugh, wow or sad",
+      422,
+    );
+  }
   markSeen(store, viewerUsername, [storyId]);
   const view = store.storyViews.find(
     (v) => v.story_id === storyId && v.username === viewerUsername,
   );
   if (view) {
-    if (input.reaction) view.reaction = input.reaction;
+    if (reaction) view.reaction = reaction;
     if (input.body?.trim()) view.replied = true;
   }
 }
@@ -466,6 +515,39 @@ export function sponsoredPostId(
       !store.blockedEither(viewerUsername, p.designer.username),
   );
   return candidate?.id ?? null;
+}
+
+/** The keys model.FeedItem adds to model.Post: a plain Post answer never has them. */
+const FEED_ONLY = [
+  "kind",
+  "duration_ms",
+  "view_count",
+  "repost_count",
+  "reposted",
+  "reposted_by",
+  "playback",
+  "sponsored",
+] as const;
+
+/** A post as a plain model.Post answer (explore, saved, a profile's posts). */
+export function asPost(post: Post): Post {
+  const out = { ...post } as Record<string, unknown>;
+  for (const key of FEED_ONLY) delete out[key];
+  return out as unknown as Post;
+}
+
+/** A post as a feed card (model.FeedItem): the post plus its kind and views, always sent. */
+export function asFeedItem(
+  post: Post,
+): Post & { kind: string; view_count: number } {
+  const p = post as Post & { view_count?: number };
+  return {
+    ...p,
+    kind: p.kind ?? "image",
+    view_count: p.view_count ?? 0,
+    repost_count: p.repost_count ?? 0,
+    reposted: p.reposted ?? false,
+  };
 }
 
 export function withSponsored(post: Post): Post {

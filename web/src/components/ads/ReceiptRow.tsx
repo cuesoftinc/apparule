@@ -11,13 +11,23 @@ import { formatDayMonthYear } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
-/** "VAT 7.5% included" or the zero-rated reason. */
+/** What was paid: the budget and its VAT line. */
+export function receiptPaid(receipt: AdReceipt): number {
+  return receipt.amount_minor + (receipt.vat?.amount_minor ?? 0);
+}
+
+/**
+ * "VAT 7.5% included", or at a 0% rate the API's own reason: a zero-rated
+ * export, promotion credit, or tax Apple collects. Only a 0% line that gives
+ * no reason says zero-rated.
+ */
 export function receiptVatNote(receipt: AdReceipt): string {
-  const rate = receipt.vat_rate_bp;
+  const rate = receipt.vat?.rate_bps;
   if (rate === undefined) return "";
-  return rate === 0
-    ? tNow("VAT 0% (zero-rated)")
-    : tNow("VAT {vatRate} included", { vatRate: formatVatRate(rate) });
+  if (rate !== 0)
+    return tNow("VAT {vatRate} included", { vatRate: formatVatRate(rate) });
+  const reason = receipt.vat?.reason?.trim();
+  return reason ? reason : tNow("VAT 0% (zero-rated)");
 }
 
 // From 1024 the receipts read as a table: the campaign, the date, the
@@ -83,7 +93,7 @@ export function ReceiptRow({
         {note}
       </span>
       <span className="tnum text-body font-semibold text-text lg:text-end">
-        {formatMoney(receipt.amount_minor, receipt.currency)}
+        {formatMoney(receiptPaid(receipt), receipt.currency)}
       </span>
       <ChevronRight size={18} className="shrink-0 text-text-2" aria-hidden />
     </Link>

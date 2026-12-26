@@ -41,38 +41,67 @@ export interface StoryTrayItem {
   sponsored?: StoryAdServe;
 }
 
-/** The look a story tags: a chip under the caption opens that post. */
+/** The look a story tags: a chip under the caption opens that post (API StoryLook). */
 export interface StoryLook {
   post_id: string;
-  title: string;
-  price_minor: number | null;
-  currency: string;
+  /** The post's caption; the chip shows its start (lookTitle). */
+  caption?: string;
+  /** In the look's own currency; absent when it is quoted on request. */
+  price?: { amount_minor: number; currency: string };
+  designer?: StoryAccount & { id: string };
 }
 
-/** One story of an account: GET /profiles/{username}/stories. */
+/** The picture or clip of a story, signed (API StoryMedia). */
+export interface StoryMedia {
+  url: string;
+  poster_url?: string;
+  width: number;
+  height: number;
+  duration_ms?: number;
+}
+
+/** One story of an account: GET /profiles/{username}/stories (API Story). */
 export interface Story {
   id: string;
-  media_url: string;
-  media_kind: "photo" | "video";
+  author: StoryAccount & { id: string };
+  kind: "photo" | "video";
+  media: StoryMedia;
+  audience: "followers" | "everyone";
   text_overlay: string | null;
-  look: StoryLook | null;
+  /** Absent when the story tags no look, or the look is hidden from the viewer. */
+  look?: StoryLook;
   seen: boolean;
+  /** The author's own stories only. */
+  view_count?: number;
   created_at: string;
   expires_at: string;
+  /** Five reporters hid it pending review; the author sees Under review. */
+  under_review?: boolean;
 }
+
+/** The quick reactions a story takes (the API refuses any other name). */
+export type StoryReaction = "love" | "fire" | "clap" | "laugh" | "wow" | "sad";
 
 export interface StoryViewer {
   account: StoryAccount;
   viewed_at: string;
-  /** The quick reaction the viewer sent (a heart), if any. */
-  reaction?: string;
+  /** The quick reaction the viewer sent, null when none. */
+  reaction: StoryReaction | null;
   /** The viewer replied; the row opens the direct conversation. */
   replied: boolean;
 }
 
-export interface StoryViewers {
+/** GET /stories/{id}/viewers: one page of viewers, newest first. */
+export interface StoryViewerPage {
   items: StoryViewer[];
-  seen_count: number;
-  reaction_count: number;
   next_cursor: string | null;
+}
+
+/** The viewer page with the counts the web shows (from the story's view_count and the page). */
+export interface StoryViewers extends StoryViewerPage {
+  seen_count: number;
+  /** Reactions on the viewers loaded so far; the API sends no total. */
+  reaction_count: number;
+  /** "12+" while more viewers than the first page exist, else "12". */
+  reaction_label: string;
 }

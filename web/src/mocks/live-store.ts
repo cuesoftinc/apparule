@@ -55,6 +55,7 @@ const person = (
   display_name,
   avatar_url,
   is_designer,
+  verified: false,
 });
 
 const HOSTS = {
@@ -593,6 +594,7 @@ export class LiveStore {
       display_name: account.display_name,
       avatar_url: account.avatar_url,
       is_designer: account.designer.enabled,
+      verified: getStore().designerByUsername(username)?.verified ?? false,
     };
   }
 
@@ -702,7 +704,9 @@ export class LiveStore {
   comments(id: string, limit: number): Page<LiveComment> {
     const s = this.find(id);
     return {
-      items: JSON.parse(JSON.stringify(s.comments.slice(-limit))),
+      items: JSON.parse(JSON.stringify(s.comments.slice(-limit))).map(
+        (c: LiveComment) => ({ pinned: false, ...c }),
+      ),
       next_cursor: null,
     };
   }
@@ -1589,10 +1593,8 @@ export class LiveStore {
     const by_tier = tiers.map((t) => {
       const rows = paid.filter((o) => o.tier_id === t.id);
       return {
-        tier_id: t.id,
-        name: t.name,
+        tier: this.tierView(t),
         sold: rows.reduce((n, o) => n + o.quantity, 0),
-        quantity: t.quantity,
         gross_minor: rows.reduce((n, o) => n + o.amount_minor, 0),
       };
     });
@@ -1726,7 +1728,7 @@ export class LiveStore {
   myInvites(viewer: string, state?: string | null): Page<MyEventInvite> {
     const items = this.invites
       .filter(
-        (i) =>
+        (i): i is StoredInvite & { state: MyEventInvite["state"] } =>
           i.invitee === viewer &&
           i.state !== "withdrawn" &&
           (!state || i.state === state),
@@ -1736,7 +1738,9 @@ export class LiveStore {
     return { items, next_cursor: null };
   }
 
-  private myInviteView(i: StoredInvite): MyEventInvite {
+  private myInviteView(
+    i: StoredInvite & { state: MyEventInvite["state"] },
+  ): MyEventInvite {
     const e = this.findEvent(i.event_id).event;
     return {
       id: i.id,
@@ -1760,7 +1764,7 @@ export class LiveStore {
     viewer: string,
     id: string,
     answer: "accepted" | "declined",
-  ): MyEventInvite {
+  ): EventInvite {
     const invite = this.findInvite(id);
     if (invite.invitee !== viewer) {
       throw new MockApiError("not_found", "Invite not found", 404);
@@ -1770,7 +1774,8 @@ export class LiveStore {
     }
     invite.state = answer;
     invite.responded_at = iso(this.now());
-    return this.myInviteView(invite);
+    // The API answers with the invite as the host reads it (service.RespondInvite: *model.EventInvite).
+    return this.inviteView(invite);
   }
 
   // -- seeds for the organiser flows ----------------------------------------
@@ -1923,6 +1928,8 @@ export class LiveStore {
     return this.weeks.map((week) => {
       const { events, runways } = this.weekShows(week.slug);
       return {
+        // The listing page the week was read from; the API always sends it.
+        source_url: `https://apparule.example/fashion-weeks/${week.slug}`,
         ...JSON.parse(JSON.stringify(week)),
         runway_count: runways.length,
         event_count: events.length,
@@ -1940,6 +1947,7 @@ export class LiveStore {
       .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const runways = shows.runways.map((s) => this.view(viewer, s));
     return {
+      source_url: `https://apparule.example/fashion-weeks/${week.slug}`,
       ...JSON.parse(JSON.stringify(week)),
       runway_count: runways.length,
       event_count: events.length,

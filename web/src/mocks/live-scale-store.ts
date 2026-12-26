@@ -92,6 +92,7 @@ function seedLooks(stream: LiveStream, now: number): LiveLook[] {
     price_minor: price,
     currency,
     orderable: price !== null,
+    try_on_ready: false,
   }));
 }
 
@@ -199,6 +200,7 @@ export class LiveScaleStore {
         price_minor: null,
         currency: null,
         orderable: false,
+        try_on_ready: false,
       }),
       position,
     }));

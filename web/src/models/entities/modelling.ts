@@ -25,6 +25,7 @@ export interface PortfolioItem {
   media_id: string | null;
   /** Picture shown on the 3:4 portfolio tile. */
   media_url?: string | null;
+  created_at?: string;
 }
 
 export interface PortfolioWrite {
@@ -33,7 +34,6 @@ export interface PortfolioWrite {
   occurred_on: string;
   event_id?: string | null;
   media_id?: string | null;
-  media_url?: string | null;
 }
 
 /** One tile of the discovery grid (GET /models). */
@@ -44,6 +44,8 @@ export interface ModelSummary {
   height_cm: number | null;
   bookable: boolean;
   cover_url: string | null;
+  walks_count?: number;
+  shoots_count?: number;
 }
 
 /** GET /models/{username}. */

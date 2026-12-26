@@ -39,6 +39,8 @@ interface ModelRecord {
   bookable: boolean;
   rate_note: string;
   portfolio: PortfolioItem[];
+  /** When the profile last changed; a seed reads as set up a month ago. */
+  updated_at?: string;
 }
 
 interface Booking {
@@ -116,6 +118,7 @@ function portfolio(
     event_id: null,
     media_id: null,
     media_url: PICS[pic % PICS.length],
+    created_at: new Date(Date.now() - daysAgo * DAY).toISOString(),
   }));
 }
 
@@ -370,6 +373,7 @@ export class ModelsStore {
         display_name: extra.display_name,
         avatar_url: extra.avatar_url,
         is_designer: false,
+        verified: false,
       };
     }
     const account = this.accountOf(username);
@@ -381,6 +385,7 @@ export class ModelsStore {
       display_name: designer?.display_name ?? account.display_name,
       avatar_url: account.avatar_url,
       is_designer: designer !== undefined,
+      verified: designer?.verified ?? false,
     };
   }
 
@@ -461,18 +466,13 @@ export class ModelsStore {
     return record;
   }
 
+  /** GET /me/model-profile: the API answers the same ModelProfile the public page reads. */
   mine(username: string): MyModelProfile {
     const record = this.requireModel(username);
-    return structuredClone({
-      headline: record.headline,
-      bio: record.bio,
-      height_cm: record.height_cm,
-      sizes: record.sizes,
-      city: record.city,
-      bookable: record.bookable,
+    return {
+      ...this.profileOf(username, username, record),
       rate_note: record.rate_note,
-      portfolio: record.portfolio,
-    });
+    };
   }
 
   saveMine(username: string, body: ModelProfileWrite): MyModelProfile {
@@ -503,6 +503,7 @@ export class ModelsStore {
     record.city = body.city?.trim() || null;
     record.bookable = body.bookable !== false;
     record.rate_note = (body.rate_note ?? "").trim();
+    record.updated_at = new Date().toISOString();
     return this.mine(username);
   }
 
@@ -526,8 +527,8 @@ export class ModelsStore {
       occurred_on: body.occurred_on,
       event_id: body.event_id ?? null,
       media_id: body.media_id ?? null,
-      media_url:
-        body.media_url ?? PICS[(record.portfolio.length * 3 + 2) % PICS.length],
+      media_url: PICS[(record.portfolio.length * 3 + 2) % PICS.length],
+      created_at: new Date().toISOString(),
     };
     record.portfolio.unshift(item);
     return structuredClone(item);
@@ -582,6 +583,8 @@ export class ModelsStore {
         height_cm: record.height_cm,
         bookable: record.bookable,
         cover_url: record.portfolio[0]?.media_url ?? person.avatar_url,
+        walks_count: record.portfolio.filter((p) => p.kind === "walk").length,
+        shoots_count: record.portfolio.filter((p) => p.kind !== "walk").length,
       });
     }
     rows.sort((a, b) =>
@@ -593,6 +596,14 @@ export class ModelsStore {
   get(viewer: string, username: string): ModelProfile {
     const record = this.visible(viewer, username);
     if (!record) throw new MockApiError("not_found", "Model not found", 404);
+    return this.profileOf(viewer, username, record);
+  }
+
+  private profileOf(
+    viewer: string,
+    username: string,
+    record: ModelRecord,
+  ): ModelProfile {
     const walks = record.portfolio.filter((p) => p.kind === "walk").length;
     return structuredClone({
       person: this.person(username),
@@ -607,7 +618,9 @@ export class ModelsStore {
       shoots_count: record.portfolio.length - walks,
       portfolio: record.portfolio,
       tagged_posts_count: this.taggedPostIds(username).length,
-      my_booking_open: this.canBook(viewer, record),
+      my_booking_open: viewer !== username && this.canBook(viewer, record),
+      updated_at:
+        record.updated_at ?? new Date(Date.now() - 30 * DAY).toISOString(),
     });
   }
 

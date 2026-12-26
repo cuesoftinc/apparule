@@ -115,9 +115,8 @@ export const fixtureReceipt: AdReceipt = {
   number: "R-2041",
   campaign_id: "camp-ankara-suit",
   campaign_name: "Ankara Suit Promotion",
-  amount_minor: 1_343_750,
+  amount_minor: 1_250_000,
   currency: "NGN",
-  vat_minor: 93_750,
-  vat_rate_bp: 750,
+  vat: { rate_bps: 750, amount_minor: 93_750, reason: "advertiser in Nigeria" },
   issued_at: "2026-12-04T10:00:00.000Z",
 };

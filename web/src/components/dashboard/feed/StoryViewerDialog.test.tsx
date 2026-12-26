@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError } from "@/lib/api";
-import type { Story, StoryViewers } from "@/models";
+import { reactionLabel } from "@/controllers/use-story-viewer";
+import type { Story, StoryViewerPage } from "@/models";
 
 const repo = vi.hoisted(() => ({
   tray: vi.fn(),
@@ -21,14 +22,20 @@ import { ToastProvider } from "../toast-context";
 
 const story = (id: string, over: Partial<Story> = {}): Story => ({
   id,
-  media_url: "/demo/outfit-w01.jpg",
-  media_kind: "photo",
+  author: {
+    id: "acc-1",
+    username: "amara.designs",
+    display_name: "Amara Designs",
+    avatar_url: null,
+  },
+  kind: "photo",
+  media: { url: "/demo/outfit-w01.jpg", width: 1080, height: 1920 },
+  audience: "followers",
   text_overlay: "Teal kaftan, cut to your measure.",
   look: {
     post_id: "post-1",
-    title: "Teal Kaftan",
-    price_minor: 7200,
-    currency: "GBP",
+    caption: "Teal Kaftan",
+    price: { amount_minor: 7200, currency: "GBP" },
   },
   seen: false,
   created_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
@@ -67,7 +74,7 @@ function open(props: Partial<Parameters<typeof StoryViewerDialog>[0]> = {}) {
   return handlers;
 }
 
-const viewersData: StoryViewers = {
+const viewersData: StoryViewerPage = {
   items: [
     {
       account: {
@@ -76,21 +83,20 @@ const viewersData: StoryViewers = {
         avatar_url: null,
       },
       viewed_at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-      reaction: "heart",
+      reaction: "love",
       replied: false,
     },
   ],
-  seen_count: 128,
-  reaction_count: 36,
   next_cursor: null,
 };
 
 beforeEach(() => {
   Object.values(repo).forEach((m) => m.mockReset());
+  // The API counts an author's own story views (view_count, author only).
+  const own = (u: string) => (u === "kiki.adeyemi" ? { view_count: 128 } : {});
   repo.forAccount.mockImplementation((u: string) =>
     Promise.resolve({
-      items: [story(`${u}-1`), story(`${u}-2`)],
-      next_cursor: null,
+      items: [story(`${u}-1`, own(u)), story(`${u}-2`, own(u))],
     }),
   );
   repo.markSeen.mockResolvedValue(undefined);
@@ -180,7 +186,7 @@ describe("StoryViewerDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send a heart" }));
     await waitFor(() =>
       expect(repo.reply).toHaveBeenCalledWith("amara.designs-1", {
-        reaction: "heart",
+        reaction: "love",
       }),
     );
   });
@@ -188,12 +194,18 @@ describe("StoryViewerDialog", () => {
   it("own: Seen by N and reactions replace the reply bar; the sheet lists viewers", async () => {
     open({ username: "kiki.adeyemi" });
     expect(await screen.findByText("Seen by 128")).toBeInTheDocument();
-    expect(screen.getByText("36 reactions")).toBeInTheDocument();
+    expect(screen.getByText("1 reactions")).toBeInTheDocument();
     expect(screen.queryByLabelText("Send message")).not.toBeInTheDocument();
     expect(repo.markSeen).not.toHaveBeenCalled();
     await userEvent.click(screen.getByText("Seen by 128"));
     expect(await screen.findByText("Ada Eze")).toBeInTheDocument();
     expect(screen.getByText("Viewed 2h ago")).toBeInTheDocument();
+  });
+
+  it("own: with more viewers than one page the reactions read as a floor", () => {
+    expect(reactionLabel(1, true)).toBe("1+");
+    expect(reactionLabel(1, false)).toBe("1");
+    expect(reactionLabel(0, true)).toBe("0+");
   });
 
   it("own: Delete This Story confirms, then removes it", async () => {
@@ -211,11 +223,10 @@ describe("StoryViewerDialog", () => {
   });
 
   it("viewers states: empty and error with Try Again", async () => {
-    repo.viewers.mockResolvedValueOnce({
-      ...viewersData,
-      items: [],
-      seen_count: 0,
-    });
+    repo.viewers.mockResolvedValueOnce({ ...viewersData, items: [] });
+    repo.forAccount.mockImplementation((u: string) =>
+      Promise.resolve({ items: [story(`${u}-1`, { view_count: 0 })] }),
+    );
     open({ username: "kiki.adeyemi" });
     await userEvent.click(await screen.findByText("Seen by 0"));
     expect(await screen.findByText("No viewers yet")).toBeInTheDocument();

@@ -361,6 +361,10 @@ class ReelsStore {
   private project(state: ReelState): Reel {
     const { reel } = state;
     return {
+      // What the API's Reel always sends (model.Reel, no omitempty).
+      style_tags: [],
+      try_on_ready: false,
+      host_hidden: false,
       ...reel,
       designer: {
         ...reel.designer,

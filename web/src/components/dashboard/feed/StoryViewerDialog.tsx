@@ -21,8 +21,9 @@ import {
   Shirt,
   X,
 } from "@/components/icons";
-import type { Story, StoryStop } from "@/models";
+import type { Story, StoryReaction, StoryStop } from "@/models";
 import { formatAgo, formatMoney } from "@/lib/format";
+import { lookTitle } from "@/lib/look-title";
 import { storiesRepo } from "@/models/repositories/stories-repo";
 import {
   useStoryViewer,
@@ -99,6 +100,13 @@ export function StoryViewerDialog(props: StoryViewerDialogProps) {
   );
 }
 
+/** The picture a story shows: the photo, or a clip's poster frame. */
+function storyPicture(story: Story): string {
+  return story.kind === "video"
+    ? (story.media.poster_url ?? story.media.url)
+    : story.media.url;
+}
+
 /** First story of a neighbouring account, shown dimmed beside the card. */
 function useCoverOf(stop: StoryStop | undefined) {
   const username = stop && !stop.ad ? stop.username : undefined;
@@ -112,7 +120,7 @@ function useCoverOf(stop: StoryStop | undefined) {
       (page) => {
         const first = page.items.find((s) => !s.seen) ?? page.items[0];
         if (!cancelled && first) {
-          setCover({ username, url: first.media_url });
+          setCover({ username, url: storyPicture(first) });
         }
       },
       () => undefined,
@@ -179,7 +187,10 @@ function ViewerBody({
   const index = stepped ?? startAt;
   const safeIndex = Math.min(index, Math.max(stories.length - 1, 0));
   const story: Story | undefined = stories[safeIndex];
-  const viewers = useStoryViewers(isOwn && story ? story.id : null);
+  const viewers = useStoryViewers(
+    isOwn && story ? story.id : null,
+    story?.view_count,
+  );
   const paused = held || viewersOpen || menuOpen || reportOpen || replyFocused;
 
   // Seen marks (POST /stories/views) for others' stories.
@@ -257,7 +268,10 @@ function ViewerBody({
 
   const touchStart = useRef<number | null>(null);
 
-  const sendReply = async (input: { body?: string; reaction?: string }) => {
+  const sendReply = async (input: {
+    body?: string;
+    reaction?: StoryReaction;
+  }) => {
     if (!story) return;
     try {
       await reply(story.id, input);
@@ -311,7 +325,7 @@ function ViewerBody({
             onPointerCancel={() => setHeld(false)}
           >
             <Image
-              src={story.media_url}
+              src={storyPicture(story)}
               alt={story.text_overlay ?? t("Story")}
               fill
               priority
@@ -412,9 +426,9 @@ function ViewerBody({
                 >
                   <Shirt size={18} aria-hidden />
                   <span className="truncate">
-                    {story.look.title}
-                    {story.look.price_minor !== null
-                      ? ` · ${formatMoney(story.look.price_minor, story.look.currency)}`
+                    {lookTitle(story.look.caption ?? "")}
+                    {story.look.price
+                      ? ` · ${formatMoney(story.look.price.amount_minor, story.look.price.currency)}`
                       : ""}
                   </span>
                   <ChevronRight size={16} aria-hidden />
@@ -513,7 +527,7 @@ function ViewerBody({
                   {t("Seen by")} {viewerCount}
                 </span>
                 <span className="text-micro text-on-media-soft">
-                  {viewers.data?.reaction_count ?? 0} {t("reactions")}
+                  {viewers.data?.reaction_label ?? "0"} {t("reactions")}
                 </span>
               </span>
             </Pressable>
@@ -543,7 +557,7 @@ function ViewerBody({
               <IconControl
                 label={hearted ? t("Reaction sent") : t("Send a heart")}
                 pressed={hearted}
-                onClick={() => void sendReply({ reaction: "heart" })}
+                onClick={() => void sendReply({ reaction: "love" })}
               >
                 <Heart size={24} aria-hidden filled={hearted} />
               </IconControl>

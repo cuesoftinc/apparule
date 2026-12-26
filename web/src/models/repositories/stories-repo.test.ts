@@ -16,7 +16,6 @@ describe("an account's stories", () => {
     vi.stubGlobal("fetch", reply(404, { error: { code: "not_found" } }));
     expect(await storiesRepo.forAccount("kemi.asoebi")).toEqual({
       items: [],
-      next_cursor: null,
     });
   });
 

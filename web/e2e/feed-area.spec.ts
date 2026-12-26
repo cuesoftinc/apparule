@@ -206,7 +206,7 @@ test.describe("desktop 1440", () => {
     await page
       .getByRole("button", { name: /Amara Designs.*new story/ })
       .click();
-    await page.getByRole("button", { name: /Ankara Maxi Skirt/ }).click();
+    await page.getByRole("button", { name: /Ankara maxi skirt/i }).click();
     await expect(page.getByTestId("story-viewer")).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Post" })).toBeVisible();
   });

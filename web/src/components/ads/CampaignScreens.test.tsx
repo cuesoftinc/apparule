@@ -1,3 +1,4 @@
+import { receiptVatNote } from "./ReceiptRow";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -425,8 +426,11 @@ describe("AdReceiptsScreen (AD15)", () => {
         number: "R-2043",
         currency: "USD",
         amount_minor: 2500,
-        vat_rate_bp: 0,
-        vat_minor: 0,
+        vat: {
+          rate_bps: 0,
+          amount_minor: 0,
+          reason: "Zero-rated export of services: advertiser outside Nigeria",
+        },
       },
     ],
     next_cursor: null,
@@ -442,7 +446,23 @@ describe("AdReceiptsScreen (AD15)", () => {
       "4 Dec 2026 · R-2041 · VAT 7.5% included",
     );
     expect(rows[1]).toHaveTextContent("$25");
-    expect(rows[1]).toHaveTextContent("VAT 0% (zero-rated)");
+    expect(rows[1]).toHaveTextContent(
+      "Zero-rated export of services: advertiser outside Nigeria",
+    );
+  });
+
+  it("says why a receipt carries no VAT, never that credit or Apple was zero-rated", () => {
+    const at0 = (reason: string) => ({
+      ...fixtureReceipt,
+      vat: { rate_bps: 0, amount_minor: 0, reason },
+    });
+    expect(receiptVatNote(at0("Paid with promotion credit"))).toBe(
+      "Paid with promotion credit",
+    );
+    expect(receiptVatNote(at0("Tax is collected by Apple"))).toBe(
+      "Tax is collected by Apple",
+    );
+    expect(receiptVatNote(at0(""))).toBe("VAT 0% (zero-rated)");
   });
 
   it("a currency chip filters the rows", async () => {
