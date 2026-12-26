@@ -18,11 +18,20 @@ import type {
   AdStatus,
 } from "@/models/entities/ads";
 import type { Page } from "@/lib/api";
-import { adVat } from "@/lib/ads-vat";
+import { adVat, type AdVat } from "@/lib/ads-vat";
 import { currencyOfCountry } from "@/models/entities/reference";
 import { MOCK_COUNTRIES } from "./countries";
 import { MockApiError } from "./http";
 import { getStore } from "./store";
+
+/** A receipt's VAT line as the API writes it (AdVat: rate_bps, amount_minor, reason). */
+function receiptVat(vat: AdVat) {
+  return {
+    rate_bps: vat.rate_bp,
+    amount_minor: vat.vat_minor,
+    reason: vat.rate_bp === 0 ? "zero-rated export" : "advertiser in Nigeria",
+  };
+}
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -222,10 +231,9 @@ function seedReceipts(now: number): AdReceipt[] {
     number,
     campaign_id,
     campaign_name,
-    amount_minor: adVat(amount, "NG").total_minor,
+    amount_minor: amount,
     currency: "NGN",
-    vat_rate_bp: 750,
-    vat_minor: adVat(amount, "NG").vat_minor,
+    vat: receiptVat(adVat(amount, "NG")),
     provider: "paystack",
     provider_reference: `adc_${id}`,
     issued_at: day(days),
@@ -270,6 +278,25 @@ export class AdsStore {
   // -- access ---------------------------------------------------------------
 
   /** Designer accounts only; a minor never sees ads (D72). */
+  /**
+   * A campaign as the API answers it (service.adOut): every field the struct
+   * always sends, with the VAT line and the total the budget comes to.
+   */
+  private out(username: string, c: AdCampaign): AdCampaign {
+    const country =
+      getStore().accountByUsername(username).profile_location?.country;
+    const vat = adVat(c.budget_minor, country);
+    return JSON.parse(
+      JSON.stringify({
+        daily_cap_minor: null,
+        frequency_cap_per_day: 3,
+        ...c,
+        vat: receiptVat(vat),
+        total_minor: vat.total_minor,
+      }),
+    );
+  }
+
   private advertiser(username: string) {
     const account = getStore().accountByUsername(username);
     if (account.age_band === "13_17") {
@@ -440,13 +467,13 @@ export class AdsStore {
     const slice = filtered.slice(offset, offset + limit);
     const next = offset + limit;
     return {
-      items: JSON.parse(JSON.stringify(slice)) as AdCampaign[],
+      items: slice.map((c) => this.out(username, c)),
       next_cursor: next < filtered.length ? String(next) : null,
     };
   }
 
   campaign(username: string, id: string): AdCampaign {
-    return JSON.parse(JSON.stringify(this.find(username, id).campaign));
+    return this.out(username, this.find(username, id).campaign);
   }
 
   private validateInput(
@@ -531,7 +558,7 @@ export class AdsStore {
       headline_flag: flag,
     };
     this.list(username).unshift(stored);
-    return JSON.parse(JSON.stringify(stored.campaign));
+    return this.out(username, stored.campaign);
   }
 
   update(username: string, id: string, patch: AdCampaignPatch): AdCampaign {
@@ -553,7 +580,7 @@ export class AdsStore {
       }
       if (c.status === "rejected") c.status = "draft";
       c.remaining_minor = c.budget_minor - c.spent_minor;
-      return JSON.parse(JSON.stringify(c));
+      return this.out(username, c);
     }
     const live: AdStatus[] = [
       "scheduled",
@@ -583,7 +610,7 @@ export class AdsStore {
     if (patch.ends_at && Date.parse(patch.ends_at) > Date.parse(c.ends_at)) {
       c.ends_at = patch.ends_at;
     }
-    return JSON.parse(JSON.stringify(c));
+    return this.out(username, c);
   }
 
   remove(username: string, id: string): void {
@@ -610,7 +637,7 @@ export class AdsStore {
     }
     stored.campaign.status = "in_review";
     stored.submitted_at = this.now();
-    return JSON.parse(JSON.stringify(stored.campaign));
+    return this.out(username, stored.campaign);
   }
 
   // -- payment --------------------------------------------------------------
@@ -644,7 +671,7 @@ export class AdsStore {
     }
     const vat = adVat(this.chargeMinor(c), account.profile_location?.country);
     return {
-      campaign: JSON.parse(JSON.stringify(c)),
+      campaign: this.out(username, c),
       checkout: {
         provider: rate.provider,
         reference: `adc_${id}_${this.now().toString(36)}`,
@@ -680,15 +707,14 @@ export class AdsStore {
       number: `R-${this.receiptCounter}`,
       campaign_id: c.id,
       campaign_name: c.name,
-      amount_minor: vat.total_minor,
+      amount_minor: vat.total_minor - vat.vat_minor,
       currency: c.currency,
-      vat_minor: vat.vat_minor,
-      vat_rate_bp: vat.rate_bp,
+      vat: receiptVat(vat),
       provider: RATES[c.currency].provider,
       provider_reference: reference,
       issued_at: new Date(this.now()).toISOString(),
     });
-    return JSON.parse(JSON.stringify(c));
+    return this.out(username, c);
   }
 
   // -- life -----------------------------------------------------------------
@@ -712,7 +738,7 @@ export class AdsStore {
     if (to === "paused") c.paused_reason = "advertiser";
     else delete c.paused_reason;
     if (to === "ended" || to === "cancelled") c.remaining_minor = 0;
-    return JSON.parse(JSON.stringify(c));
+    return this.out(username, c);
   }
 
   pause(username: string, id: string) {
@@ -749,19 +775,28 @@ export class AdsStore {
       new Date(this.now()).getUTCMonth(),
       new Date(this.now()).getUTCDate(),
     );
+    const reachTotal = stored.daily_reach.reduce((a, b) => a + b, 0) || 1;
     const rows = stored.daily_reach.map((reach, i) => ({
       day: new Date(today - (6 - i) * DAY).toISOString().slice(0, 10),
       reach,
       impressions: reach * 3,
+      // The day's share of the clicks and spend, by its reach.
+      clicks: Math.round((stored.clicks * reach) / reachTotal),
+      spend_minor: Math.round((c.spent_minor * reach) / reachTotal),
     }));
+    const impressions = stored.reached * 3;
     return {
       campaign_id: c.id,
+      from: rows[0]!.day,
+      to: rows[rows.length - 1]!.day,
       totals: {
-        impressions: stored.reached * 3,
+        impressions,
         reach: stored.reached,
         clicks: stored.clicks,
         saves: stored.saves,
+        ctr: impressions > 0 ? stored.clicks / impressions : 0,
         spend_minor: c.spent_minor,
+        avg_frequency: stored.reached > 0 ? impressions / stored.reached : 0,
         remaining_minor: c.remaining_minor,
         currency: c.currency,
       },
@@ -780,7 +815,7 @@ export class AdsStore {
     const slice = all.slice(offset, offset + limit);
     const next = offset + limit;
     return {
-      items: JSON.parse(JSON.stringify(slice)) as AdReceipt[],
+      items: slice.map((r) => ({ credit_minor: 0, ...r })),
       next_cursor: next < all.length ? String(next) : null,
     };
   }

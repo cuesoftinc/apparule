@@ -11,9 +11,14 @@ import { formatDayMonthYear } from "./ads-format";
 import { useT } from "@/i18n/I18nProvider";
 import { tNow } from "@/i18n/marker";
 
+/** What was paid: the budget and its VAT line. */
+export function receiptPaid(receipt: AdReceipt): number {
+  return receipt.amount_minor + (receipt.vat?.amount_minor ?? 0);
+}
+
 /** "VAT 7.5% included" or the zero-rated reason. */
 export function receiptVatNote(receipt: AdReceipt): string {
-  const rate = receipt.vat_rate_bp;
+  const rate = receipt.vat?.rate_bps;
   if (rate === undefined) return "";
   return rate === 0
     ? tNow("VAT 0% (zero-rated)")
@@ -83,7 +88,7 @@ export function ReceiptRow({
         {note}
       </span>
       <span className="tnum text-body font-semibold text-text lg:text-end">
-        {formatMoney(receipt.amount_minor, receipt.currency)}
+        {formatMoney(receiptPaid(receipt), receipt.currency)}
       </span>
       <ChevronRight size={18} className="shrink-0 text-text-2" aria-hidden />
     </Link>
