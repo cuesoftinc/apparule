@@ -17204,5 +17204,19 @@
     "pt": "Abrir evento",
     "sw": "Fungua tukio",
     "ar": "فتح الحدث"
+  },
+  "webPayoutResolveHint": {
+    "en": "Resolve this only if the designer is being paid another way: Apparule stops trying to pay them. Resolve first, then pay.",
+    "fr": "Ne clôturez que si le créateur est payé autrement : Apparule n’essaiera plus de le payer. Clôturez d’abord, puis payez.",
+    "pt": "Resolva apenas se o designer for pago de outra forma: a Apparule deixa de tentar pagar-lhe. Resolva primeiro e pague depois.",
+    "sw": "Tatua hili tu ikiwa mbunifu analipwa kwa njia nyingine: Apparule itaacha kujaribu kumlipa. Tatua kwanza, kisha lipa.",
+    "ar": "لا تُغلق هذا إلا إذا كان المصمّم سيُدفع له بطريقة أخرى: ستتوقف Apparule عن محاولة الدفع له. أغلقه أولًا ثم ادفع."
+  },
+  "webPayoutAskPending": {
+    "en": "Apparule just tried to pay this and has no answer yet. Try again later.",
+    "fr": "Apparule vient de tenter ce paiement et n’a pas encore de réponse. Réessayez plus tard.",
+    "pt": "A Apparule acabou de tentar este pagamento e ainda não tem resposta. Tente mais tarde.",
+    "sw": "Apparule imejaribu kulipa hivi punde na bado haina jibu. Jaribu tena baadaye.",
+    "ar": "حاولت Apparule الدفع للتو ولم تتلقَّ ردًا بعد. حاول مرة أخرى لاحقًا."
   }
 }

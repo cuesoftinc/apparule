@@ -779,30 +779,47 @@ func PayoutWait(ctx context.Context, tx pgx.Tx, requestID, outcomeID string, tel
 }
 
 // PayoutAskPending reports whether commerce has yet to answer the newest request for the order's payout, made within
-// the window: it may still pay, so staff must not start another attempt beside it.
+// the window: it may still pay, so staff must not settle or send it beside it. An answer names the request's event.
 func PayoutAskPending(ctx context.Context, tx pgx.Tx, requestID string, window time.Duration) (bool, error) {
 	var pending bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = $1 AND e.kind IN ('payout_retry', 'payout_resend')
 		AND e.created_at > now() - make_interval(secs => $2)
-		AND NOT EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = e.request_id AND o.kind IN ('payout_failed', 'payout_released')
-			AND o.created_at > e.created_at))`, requestID, window.Seconds()).Scan(&pending)
+		AND NOT EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = e.request_id AND o.kind IN ('payout_failed', 'payout_released', 'refund_failed')
+			AND o.payload->>'transition_id' = e.id::text))`, requestID, window.Seconds()).Scan(&pending)
 	return pending, err
 }
 
-// FailedBefore reports whether the request that now moved money was first answered with a failure: the transition of an
-// order, or an ad charge being refunded.
-func FailedBefore(ctx context.Context, tx pgx.Tx, failedKind string, transitionID, campaignID, reference *string) (bool, error) {
-	var failed bool
+// settledByHand is true of an order (r) whose failed payout staff closed with a note: they settled it another way, so
+// nothing asks for it again but their own later resend.
+const settledByHand = `EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.kind = 'payout_failed' AND o.resolved_note IS NOT NULL
+	AND NOT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_resend' AND e.created_at >= o.resolved_at))`
+
+// PayoutSettledByHand reports whether staff settled the order's failed payout another way.
+func PayoutSettledByHand(ctx context.Context, tx pgx.Tx, requestID string) (bool, error) {
+	var settled bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM request r WHERE r.id = $1 AND `+settledByHand+`)`, requestID).Scan(&settled)
+	return settled, err
+}
+
+// MovedAfterFailure reports whether a payment that went through is news although its request was first answered with a
+// failure: that answer is stored, and no stored outcome names this payment at the provider yet (a later request may
+// have found and booked it already).
+func MovedAfterFailure(ctx context.Context, tx pgx.Tx, kind, failedKind string, transitionID, campaignID, reference, providerRef *string) (bool, error) {
+	if providerRef == nil || *providerRef == "" {
+		return false, nil
+	}
+	var news bool
 	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind = $1
-		AND (payload->>'transition_id' = $2 OR (campaign_id::text = $3 AND payload->>'reference' = $4)))`,
-		failedKind, transitionID, campaignID, reference).Scan(&failed)
-	return failed, err
+			AND (payload->>'transition_id' = $2 OR (campaign_id::text = $3 AND payload->>'reference' = $4)))
+		AND NOT EXISTS (SELECT 1 FROM payment_outcome WHERE kind = $5 AND payload->>'provider_ref' = $6)`,
+		failedKind, transitionID, campaignID, reference, kind, *providerRef).Scan(&news)
+	return news, err
 }
 
 // CloseFailuresNowPaid closes the open items of an order's or ad charge's failed payout or refund once the money did
 // move, so nobody sends it again by hand.
 func CloseFailuresNowPaid(ctx context.Context, tx pgx.Tx, failedKind string, requestID, campaignID, reference *string) error {
-	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = 'A later try went through.'
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now()
 		WHERE kind = $1 AND resolved_at IS NULL AND (request_id::text = $2 OR (campaign_id::text = $3 AND payload->>'reference' = $4))`,
 		failedKind, requestID, campaignID, reference)
 	return err

@@ -414,6 +414,15 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
 		return nil
 	}
+	if to == "delivered" {
+		// Every way a payout is asked for again ends here: the sweep, a verified payout account, a card dispute won.
+		if settled, err := repository.PayoutSettledByHand(ctx, tx, o.ID); err != nil {
+			return err
+		} else if settled {
+			slog.WarnContext(ctx, "payout not asked for: staff settled it by hand", "step", "payouts", "request_id", o.ID)
+			return nil
+		}
+	}
 	if to == "delivered" && payoutQueued(o) {
 		// The payout waits for the designer's payout account to be verified again.
 		return repository.QueuePayout(ctx, tx, o.ID)
@@ -1404,7 +1413,7 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				if failedKind == "" {
 					return nil
 				}
-				if failed, err := repository.FailedBefore(ctx, tx, failedKind, m.TransitionID, m.CampaignID, m.Reference); err != nil || !failed {
+				if news, err := repository.MovedAfterFailure(ctx, tx, m.Kind, failedKind, m.TransitionID, m.CampaignID, m.Reference, m.ProviderRef); err != nil || !news {
 					return err
 				}
 			}

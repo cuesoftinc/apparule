@@ -1,6 +1,7 @@
 {
   "appTitle": "Apparule",
   "actionFailedToast": "Something went wrong — try again.",
+  "labelUnavailableToast": "We can't book delivery right now. We've been told and will sort it out; please try again later.",
   "tabHome": "Home",
   "tabExplore": "Explore",
   "tabOrders": "Orders",
@@ -680,7 +681,6 @@
   "rejectQuoteSheetTitle": "Reject This Quote?",
   "rejectQuoteSheetBody": "The order will be cancelled and the designer notified.",
   "payFailedToast": "Payment failed — try again.",
-  "labelUnavailableToast": "We can't book delivery right now. We've been told and will sort it out; please try again later.",
   "orderDeclinedReason": "Declined: {reason}",
   "orderDisputeOpen": "Dispute open ({reason}){detail}. Support resolves disputes; the payout stays frozen meanwhile.",
   "threadSending": "Sending…",
@@ -5727,5 +5727,7 @@
   "webText1750": "Check at the provider first",
   "webText1751": "Photo Try On Is Unavailable Right Now",
   "webText1752": "Try again later.",
-  "webOpenEvent": "Open Event"
+  "webOpenEvent": "Open Event",
+  "webPayoutResolveHint": "Resolve this only if the designer is being paid another way: Apparule stops trying to pay them. Resolve first, then pay.",
+  "webPayoutAskPending": "Apparule just tried to pay this and has no answer yet. Try again later."
 }

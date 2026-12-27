@@ -1,6 +1,7 @@
 {
   "appTitle": "Apparule",
   "actionFailedToast": "حدث خطأ ما — حاول مرة أخرى.",
+  "labelUnavailableToast": "لا يمكننا حجز التوصيل الآن. تم إبلاغنا وسنعالج الأمر؛ يُرجى المحاولة لاحقًا.",
   "tabHome": "الرئيسية",
   "tabExplore": "استكشاف",
   "tabOrders": "الطلبات",
@@ -609,7 +610,6 @@
   "rejectQuoteSheetTitle": "رفض عرض السعر هذا؟",
   "rejectQuoteSheetBody": "سيُلغى الطلب ويُخطَر المصمم.",
   "payFailedToast": "فشلت عملية الدفع — حاول مرة أخرى.",
-  "labelUnavailableToast": "لا يمكننا حجز التوصيل الآن. تم إبلاغنا وسنعالج الأمر؛ يُرجى المحاولة لاحقًا.",
   "orderDeclinedReason": "مرفوض: {reason}",
   "orderDisputeOpen": "نزاع مفتوح ({reason}){detail}. يحلّ الدعم النزاعات؛ ويبقى الدفع مجمّدًا في هذه الأثناء.",
   "threadSending": "جارٍ الإرسال…",
@@ -5727,5 +5727,7 @@
   "webText1750": "تحقق لدى المزوّد أولاً",
   "webText1751": "التجربة بالصور غير متاحة حاليًا",
   "webText1752": "حاول مرة أخرى لاحقًا.",
-  "webOpenEvent": "فتح الحدث"
+  "webOpenEvent": "فتح الحدث",
+  "webPayoutResolveHint": "لا تُغلق هذا إلا إذا كان المصمّم سيُدفع له بطريقة أخرى: ستتوقف Apparule عن محاولة الدفع له. أغلقه أولًا ثم ادفع.",
+  "webPayoutAskPending": "حاولت Apparule الدفع للتو ولم تتلقَّ ردًا بعد. حاول مرة أخرى لاحقًا."
 }

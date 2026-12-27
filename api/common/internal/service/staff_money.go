@@ -56,13 +56,38 @@ func (s *Services) ResolveMoney(ctx context.Context, p *Principal, id string, in
 		if err := refuseOwnCase(p, parties...); err != nil {
 			return err
 		}
+		// The order first, as an outcome being applied takes them, so the two never wait for each other; its lock also
+		// keeps the sweep from asking in between.
+		orderID, err := repository.OutcomeRequest(ctx, tx, id)
+		if err == nil {
+			_, err = repository.LockOrder(ctx, tx, orderID)
+		}
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			return err
+		}
 		out, err = repository.ResolveMoney(ctx, tx, id, p.AccountID, note)
-		return err
+		if err != nil || out.Kind != "payout_failed" || out.OrderID == nil {
+			return err
+		}
+		// Closing a failed payout says it is settled by hand, so nothing may still be on its way to pay it.
+		return refuseWhilePayoutAsked(ctx, tx, *out.OrderID)
 	})
 	if errors.Is(err, repository.ErrMoneyResolved) {
 		return nil, newErr(http.StatusConflict, "already_resolved", "This money outcome was already resolved")
 	}
 	return out, err
+}
+
+// refuseWhilePayoutAsked refuses a staff decision on a payout while a request for it has no answer: it may still pay.
+func refuseWhilePayoutAsked(ctx context.Context, tx pgx.Tx, orderID string) error {
+	pending, err := repository.PayoutAskPending(ctx, tx, orderID, PayoutRetryAfter)
+	if err != nil {
+		return err
+	}
+	if pending {
+		return conflict("payout_ask_pending", "This payout was just asked for again and has no answer yet: try again later")
+	}
+	return nil
 }
 
 // ResendPayoutResult is what POST /moderation/money/{id}/resend-payout answers.
@@ -129,10 +154,8 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 			return conflict("payout_not_resendable", "This order's payout cannot be resent")
 		}
 		// The sweep may have asked for this payout a moment ago, under the attempt being given up: wait for its answer.
-		if pending, err := repository.PayoutAskPending(ctx, tx, o.ID, PayoutRetryAfter); err != nil {
+		if err := refuseWhilePayoutAsked(ctx, tx, o.ID); err != nil {
 			return err
-		} else if pending {
-			return conflict("payout_ask_pending", "This payout was just asked for again and has no answer yet: try again in a few minutes")
 		}
 		attempt, previous, ok, err := repository.BeginPayoutResend(ctx, tx, o.ID)
 		if err != nil {

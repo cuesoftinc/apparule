@@ -86,6 +86,13 @@ function ResolveSheet({
             {" · "}
             {t(KINDS[outcome.kind] ?? outcome.kind)}
           </p>
+          {outcome.kind === "payout_failed" ? (
+            <p className="text-body text-text-2">
+              {t(
+                "Resolve this only if the designer is being paid another way: Apparule stops trying to pay them. Resolve first, then pay.",
+              )}
+            </p>
+          ) : null}
           <Input
             kind="textarea"
             aria-label={t("Resolution note")}
@@ -302,7 +309,12 @@ export function MoneyOutcomesView() {
       }
       showToast({
         kind: "error",
-        message: tNow("Couldn’t resend the payout — try again."),
+        message:
+          e instanceof ApiError && e.code === "payout_ask_pending"
+            ? tNow(
+                "Apparule just tried to pay this and has no answer yet. Try again later.",
+              )
+            : tNow("Couldn’t resend the payout — try again."),
       });
     }
   };
@@ -327,7 +339,12 @@ export function MoneyOutcomesView() {
       }
       showToast({
         kind: "error",
-        message: tNow("Couldn’t resolve — try again."),
+        message:
+          e instanceof ApiError && e.code === "payout_ask_pending"
+            ? tNow(
+                "Apparule just tried to pay this and has no answer yet. Try again later.",
+              )
+            : tNow("Couldn’t resolve — try again."),
       });
     }
   };
