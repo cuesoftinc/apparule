@@ -423,6 +423,7 @@ func TestAPayoutWaitingForAvailableMoneyIsRetriedAndToldOnceWhenItLasts(t *testi
 		t.Fatal("an outage on the way does not end the wait")
 	}
 	// Staff who close the item have settled it by hand: paying it again would pay the designer twice.
+	r.outcome(t, map[string]any{"kind": "mismatch", "reason": "transfer_failed"}) // reconciliation's own item for a dead transfer
 	var items []model.StaffMoneyOutcome
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
 		items, err = repository.UnresolvedMoney(ctx, tx, 0, 100)

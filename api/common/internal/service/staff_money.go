@@ -66,7 +66,7 @@ func (s *Services) ResolveMoney(ctx context.Context, p *Principal, id string, in
 			return err
 		}
 		out, err = repository.ResolveMoney(ctx, tx, id, p.AccountID, note)
-		if err != nil || out.Kind != "payout_failed" || out.OrderID == nil {
+		if err != nil || out.OrderID == nil || (out.Kind != "payout_failed" && (out.Kind != "mismatch" || deref(out.Reason) != "transfer_failed")) {
 			return err
 		}
 		// Closing a failed payout says it is settled by hand, so nothing may still be on its way to pay it.

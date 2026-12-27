@@ -1435,8 +1435,11 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			}
 			return nil
 		}
-		if m.Kind == "refund_issued" {
-			// Two requests that found one refund at the provider: it is booked once.
+		if m.Kind == "refund_issued" && m.RequestID != nil {
+			// Two requests that found one refund at the provider: it is booked once, also when both arrive together.
+			if _, err := repository.LockOrder(ctx, tx, *m.RequestID); err != nil {
+				return err
+			}
 			if booked, err := repository.RefundBooked(ctx, tx, m.OutcomeID, m.ProviderRef); err != nil || booked {
 				return err
 			}

@@ -828,7 +828,8 @@ func RefundBooked(ctx context.Context, tx pgx.Tx, outcomeID string, providerRef 
 // try left its own, and one still open could be resent on top of the payment made by hand.
 func SettleFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, note string) error {
 	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = $2, resolved_by = $3
-		WHERE request_id = $1 AND kind = 'payout_failed' AND resolved_at IS NULL`, requestID, note, staffID)
+		WHERE request_id = $1 AND resolved_at IS NULL AND (kind = 'payout_failed' OR (kind = 'mismatch' AND reason = 'transfer_failed'))`,
+		requestID, note, staffID)
 	return err
 }
 
