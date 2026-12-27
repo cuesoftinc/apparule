@@ -321,7 +321,7 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 	due := func() []string {
 		var ids []string
 		r.e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
-			ids, err = repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+			ids, err = repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
 			return err
 		})
 		return ids
@@ -364,6 +364,62 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 	})
 	if sent := r.transitions(t); len(sent) != 0 {
 		t.Fatalf("a released payment is not retried: %+v", sent)
+	}
+}
+
+// Card money can take days to become available at Stripe. The payout is asked for again past the usual five tries, staff
+// are told once when it lasts, and they may then resend it.
+func TestAPayoutWaitingForAvailableMoneyIsRetriedAndToldOnceWhenItLasts(t *testing.T) {
+	r := heldOrder(t, "balance1", "delivered")
+	refused := func() {
+		r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
+			"reason": "balance_insufficient"}, r.e.s.OnPaymentOutcome)
+	}
+	due := func(deliveredAgo string) (n int) {
+		r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - $2::interval WHERE id = $1`, r.id, deliveredAgo); err != nil {
+				return err
+			}
+			ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
+			for _, id := range ids {
+				if id == r.id {
+					n++
+				}
+			}
+			return err
+		})
+		return n
+	}
+	if due("1 hour") != 0 {
+		t.Fatal("a delivery just made is not retried yet")
+	}
+	refused()
+	if r.openItems(t) != 0 || r.payoutRow(t) == "failed" {
+		t.Fatalf("a payout that only waits is nobody's work yet: %d items, payout %q", r.openItems(t), r.payoutRow(t))
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO order_event (request_id, kind, actor, created_at)
+			SELECT $1, 'payout_retry', 'system', now() - interval '7 hours' * n FROM generate_series(1, 5) n`, r.id)
+		return err
+	})
+	if due("4 days") != 1 {
+		t.Fatal("still retried after five tries")
+	}
+	refused()
+	refused()
+	if r.openItems(t) != 1 || r.payoutRow(t) != "failed" {
+		t.Fatalf("staff are told once: %d items, payout %q", r.openItems(t), r.payoutRow(t))
+	}
+	if !repository.IsDefinitiveFailure("balance_insufficient") {
+		t.Fatal("no money left, so staff may resend it")
+	}
+	if due("15 days") != 0 {
+		t.Fatal("the retries end")
+	}
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
+		"reason": "provider_error"}, r.e.s.OnPaymentOutcome)
+	if due("4 days") != 0 {
+		t.Fatal("any other failure keeps the five tries")
 	}
 }
 

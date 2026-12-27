@@ -115,7 +115,7 @@ func TestAnOpenStripeDisputeFreezesTheHeldPaymentAndBlocksThePayout(t *testing.T
 		if _, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - interval '9 hours' WHERE id = $1`, r.id); err != nil {
 			return err
 		}
-		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
 		for _, id := range ids {
 			if id == r.id {
 				t.Errorf("the sweep retried a frozen payout")

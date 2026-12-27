@@ -609,6 +609,79 @@ async def test_a_stripe_payout_is_refused_or_waits_for_a_human(contract):
     assert await Movements(FakePaystack({}).client(), FEE).on_transition(msg) is None
 
 
+class _KeyedStripe:
+    """Stripe as it treats idempotency keys: every answer to a key is stored and repeated, marked as a replay. `answers`
+    are the results of the requests that really run, in turn: a status with an error code, or "lost" for a transfer that
+    is made but whose answer never arrives."""
+
+    def __init__(self, answers: list):
+        self.answers, self.stored, self.made, self.ran = answers, {}, [], []
+
+    def client(self) -> Stripe:
+        return Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(self.handler)), retries=1, backoff=0)
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})  # the lookup finds nothing, even a transfer just made
+        key = request.headers["Idempotency-Key"]
+        if key in self.stored:
+            status, body = self.stored[key]
+            return httpx.Response(status, json=body, headers={"Idempotent-Replayed": "true"})
+        answer = self.answers.pop(0)
+        self.ran.append(key)
+        if answer == 409:
+            return httpx.Response(409, json={"error": {"code": "idempotency_key_in_use"}})
+        if answer in ("lost", "ok"):
+            self.made.append(key)
+            self.stored[key] = (200, {"id": f"tr_{len(self.made)}", "status": "succeeded"})
+        else:
+            status, code = answer
+            self.stored[key] = (status, {"error": {"code": code, "message": "acct_secret has 10.52"}})
+        if answer == "lost":
+            raise httpx.ReadTimeout("no answer")
+        status, body = self.stored[key]
+        return httpx.Response(status, json=body)
+
+
+async def test_a_payout_refused_for_want_of_balance_is_paid_by_a_later_retry(contract, caplog):
+    stripe = _KeyedStripe([(400, "balance_insufficient"), (400, "balance_insufficient"), "ok"])
+    movements = Movements(None, FEE, stripe.client())
+    for _ in range(2):
+        out = await movements.on_transition(_stripe_delivered())
+        contract.validate_data(topics.PAYMENTS_OUTCOME, out)
+        assert out["kind"] == "payout_failed" and out["reason"] == "balance_insufficient"
+    assert (await movements.on_transition(_stripe_delivered()))["kind"] == "payout_released"
+    # Each refusal used one new key, and a later redelivery finds the payment instead of making another.
+    assert (await movements.on_transition(_stripe_delivered()))["provider_ref"] == "tr_1"
+    assert len(stripe.ran) == len(set(stripe.ran)) == 3 and len(stripe.made) == 1
+    refusals = [r for r in caplog.records if r.message == "stripe refused"]
+    assert refusals[0].code == "balance_insufficient" and "acct_secret" not in str([vars(r) for r in refusals])
+
+
+async def test_a_payout_with_no_clear_answer_keeps_its_key_and_is_paid_once():
+    """Also after an earlier refusal: the key whose answer was lost is the one asked again."""
+    stripe = _KeyedStripe([(400, "balance_insufficient"), "lost"])
+    movements = Movements(None, FEE, stripe.client())
+    reasons = [(await movements.on_transition(_stripe_delivered())).get("reason") for _ in range(3)]
+    assert reasons == ["balance_insufficient", "provider_error", None] and len(stripe.made) == 1
+    # Stripe's own 5xx is stored under the key too, and may have moved money: never a new key.
+    down = _KeyedStripe([(500, "")])
+    movements = Movements(None, FEE, down.client())
+    assert [(await movements.on_transition(_stripe_delivered()))["reason"] for _ in range(2)] == ["provider_error"] * 2 and len(down.ran) == 1
+    # Another request holds the key and may still pay: not a refusal, which staff could resend.
+    busy = Movements(None, FEE, _KeyedStripe([409]).client())
+    assert (await busy.on_transition(_stripe_delivered()))["reason"] == "provider_error"
+
+
+async def test_a_refused_stripe_refund_goes_through_when_asked_again():
+    stripe = _KeyedStripe([(400, "charge_disputed"), "ok"])
+    msg = _delivered() | {"to": "refunded", "from": "paid"}
+    msg["payment"] = msg["payment"] | {"provider": "stripe", "provider_transaction_id": "pi_test_1"}
+    movements = Movements(None, FEE, stripe.client())
+    assert (await movements.on_transition(msg))["reason"] == "provider_refused"
+    assert (await movements.on_transition(msg))["kind"] == "refund_issued" and len(stripe.made) == 1
+
+
 def test_a_reversed_stripe_transfer_fails_the_payout(contract):
     ref = payout_reference(_delivered()["request_id"])
     msg = {

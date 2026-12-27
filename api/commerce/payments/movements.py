@@ -264,8 +264,9 @@ class Movements:
         amount = payout + fee + shipping
         try:
             transfer = await self._stripe.transfer(payout, currency, account_id, payout_reference(request_id, attempt))
-        except StripeError:
-            return failed("provider_refused")
+        except StripeError as exc:
+            # The card money is not available at Stripe yet: common asks again later.
+            return failed("balance_insufficient" if exc.code == "balance_insufficient" else "provider_refused")
         except StripeUnavailable:
             return failed("provider_error")
         return {

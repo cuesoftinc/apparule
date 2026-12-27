@@ -327,7 +327,7 @@ func UpsertPaidPayout(ctx context.Context, tx pgx.Tx, requestID, designerID, cur
 }
 
 // definitiveFailures are the failure reasons that mean no money left: the only payouts staff may resend.
-const definitiveFailures = `('provider_refused', 'account_invalid', 'currency_mismatch', 'transfer_failed')`
+const definitiveFailures = `('provider_refused', 'account_invalid', 'currency_mismatch', 'transfer_failed', 'balance_insufficient')`
 
 // payoutAttempt is the guard on every change of a payout's state that comes from a provider result: the result must
 // name the attempt the row describes (a row with no recorded reference is the first attempt, po_<request id hex>), and
@@ -764,10 +764,25 @@ func PayoutFailure(ctx context.Context, tx pgx.Tx, requestID string) (state, rea
 	return state, reason, resends, err
 }
 
+// ReasonBalanceInsufficient is a payout Stripe refused because the card money behind it is not available yet: nothing was
+// sent, and asking again later is the cure.
+const ReasonBalanceInsufficient = "balance_insufficient"
+
+// PayoutKeepsWaiting reports whether nobody need be told of a payout refused for want of available money: the delivery is
+// younger than tellAfter, or staff already have an open item for the order's failed payout besides this outcome.
+func PayoutKeepsWaiting(ctx context.Context, tx pgx.Tx, requestID, outcomeID string, tellAfter time.Duration) (bool, error) {
+	var waits bool
+	err := tx.QueryRow(ctx, `SELECT coalesce(r.terminal_at > now() - make_interval(secs => $3), false)
+			OR EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.kind = 'payout_failed'
+				AND o.resolved_at IS NULL AND o.outcome_id <> $2)
+		FROM request r WHERE r.id = $1`, requestID, outcomeID, tellAfter.Seconds()).Scan(&waits)
+	return waits, translate(err)
+}
+
 // IsDefinitiveFailure says a payout failed for a reason that sent no money.
 func IsDefinitiveFailure(reason string) bool {
 	switch reason {
-	case "provider_refused", "account_invalid", "currency_mismatch", "transfer_failed":
+	case "provider_refused", "account_invalid", "currency_mismatch", "transfer_failed", ReasonBalanceInsufficient:
 		return true
 	}
 	return false

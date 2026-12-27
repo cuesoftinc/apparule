@@ -1429,6 +1429,17 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		case "recipient_verified", "recipient_failed":
 			return s.storeRecipient(ctx, tx, m)
 		case "mismatch", "charge_rejected", "payout_failed", "refund_failed":
+			if m.Kind == "payout_failed" && m.RequestID != nil && deref(m.Reason) == repository.ReasonBalanceInsufficient {
+				// The card money is not available at Stripe yet and the sweep asks again: a human is told once, if it lasts.
+				waits, err := repository.PayoutKeepsWaiting(ctx, tx, *m.RequestID, m.OutcomeID, PayoutPendingAfter)
+				if err != nil {
+					return err
+				}
+				if waits {
+					slog.Warn("payout waits for available balance", "step", "payments.outcome", "request_id", *m.RequestID, "outcome_id", m.OutcomeID)
+					return repository.CloseOutcome(ctx, tx, m.OutcomeID)
+				}
+			}
 			// A human resolves these (§6.4); commerce never fixes the ledger.
 			slog.Error("money needs attention", "step", "payments.outcome", "kind", m.Kind, "outcome_id", m.OutcomeID,
 				"request_id", deref(m.RequestID), "reason", deref(m.Reason))
