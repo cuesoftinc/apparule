@@ -312,7 +312,7 @@ func (s *Sweeper) Orders(ctx context.Context) error {
 		if err := run("shipped", "release_clock", 7*day, "reminder_7", func(id string) error { return s.Services.Remind(ctx, tx, id, "reminder_7") }); err != nil {
 			return err
 		}
-		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
 		if err != nil {
 			return err
 		}

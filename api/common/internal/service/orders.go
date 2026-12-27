@@ -414,6 +414,15 @@ func (s *Services) publishTransition(ctx context.Context, tx pgx.Tx, o *reposito
 	if (to == "delivered" || to == "refunded") && o.Payment != nil && (o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost") {
 		return nil
 	}
+	if to == "delivered" {
+		// Every way a payout is asked for again ends here: the sweep, a verified payout account, a card dispute won.
+		if settled, err := repository.PayoutSettledByHand(ctx, tx, o.ID); err != nil {
+			return err
+		} else if settled {
+			slog.WarnContext(ctx, "payout not asked for: staff settled it by hand", "step", "payouts", "request_id", o.ID)
+			return nil
+		}
+	}
 	if to == "delivered" && payoutQueued(o) {
 		// The payout waits for the designer's payout account to be verified again.
 		return repository.QueuePayout(ctx, tx, o.ID)
@@ -1376,6 +1385,8 @@ type outcomeMsg struct {
 	// The ad_* kinds name a campaign and carry the amount in its currency.
 	CampaignID *string `json:"campaign_id"`
 	AdAmount   *money  `json:"ad_amount"`
+	// TransitionID is the order transition a payout or refund answers.
+	TransitionID *string `json:"transition_id"`
 	// Partial marks a refund_issued of a dispute settled in part.
 	Partial bool `json:"partial"`
 	// AdVat is the VAT inside an ad charge or refund (C67), apart from AdAmount.
@@ -1392,8 +1403,19 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		// A reconcile request is answered with one mismatch per item.
 		if m.Kind != "mismatch" {
-			if first, err := s.firstOutcome(ctx, tx, m); err != nil || !first {
+			first, err := s.firstOutcome(ctx, tx, m)
+			if err != nil {
 				return err
+			}
+			if !first {
+				// Money that moved on a redelivery, after a first answer that it had not, is booked all the same.
+				failedKind := failureOf(m.Kind)
+				if failedKind == "" {
+					return nil
+				}
+				if news, err := repository.MovedAfterFailure(ctx, tx, m.Kind, failedKind, m.TransitionID, m.CampaignID, m.Reference, m.ProviderRef); err != nil || !news {
+					return err
+				}
 			}
 		}
 		if strings.HasPrefix(m.Kind, "ad_") {
@@ -1413,6 +1435,15 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 			}
 			return nil
 		}
+		if m.Kind == "refund_issued" && m.RequestID != nil {
+			// Two requests that found one refund at the provider: it is booked once, also when both arrive together.
+			if _, err := repository.LockOrder(ctx, tx, *m.RequestID); err != nil {
+				return err
+			}
+			if booked, err := repository.RefundBooked(ctx, tx, m.OutcomeID, m.ProviderRef); err != nil || booked {
+				return err
+			}
+		}
 		fresh, err := repository.RecordOutcome(ctx, tx, m.OutcomeID, m.Kind, m.RequestID, m.DesignerID, m.Reason, raw)
 		if err != nil {
 			return err
@@ -1429,6 +1460,26 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		case "recipient_verified", "recipient_failed":
 			return s.storeRecipient(ctx, tx, m)
 		case "mismatch", "charge_rejected", "payout_failed", "refund_failed":
+			if m.Kind == "payout_failed" && m.RequestID != nil && deref(m.Reason) == repository.ReasonBalanceInsufficient {
+				// The card money is not available at Stripe yet and the sweep asks again: a human is told once, if it lasts.
+				young, told, err := repository.PayoutWait(ctx, tx, *m.RequestID, m.OutcomeID, PayoutPendingAfter)
+				if err != nil {
+					return err
+				}
+				if young || told {
+					slog.Warn("payout waits for available balance", "step", "payments.outcome", "request_id", *m.RequestID, "outcome_id", m.OutcomeID)
+					if err := repository.CloseOutcome(ctx, tx, m.OutcomeID); err != nil || !told {
+						return err
+					}
+					// The open item may be about an unclear answer; this one says no money left, so staff may resend it.
+					o, err := repository.GetOrder(ctx, tx, *m.RequestID)
+					if err != nil {
+						return err
+					}
+					_, err = repository.FailPayoutFromEvent(ctx, tx, o.ID, o.Designer.ID, o.Currency, *m.Reason, m.Reference, m.ProviderRef)
+					return err
+				}
+			}
 			// A human resolves these (§6.4); commerce never fixes the ledger.
 			slog.Error("money needs attention", "step", "payments.outcome", "kind", m.Kind, "outcome_id", m.OutcomeID,
 				"request_id", deref(m.RequestID), "reason", deref(m.Reason))
@@ -1492,6 +1543,11 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 		}
 		if err := repository.AppendLedger(ctx, tx, m.OutcomeID, o.ID, m.Amount.Currency, m.Ledger); err != nil {
 			return err
+		}
+		if failedKind := failureOf(m.Kind); failedKind != "" {
+			if err := repository.CloseFailuresNowPaid(ctx, tx, failedKind, &o.ID, nil, nil); err != nil {
+				return err
+			}
 		}
 		switch m.Kind {
 		case "payout_released":
@@ -1613,16 +1669,28 @@ func (s *Services) firstResult(ctx context.Context, tx pgx.Tx, event string) (bo
 // ad refund across charges: one per charge), so the claim is per decision
 // slot within the request. The first decision in a slot wins, so a
 // redelivered request that commerce decides differently the second time (a
-// payout_failed after a pending payout_released) is still dropped. The limit
-// of first-wins: an early failure that a redelivery reverses (refund_failed,
-// then refund_issued once the provider is back) stays dropped, and the money
-// that moved is left to reconcile.
+// payout_failed after a pending payout_released) is still dropped. The one
+// exception is OnPaymentOutcome's: a failure that a redelivery reverses
+// (refund_failed, then refund_issued) is booked, since that money moved.
 func (s *Services) firstOutcome(ctx context.Context, tx pgx.Tx, m outcomeMsg) (bool, error) {
 	id := kafka.RequestID(ctx)
 	if id == "" {
 		return true, nil
 	}
 	return repository.ClaimResult(ctx, tx, id+"/"+outcomeSlot(m), kafka.EventPaymentsOutcome)
+}
+
+// failureOf names the failure a payment that went through answers, empty for any other outcome.
+func failureOf(kind string) string {
+	switch kind {
+	case "payout_released":
+		return "payout_failed"
+	case "refund_issued":
+		return "refund_failed"
+	case "ad_refund_issued":
+		return "ad_refund_failed"
+	}
+	return ""
 }
 
 // outcomeSlot names the decision an outcome is: kinds that answer the same

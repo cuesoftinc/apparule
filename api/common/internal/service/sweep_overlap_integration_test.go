@@ -22,7 +22,7 @@ func unpaidDelivery(t *testing.T, tag string) heldRig {
 	})
 	r.transitions(t)
 	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+		ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
 		if err != nil {
 			return err
 		}

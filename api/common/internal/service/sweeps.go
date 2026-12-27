@@ -193,10 +193,14 @@ func (s *Services) OpenRefund(ctx context.Context, tx pgx.Tx, id string) error {
 // PayoutRetryAfter is how long a delivered order's payment may stay held, and
 // between one retry and the next, before the payout is sent again; PayoutRetries
 // bounds the attempts, after which the order waits for a human (payment_outcome
-// rows flagged payout_failed).
+// rows flagged payout_failed). A payout waiting for available money has its own
+// limit, PayoutBalanceRetryFor.
 const (
 	PayoutRetryAfter = 6 * time.Hour
 	PayoutRetries    = 5
+	// PayoutBalanceRetryFor is how long after the delivery a payout is still retried while Stripe says the card money is
+	// not available yet; a human is told after PayoutPendingAfter.
+	PayoutBalanceRetryFor = 14 * 24 * time.Hour
 	// PayoutPendingAfter is how long a transfer the provider accepted may stay unfinished before a human is told.
 	// Live Paystack payouts are automatic but land the next working day, so a pending transfer is normal for a
 	// weekend; 72 hours covers it. A transfer waiting for an OTP, or failed, is raised at once instead.

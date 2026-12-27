@@ -1,6 +1,7 @@
 {
   "appTitle": "Apparule",
   "actionFailedToast": "Hitilafu imetokea — jaribu tena.",
+  "labelUnavailableToast": "Hatuwezi kupanga usafirishaji kwa sasa. Tumearifiwa na tutalishughulikia; tafadhali jaribu tena baadaye.",
   "tabHome": "Mwanzo",
   "tabExplore": "Gundua",
   "tabOrders": "Oda",
@@ -609,7 +610,6 @@
   "rejectQuoteSheetTitle": "Kataa bei hii?",
   "rejectQuoteSheetBody": "Oda itaghairiwa na mbunifu ataarifiwa.",
   "payFailedToast": "Malipo yameshindwa — jaribu tena.",
-  "labelUnavailableToast": "Hatuwezi kupanga usafirishaji kwa sasa. Tumearifiwa na tutalishughulikia; tafadhali jaribu tena baadaye.",
   "orderDeclinedReason": "Imekataliwa: {reason}",
   "orderDisputeOpen": "Mzozo umefunguliwa ({reason}){detail}. Usaidizi hutatua migogoro; malipo yanabaki yamesitishwa kwa sasa.",
   "threadSending": "Inatuma…",
@@ -5727,5 +5727,7 @@
   "webText1750": "Angalia kwa mtoa huduma kwanza",
   "webText1751": "Kujaribu kwa Picha Hakupatikani kwa Sasa",
   "webText1752": "Jaribu tena baadaye.",
-  "webOpenEvent": "Fungua tukio"
+  "webOpenEvent": "Fungua tukio",
+  "webPayoutResolveHint": "Tatua hili tu ikiwa mbunifu analipwa kwa njia nyingine: Apparule itaacha kujaribu kumlipa. Tatua kwanza, kisha lipa.",
+  "webPayoutAskPending": "Apparule imejaribu kulipa hivi punde na bado haina jibu. Jaribu tena baadaye."
 }

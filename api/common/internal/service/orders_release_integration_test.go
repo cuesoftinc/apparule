@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -321,7 +322,7 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 	due := func() []string {
 		var ids []string
 		r.e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
-			ids, err = repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries)
+			ids, err = repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
 			return err
 		})
 		return ids
@@ -364,6 +365,162 @@ func TestAnUnpaidDeliveryIsRetriedWithoutRefundingAgain(t *testing.T) {
 	})
 	if sent := r.transitions(t); len(sent) != 0 {
 		t.Fatalf("a released payment is not retried: %+v", sent)
+	}
+}
+
+// Card money can take days to become available at Stripe. The payout is asked for again past the usual five tries, staff
+// are told once when it lasts, and they may then resend it.
+func TestAPayoutWaitingForAvailableMoneyIsRetriedAndToldOnceWhenItLasts(t *testing.T) {
+	r := heldOrder(t, "balance1", "delivered")
+	refused := func() {
+		r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
+			"reason": "balance_insufficient"}, r.e.s.OnPaymentOutcome)
+	}
+	due := func(deliveredAgo string) (n int) {
+		r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE request SET terminal_at = now() - $2::interval WHERE id = $1`, r.id, deliveredAgo); err != nil {
+				return err
+			}
+			ids, err := repository.UnpaidDeliveries(ctx, tx, service.PayoutRetryAfter, service.PayoutRetries, service.PayoutBalanceRetryFor)
+			for _, id := range ids {
+				if id == r.id {
+					n++
+				}
+			}
+			return err
+		})
+		return n
+	}
+	if due("1 hour") != 0 {
+		t.Fatal("a delivery just made is not retried yet")
+	}
+	refused()
+	if r.openItems(t) != 0 || r.payoutRow(t) == "failed" {
+		t.Fatalf("a payout that only waits is nobody's work yet: %d items, payout %q", r.openItems(t), r.payoutRow(t))
+	}
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO order_event (request_id, kind, actor, created_at)
+			SELECT $1, 'payout_retry', 'system', now() - interval '7 hours' * n FROM generate_series(1, 5) n`, r.id)
+		return err
+	})
+	if due("4 days") != 1 {
+		t.Fatal("still retried after five tries")
+	}
+	refused()
+	refused()
+	if r.openItems(t) != 1 || r.payoutRow(t) != "failed" {
+		t.Fatalf("staff are told once: %d items, payout %q", r.openItems(t), r.payoutRow(t))
+	}
+	if !repository.IsDefinitiveFailure("balance_insufficient") {
+		t.Fatal("no money left, so staff may resend it")
+	}
+	if due("15 days") != 0 {
+		t.Fatal("the retries end")
+	}
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
+		"reason": "provider_error"}, r.e.s.OnPaymentOutcome)
+	if due("4 days") != 1 {
+		t.Fatal("an outage on the way does not end the wait")
+	}
+	// Staff who close the item have settled it by hand: paying it again would pay the designer twice.
+	r.outcome(t, map[string]any{"kind": "mismatch", "reason": "transfer_failed"}) // reconciliation's own item for a dead transfer
+	var items []model.StaffMoneyOutcome
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
+		items, err = repository.UnresolvedMoney(ctx, tx, 0, 100)
+		return err
+	})
+	for _, m := range items {
+		if m.OrderID != nil && *m.OrderID == r.id {
+			if _, err := r.e.s.ResolveMoney(context.Background(), r.staff, m.ID, service.ResolveMoneyInput{Note: "paid by bank transfer"}); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	if r.openItems(t) != 0 {
+		t.Fatalf("closing one closes the order's others, which could still be resent: %d open", r.openItems(t))
+	}
+	if due("4 days") != 0 {
+		t.Fatal("a payout staff settled by hand is not asked for again")
+	}
+	// Nor by the other ways to ask: a payout account verified again and a card dispute won publish the same request.
+	r.transitions(t)
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	if sent := r.transitions(t); len(sent) != 0 {
+		t.Fatalf("nor by any other way: %+v", sent)
+	}
+}
+
+// Staff may resend a payout Stripe had no money for, but not while the sweep's own request for it is unanswered: both
+// would pay. Once it is paid, nothing is left on the staff list.
+func TestAPayoutWaitingForMoneyIsResentOnlyWhenNoRequestIsOpen(t *testing.T) {
+	r := heldOrder(t, "balance2", "delivered")
+	r.paystackTransfers(t, "")
+	// refused answers the newest request for the payout, as commerce does, by its event.
+	refused := func(reason string) string {
+		id := uuid.NewString()
+		r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": id, "request_id": r.id, "transition_id": r.lastAsk(t), "kind": "payout_failed",
+			"reason": reason}, r.e.s.OnPaymentOutcome)
+		return id
+	}
+	item := refused("provider_error")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	refused("balance_insufficient") // the later, clear answer makes it safe to resend
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); code(err) != "payout_ask_pending" {
+		t.Fatalf("not beside an unanswered request: %v", err)
+	}
+	if _, err := r.e.s.ResolveMoney(context.Background(), r.staff, item, service.ResolveMoneyInput{Note: "paid by hand"}); code(err) != "payout_ask_pending" || r.openItems(t) != 1 {
+		t.Fatalf("nor settled by hand beside one: %v, %d open items", err, r.openItems(t))
+	}
+	refused("balance_insufficient")
+	res, err := r.e.s.ResendPayout(context.Background(), r.staff, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused("provider_error")
+	// The resend closed the older items; it does not count as settling the payout by hand.
+	r.transitions(t)
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	if sent := r.transitions(t); len(sent) != 1 {
+		t.Fatalf("a resent payout is still retried: %+v", sent)
+	}
+	r.sendPayoutAs(t, res.Reference, "success")
+	if r.openItems(t) != 0 || r.payoutRow(t) != "paid" {
+		t.Fatalf("paid, so nobody is asked to pay it: %d items, payout %q", r.openItems(t), r.payoutRow(t))
+	}
+}
+
+// Commerce can be handed one request twice. A refund refused the first time and made the second is booked, and leaves
+// no item that would have staff refund it again.
+func TestARefundThatGoesThroughOnARedeliveryIsBooked(t *testing.T) {
+	r := heldOrder(t, "redeliver1", "refunded")
+	transition := uuid.NewString()
+	r.outcomeTo(t, transition, map[string]any{"kind": "refund_failed", "transition_id": transition, "reason": "provider_refused"})
+	issued := map[string]any{"kind": "refund_issued", "transition_id": transition, "provider_ref": "re_1", "reference": "apr_x", "amount": money(100_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "refund", "amount": 100_000}}}
+	r.outcomeTo(t, transition, issued)
+	if r.paymentState(t) != "refunded" || r.escrowBalance(t) != -100_000 || r.openItems(t) != 0 {
+		t.Fatalf("booked once: payment %q, escrow %d, %d open items", r.paymentState(t), r.escrowBalance(t), r.openItems(t))
+	}
+}
+
+// A part refund refused once is made by a later retry. The first request, delivered again after that, finds the same
+// refund at the provider and must not book it a second time.
+func TestARedeliveryDoesNotBookALaterRetrysRefundAgain(t *testing.T) {
+	r := heldOrder(t, "redeliver2", "delivered")
+	first, retry := uuid.NewString(), uuid.NewString()
+	issued := func(transition string) map[string]any {
+		return map[string]any{"kind": "refund_issued", "partial": true, "transition_id": transition, "provider_ref": "re_1", "reference": "apr_x", "amount": money(30_000),
+			"ledger": []map[string]any{{"account": "escrow", "amount": -30_000}, {"account": "refund", "amount": 30_000}}}
+	}
+	r.outcomeTo(t, first, map[string]any{"kind": "refund_failed", "transition_id": first, "reason": "provider_refused"})
+	r.outcomeTo(t, retry, issued(retry))
+	r.outcomeTo(t, first, issued(first))
+	third := uuid.NewString()
+	r.outcomeTo(t, third, issued(third)) // nor by a request answered for the first time
+	if r.escrowBalance(t) != -30_000 {
+		t.Fatalf("one refund is booked once: escrow %d", r.escrowBalance(t))
 	}
 }
 
@@ -759,9 +916,24 @@ func (r heldRig) paymentState(t *testing.T) (state string) {
 	return state
 }
 
+// lastAsk is the event of the newest retry or resend of the payout, which commerce's answer names; any id when there is none.
+func (r heldRig) lastAsk(t *testing.T) string {
+	t.Helper()
+	asked := uuid.NewString()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `SELECT id::text FROM order_event WHERE request_id = $1 AND kind IN ('payout_retry', 'payout_resend')
+			ORDER BY created_at DESC LIMIT 1`, r.id).Scan(&asked)
+		if err == pgx.ErrNoRows {
+			return nil
+		}
+		return err
+	})
+	return asked
+}
+
 func (r heldRig) sendPayoutAs(t *testing.T, reference, status string) {
 	t.Helper()
-	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_released",
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "transition_id": r.lastAsk(t), "kind": "payout_released",
 		"reference": reference, "provider_ref": "TRF_" + reference, "amount": money(90_000), "fee": money(10_000), "transfer_status": status,
 		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}},
 		r.e.s.OnPaymentOutcome)

@@ -338,6 +338,9 @@ func (s *Services) onAdOutcome(ctx context.Context, tx pgx.Tx, m outcomeMsg, raw
 	case "ad_charge_settled":
 		return s.settleAdCharge(ctx, tx, m)
 	case "ad_refund_issued":
+		if err := repository.CloseFailuresNowPaid(ctx, tx, "ad_refund_failed", nil, m.CampaignID, m.Reference); err != nil {
+			return err
+		}
 		return s.settleAdRefund(ctx, tx, m)
 	case "ad_credit_issued":
 		return s.settleAdCredit(ctx, tx, m)
