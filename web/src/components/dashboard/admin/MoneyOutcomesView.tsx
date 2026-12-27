@@ -86,7 +86,9 @@ function ResolveSheet({
             {" · "}
             {t(KINDS[outcome.kind] ?? outcome.kind)}
           </p>
-          {outcome.kind === "payout_failed" ? (
+          {outcome.kind === "payout_failed" ||
+          (outcome.kind === "mismatch" &&
+            outcome.reason === "transfer_failed") ? (
             <p className="text-body text-text-2">
               {t(
                 "Resolve this only if the designer is being paid another way: Apparule stops trying to pay them. Resolve first, then pay.",
