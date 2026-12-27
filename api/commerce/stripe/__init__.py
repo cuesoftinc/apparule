@@ -35,6 +35,17 @@ class RefundUnconfirmed(Exception):
     might pay the shopper twice, so nothing is sent and a human decides."""
 
 
+def _refused(what: str, response: httpx.Response, code: str | None = None, replayed: bool = False) -> None:
+    """Logs a refusal; an alert reads these words and `status` to tell a dead key (401, 403). Stripe's code only: its
+    message can name accounts, amounts and part of the key."""
+    if code is None:
+        try:
+            code = str((response.json().get("error") or {}).get("code") or "")
+        except (ValueError, AttributeError):
+            code = ""
+    log.warning("stripe refused", extra={"step": what, "status": response.status_code, "code": code, "replayed": replayed})
+
+
 class Stripe:
     def __init__(self, secret_key: str, base_url: str = "https://api.stripe.com", client: httpx.AsyncClient | None = None, retries: int = 3, backoff: float = 1.0):
         self._client = client or httpx.AsyncClient(timeout=20.0)
@@ -99,6 +110,7 @@ class Stripe:
                 else:
                     if response.status_code < 500:
                         if response.status_code >= 400:
+                            _refused(what, response)
                             raise StripeUnavailable(what)
                         body = response.json()
                         break
@@ -145,8 +157,7 @@ class Stripe:
                             log.warning("stripe key already used with other details", extra={"step": what})
                             raise StripeUnavailable(what)
                         replayed = response.headers.get("Idempotent-Replayed") == "true"
-                        # The code only: Stripe's message can name accounts and amounts.
-                        log.warning("stripe refused", extra={"step": what, "status": response.status_code, "code": code, "replayed": replayed})
+                        _refused(what, response, code, replayed)
                         raise (_ReplayedRefusal if replayed else StripeError)(error.get("message", "refused"), response.status_code, code)
                     return body
                 log.warning("stripe unavailable", extra={"status": response.status_code, "attempt": attempt + 1})

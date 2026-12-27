@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 	"github.com/cuesoftinc/apparule/api/common/internal/service"
 )
@@ -422,15 +423,22 @@ func TestAPayoutWaitingForAvailableMoneyIsRetriedAndToldOnceWhenItLasts(t *testi
 		t.Fatal("an outage on the way does not end the wait")
 	}
 	// Staff who close the item have settled it by hand: paying it again would pay the designer twice.
-	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-		list, err := repository.UnresolvedMoney(ctx, tx, 0, 100)
-		for _, m := range list {
-			if m.OrderID != nil && *m.OrderID == r.id && err == nil {
-				_, err = repository.ResolveMoney(ctx, tx, m.ID, r.staff.AccountID, "paid by bank transfer")
-			}
-		}
+	var items []model.StaffMoneyOutcome
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) (err error) {
+		items, err = repository.UnresolvedMoney(ctx, tx, 0, 100)
 		return err
 	})
+	for _, m := range items {
+		if m.OrderID != nil && *m.OrderID == r.id {
+			if _, err := r.e.s.ResolveMoney(context.Background(), r.staff, m.ID, service.ResolveMoneyInput{Note: "paid by bank transfer"}); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+	}
+	if r.openItems(t) != 0 {
+		t.Fatalf("closing one closes the order's others, which could still be resent: %d open", r.openItems(t))
+	}
 	if due("4 days") != 0 {
 		t.Fatal("a payout staff settled by hand is not asked for again")
 	}
@@ -516,6 +524,8 @@ func TestARedeliveryDoesNotBookALaterRetrysRefundAgain(t *testing.T) {
 	r.outcomeTo(t, first, map[string]any{"kind": "refund_failed", "transition_id": first, "reason": "provider_refused"})
 	r.outcomeTo(t, retry, issued(retry))
 	r.outcomeTo(t, first, issued(first))
+	third := uuid.NewString()
+	r.outcomeTo(t, third, issued(third)) // nor by a request answered for the first time
 	if r.escrowBalance(t) != -30_000 {
 		t.Fatalf("one refund is booked once: escrow %d", r.escrowBalance(t))
 	}

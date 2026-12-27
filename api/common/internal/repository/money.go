@@ -816,6 +816,22 @@ func MovedAfterFailure(ctx context.Context, tx pgx.Tx, kind, failedKind string, 
 	return news, err
 }
 
+// RefundBooked reports whether an outcome already names this refund at the provider.
+func RefundBooked(ctx context.Context, tx pgx.Tx, outcomeID string, providerRef *string) (bool, error) {
+	var booked bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind = 'refund_issued' AND outcome_id <> $1
+		AND payload->>'provider_ref' = NULLIF($2::text, ''))`, outcomeID, providerRef).Scan(&booked)
+	return booked, err
+}
+
+// SettleFailedPayoutItems closes the order's other open failed-payout items as the one staff just closed: each failed
+// try left its own, and one still open could be resent on top of the payment made by hand.
+func SettleFailedPayoutItems(ctx context.Context, tx pgx.Tx, requestID, staffID, note string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = $2, resolved_by = $3
+		WHERE request_id = $1 AND kind = 'payout_failed' AND resolved_at IS NULL`, requestID, note, staffID)
+	return err
+}
+
 // CloseFailuresNowPaid closes the open items of an order's or ad charge's failed payout or refund once the money did
 // move, so nobody sends it again by hand.
 func CloseFailuresNowPaid(ctx context.Context, tx pgx.Tx, failedKind string, requestID, campaignID, reference *string) error {

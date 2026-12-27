@@ -70,7 +70,10 @@ func (s *Services) ResolveMoney(ctx context.Context, p *Principal, id string, in
 			return err
 		}
 		// Closing a failed payout says it is settled by hand, so nothing may still be on its way to pay it.
-		return refuseWhilePayoutAsked(ctx, tx, *out.OrderID)
+		if err := refuseWhilePayoutAsked(ctx, tx, *out.OrderID); err != nil {
+			return err
+		}
+		return repository.SettleFailedPayoutItems(ctx, tx, *out.OrderID, p.AccountID, note)
 	})
 	if errors.Is(err, repository.ErrMoneyResolved) {
 		return nil, newErr(http.StatusConflict, "already_resolved", "This money outcome was already resolved")

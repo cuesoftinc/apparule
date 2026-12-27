@@ -685,6 +685,18 @@ async def test_a_payout_whose_key_was_used_with_other_details_is_not_read_as_ref
     assert (await Movements(None, FEE, stripe).on_transition(_stripe_delivered()))["reason"] == "provider_error"
 
 
+async def test_a_dead_stripe_key_is_named_in_the_log(caplog):
+    """The lookup comes first, so it is where a dead key shows; the alert reads these words and the status."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(401, json={"error": {"code": "api_key_expired", "message": "Expired API Key provided: rk_live_x"}})
+
+    stripe = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+    assert (await Movements(None, FEE, stripe).on_transition(_stripe_delivered()))["reason"] == "provider_error"
+    [line] = [r for r in caplog.records if r.message == "stripe refused"]
+    assert (line.step, line.status, line.code) == ("transfer lookup", 401, "api_key_expired") and "rk_live" not in str(vars(line))
+
+
 async def test_a_refused_stripe_refund_goes_through_when_asked_again():
     stripe = _KeyedStripe([(400, "charge_disputed"), "ok"])
     msg = _delivered() | {"to": "refunded", "from": "paid"}
