@@ -458,16 +458,8 @@ func TestAPayoutWaitingForMoneyIsResentOnlyWhenNoRequestIsOpen(t *testing.T) {
 	r.paystackTransfers(t, "")
 	// refused answers the newest request for the payout, as commerce does, by its event.
 	refused := func(reason string) string {
-		id, asked := uuid.NewString(), uuid.NewString()
-		r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-			err := tx.QueryRow(ctx, `SELECT id::text FROM order_event WHERE request_id = $1 AND kind IN ('payout_retry', 'payout_resend')
-				ORDER BY created_at DESC LIMIT 1`, r.id).Scan(&asked)
-			if err == pgx.ErrNoRows {
-				return nil
-			}
-			return err
-		})
-		r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": id, "request_id": r.id, "transition_id": asked, "kind": "payout_failed",
+		id := uuid.NewString()
+		r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": id, "request_id": r.id, "transition_id": r.lastAsk(t), "kind": "payout_failed",
 			"reason": reason}, r.e.s.OnPaymentOutcome)
 		return id
 	}
@@ -924,9 +916,24 @@ func (r heldRig) paymentState(t *testing.T) (state string) {
 	return state
 }
 
+// lastAsk is the event of the newest retry or resend of the payout, which commerce's answer names; any id when there is none.
+func (r heldRig) lastAsk(t *testing.T) string {
+	t.Helper()
+	asked := uuid.NewString()
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `SELECT id::text FROM order_event WHERE request_id = $1 AND kind IN ('payout_retry', 'payout_resend')
+			ORDER BY created_at DESC LIMIT 1`, r.id).Scan(&asked)
+		if err == pgx.ErrNoRows {
+			return nil
+		}
+		return err
+	})
+	return asked
+}
+
 func (r heldRig) sendPayoutAs(t *testing.T, reference, status string) {
 	t.Helper()
-	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_released",
+	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "transition_id": r.lastAsk(t), "kind": "payout_released",
 		"reference": reference, "provider_ref": "TRF_" + reference, "amount": money(90_000), "fee": money(10_000), "transfer_status": status,
 		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "designer_payable", "amount": 90_000}, {"account": "platform_fee", "amount": 10_000}}},
 		r.e.s.OnPaymentOutcome)
