@@ -481,7 +481,8 @@ func OverdueOrders(ctx context.Context, tx pgx.Tx, age time.Duration) ([]string,
 // the delivery is older than wait: the payout failed or never came back. An
 // order is retried at most `tries` times, wait apart; one whose last answer was
 // that the money is not available yet is retried until balanceFor after the
-// delivery instead.
+// delivery instead, through any outage on the way. Once staff close a failed
+// payout they have settled it by hand, and only their own resend asks again.
 func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries int, balanceFor time.Duration) ([]string, error) {
 	return ids(ctx, tx, `SELECT r.id::text FROM request r JOIN payment p ON p.request_id = r.id
 		WHERE r.status = 'delivered' AND p.state = 'held' AND p.chargeback IS DISTINCT FROM 'open' AND p.chargeback IS DISTINCT FROM 'lost'
@@ -490,7 +491,10 @@ func UnpaidDeliveries(ctx context.Context, tx pgx.Tx, wait time.Duration, tries 
 				AND e.created_at > now() - make_interval(secs => $1))
 			AND ((SELECT count(*) FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_retry') < $2
 				OR (r.terminal_at > now() - make_interval(secs => $3) AND (SELECT o.reason FROM payment_outcome o
-					WHERE o.request_id = r.id AND o.kind = 'payout_failed' ORDER BY o.created_at DESC LIMIT 1) = $4))
+					WHERE o.request_id = r.id AND o.kind = 'payout_failed' ORDER BY o.created_at DESC LIMIT 1) IN ($4, 'provider_error')
+					AND EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.kind = 'payout_failed' AND o.reason = $4)))
+			AND NOT EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.kind = 'payout_failed' AND o.resolved_by IS NOT NULL
+				AND NOT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = r.id AND e.kind = 'payout_resend' AND e.created_at >= o.resolved_at))
 		ORDER BY r.terminal_at LIMIT 50`, wait.Seconds(), tries, balanceFor.Seconds(), ReasonBalanceInsufficient)
 }
 

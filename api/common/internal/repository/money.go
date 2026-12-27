@@ -768,15 +768,44 @@ func PayoutFailure(ctx context.Context, tx pgx.Tx, requestID string) (state, rea
 // sent, and asking again later is the cure.
 const ReasonBalanceInsufficient = "balance_insufficient"
 
-// PayoutKeepsWaiting reports whether nobody need be told of a payout refused for want of available money: the delivery is
-// younger than tellAfter, or staff already have an open item for the order's failed payout besides this outcome.
-func PayoutKeepsWaiting(ctx context.Context, tx pgx.Tx, requestID, outcomeID string, tellAfter time.Duration) (bool, error) {
-	var waits bool
-	err := tx.QueryRow(ctx, `SELECT coalesce(r.terminal_at > now() - make_interval(secs => $3), false)
-			OR EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.kind = 'payout_failed'
+// PayoutWait says how a payout refused for want of available money stands: young, its delivery is more recent than
+// tellAfter; told, staff already have an open item for the order's failed payout besides this outcome.
+func PayoutWait(ctx context.Context, tx pgx.Tx, requestID, outcomeID string, tellAfter time.Duration) (young, told bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT coalesce(r.terminal_at > now() - make_interval(secs => $3), false),
+			EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = r.id AND o.kind = 'payout_failed'
 				AND o.resolved_at IS NULL AND o.outcome_id <> $2)
-		FROM request r WHERE r.id = $1`, requestID, outcomeID, tellAfter.Seconds()).Scan(&waits)
-	return waits, translate(err)
+		FROM request r WHERE r.id = $1`, requestID, outcomeID, tellAfter.Seconds()).Scan(&young, &told)
+	return young, told, translate(err)
+}
+
+// PayoutAskPending reports whether commerce has yet to answer the newest request for the order's payout, made within
+// the window: it may still pay, so staff must not start another attempt beside it.
+func PayoutAskPending(ctx context.Context, tx pgx.Tx, requestID string, window time.Duration) (bool, error) {
+	var pending bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM order_event e WHERE e.request_id = $1 AND e.kind IN ('payout_retry', 'payout_resend')
+		AND e.created_at > now() - make_interval(secs => $2)
+		AND NOT EXISTS (SELECT 1 FROM payment_outcome o WHERE o.request_id = e.request_id AND o.kind IN ('payout_failed', 'payout_released')
+			AND o.created_at > e.created_at))`, requestID, window.Seconds()).Scan(&pending)
+	return pending, err
+}
+
+// FailedBefore reports whether the request that now moved money was first answered with a failure: the transition of an
+// order, or an ad charge being refunded.
+func FailedBefore(ctx context.Context, tx pgx.Tx, failedKind string, transitionID, campaignID, reference *string) (bool, error) {
+	var failed bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_outcome WHERE kind = $1
+		AND (payload->>'transition_id' = $2 OR (campaign_id::text = $3 AND payload->>'reference' = $4)))`,
+		failedKind, transitionID, campaignID, reference).Scan(&failed)
+	return failed, err
+}
+
+// CloseFailuresNowPaid closes the open items of an order's or ad charge's failed payout or refund once the money did
+// move, so nobody sends it again by hand.
+func CloseFailuresNowPaid(ctx context.Context, tx pgx.Tx, failedKind string, requestID, campaignID, reference *string) error {
+	_, err := tx.Exec(ctx, `UPDATE payment_outcome SET resolved_at = now(), resolved_note = 'A later try went through.'
+		WHERE kind = $1 AND resolved_at IS NULL AND (request_id::text = $2 OR (campaign_id::text = $3 AND payload->>'reference' = $4))`,
+		failedKind, requestID, campaignID, reference)
+	return err
 }
 
 // IsDefinitiveFailure says a payout failed for a reason that sent no money.

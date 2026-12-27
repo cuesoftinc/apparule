@@ -418,8 +418,65 @@ func TestAPayoutWaitingForAvailableMoneyIsRetriedAndToldOnceWhenItLasts(t *testi
 	}
 	r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": uuid.NewString(), "request_id": r.id, "kind": "payout_failed",
 		"reason": "provider_error"}, r.e.s.OnPaymentOutcome)
+	if due("4 days") != 1 {
+		t.Fatal("an outage on the way does not end the wait")
+	}
+	// Staff who close the item have settled it by hand: paying it again would pay the designer twice.
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		list, err := repository.UnresolvedMoney(ctx, tx, 0, 100)
+		for _, m := range list {
+			if m.OrderID != nil && *m.OrderID == r.id && err == nil {
+				_, err = repository.ResolveMoney(ctx, tx, m.ID, r.staff.AccountID, "paid by bank transfer")
+			}
+		}
+		return err
+	})
 	if due("4 days") != 0 {
-		t.Fatal("any other failure keeps the five tries")
+		t.Fatal("a payout staff settled by hand is not asked for again")
+	}
+}
+
+// Staff may resend a payout Stripe had no money for, but not while the sweep's own request for it is unanswered: both
+// would pay. Once it is paid, nothing is left on the staff list.
+func TestAPayoutWaitingForMoneyIsResentOnlyWhenNoRequestIsOpen(t *testing.T) {
+	r := heldOrder(t, "balance2", "delivered")
+	r.paystackTransfers(t, "")
+	refused := func(reason string) string {
+		id := uuid.NewString()
+		r.e.deliver(t, kafka.EventPaymentsOutcome, map[string]any{"outcome_id": id, "request_id": r.id, "kind": "payout_failed", "reason": reason},
+			r.e.s.OnPaymentOutcome)
+		return id
+	}
+	item := refused("provider_error")
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	refused("balance_insufficient") // the later, clear answer makes it safe to resend
+	r.e.system(t, func(ctx context.Context, tx pgx.Tx) error { return r.e.s.RetryPayout(ctx, tx, r.id) })
+	if _, err := r.e.s.ResendPayout(context.Background(), r.staff, item); code(err) != "payout_ask_pending" {
+		t.Fatalf("not beside an unanswered request: %v", err)
+	}
+	refused("balance_insufficient")
+	res, err := r.e.s.ResendPayout(context.Background(), r.staff, item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refused("provider_error")
+	r.sendPayoutAs(t, res.Reference, "success")
+	if r.openItems(t) != 0 || r.payoutRow(t) != "paid" {
+		t.Fatalf("paid, so nobody is asked to pay it: %d items, payout %q", r.openItems(t), r.payoutRow(t))
+	}
+}
+
+// Commerce can be handed one request twice. A refund refused the first time and made the second is booked, and leaves
+// no item that would have staff refund it again.
+func TestARefundThatGoesThroughOnARedeliveryIsBooked(t *testing.T) {
+	r := heldOrder(t, "redeliver1", "refunded")
+	transition := uuid.NewString()
+	r.outcomeTo(t, transition, map[string]any{"kind": "refund_failed", "transition_id": transition, "reason": "provider_refused"})
+	issued := map[string]any{"kind": "refund_issued", "transition_id": transition, "provider_ref": "re_1", "reference": "apr_x", "amount": money(100_000),
+		"ledger": []map[string]any{{"account": "escrow", "amount": -100_000}, {"account": "refund", "amount": 100_000}}}
+	r.outcomeTo(t, transition, issued)
+	if r.paymentState(t) != "refunded" || r.escrowBalance(t) != -100_000 || r.openItems(t) != 0 {
+		t.Fatalf("booked once: payment %q, escrow %d, %d open items", r.paymentState(t), r.escrowBalance(t), r.openItems(t))
 	}
 }
 

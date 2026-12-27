@@ -139,6 +139,11 @@ class Stripe:
                     if response.status_code >= 400:
                         error = body.get("error") or {}
                         code = str(error.get("code") or "")
+                        if error.get("type") == "idempotency_error":
+                            # The key was first used with other details (the designer changed their account): what that
+                            # request did is not known from here, so this is not a refusal.
+                            log.warning("stripe key already used with other details", extra={"step": what})
+                            raise StripeUnavailable(what)
                         replayed = response.headers.get("Idempotent-Replayed") == "true"
                         # The code only: Stripe's message can name accounts and amounts.
                         log.warning("stripe refused", extra={"step": what, "status": response.status_code, "code": code, "replayed": replayed})

@@ -193,7 +193,8 @@ func (s *Services) OpenRefund(ctx context.Context, tx pgx.Tx, id string) error {
 // PayoutRetryAfter is how long a delivered order's payment may stay held, and
 // between one retry and the next, before the payout is sent again; PayoutRetries
 // bounds the attempts, after which the order waits for a human (payment_outcome
-// rows flagged payout_failed).
+// rows flagged payout_failed). A payout waiting for available money has its own
+// limit, PayoutBalanceRetryFor.
 const (
 	PayoutRetryAfter = 6 * time.Hour
 	PayoutRetries    = 5

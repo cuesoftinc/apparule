@@ -673,6 +673,18 @@ async def test_a_payout_with_no_clear_answer_keeps_its_key_and_is_paid_once():
     assert (await busy.on_transition(_stripe_delivered()))["reason"] == "provider_error"
 
 
+async def test_a_payout_whose_key_was_used_with_other_details_is_not_read_as_refused():
+    """Staff may resend a refused payout; this one may already have gone out to the designer's earlier account."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json={"data": [], "has_more": False})
+        return httpx.Response(400, json={"error": {"type": "idempotency_error", "message": "no"}})
+
+    stripe = Stripe("sk_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), retries=1, backoff=0)
+    assert (await Movements(None, FEE, stripe).on_transition(_stripe_delivered()))["reason"] == "provider_error"
+
+
 async def test_a_refused_stripe_refund_goes_through_when_asked_again():
     stripe = _KeyedStripe([(400, "charge_disputed"), "ok"])
     msg = _delivered() | {"to": "refunded", "from": "paid"}

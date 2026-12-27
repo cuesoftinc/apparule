@@ -128,6 +128,12 @@ func (s *Services) ResendPayout(ctx context.Context, p *Principal, id string) (*
 			o.Payment.Chargeback == "open" || o.Payment.Chargeback == "lost" {
 			return conflict("payout_not_resendable", "This order's payout cannot be resent")
 		}
+		// The sweep may have asked for this payout a moment ago, under the attempt being given up: wait for its answer.
+		if pending, err := repository.PayoutAskPending(ctx, tx, o.ID, PayoutRetryAfter); err != nil {
+			return err
+		} else if pending {
+			return conflict("payout_ask_pending", "This payout was just asked for again and has no answer yet: try again in a few minutes")
+		}
 		attempt, previous, ok, err := repository.BeginPayoutResend(ctx, tx, o.ID)
 		if err != nil {
 			return err
