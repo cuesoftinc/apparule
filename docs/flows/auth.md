@@ -284,7 +284,8 @@ HMAC-SHA256 of the first two fields>`, signed with `CLIENT_ADDRESS_SECRET`,
   are believed only on a request that carries `X-Origin-Proof`, the secret
   header Cloudflare's edge rule stamps on `apparule.cuesoft.io` (the same
   origin-proof pattern the sibling sites use; `ORIGIN_PROOF_SECRET` on the web
-  app, compared in constant time). On such a request the address is
+  app, or `ORIGIN_PROOF_SECRET_PREVIOUS` during a rotation, each compared in
+  constant time). On such a request the address is
   Cloudflare's `CF-Connecting-IP` (Cloudflare sets it, and refuses a request
   that sends its own with error 1000), or without it the entry
   `TRUSTED_PROXY_HOPS` from the right of `X-Forwarded-For`, believed only when

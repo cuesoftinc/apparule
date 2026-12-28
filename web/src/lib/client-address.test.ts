@@ -412,6 +412,19 @@ describe("who a request is counted as", () => {
     expect(originProven(stamped(), "")).toBe(false);
   });
 
+  it("proves the edge with the current or the previous secret, and no other", () => {
+    const before = "edge-secret-before";
+    const carrying = (proof: string) => headers({ "x-origin-proof": proof });
+    expect(originProven(carrying(PROOF), PROOF, before)).toBe(true);
+    expect(originProven(carrying(before), PROOF, before)).toBe(true);
+    for (const proof of ["wrong", before + "x", PROOF + before, ""])
+      expect(originProven(carrying(proof), PROOF, before), proof).toBe(false);
+    expect(originProven(headers(), PROOF, before)).toBe(false);
+    for (const proof of [before, ""])
+      expect(originProven(carrying(proof), PROOF, ""), proof).toBe(false);
+    expect(originProven(carrying(before), "", before)).toBe(false);
+  });
+
   it("has no address when the platform gave none and the request is unproven", () => {
     expect(
       visitorAddress(headers({ "x-forwarded-for": CHAIN }), 4, PROOF),

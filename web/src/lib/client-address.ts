@@ -241,14 +241,24 @@ export const signClientAddress = (
 const sha256 = (value: string): Buffer =>
   createHash("sha256").update(value).digest();
 
-/** Whether the request carries the edge's secret: false with no secret set, so nothing is proven by default. */
+/**
+ * Whether the request carries the edge's secret, or the one before a rotation:
+ * false with no current secret set, so nothing is proven by default, and an
+ * empty previous one matches nothing.
+ */
 export const originProven = (
   headers: HeaderReader,
   originProofSecret: string,
+  previousOriginProofSecret = "",
 ): boolean => {
   const provided = headers.get(ORIGIN_PROOF_HEADER);
   if (!originProofSecret || !provided) return false;
-  return timingSafeEqual(sha256(provided), sha256(originProofSecret));
+  const given = sha256(provided);
+  const current = timingSafeEqual(given, sha256(originProofSecret));
+  const previous =
+    timingSafeEqual(given, sha256(previousOriginProofSecret)) &&
+    previousOriginProofSecret !== "";
+  return current || previous;
 };
 
 /** Why a request is not proven, in words that stay the same from line to line. */
@@ -267,9 +277,10 @@ const provenAddress = (
   headers: HeaderReader,
   hops: number,
   originProofSecret: string,
+  previousOriginProofSecret: string,
 ): { ip: string; source: string } | null => {
   const platformAddress = validAddress(headers.get(PLATFORM_ADDRESS_HEADER));
-  if (!originProven(headers, originProofSecret)) {
+  if (!originProven(headers, originProofSecret, previousOriginProofSecret)) {
     if (!platformAddress) return null;
     if (!isCloudflareAddress(platformAddress))
       return {
@@ -317,8 +328,14 @@ export const visitorAddress = (
   headers: HeaderReader,
   hops: number,
   originProofSecret: string,
+  previousOriginProofSecret = "",
 ): string | null => {
-  const proven = provenAddress(headers, hops, originProofSecret);
+  const proven = provenAddress(
+    headers,
+    hops,
+    originProofSecret,
+    previousOriginProofSecret,
+  );
   if (!proven) return null;
   const kind =
     sharedHopKind(proven.ip) ??
@@ -333,9 +350,15 @@ export const clientAddressHeader = (
   hops: number,
   secret: string,
   originProofSecret: string,
+  previousOriginProofSecret = "",
 ): string | null => {
   if (!secret) return null;
-  const ip = visitorAddress(headers, hops, originProofSecret);
+  const ip = visitorAddress(
+    headers,
+    hops,
+    originProofSecret,
+    previousOriginProofSecret,
+  );
   return ip ? signClientAddress(secret, ip) : null;
 };
 

@@ -423,7 +423,14 @@ address cannot be used to pick a source, except that a peer in Cloudflare's
 published ranges is an edge and is not vouched for (the warning above). Rollout order: apply the cloudflare stack
 (stamp), run `make doppler-names-apply CONFIG=apparule/stg` in cuesoft-iac, then
 release the web app; a web app released before the secret exists starts with a
-warning and vouches for no caller that arrives through Cloudflare. For another
+warning and vouches for no caller that arrives through Cloudflare. To rotate the
+stamp, give the web app the new value as `ORIGIN_PROOF_SECRET` and the old one as
+`ORIGIN_PROOF_SECRET_PREVIOUS`, roll it, change the edge's stamp, then remove the
+previous value. The web app gets the new name only once cuesoft-iac passes it on:
+staging's `dopplerInclude` list must name it, and production needs it beside
+`ORIGIN_PROOF_SECRET` in `tier1Env` and `configs/secret-env.ts`, or it arrives as
+plain env. While `apparule/stg` holds the name and `apparule/prd` does not, the
+apparule stack's Doppler Sync run fails its settings check. For another
 environment, the documents do not give the count: App Hosting serves through Google's load
 balancer with Cloud CDN, and the external Application Load Balancer appends the
 client's address and then its own forwarding rule's address, which would make

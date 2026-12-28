@@ -61,6 +61,19 @@ describe("postPreviewRepo (the /p/{id} link preview read)", () => {
     expect(calls[0].init.cache).toBe("no-store");
   });
 
+  it("believes the previous edge proof during a rotation", async () => {
+    vi.stubEnv("ORIGIN_PROOF_SECRET_PREVIOUS", "edge-secret-before");
+    await postPreviewRepo.get(
+      ID,
+      headers({
+        "x-origin-proof": "edge-secret-before",
+        "cf-connecting-ip": "203.0.113.9",
+      }),
+    );
+    const sent = calls[0].init.headers as Record<string, string>;
+    expect(sent["x-apparule-client"]).toMatch(/^203\.0\.113\.9;/);
+  });
+
   it("counts a forged forwarded address as the platform's, without the edge proof", async () => {
     await postPreviewRepo.get(
       ID,

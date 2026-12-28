@@ -60,8 +60,12 @@ async function read(
 ): Promise<Answer> {
   const url = visitorUrl(path, caller);
   if (!url) return { status: 0, body: null };
-  const { trustedProxyHops, clientAddressSecret, originProofSecret } =
-    serverEnv();
+  const {
+    trustedProxyHops,
+    clientAddressSecret,
+    originProofSecret,
+    originProofSecretPrevious,
+  } = serverEnv();
   // Common counts anonymous reads per caller address; without the signed
   // address every link preview would share this server's one allowance.
   const address = env.testMode
@@ -71,6 +75,7 @@ async function read(
         trustedProxyHops,
         clientAddressSecret,
         originProofSecret,
+        originProofSecretPrevious,
       );
   const headers: Record<string, string> = address
     ? { [CLIENT_ADDRESS_HEADER]: address }
