@@ -426,8 +426,11 @@ release the web app; a web app released before the secret exists starts with a
 warning and vouches for no caller that arrives through Cloudflare. To rotate the
 stamp, give the web app the new value as `ORIGIN_PROOF_SECRET` and the old one as
 `ORIGIN_PROOF_SECRET_PREVIOUS`, roll it, change the edge's stamp, then remove the
-previous value; while `apparule/stg` holds that name and `apparule/prd` does not,
-the release settings check refuses a production release. For another
+previous value. The web app gets the new name only once cuesoft-iac passes it on:
+staging's `dopplerInclude` list must name it, and production needs it beside
+`ORIGIN_PROOF_SECRET` in `tier1Env` and `configs/secret-env.ts`, or it arrives as
+plain env. While `apparule/stg` holds the name and `apparule/prd` does not, the
+apparule stack's Doppler Sync run fails its settings check. For another
 environment, the documents do not give the count: App Hosting serves through Google's load
 balancer with Cloud CDN, and the external Application Load Balancer appends the
 client's address and then its own forwarding rule's address, which would make

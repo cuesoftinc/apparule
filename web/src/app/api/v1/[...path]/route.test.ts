@@ -163,7 +163,7 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     };
     try {
       expect(await send()).toMatch(/^203\.0\.113\.50;/);
-      vi.stubEnv("ORIGIN_PROOF_SECRET_PREVIOUS", "edge-secret-before");
+      vi.stubEnv("ORIGIN_PROOF_SECRET_PREVIOUS", " edge-secret-before\n");
       expect(await send()).toMatch(/^203\.0\.113\.7;/);
     } finally {
       vi.unstubAllEnvs();
