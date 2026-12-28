@@ -41,6 +41,10 @@ func (c *Cache) GetSession(ctx context.Context, account, tokenID string, epoch i
 	l := SessionLookup{key: c.key("sess", hex.EncodeToString(sum[:16]))}
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
+	if err := c.settleOwed(ctx); err != nil {
+		c.warn(ctx, "session raise", err)
+		return SessionLookup{}
+	}
 	got, err := c.client.MGet(ctx, l.key, c.authKey(account), c.authKey("all")).Result()
 	if err != nil || len(got) != 3 {
 		if err == nil {
@@ -81,5 +85,5 @@ func (c *Cache) BumpAuth(ctx context.Context, account string) {
 	if account == "" {
 		account = "all"
 	}
-	c.bump(ctx, c.authKey(account))
+	c.bump(ctx, "session", c.authKey(account))
 }

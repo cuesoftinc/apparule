@@ -1,7 +1,10 @@
 package readcache
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -122,5 +125,38 @@ func TestTTLIsCappedAndBigBodiesAreNotKept(t *testing.T) {
 	c.Put(ctx, l, time.Minute, make([]byte, MaxBody+1))
 	if c.Get(ctx, "post", "", "big").Hit {
 		t.Fatal("kept a body over the cap")
+	}
+}
+
+func TestADropThatGotNoAnswerIsMadeBeforeTheCacheIsReadAgain(t *testing.T) {
+	c, mr := cacheOn(t)
+	ctx := context.Background()
+	c.Put(ctx, c.Get(ctx, "post", "", "p"), time.Minute, []byte("old"))
+	c.PutSession(ctx, c.GetSession(ctx, "ada", "t", 1), []byte("signed in"))
+	if !c.Get(ctx, "post", "", "p").Hit || !c.GetSession(ctx, "ada", "t", 1).Hit {
+		t.Fatal("nothing was stored")
+	}
+	mr.SetError("LOADING the cache is not answering")
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	c.BumpContent(ctx)
+	c.BumpAuth(ctx, "ada")
+	if out := logs.String(); !strings.Contains(out, `"kind":"session"`) || strings.Contains(out, "ada") {
+		t.Fatalf("the warning must name the kind and never the account: %s", out)
+	}
+	if l := c.GetSession(ctx, "ada", "t", 1); l.Hit || l.Usable() {
+		t.Fatalf("while the drop is owed: %+v", l)
+	}
+	mr.SetError("")
+	if c.GetSession(ctx, "ada", "t", 1).Hit {
+		t.Fatal("a session dropped during the outage was served after it")
+	}
+	if c.Get(ctx, "post", "", "p").Hit {
+		t.Fatal("a page dropped during the outage was served after it")
+	}
+	if c.owedN.Load() != 0 || !c.Get(ctx, "post", "", "p").Usable() {
+		t.Fatal("the cache is not used again")
 	}
 }

@@ -5,13 +5,16 @@ package router
 
 import (
 	"context"
+	"encoding/json"
 	"maps"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/handler"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
 	"github.com/cuesoftinc/apparule/api/common/internal/middleware"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
 // Readiness reports whether the instance can serve: Postgres reachable and,
@@ -68,7 +71,14 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 			_, _ = w.Write([]byte(`{"status":"not_ready"}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"status":"ready"}`))
+		// The cache is reported and never fails readiness: the pages work without it.
+		body := map[string]string{"status": "ready"}
+		if h != nil && h.S != nil {
+			if cache := h.S.Limiter.State(ctx); cache != "" {
+				body["cache"] = cache
+			}
+		}
+		_ = json.NewEncoder(w).Encode(body)
 	})
 	// Which optional parts this deployment runs: public, booleans only.
 	root.HandleFunc("GET /api/v1/capabilities", h.Capabilities)
@@ -121,7 +131,19 @@ func New(h *handler.Handlers, sso *handler.AuthHandler, auth func(http.Handler) 
 	}
 	root.Handle("/api/v1/", auth(middleware.InvalidateReadCache(h.ReadCache())(api)))
 
-	return middleware.Chain(mux, middleware.Recover, middleware.RequestID, middleware.Logger, middleware.Language, middleware.CORS(corsOrigins))
+	return middleware.Chain(limitDatabaseCalls(mux), middleware.Recover, middleware.RequestID, middleware.Logger, middleware.Language, middleware.CORS(corsOrigins))
+}
+
+// limitDatabaseCalls bounds the database calls of a visitor's request, of realtime's
+// questions and of a webhook, whose sender asks again. Jobs
+// and pushed messages keep their own deadlines: their statements may rightly take longer.
+func limitDatabaseCalls(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/webhooks/") || strings.HasPrefix(r.URL.Path, "/internal/realtime/") {
+			r = r.WithContext(repository.WithCallLimit(r.Context()))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // routedMux records every route it serves for the request line (middleware.Route).
