@@ -148,7 +148,9 @@ func run() error {
 		s.SettleLive = liveSettle(running) // on pubsub the live provider's answers are pushed
 	}
 	if cfg.OnCloudRun {
-		parts.holdUntilWarm(ctx, warmSteps(a.DB, producer, running))
+		steps := warmSteps(a.DB, producer, running)
+		steps["cache"] = a.Limiter.Warm
+		parts.holdUntilWarm(ctx, steps)
 	}
 	var internal []router.Internal
 	if cfg.BusDriver == config.DriverPubSub {

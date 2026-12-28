@@ -5,14 +5,13 @@ package ratelimit
 
 import (
 	"context"
-	"crypto/tls"
 	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/redis/go-redis/v9/maintnotifications"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/cacheclient"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 )
 
@@ -26,18 +25,26 @@ func New(cfg config.Redis) *Limiter {
 	if cfg.Host == "" {
 		return nil
 	}
-	opts := &redis.Options{
-		Addr:     cfg.Host + ":" + cfg.Port,
-		Username: cfg.Username,
-		Password: cfg.Password,
-		DB:       cfg.DB,
-		// Aiven Valkey refuses CLIENT MAINT_NOTIFICATIONS.
-		MaintNotificationsConfig: &maintnotifications.Config{Mode: maintnotifications.ModeDisabled},
+	return &Limiter{client: cacheclient.New(cfg), prefix: cfg.KeyPrefix}
+}
+
+// Warm opens the first connection ahead of a visitor. It never fails: a server starts without its cache.
+func (l *Limiter) Warm(ctx context.Context) error {
+	if l != nil {
+		_ = l.client.Ping(ctx).Err()
 	}
-	if cfg.TLS {
-		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	return nil
+}
+
+// State is "up" or "down", and "" where no cache is configured.
+func (l *Limiter) State(ctx context.Context) string {
+	switch {
+	case l == nil:
+		return ""
+	case cacheclient.Up(ctx, l.client):
+		return "up"
 	}
-	return &Limiter{client: redis.NewClient(opts), prefix: cfg.KeyPrefix}
+	return "down"
 }
 
 // Client is the Redis client the limiter uses, for the counters that share

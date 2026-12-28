@@ -9,6 +9,12 @@ export const NETWORK_BUDGET_MS = 150_000;
 // ioredis's 10 s covers the retransmit at 7 s that its former 5 s ended first.
 export const CONNECT_TIMEOUT_MS = 10_000;
 
+/** The longest one command may take, its wait for a connection and its retries included. */
+export const COMMAND_TIMEOUT_MS = 5_000;
+
+/** How often the subscriber is asked whether its connection still lives. */
+export const HEARTBEAT_MS = 30_000;
+
 /** The wait after the n-th failed attempt (n from 1); the last value from then on. */
 export const backoffMs = (n: number): number =>
   PROBE_BACKOFF_MS[Math.min(Math.max(n, 1), PROBE_BACKOFF_MS.length) - 1];

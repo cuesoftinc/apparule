@@ -25,8 +25,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -45,13 +49,24 @@ const (
 	MaxBody = 512 << 10
 	// warnEvery spaces the fail-open warnings.
 	warnEvery = 10 * time.Second
+	// settleMost bounds the owed generations raised in one round trip.
+	settleMost = 200
 )
+
+var errStillOwed = errors.New("more drops are owed")
 
 // Cache is nil-safe: a nil Cache never hits and never stores.
 type Cache struct {
 	client   *redis.Client
 	prefix   string
 	lastWarn atomic.Int64
+
+	// owed are the generations whose raise got no answer. This server raises them before it reads the cache again, so
+	// it does not bring back a page or a session its own write had dropped; another server may until the entry's TTL.
+	mu     sync.Mutex
+	owed   map[string]uint64
+	owedN  atomic.Int64
+	raises uint64
 }
 
 // New is nil where there is no Valkey client (REDIS_HOST unset).
@@ -111,6 +126,11 @@ func (c *Cache) Get(ctx context.Context, kind, viewer, params string) Lookup {
 	}
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
+	if err := c.settleOwed(ctx); err != nil {
+		c.warn(ctx, "raise", err)
+		note(ctx, "bypass")
+		return Lookup{}
+	}
 	got, err := c.client.MGet(ctx, keys...).Result()
 	if err != nil || len(got) != len(keys) {
 		if err == nil {
@@ -166,34 +186,87 @@ func (c *Cache) Put(ctx context.Context, l Lookup, ttl time.Duration, body []byt
 // BumpContent invalidates every entry: call it after a write that can change what any reader sees.
 func (c *Cache) BumpContent(ctx context.Context) {
 	if c != nil {
-		c.bump(ctx, c.key("cg"))
+		c.bump(ctx, "page", c.key("cg"))
 	}
 }
 
 // BumpViewer invalidates one signed-in viewer's entries.
 func (c *Cache) BumpViewer(ctx context.Context, viewer string) {
 	if c != nil && viewer != "" {
-		c.bump(ctx, c.key("vg", viewer))
+		c.bump(ctx, "viewer", c.key("vg", viewer))
 	}
 }
 
+// raise moves generations on, so what was stored under the old ones is no longer read.
+func (c *Cache) raise(ctx context.Context, keys ...string) error {
+	_, err := c.client.Pipelined(ctx, func(p redis.Pipeliner) error {
+		for _, key := range keys {
+			p.Incr(ctx, key)
+			p.Expire(ctx, key, genTTL)
+		}
+		return nil
+	})
+	return err
+}
+
+func (c *Cache) owe(key string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.owed == nil {
+		c.owed = map[string]uint64{}
+	}
+	c.raises++
+	c.owed[key] = c.raises
+	c.owedN.Store(int64(len(c.owed)))
+}
+
+// settleOwed raises what is owed; one owed again meanwhile stays owed.
+func (c *Cache) settleOwed(ctx context.Context) error {
+	if c.owedN.Load() == 0 {
+		return nil
+	}
+	owed := map[string]uint64{}
+	c.mu.Lock()
+	for key, n := range c.owed {
+		if owed[key] = n; len(owed) == settleMost {
+			break
+		}
+	}
+	c.mu.Unlock()
+	if len(owed) == 0 {
+		return nil
+	}
+	if err := c.raise(ctx, slices.Collect(maps.Keys(owed))...); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key, n := range owed {
+		if c.owed[key] == n {
+			delete(c.owed, key)
+		}
+	}
+	c.owedN.Store(int64(len(c.owed)))
+	if len(c.owed) > 0 {
+		return errStillOwed
+	}
+	return nil
+}
+
 // bump retries once: a bump that is lost leaves entries to the TTL, which the warning makes visible.
-func (c *Cache) bump(ctx context.Context, key string) {
+func (c *Cache) bump(ctx context.Context, kind, key string) {
 	ctx = context.WithoutCancel(ctx)
 	var err error
 	for range 2 {
 		cctx, cancel := context.WithTimeout(ctx, opTimeout)
-		_, err = c.client.Pipelined(cctx, func(p redis.Pipeliner) error {
-			p.Incr(cctx, key)
-			p.Expire(cctx, key, genTTL)
-			return nil
-		})
+		err = c.raise(cctx, key)
 		cancel()
 		if err == nil {
 			return
 		}
 	}
-	slog.WarnContext(ctx, "read cache not invalidated; entries expire on their TTL", "step", "readcache", "key", key[strings.LastIndex(key, ":")+1:], "error", err)
+	c.owe(key)
+	slog.WarnContext(ctx, "read cache not invalidated yet; this server reads the database until it is", "step", "readcache", "kind", kind, "error", err)
 }
 
 // ── Per-request note: whether the read hit, for the response header and the request line ──

@@ -22,6 +22,8 @@ const (
 	storyFrequencyMax = 2
 	// A one-minute flush plus a retry covers a minute of events; a claim outlives the token.
 	claimTTL = 25 * time.Hour
+	// adsPingTimeout: a feed page does not wait longer than this to learn that it carries no ads.
+	adsPingTimeout = 300 * time.Millisecond
 )
 
 var _ ads.Slotter = (*Services)(nil)
@@ -44,7 +46,11 @@ func (s *Services) slot(ctx context.Context, viewerID, placement string, slots [
 	}
 	// The counters are checked while the database is read: the two round trips overlap instead of adding up.
 	pinged := make(chan error, 1)
-	go func() { pinged <- s.Ads.Counters.Ping(ctx) }()
+	go func() {
+		pctx, cancel := context.WithTimeout(ctx, adsPingTimeout)
+		defer cancel()
+		pinged <- s.Ads.Counters.Ping(pctx)
+	}()
 	// The viewer's facts and the candidates are read in one round trip (N250).
 	viewer, cands, err := repository.ReadAdServing(ctx, s.DB, viewerID, placement, 50)
 	if perr := <-pinged; perr != nil {

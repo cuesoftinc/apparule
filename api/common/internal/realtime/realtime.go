@@ -6,14 +6,13 @@ package realtime
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"log/slog"
 	"time"
 
 	"github.com/redis/go-redis/v9"
-	"github.com/redis/go-redis/v9/maintnotifications"
 
+	"github.com/cuesoftinc/apparule/api/common/internal/cacheclient"
 	"github.com/cuesoftinc/apparule/api/common/internal/config"
 )
 
@@ -32,13 +31,7 @@ func New(cfg config.Redis) *Redis {
 	if cfg.Host == "" {
 		return nil
 	}
-	opts := &redis.Options{Addr: cfg.Host + ":" + cfg.Port, Username: cfg.Username, Password: cfg.Password, DB: cfg.DB,
-		// Aiven Valkey refuses CLIENT MAINT_NOTIFICATIONS.
-		MaintNotificationsConfig: &maintnotifications.Config{Mode: maintnotifications.ModeDisabled}}
-	if cfg.TLS {
-		opts.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
-	}
-	return &Redis{client: redis.NewClient(opts), prefix: cfg.KeyPrefix}
+	return &Redis{client: cacheclient.New(cfg), prefix: cfg.KeyPrefix}
 }
 
 // RecheckFrame asks api/realtime to ask common again whether the account's

@@ -6,3 +6,4 @@
 /app
 tmp/
 *.log
+/liveprovider

@@ -58,10 +58,10 @@ paths:
   /ready:
     get:
       tags: [system]
-      summary: Readiness probe; Postgres reachable and the consumers running (checked for up to 3 seconds)
+      summary: Readiness probe; Postgres reachable and the consumers running (checked for up to 3 seconds). The cache is reported where one is configured and never makes the answer 503
       security: []
       responses:
-        "200": { description: Ready, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: ready } } } } } }
+        "200": { description: Ready, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: ready }, cache: { enum: [up, down] } } } } } }
         "503": { description: Not ready, content: { application/json: { schema: { type: object, required: [status], properties: { status: { const: not_ready } } } } } }
   /version:
     get:

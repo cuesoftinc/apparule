@@ -3,6 +3,8 @@ import type { Config } from "./config";
 import type { Logger } from "./log";
 import {
   backoffMs,
+  COMMAND_TIMEOUT_MS,
+  HEARTBEAT_MS,
   CONNECT_TIMEOUT_MS,
   isNetworkError,
   NETWORK_BUDGET_MS,
@@ -28,10 +30,29 @@ export const accountChannel = (prefix: string, account: string) =>
 export const liveChannel = (prefix: string, stream: string) =>
   `${prefix}:live:${stream}`;
 
+/** Rejects when `sent` has not settled in `ms`; the subscriber itself must keep no timeout, or a quiet channel ends it. */
+const within = async <T>(ms: number, sent: Promise<T>): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      sent,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("the cache did not answer")),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 export interface BusOptions {
   probe?: Probe;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
+  heartbeatMs?: number;
 }
 
 export class RedisBus implements Bus {
@@ -42,6 +63,12 @@ export class RedisBus implements Bus {
   private readonly began: number;
   private readonly connected = new Set<Redis>();
   private readonly stopping = new AbortController();
+  private readonly opening = new WeakMap<Set<Listener>, Promise<unknown>>();
+  private downSince?: number;
+  private lastDownLog?: number;
+  private announced = false;
+  private readonly reopened = new Map<Redis, number>();
+  private heartbeat?: NodeJS.Timeout;
 
   constructor(
     private readonly cfg: Config["redis"],
@@ -65,13 +92,29 @@ export class RedisBus implements Bus {
       // The account may not run INFO; ioredis warns on every reconnect that the ready check was skipped.
       enableReadyCheck: false,
     };
-    this.pub = new Redis(options);
+    this.pub = new Redis({
+      ...options,
+      commandTimeout: COMMAND_TIMEOUT_MS,
+      // A claim the cache carried out but never answered would, sent again, read as a ticket used twice.
+      autoResendUnfulfilledCommands: false,
+    });
     this.sub = new Redis({ ...options, maxRetriesPerRequest: null });
     for (const [name, client] of [
       ["pub", this.pub],
       ["sub", this.sub],
     ] as const) {
+      // The subscriber has no command limit, so a cache that accepts and never answers would hold its handshake forever.
+      let handshake: NodeJS.Timeout | undefined;
+      client.on("connect", () => {
+        clearTimeout(handshake);
+        handshake = setTimeout(() => {
+          if (client.status === "connect") client.disconnect(true);
+        }, COMMAND_TIMEOUT_MS);
+        handshake.unref();
+      });
+      client.on("close", () => clearTimeout(handshake));
       client.on("ready", () => {
+        clearTimeout(handshake);
         if (this.connected.has(client)) return;
         this.connected.add(client);
         this.log.info("redis connected", {
@@ -109,6 +152,67 @@ export class RedisBus implements Bus {
     });
   }
 
+  private async command<T>(sent: Promise<T>): Promise<T> {
+    try {
+      const reply = await sent;
+      this.answered(true);
+      return reply;
+    } catch (err) {
+      const replied = (err as Error).name === "ReplyError";
+      this.answered(replied);
+      if (!replied) this.reopen(this.pub);
+      throw err;
+    }
+  }
+
+  /** One line a minute while commands get no answer, and one when they do again; never the client's own error text. */
+  private answered(ok: boolean) {
+    const now = this.now();
+    if (ok) {
+      if (this.downSince !== undefined && this.announced)
+        this.log.info("cache_available", {
+          event: "cache_available",
+          downSeconds: Math.round((now - this.downSince) / 1000),
+        });
+      this.downSince = undefined;
+      this.announced = false;
+      return;
+    }
+    this.downSince ??= now;
+    if (this.lastDownLog !== undefined && now - this.lastDownLog < 60_000)
+      return;
+    this.lastDownLog = now;
+    this.announced = true;
+    this.log.error("cache_unavailable", {
+      event: "cache_unavailable",
+      reason: "no_answer",
+      errorKind: "CacheUnavailable",
+    });
+  }
+
+  /** A connection whose other end is gone looks open until TCP gives up, many minutes later: open a new one. */
+  private reopen(client: Redis) {
+    const now = this.now();
+    if (
+      client.status !== "ready" ||
+      now - (this.reopened.get(client) ?? -Infinity) < COMMAND_TIMEOUT_MS
+    )
+      return;
+    this.reopened.set(client, now);
+    client.disconnect(true);
+  }
+
+  /** The subscriber sends nothing by itself, so only a ping tells a quiet channel from a dead connection. */
+  private async beat() {
+    if (this.sub.status !== "ready") return;
+    try {
+      await within(COMMAND_TIMEOUT_MS, this.sub.ping());
+    } catch {
+      this.answered(false);
+      this.reopen(this.sub);
+    }
+  }
+
   private now(): number {
     return (this.opts.now ?? Date.now)();
   }
@@ -130,6 +234,11 @@ export class RedisBus implements Bus {
       // Rejects on the first lost connect while ioredis goes on retrying; the error event has logged it.
       client.connect().catch(() => undefined);
     }
+    this.heartbeat = setInterval(
+      () => void this.beat(),
+      this.opts.heartbeatMs ?? HEARTBEAT_MS,
+    );
+    this.heartbeat.unref();
   }
 
   async subscribe(channel: string, listener: Listener) {
@@ -137,9 +246,25 @@ export class RedisBus implements Bus {
     if (!set) {
       set = new Set();
       this.listeners.set(channel, set);
-      await this.sub.subscribe(channel);
+      this.opening.set(
+        set,
+        within(COMMAND_TIMEOUT_MS, this.sub.subscribe(channel)),
+      );
     }
     set.add(listener);
+    try {
+      // Whoever asks while the channel is still being opened waits for the same answer.
+      await this.opening.get(set);
+    } catch (err) {
+      // Left in place, the next caller would think the channel is listened to.
+      if (this.listeners.get(channel) === set) {
+        this.listeners.delete(channel);
+        this.sub.unsubscribe(channel).catch(() => undefined);
+        this.answered(false);
+        this.reopen(this.sub);
+      }
+      throw err;
+    }
     return () => {
       const current = this.listeners.get(channel);
       if (!current) return;
@@ -152,16 +277,18 @@ export class RedisBus implements Bus {
   }
 
   async publish(channel: string, payload: string) {
-    await this.pub.publish(channel, payload);
+    await this.command(this.pub.publish(channel, payload));
   }
 
   async claimTicket(jti: string, ttlSeconds: number) {
-    const reply = await this.pub.set(
-      `${this.prefix}:rt:jti:${jti}`,
-      "1",
-      "EX",
-      Math.max(1, Math.ceil(ttlSeconds)),
-      "NX",
+    const reply = await this.command(
+      this.pub.set(
+        `${this.prefix}:rt:jti:${jti}`,
+        "1",
+        "EX",
+        Math.max(1, Math.ceil(ttlSeconds)),
+        "NX",
+      ),
     );
     return reply === "OK";
   }
@@ -172,6 +299,7 @@ export class RedisBus implements Bus {
 
   async close() {
     this.stopping.abort();
+    clearInterval(this.heartbeat);
     await Promise.allSettled([this.pub.quit(), this.sub.quit()]);
   }
 }

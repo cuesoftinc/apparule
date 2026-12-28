@@ -284,3 +284,106 @@ describe("RedisBus close", () => {
     await redis.close();
   });
 });
+
+describe("RedisBus against a cache that stops answering", () => {
+  it("gives up, says so once, and opens new connections by itself", async () => {
+    const { lines, log } = recorder();
+    // A socket that went silent never answers again, and nothing closes it.
+    let silent = false;
+    const dead = new Set<Socket>();
+    const sockets = new Set<Socket>();
+    let received = "";
+    const server = createServer((socket) => {
+      sockets.add(socket);
+      if (silent) dead.add(socket);
+      socket.on("error", () => undefined);
+      socket.on("data", (chunk) => {
+        received += chunk.toString();
+        if (dead.has(socket)) return;
+        for (const command of chunk.toString().split(/(?=\*\d+\r\n)/)) {
+          const [, , name = "", , channel = ""] = command.split("\r\n");
+          const kind = name.toLowerCase();
+          socket.write(
+            kind.endsWith("subscribe")
+              ? `*3\r\n$${kind.length}\r\n${kind}\r\n$${channel.length}\r\n${channel}\r\n:1\r\n`
+              : "+OK\r\n",
+          );
+        }
+      });
+    });
+    const port = await new Promise<number>((resolve) =>
+      server.listen(0, "127.0.0.1", () =>
+        resolve((server.address() as { port: number }).port),
+      ),
+    );
+    const bus = new RedisBus(redisCfg(port), log, {
+      probe: () => Promise.resolve(),
+    });
+    await bus.start();
+    await until("both clients ready", () => bus.ready());
+    expect(await bus.claimTicket("a", 60)).toBe(true);
+
+    silent = true;
+    for (const s of sockets) dead.add(s);
+    const began = Date.now();
+    const settled = await Promise.allSettled([
+      bus.claimTicket("b", 60),
+      // Still unanswered when the connection is dropped for the claim before it.
+      new Promise((resolve) => setTimeout(resolve, 2_000)).then(() =>
+        bus.claimTicket("later", 60),
+      ),
+      bus.subscribe("c", () => undefined),
+      bus.subscribe("c", () => undefined),
+    ]);
+    expect(settled.map((s) => s.status)).toEqual([
+      "rejected",
+      "rejected",
+      "rejected",
+      "rejected",
+    ]);
+    expect(Date.now() - began).toBeLessThan(8_000);
+    const down = lines.filter((l) => l.message === "cache_unavailable");
+    expect(down).toHaveLength(1);
+    expect(down[0]).toMatchObject({
+      level: "error",
+      fields: { event: "cache_unavailable", reason: "no_answer" },
+    });
+
+    silent = false;
+    let claimed = false;
+    for (let i = 0; i < 4 && !claimed; i++)
+      claimed = await bus.claimTicket(`d${i}`, 60).catch(() => false);
+    expect(claimed).toBe(true);
+    expect(received.split(":rt:jti:later").length - 1).toBe(1);
+    let stop: (() => void) | undefined;
+    for (let i = 0; i < 4 && !stop; i++)
+      stop = await bus.subscribe("c", () => undefined).catch(() => undefined);
+    expect(stop).toBeDefined();
+    stop?.();
+    expect(lines.some((l) => l.message === "cache_available")).toBe(true);
+    await bus.close();
+    for (const s of sockets) s.destroy();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }, 40_000);
+
+  it("replaces a quiet subscriber whose connection died", async () => {
+    const { log } = recorder();
+    const redis = fakeRedis();
+    const port = await redis.listen();
+    const bus = new RedisBus(redisCfg(port), log, {
+      probe: () => Promise.resolve(),
+      heartbeatMs: 50,
+    });
+    await bus.start();
+    await until("both clients ready", () => bus.ready());
+    const { sub } = clientsOf(bus);
+    jest.spyOn(sub, "ping").mockReturnValue(new Promise(() => undefined));
+    const before = redis.connections();
+    await until(
+      "a new subscriber connection",
+      () => redis.connections() > before,
+    );
+    await bus.close();
+    await redis.close();
+  }, 15_000);
+});
