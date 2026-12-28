@@ -57,6 +57,9 @@ export const serverEnv = () => ({
    * platform saw, and one from a Cloudflare edge is not vouched for at all.
    */
   originProofSecret: process.env.ORIGIN_PROOF_SECRET?.trim() ?? "",
+  /** Optional: the value before a rotation, accepted too while the edge changes over; unset or empty is never accepted. */
+  originProofSecretPrevious:
+    process.env.ORIGIN_PROOF_SECRET_PREVIOUS?.trim() ?? "",
   /** Shared with api/common (CLIENT_ADDRESS_SECRET): signs the address forwarded. */
   clientAddressSecret: process.env.CLIENT_ADDRESS_SECRET?.trim() ?? "",
 });

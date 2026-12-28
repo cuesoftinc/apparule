@@ -78,6 +78,7 @@ const proxy = async (
     trustedProxyHops,
     clientAddressSecret,
     originProofSecret,
+    originProofSecretPrevious,
   } = serverEnv();
   const base = path[0] === "uploads" ? uploadsUrl : apiUrl;
   if (!base) return backendUnavailable(request);
@@ -101,6 +102,7 @@ const proxy = async (
     trustedProxyHops,
     clientAddressSecret,
     originProofSecret,
+    originProofSecretPrevious,
   );
   if (caller && path[0] !== "uploads")
     headers.set(CLIENT_ADDRESS_HEADER, caller);

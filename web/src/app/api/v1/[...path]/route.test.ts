@@ -147,6 +147,29 @@ describe("/api/v1 proxy (system-design.md §7.1)", () => {
     }
   });
 
+  it("believes the previous edge proof only while ORIGIN_PROOF_SECRET_PREVIOUS is set", async () => {
+    stubAddressEnv();
+    const send = async () => {
+      calls.length = 0;
+      await POST(
+        codeRequest({
+          "X-Origin-Proof": "edge-secret-before",
+          "CF-Connecting-IP": "203.0.113.7",
+          "X-Fah-Client-Ip": "203.0.113.50",
+        }),
+        params(["auth", "email", "code"]),
+      );
+      return sentAddress();
+    };
+    try {
+      expect(await send()).toMatch(/^203\.0\.113\.50;/);
+      vi.stubEnv("ORIGIN_PROOF_SECRET_PREVIOUS", "edge-secret-before");
+      expect(await send()).toMatch(/^203\.0\.113\.7;/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("counts a caller by the address the platform saw when it forges forwarded addresses without the edge proof", async () => {
     stubAddressEnv();
     const forged = {
