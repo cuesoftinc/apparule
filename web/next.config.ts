@@ -126,6 +126,8 @@ const baseConfig: NextConfig = {
   // connections, 150 ms each): merge its client scripts into ten or so bigger chunks instead of fifteen to twenty-three,
   // at the cost of some code other pages do not use (issue 458).
   experimental: {
+    // Next would load the server code of every route at start, on the one CPU the first visitor is waiting for (ENG-309).
+    preloadEntriesOnStart: false,
     turbopackChunking: {
       priorityRoutes: [/^\/$/],
       priorityBoost: 10,
