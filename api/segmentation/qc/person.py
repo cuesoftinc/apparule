@@ -54,6 +54,26 @@ def outline_agrees(d: Detection, qc: QCThresholds) -> bool:
     return qc.outline_above_nose_min <= above <= qc.outline_above_nose_max and qc.outline_below_foot_min <= below <= qc.outline_below_foot_max
 
 
+def legs_show(d: Detection, qc: QCThresholds) -> bool:
+    """Whether the front photo shows the legs and not a robe, a gown or a long skirt, whose outline says nothing about the body under it. The one
+    piece of outline a knee or the middle of a shin lies on may be `qc.max_leg_width` wide, as a share of the nose to ankle distance: room for two
+    legs that touch, not for cloth hanging around them."""
+    if d.mask is None or not d.landmarks:
+        return False
+    rows, cols = d.mask.shape
+    x, y = ([getattr(lm, axis) * (size - 1) for lm in d.landmarks] for axis, size in (("x", cols), ("y", rows)))
+    length = max(y[g.LEFT_ANKLE], y[g.RIGHT_ANKLE]) - y[g.NOSE]
+    for knee, ankle in ((g.LEFT_KNEE, g.LEFT_ANKLE), (g.RIGHT_KNEE, g.RIGHT_ANKLE)):
+        for part in (0.0, 0.5):
+            cx, cy = round(x[knee] + part * (x[ankle] - x[knee])), round(y[knee] + part * (y[ankle] - y[knee]))
+            if 0 <= cy < rows and 0 <= cx < cols and d.mask[cy, cx]:
+                gaps = np.flatnonzero(~d.mask[cy])
+                left, right = gaps[gaps < cx].max(initial=-1), gaps[gaps > cx].min(initial=cols)
+                if right - left - 1 > qc.max_leg_width * length:
+                    return False
+    return True
+
+
 def on_silhouette(mask: np.ndarray, x: float, y: float, reach: int) -> bool:
     """True when a silhouette pixel lies within `reach` pixels (a square) of the normalized point (x, y)."""
     rows, cols = mask.shape
