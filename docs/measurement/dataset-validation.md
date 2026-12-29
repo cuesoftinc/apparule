@@ -1,5 +1,9 @@
 # Measurement model: validation on public datasets of real people
 
+> **Void since 29 Dec 2026.** The accuracy figures here for shoulder, trouser, skirt and gown length and inside leg were scored against a
+> tape that did not follow the tailor's definition: trouser, skirt, gown and inside leg stopped at the ankle, shoulder was a straight line
+> beside the joints. Do not quote any figure from this page. New ones follow once the reference tape is corrected and real people are measured.
+
 > Ruling C58 (5 Dec 2026): the measurement model is built and validated on public datasets of real people before any of the owner's own photos or tape.
 > Branch `feature/measurement/dataset-validation`, from `feature/measurement/anny-fit-v1` at 1ece498. Source level: full data files, full code; nothing here is a photo result, because no public set pairs photos with tape for us yet (BodyM and NOMO wait for permission and were not downloaded).
 > The numbers in the tables are written by `make dataset-validation-report` from `make dataset-validation`; the text around them is written by hand.

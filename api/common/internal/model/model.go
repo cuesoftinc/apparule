@@ -529,6 +529,9 @@ type Delivery struct {
 type SnapshotValue struct {
 	Name    string  `json:"name"`
 	ValueCM float64 `json:"value_cm"`
+	// Source is the vault row the value came from: "pipeline" (read from photos) or "manual_correction" (typed). Orders placed before it was
+	// recorded have none.
+	Source string `json:"source,omitempty"`
 }
 
 // SnapshotValues is an order's measurement copy; an erased copy has no method or date.

@@ -197,7 +197,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// Frozen copy: later vault changes never mutate an order (§5).
-		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Measurements)}
+		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Method, session.Measurements)}
 		thumb := ""
 		if author.ThumbKey != nil {
 			thumb = *author.ThumbKey
@@ -313,16 +313,21 @@ func requestCurrency(f *repository.RequestFacts) (string, error) {
 
 // latestValues collapses corrections onto their measure: the snapshot
 // carries the value a tailor should use, one per name, in session order.
-func latestValues(ms []model.Measurement) []model.SnapshotValue {
+// The vault files a typed session's rows as "pipeline" too, so its method
+// says they were typed.
+func latestValues(method string, ms []model.Measurement) []model.SnapshotValue {
 	index := map[string]int{}
 	out := []model.SnapshotValue{}
 	for _, m := range ms {
+		if method == "manual" {
+			m.Source = "manual_correction"
+		}
 		if i, ok := index[m.Name]; ok {
-			out[i].ValueCM = m.ValueCM
+			out[i].ValueCM, out[i].Source = m.ValueCM, m.Source
 			continue
 		}
 		index[m.Name] = len(out)
-		out = append(out, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM})
+		out = append(out, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM, Source: m.Source})
 	}
 	return out
 }

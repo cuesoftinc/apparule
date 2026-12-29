@@ -1,5 +1,9 @@
 # Measurement model, round 2: fixes scored on held-out real people
 
+> **Void since 29 Dec 2026.** The accuracy figures here for shoulder, trouser, skirt and gown length and inside leg were scored against a
+> tape that did not follow the tailor's definition: trouser, skirt, gown and inside leg stopped at the ankle, shoulder was a straight line
+> beside the joints. Do not quote any figure from this page. New ones follow once the reference tape is corrected and real people are measured.
+
 > Rulings C58 and C71: the model is built and validated on public datasets of real people; the owner's own photos and tape are the owner's held-out test and are never used here. Ruling C20: every score below is on **SYNTHETIC photos** (Anny bodies fitted to real people's tape, then rendered), never on photos of people.
 > Branch `feature/measurement/real-people-accuracy`, from `feature/measurement/dataset-validation` (round 1: [dataset-validation.md](dataset-validation.md)). Source level: full code and data files, the runs named in [Rerun](#rerun). Tables between the `written by` markers come from `python -m dataset_validation.accuracy tables` on `compare-r3-final.json`; the text around them is by hand.
 > Second attempt of this round (8 Dec 2026). The first attempt's report was failed by review; what it got wrong is corrected here: its claim that the photo reading could not be improved on these tests (a learnt correction can, at a cost on synthetic bodies, fix 6), a typed weight that moved numbers by shares fitted on the stand-ins (it no longer changes a number, fix 3), a gate and routes judged against proxy definitions (now only on measures ANSUR tapes the same way), a gate in the tables that was not the shipped one, a thigh and a sleeve called ANSUR's that were not (fix 1), a synthetic comparison against two truths, and decisions read off the scored half and off v2-heldout (What is scored).

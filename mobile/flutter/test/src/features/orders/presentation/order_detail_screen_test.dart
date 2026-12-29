@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:apparule/src/core/data/api_errors.dart';
 import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/button.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
@@ -25,6 +26,24 @@ class _ErasedSnapshotOrders extends OrderRepositoryFake {
   @override
   Future<Order> order(String id) async => (await super.order(id)).copyWith(
     snapshot: const OrderSnapshot(method: '', measurements: []),
+  );
+}
+
+/// One value read from photos beside one typed by the customer.
+class _MixedSnapshotOrders extends OrderRepositoryFake {
+  @override
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    snapshot: const OrderSnapshot(
+      method: 'mediapipe_2d_v2',
+      measurements: [
+        SnapshotMeasurement(name: 'shoulder', valueCm: 33, source: 'pipeline'),
+        SnapshotMeasurement(
+          name: 'waist',
+          valueCm: 80,
+          source: 'manual_correction',
+        ),
+      ],
+    ),
   );
 }
 
@@ -96,6 +115,21 @@ void main() {
 
       // MI-17 thread narrates the order.
       expect(find.textContaining('Fabric cut today'), findsOneWidget);
+    });
+
+    testWidgets('photo values ask for a tape, typed ones say Manual', (
+      tester,
+    ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: _MixedSnapshotOrders(),
+      );
+      expect(find.byType(PhotoEstimateNote), findsOneWidget);
+      final values = tester
+          .widgetList<AppValueLine>(find.byType(AppValueLine))
+          .map((line) => line.value);
+      expect(values, containsAll(<String>['13.0 in', '31.5 in · Manual']));
     });
 
     testWidgets('an erased measurement copy shows the empty snapshot', (

@@ -30,6 +30,8 @@ export interface UploadPhotosDialogProps {
   onFile: (pose: CapturePose, file: File) => void;
   onRemove: (pose: CapturePose) => void;
   onMeasure: () => void;
+  /** Typing the measurements, offered beside every retake. */
+  onEnterManually: () => void;
   /** A designer capturing for a client: the copy names the client. */
   clientName?: string;
 }
@@ -44,6 +46,7 @@ export function UploadPhotosDialog({
   onFile,
   onRemove,
   onMeasure,
+  onEnterManually,
   clientName,
 }: UploadPhotosDialogProps) {
   const t = useT();
@@ -140,6 +143,17 @@ export function UploadPhotosDialog({
               </li>
             ))}
           </ul>
+        ) : null}
+        {rows.length > 0 ? (
+          <Button
+            kind="ghost"
+            onClick={onEnterManually}
+            data-testid="refused-type-instead"
+          >
+            {clientName
+              ? t("Type their measurements instead")
+              : t("Type your measurements instead")}
+          </Button>
         ) : null}
         <div className="mt-auto grid grid-cols-2 gap-4 max-md:pb-[env(safe-area-inset-bottom)]">
           <Button kind="secondary" onClick={() => onOpenChange(false)}>

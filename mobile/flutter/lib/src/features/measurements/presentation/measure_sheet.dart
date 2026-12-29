@@ -209,7 +209,15 @@ List<Widget> measureRowSlivers(
   final disclaimer = SliverToBoxAdapter(
     child: Padding(
       padding: EdgeInsets.fromLTRB(side, AppSpaceTokens.s16, side, 0),
-      child: const AccuracyDisclaimer(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpaceTokens.s4,
+        children: <Widget>[
+          if (items.any((m) => m.latest.source == 'pipeline'))
+            const PhotoEstimateNote(),
+          const AccuracyDisclaimer(),
+        ],
+      ),
     ),
   );
 

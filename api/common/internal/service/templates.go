@@ -57,7 +57,7 @@ func qcCopy(code, pose string) string {
 	case "not_side_profile":
 		return "Turn your right side to the camera"
 	case "not_measurable":
-		return "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background"
+		return "We couldn't read your measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background."
 	case "pipeline_busy":
 		return "Measuring took too long — try again"
 	}

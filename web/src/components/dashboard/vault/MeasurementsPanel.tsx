@@ -20,16 +20,14 @@ import {
 } from "@/models/entities/measurement";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
-import {
-  accuracyText,
-  isCorrection,
-  LOW_CONFIDENCE,
-  valueText,
-} from "./vault-data";
+import { isCorrection, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
-import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
+import {
+  AccuracyDisclaimer,
+  PhotoEstimateNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { PillBadge } from "@/components/ui/StatusPill";
 
 export const HELP_HREF = SUPPORT_PATH;
@@ -139,12 +137,7 @@ export function MeasurementsPanel({
                     })}
             </span>
             <span className="text-caption text-text-2">
-              {confidence.lowCount === 0
-                ? t(
-                    "Most fields are within {accuracy}. Check the sleeve with a tape for best accuracy.",
-                    { accuracy: accuracyText(system) },
-                  )
-                : t("Check these with a tape for best accuracy.")}
+              {t("Check these with a tape for best accuracy.")}
             </span>
           </div>
         </div>
@@ -162,6 +155,7 @@ export function MeasurementsPanel({
         </p>
       ) : null}
 
+      {confidence ? <PhotoEstimateNote /> : null}
       <AccuracyDisclaimer />
 
       {lessAccurate ? (

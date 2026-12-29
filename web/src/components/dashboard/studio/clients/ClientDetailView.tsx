@@ -6,6 +6,7 @@
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
 import { SectionHead } from "@/components/ui/SectionHead";
+import { PhotoEstimateNote } from "@/components/ui/AccuracyDisclaimer";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { useMemo, useState } from "react";
@@ -394,6 +395,12 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
     () => new Map((detail?.latest ?? []).map((m) => [m.name, m])),
     [detail?.latest],
   );
+  // The API files typed rows as "pipeline" too: the value's session says how it was taken.
+  const readFromPhotos = (detail?.latest ?? []).some(
+    (m) =>
+      m.source === "pipeline" &&
+      detail?.sessions.find((x) => x.id === m.session_id)?.method !== "manual",
+  );
   const swavesText = swavesPasteText([...values.values()], unit, template);
   const back = {
     label: N_("Back"),
@@ -522,6 +529,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           size="narrow"
           testId="client-capture-review"
         >
+          <PhotoEstimateNote className="px-page pb-2" />
           <ul className="flex max-h-[min(420px,calc(100dvh-280px))] flex-col overflow-y-auto px-page">
             {pending.measurements.map((m) => (
               <li
@@ -800,6 +808,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 </div>
               }
             >
+              {readFromPhotos ? <PhotoEstimateNote className="px-1" /> : null}
               <ul data-testid="client-measures">
                 {metrics.map((metric) => (
                   <li

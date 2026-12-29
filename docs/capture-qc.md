@@ -160,6 +160,10 @@ fixed hash of the subject id, so a run repeats). Both are reported side by side 
 
 **Report.** `results.md` is the tables; `results.csv` and `results_typed.csv` hold the same per
 measure, `pooled.csv` the summaries, `subjects.csv` and `subjects_typed.csv` every subject and measure.
+> **Void since 29 Dec 2026.** The accuracy figures here for shoulder, trouser, skirt and gown length and inside leg were scored against a
+> tape that did not follow the tailor's definition: trouser, skirt, gown and inside leg stopped at the ankle, shoulder was a straight line
+> beside the joints. Do not quote any figure from this page. New ones follow once the reference tape is corrected and real people are measured.
+
 Per measure: n scored, missing (the estimator returned nothing), mean absolute error (MAE), median
 absolute error and bias in cm and in inches (error is estimate minus truth, so a negative bias reads
 short), and whether the MAE is inside the target. The pooled summary is medians only (the median of the
@@ -299,8 +303,8 @@ carries its `method`, and common stores it on the session.
   restart's body; `POOR_FIT` when the refinement residual is above the ceiling (the 99th percentile of held-out residual, 11.90).
   The first two read one photo at a time (`anny_fit/envelope.py`, numpy only), so a mismatched pair, which the agreement floor
   cannot catch, is still refused when either photo is out of range. All limits are written into `meta.json`; a model without
-  them does not load. The pipeline reports a refusal as the QC failure `not_measurable` ("We couldn't read your measurements, retake in
-  fitted clothes, arms slightly away, plain background") with both poses marked failed. The app asks for both photos again (mobile restarts at Pose 1, web re-opens both dropzones and
+  them does not load. The pipeline reports a refusal as the QC failure `not_measurable` (its text names fitted clothes, the floor, the feet, hair
+  and headwear, arms and background) with both poses marked failed. The app asks for both photos again (mobile restarts at Pose 1, web re-opens both dropzones and
   starts a fresh capture); the API also takes a retake ticket for either one pose and keeps the other photo. For
   `anny_fit_v1` a QC failure on the benchmark that is not a photo check is therefore a refusal, and the benchmark report lists the
   estimator's own reason beside the coverage.

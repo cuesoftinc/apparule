@@ -55,7 +55,7 @@ function clientGuidance(code: QcFailCode, pose: CapturePose): string {
         : tNow("Keep arms slightly away from their body");
     case "not_measurable":
       return tNow(
-        "We couldn't read their measurements — retake in fitted clothes, arms slightly away, plain background",
+        "We couldn't read their measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with their whole feet showing. Ask for hair and headwear flat, arms slightly away and a plain background.",
       );
     default:
       return qcGuidance(code, pose);

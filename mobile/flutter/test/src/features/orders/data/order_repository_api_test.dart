@@ -36,7 +36,11 @@ Map<String, dynamic> _order({
       'method': 'scan',
       'measured_at': '2026-11-20T09:00:00Z',
       'measurements': [
-        {'name': 'Bust', 'value_cm': 90.5},
+        {
+          'name': 'Bust',
+          'value_cm': 90.5,
+          'source': 'manual_correction',
+        },
       ],
     },
   },
@@ -160,6 +164,7 @@ void main() {
     final first = customer.single;
     expect(first.status, OrderStatus.requested);
     expect(first.snapshot.measurements.single.valueCm, 90.5);
+    expect(first.snapshot.measurements.single.source, 'manual_correction');
     expect(first.payment?.state, PaymentState.held);
     expect(first.delivery?.city, 'Lagos');
   });

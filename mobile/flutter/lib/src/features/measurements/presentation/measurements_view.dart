@@ -76,6 +76,7 @@ class MeasurementsView extends StatefulWidget {
     this.top,
     this.footerBuilder,
     this.animate = false,
+    this.fromPhoto = false,
     super.key,
   });
 
@@ -122,6 +123,9 @@ class MeasurementsView extends StatefulWidget {
   /// Ending the list, drawn for the unit the rows show now; wins over
   /// [actions].
   final Widget Function(MeasureUnit unit)? actionsBuilder;
+
+  /// Some rows were read from photos: the note to confirm them stands above.
+  final bool fromPhoto;
 
   /// Rows rise in one after another (the capture result).
   final bool animate;
@@ -252,6 +256,8 @@ class _MeasurementsViewState extends State<MeasurementsView> {
                   ?readout,
                   switches,
                 ],
+                if (widget.fromPhoto)
+                  _side(const PhotoEstimateNote(), when: top != null),
                 // An iPad window: the rows in two columns where they fit.
                 if (isYouWide(context))
                   _side(

@@ -124,10 +124,3 @@ export function heightSuspect(session: MeasurementSession): boolean {
   }
   return meta?.height_suspect === true;
 }
-
-/** "Within 0.6 in" accuracy the confidence banner quotes. */
-export function accuracyText(system: UnitSystem): string {
-  return system === "metric"
-    ? tNow("{value} cm", { value: "1.5" })
-    : tNow("{value} in", { value: "0.6" });
-}

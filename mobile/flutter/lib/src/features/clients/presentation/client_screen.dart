@@ -368,6 +368,7 @@ class _ClientBody extends ConsumerWidget {
               onDelete: () => unawaited(_delete(context, ref)),
             ),
             entries: entries,
+            fromPhoto: latestValues.any((m) => m.source == 'pipeline'),
             footer: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[

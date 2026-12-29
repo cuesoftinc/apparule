@@ -156,7 +156,7 @@ class BodyRepositoryFake implements BodyRepository {
   final Body3DModel? model;
 
   /// The Your Body frame: bust 36.5, waist 29.0, hips 41.0, height 5 ft 8 in,
-  /// shoulder 15.0 and trouser length 40.0 inches, within 0.6 in.
+  /// shoulder 15.0 and trouser length 40.0 inches.
   static const BodyProfile figmaBody = BodyProfile(
     heightCm: 172.7,
     torsoCm: 92.71,
@@ -164,7 +164,6 @@ class BodyRepositoryFake implements BodyRepository {
     hipCm: 104.14,
     shoulderCm: 38.1,
     trouserLengthCm: 101.6,
-    accuracyCm: 1.52,
     renders: kSampleBodyRenders,
   );
 

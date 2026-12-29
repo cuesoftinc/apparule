@@ -86,6 +86,8 @@ class CaptureResults extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppSpaceTokens.s16),
+        const PhotoEstimateNote(),
+        const SizedBox(height: AppSpaceTokens.s12),
         for (var i = 0; i < children.length; i++)
           Padding(
             padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpaceTokens.s12),

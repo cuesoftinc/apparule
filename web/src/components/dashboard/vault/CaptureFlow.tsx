@@ -152,6 +152,10 @@ export function CaptureFlow({
         onFile={pick}
         onRemove={remove}
         onMeasure={() => onStageChange("height")}
+        onEnterManually={() => {
+          close();
+          onEnterManually();
+        }}
       />
       <HeightStepDialog
         who={clientName}

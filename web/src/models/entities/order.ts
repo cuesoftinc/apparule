@@ -76,7 +76,12 @@ export interface MeasurementSnapshot {
   values: {
     method?: string;
     measured_at?: string;
-    measurements: { name: string; value_cm: number }[];
+    measurements: {
+      name: string;
+      value_cm: number;
+      /** Absent on orders placed before the source was recorded. */
+      source?: "pipeline" | "manual_correction";
+    }[];
   };
   created_at: string;
 }

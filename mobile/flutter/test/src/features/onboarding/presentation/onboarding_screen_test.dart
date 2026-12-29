@@ -43,8 +43,8 @@ _pages = <({String eyebrow, String title, String body, String? badge})>[
     eyebrow: 'How It Works',
     title: 'From Two Photos to Made to Measure',
     body:
-        'No tape measure and no guessing a size. Your phone reads your '
-        'measurements and each designer cuts to your numbers.',
+        'No guessing a size. Your phone estimates your measurements, you '
+        'confirm them with a tape, and each designer cuts to your numbers.',
     badge: '3D Preview',
   ),
   (

@@ -1342,6 +1342,7 @@ class _ResultsStep extends StatelessWidget {
           ? onHelp
           : () => unawaited(const VaultRoute().push<void>(context)),
       animate: true,
+      fromPhoto: true,
       template: state.template,
       onTemplateChanged: state.template == null || state.saving
           ? null
@@ -1354,7 +1355,7 @@ class _ResultsStep extends StatelessWidget {
         settled: (
           fit: AppFit.fits,
           title: l10n.resultsConfidenceHigh,
-          detail: l10n.resultsConfidenceHighDetail,
+          detail: l10n.resultsVerifyDetail,
         ),
       ),
       entries: <MeasurementEntry>[

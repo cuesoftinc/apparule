@@ -19,8 +19,8 @@ mixin _$Measurement {
 /// the low-confidence chip; manual entries carry `null` (human truth
 /// isn't scored).
  double? get confidence;/// Wire provenance (`pipeline` / `manual_correction`, api.md §2) —
-/// carried for shape parity; the UI's scan/manual axis derives from
-/// the session method.
+/// read through [measurementSource], so a typed value never says it
+/// came from photos.
  String get source;
 /// Create a copy of Measurement
 /// with the given fields replaced by the non-null parameter values.
@@ -228,8 +228,8 @@ class _Measurement implements Measurement {
 /// isn't scored).
 @override final  double? confidence;
 /// Wire provenance (`pipeline` / `manual_correction`, api.md §2) —
-/// carried for shape parity; the UI's scan/manual axis derives from
-/// the session method.
+/// read through [measurementSource], so a typed value never says it
+/// came from photos.
 @override@JsonKey() final  String source;
 
 /// Create a copy of Measurement

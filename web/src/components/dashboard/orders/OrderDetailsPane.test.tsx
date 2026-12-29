@@ -67,6 +67,32 @@ describe("OrderDetailsPane", () => {
     ).toBeInTheDocument();
   });
 
+  it("photo readings carry the note to confirm them, typed ones say so", () => {
+    const order = orderAt("in_progress");
+    order.snapshot.values = {
+      method: "mediapipe_2d_v2",
+      measurements: [
+        { name: "shoulder", value_cm: 33, source: "pipeline" },
+        { name: "waist", value_cm: 80, source: "manual_correction" },
+      ],
+    };
+    useOrderMock.mockReturnValue(orderApi(order));
+    const { rerender } = render(<OrderDetailsPane orderId="req-1" />);
+    expect(screen.getByTestId("photo-estimate")).toHaveTextContent(
+      "Estimated from a photo. Confirm with a tape.",
+    );
+    const [shoulder, waist] = screen
+      .getByTestId("snapshot-values")
+      .querySelectorAll("li");
+    expect(shoulder).not.toHaveTextContent("Manual");
+    expect(waist).toHaveTextContent("Manual");
+
+    order.snapshot.values.method = "manual";
+    order.snapshot.values.measurements = [{ name: "waist", value_cm: 80 }];
+    rerender(<OrderDetailsPane orderId="req-1" />);
+    expect(screen.queryByTestId("photo-estimate")).toBeNull();
+  });
+
   it("values show in inches and centimetres, every one of them", () => {
     show();
     const values = screen.getByTestId("snapshot-values");

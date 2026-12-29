@@ -34,8 +34,8 @@ abstract class Measurement with _$Measurement {
     double? confidence,
 
     /// Wire provenance (`pipeline` / `manual_correction`, api.md §2) —
-    /// carried for shape parity; the UI's scan/manual axis derives from
-    /// the session method.
+    /// read through [measurementSource], so a typed value never says it
+    /// came from photos.
     @Default('pipeline') String source,
   }) = _Measurement;
 }
@@ -93,6 +93,13 @@ abstract class MeasurementSession with _$MeasurementSession {
 /// Whether a wire method identifier is a manual entry; any other method is
 /// a scan. Screens show "Scan" or "Manual Entry", never the wire string.
 bool isManualMethod(String method) => method == 'manual';
+
+/// Where a value came from: `pipeline` (read from photos) or
+/// `manual_correction` (typed). The API files a typed session's rows as
+/// `pipeline` too, so the session's method decides first.
+String measurementSource(String method, Object? wire) => isManualMethod(method)
+    ? 'manual_correction'
+    : wire as String? ?? 'pipeline';
 
 /// Under this a scan's per-measurement confidence asks for the value to be
 /// checked with a tape (capture-qc.md §4; web `LOW_CONFIDENCE`).

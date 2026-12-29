@@ -818,7 +818,9 @@ as String,
 /// @nodoc
 mixin _$SnapshotMeasurement {
 
- String get name; double get valueCm;
+ String get name; double get valueCm;/// `pipeline` (read from photos) or `manual_correction` (typed); empty on
+/// orders placed before the source was recorded.
+ String get source;
 /// Create a copy of SnapshotMeasurement
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -829,16 +831,16 @@ $SnapshotMeasurementCopyWith<SnapshotMeasurement> get copyWith => _$SnapshotMeas
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnapshotMeasurement&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SnapshotMeasurement&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm)&&(identical(other.source, source) || other.source == source));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,name,valueCm);
+int get hashCode => Object.hash(runtimeType,name,valueCm,source);
 
 @override
 String toString() {
-  return 'SnapshotMeasurement(name: $name, valueCm: $valueCm)';
+  return 'SnapshotMeasurement(name: $name, valueCm: $valueCm, source: $source)';
 }
 
 
@@ -849,7 +851,7 @@ abstract mixin class $SnapshotMeasurementCopyWith<$Res>  {
   factory $SnapshotMeasurementCopyWith(SnapshotMeasurement value, $Res Function(SnapshotMeasurement) _then) = _$SnapshotMeasurementCopyWithImpl;
 @useResult
 $Res call({
- String name, double valueCm
+ String name, double valueCm, String source
 });
 
 
@@ -866,11 +868,12 @@ class _$SnapshotMeasurementCopyWithImpl<$Res>
 
 /// Create a copy of SnapshotMeasurement
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? valueCm = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? valueCm = null,Object? source = null,}) {
   return _then(SnapshotMeasurement(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,valueCm: null == valueCm ? _self.valueCm : valueCm // ignore: cast_nullable_to_non_nullable
-as double,
+as double,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -955,10 +958,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  double valueCm)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  double valueCm,  String source)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SnapshotMeasurement() when $default != null:
-return $default(_that.name,_that.valueCm);case _:
+return $default(_that.name,_that.valueCm,_that.source);case _:
   return orElse();
 
 }
@@ -976,10 +979,10 @@ return $default(_that.name,_that.valueCm);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  double valueCm)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  double valueCm,  String source)  $default,) {final _that = this;
 switch (_that) {
 case _SnapshotMeasurement():
-return $default(_that.name,_that.valueCm);case _:
+return $default(_that.name,_that.valueCm,_that.source);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -996,10 +999,10 @@ return $default(_that.name,_that.valueCm);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  double valueCm)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  double valueCm,  String source)?  $default,) {final _that = this;
 switch (_that) {
 case _SnapshotMeasurement() when $default != null:
-return $default(_that.name,_that.valueCm);case _:
+return $default(_that.name,_that.valueCm,_that.source);case _:
   return null;
 
 }
@@ -1011,11 +1014,14 @@ return $default(_that.name,_that.valueCm);case _:
 
 
 class _SnapshotMeasurement implements SnapshotMeasurement {
-  const _SnapshotMeasurement({required this.name, required this.valueCm});
+  const _SnapshotMeasurement({required this.name, required this.valueCm, this.source = ''});
   
 
 @override final  String name;
 @override final  double valueCm;
+/// `pipeline` (read from photos) or `manual_correction` (typed); empty on
+/// orders placed before the source was recorded.
+@override@JsonKey() final  String source;
 
 /// Create a copy of SnapshotMeasurement
 /// with the given fields replaced by the non-null parameter values.
@@ -1027,16 +1033,16 @@ _$SnapshotMeasurementCopyWith<_SnapshotMeasurement> get copyWith => __$SnapshotM
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnapshotMeasurement&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SnapshotMeasurement&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm)&&(identical(other.source, source) || other.source == source));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,name,valueCm);
+int get hashCode => Object.hash(runtimeType,name,valueCm,source);
 
 @override
 String toString() {
-  return 'SnapshotMeasurement(name: $name, valueCm: $valueCm)';
+  return 'SnapshotMeasurement(name: $name, valueCm: $valueCm, source: $source)';
 }
 
 
@@ -1047,7 +1053,7 @@ abstract mixin class _$SnapshotMeasurementCopyWith<$Res> implements $SnapshotMea
   factory _$SnapshotMeasurementCopyWith(_SnapshotMeasurement value, $Res Function(_SnapshotMeasurement) _then) = __$SnapshotMeasurementCopyWithImpl;
 @override @useResult
 $Res call({
- String name, double valueCm
+ String name, double valueCm, String source
 });
 
 
@@ -1064,11 +1070,12 @@ class __$SnapshotMeasurementCopyWithImpl<$Res>
 
 /// Create a copy of SnapshotMeasurement
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? valueCm = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? valueCm = null,Object? source = null,}) {
   return _then(_SnapshotMeasurement(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,valueCm: null == valueCm ? _self.valueCm : valueCm // ignore: cast_nullable_to_non_nullable
-as double,
+as double,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

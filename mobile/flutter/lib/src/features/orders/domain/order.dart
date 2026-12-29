@@ -157,6 +157,10 @@ abstract class SnapshotMeasurement with _$SnapshotMeasurement {
   const factory SnapshotMeasurement({
     required String name,
     required double valueCm,
+
+    /// `pipeline` (read from photos) or `manual_correction` (typed); empty on
+    /// orders placed before the source was recorded.
+    @Default('') String source,
   }) = _SnapshotMeasurement;
 }
 
@@ -170,6 +174,14 @@ abstract class OrderSnapshot with _$OrderSnapshot {
     required List<SnapshotMeasurement> measurements,
     DateTime? measuredAt,
   }) = _OrderSnapshot;
+}
+
+extension OrderSnapshotSource on OrderSnapshot {
+  /// Any value was read from photos. Older orders did not record it for each
+  /// value, so the whole set's method decides.
+  bool get fromPhoto => measurements.any(
+    (m) => m.source.isEmpty ? method != 'manual' : m.source == 'pipeline',
+  );
 }
 
 /// One timeline event (web `OrderEvent` parity — MI-14 rows).
