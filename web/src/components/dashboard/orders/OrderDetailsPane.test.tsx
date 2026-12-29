@@ -87,10 +87,17 @@ describe("OrderDetailsPane", () => {
     expect(shoulder).not.toHaveTextContent("Manual");
     expect(waist).toHaveTextContent("Manual");
 
+    // An order from before the list was recorded claims nothing.
+    expect(screen.queryByTestId("snapshot-missing")).toBeNull();
+
     order.snapshot.values.method = "manual";
     order.snapshot.values.measurements = [{ name: "waist", value_cm: 80 }];
+    order.snapshot.values.missing = ["shoulder", "gown_length"];
     rerender(<OrderDetailsPane orderId="req-1" />);
     expect(screen.queryByTestId("photo-estimate")).toBeNull();
+    expect(screen.getByTestId("snapshot-missing")).toHaveTextContent(
+      "Not measured yet: Shoulder, Gown length.",
+    );
   });
 
   it("values show in inches and centimetres, every one of them", () => {
