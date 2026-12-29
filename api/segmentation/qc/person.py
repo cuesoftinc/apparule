@@ -77,7 +77,8 @@ def legs_show(d: Detection, qc: QCThresholds) -> bool:
 def hem_step(d: Detection) -> float:
     """The biggest sudden inward step of the front outline on its way down, as a share of the nose to ankle distance. A loose shirt or a skirt
     ends in one, where the cloth stops and the leg goes on; a body narrows little by little, whatever its size. Read from the waist down: higher
-    up an arm that leaves the trunk makes the same step."""
+    up an arm that leaves the trunk makes the same step. So does a hand that rests against the hip or thigh, where its fingers end: the rows it
+    may cover are left out on its side."""
     if d.mask is None or not d.landmarks:
         return 0.0
     mask = d.mask.astype(bool)
@@ -94,14 +95,21 @@ def hem_step(d: Detection) -> float:
     mask = mask | (stats[:, cv2.CC_STAT_AREA] < (0.02 * length) ** 2)[holes]  # a pinhole beside the knee is no edge
     legs = sorted(((g.LEFT_HIP, g.LEFT_KNEE, g.LEFT_ANKLE), (g.RIGHT_HIP, g.RIGHT_KNEE, g.RIGHT_ANKLE)), key=lambda leg: x[leg[1]])
     middle = x[[g.LEFT_HIP, g.RIGHT_HIP]].mean()
+    arms = sorted(((g.LEFT_ELBOW, g.LEFT_WRIST), (g.RIGHT_ELBOW, g.RIGHT_WRIST)), key=lambda arm: x[arm[1]])
     worst = 0.0
-    for leg, out in zip(legs, (-1, 1), strict=True):  # the outer edge of the left leg in the photo, then of the right one, and of the trunk above
+    for leg, (elbow, wrist), out in zip(legs, arms, (-1, 1), strict=True):  # the outer edge of the left leg in the photo, then of the right one, and of the trunk above
         edge = np.full(len(levels), np.nan)
         for i, row in enumerate(levels):
             col = int((x[leg[0]] + middle) / 2 if row < hip else np.interp(row, y[list(leg)], x[list(leg)]))
             if 0 <= col < cols and mask[row, col]:
                 gaps = np.flatnonzero(~mask[row])
                 edge[i] = gaps[gaps < col].max(initial=-1) if out < 0 else gaps[gaps > col].min(initial=cols)
+        # The hand reaches 0.75 of the forearm past the wrist, and 1.0 leaves room; its inner side lies half a hand (0.03) in from the arm's line.
+        tip = y[wrist] + (y[wrist] - y[elbow])
+        if tip > y[elbow]:
+            arm = np.interp(levels, (y[elbow], tip), (x[elbow], 2 * x[wrist] - x[elbow]))
+            touched = (levels >= y[elbow]) & (levels <= tip) & (out * (edge - arm) >= -0.03 * length)
+            edge[np.convolve(touched, np.ones(2 * drop + 1), "same") > 0] = np.nan
         above, start, end, below = edge[: -drop - 2 * run], edge[run : -drop - run], edge[run + drop : -run], edge[2 * run + drop :]
         slope = np.maximum(0, out * (above - start)) + np.maximum(0, out * (end - below))
         steps = out * (start - end) - slope * drop / run

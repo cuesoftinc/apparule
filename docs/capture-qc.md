@@ -95,7 +95,8 @@ Every measure is scaled by the outline's height, so the outline must be the pers
   two legs that touch. A robe, a gown or a long skirt refuses both photos with `not_measurable`.
 - **No loose hem** (front photo, waist to ankles): the outline never steps inward by more than 0.015 of the nose to ankle distance at once. A
   body narrows little by little whatever its size (at most 0.007 on 850 synthetic bodies, the largest included); a wide shirt or a long tunic
-  ends in a step of 0.023 and more, and refuses both photos with `not_measurable`.
+  ends in a step of 0.023 and more, and refuses both photos with `not_measurable`. The rows an arm or a hand covers on its side are left out:
+  fingers that rest on a hip end in the same kind of step.
 - **The legs narrow** (front photo): a leg's outline a little above the ankle is at most 0.80 of its width at the knee. The same bodies gave at
   most 0.70; a loose trouser leg hangs straight or widens, and refuses both photos with `not_measurable`. Legs that touch are not judged.
 

@@ -61,7 +61,7 @@ async def test_a_robe_is_refused(store):
 
 def _loose_shirt(d):
     x, y = ([getattr(d.landmarks[i], axis) for i in (23, 24)] for axis in ("x", "y"))
-    return _box(d, min(x) - 0.10, max(x) + 0.10, min(y) - 0.10, max(y) + 0.08)
+    return _box(d, min(x) - 0.08, max(x) + 0.08, min(y) - 0.10, max(y) + 0.08)
 
 
 def _loose_trousers(d):
@@ -78,6 +78,21 @@ async def test_loose_clothes_are_refused_unless_the_check_is_off(store, caplog, 
     assert [r.reason for r in caplog.records if r.message == "capture refused"] == [reason]
     result = await CapturePipeline(store, FakeAnalyzer(front, person("side")), loose_clothes_check=False).run(_ready(store))
     assert result["status"] == "measured"
+
+
+@pytest.mark.parametrize("sides", [(1,), (-1,), (1, -1)])
+@pytest.mark.parametrize("height", [0.52, 0.56, 0.62])
+def test_a_hand_that_rests_on_the_hip_is_no_hem(sides, height):
+    """Fitted clothes and a relaxed arm: the hand joins the trunk's outline, which steps inward where the fingers end."""
+    moves = {}
+    for side in sides:
+        elbow, wrist = (13, 15) if side > 0 else (14, 16)
+        moves |= {str(elbow): (0.5 + side * 0.20, height - 0.13), str(wrist): (0.5 + side * 0.15, height)}
+    d = person("front", **moves)
+    for side in sides:
+        x = sorted((0.5 + side * 0.11, 0.5 + side * 0.165))
+        _box(d, *x, height, height + 0.09)
+    assert hem_step(d) <= QC.max_hem_step
 
 
 def test_legs_that_touch_are_no_loose_trousers():
