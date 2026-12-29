@@ -238,15 +238,37 @@ describe("VaultView page", () => {
     useVaultMock.mockReturnValue({ ...useVaultMock(), refresh });
     renderView();
     const men = screen.getByRole("button", { name: "Men" });
+    vi.mocked(accountRepo.updateMe).mockRejectedValueOnce(new Error("off"));
+    fireEvent.click(men);
+    expect(screen.getByTestId("measure-row-chest")).toBeInTheDocument();
+    expect(await screen.findByTestId("measure-row-bust")).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+
     fireEvent.click(men);
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("measure-row-chest")).toBeInTheDocument();
+  });
 
-    vi.mocked(accountRepo.updateMe).mockRejectedValueOnce(new Error("off"));
-    fireEvent.click(men);
-    expect(await screen.findByTestId("measure-row-bust")).toBeInTheDocument();
-    expect(screen.queryByTestId("measure-row-chest")).toBeNull();
-    expect(refresh).toHaveBeenCalledTimes(1);
+  it("two quick taps: the list saved last is the list shown", async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    useVaultMock.mockReturnValue({ ...useVaultMock(), refresh });
+    let onServer = "women";
+    let answer = () => {};
+    vi.mocked(accountRepo.updateMe).mockImplementation(async (patch) => {
+      if (patch.measurement_template === "men")
+        await new Promise<void>((resolve) => (answer = resolve));
+      onServer = patch.measurement_template ?? onServer;
+      return {} as never;
+    });
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Men" }));
+    await waitFor(() => expect(accountRepo.updateMe).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Women" }));
+    answer();
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(screen.getByTestId("measure-row-bust")).toBeInTheDocument();
+    expect(onServer).toBe("women");
+    vi.mocked(accountRepo.updateMe).mockResolvedValue({} as never);
   });
 
   it("Share Measurements copies the values", async () => {

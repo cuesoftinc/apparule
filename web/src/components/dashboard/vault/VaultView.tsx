@@ -159,27 +159,40 @@ export function VaultView({
         }
       : null;
 
+  // Saves of the measurement set run one after another, so the last choice is the one that stays; `list` is the last one saved here.
+  const listSaves = useRef<{
+    running: Promise<unknown>;
+    list: MeasurementTemplate | null;
+    taps: number;
+  }>({ running: Promise.resolve(), list: null, taps: 0 });
+
   /** A scan or a tape session reads against the profile's measurement set. */
-  const ensureTemplate = async (list = template): Promise<boolean> => {
-    if (account?.measurement_template === list) return true;
-    try {
-      await accountRepo.updateMe({ measurement_template: list });
-      await refreshAccount();
-      return true;
-    } catch {
-      showToast({ kind: "error", message: N_("Couldn’t save your choice") });
-      return false;
-    }
+  const ensureTemplate = (list = template): Promise<boolean> => {
+    const saves = listSaves.current;
+    const save = saves.running.then(async () => {
+      if ((saves.list ?? account?.measurement_template) === list) return true;
+      try {
+        await accountRepo.updateMe({ measurement_template: list });
+        saves.list = list;
+        await refreshAccount();
+        return true;
+      } catch {
+        showToast({ kind: "error", message: N_("Couldn’t save your choice") });
+        return saves.list === list;
+      }
+    });
+    saves.running = save;
+    return save;
   };
 
   /** The chosen set is the person's list, which orders follow; which photo readings count depends on it. */
   const chooseTemplate = async (list: MeasurementTemplate) => {
     setTab(list);
-    if (!(await ensureTemplate(list))) {
-      setTab(null);
-      return;
-    }
-    await vault.refresh();
+    const tap = ++listSaves.current.taps;
+    const saved = await ensureTemplate(list);
+    if (tap !== listSaves.current.taps) return;
+    if (!saved) setTab(listSaves.current.list);
+    else await vault.refresh();
   };
 
   const exportSession = (session: MeasurementSession, format: "csv" | "pdf") =>
