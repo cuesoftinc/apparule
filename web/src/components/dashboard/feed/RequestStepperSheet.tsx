@@ -1,7 +1,7 @@
 "use client";
 
 // Request stepper (MI-10, flows/request.md §1): 3-step sheet — Measurements
-// (snapshot picker + freshness warning) → Details (notes/budget/delivery/
+// (what the order takes from the vault + freshness warning) → Details (notes/budget/delivery/
 // target date with soft warnings) → Review (snapshot expandable + legal
 // line) → submit (Idempotency-Key) → confetti ≤800ms + "View order".
 // Render-only: all state lives in useRequestStepper.
@@ -11,7 +11,7 @@ import { Field } from "@/components/ui/FormRow";
 import { Input, BareInput } from "@/components/ui/Input";
 import type { AddressErrors } from "@/lib/address-errors";
 import { pickLocale } from "@/i18n/active";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { useRouter } from "next/navigation";
 import {
@@ -22,7 +22,13 @@ import {
   Shirt,
   StickyNote,
 } from "@/components/icons";
-import type { DeliveryAddress, OrderChoice, Post } from "@/models";
+import type {
+  DeliveryAddress,
+  OrderChoice,
+  OrderMeasurement,
+  Post,
+  SnapshotValue,
+} from "@/models";
 import {
   currencySymbol,
   formatMoney,
@@ -46,7 +52,7 @@ import { parseYmd, ymd } from "@/components/ads/calendar-days";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
-import { SessionRow, methodLabel } from "@/components/ui/SessionRow";
+import { PhotoEstimateNote } from "@/components/ui/AccuracyDisclaimer";
 import { useUnits } from "@/controllers/use-units";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
@@ -57,7 +63,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 
 const STEPS = ["Measurements", "Delivery and notes", "Review"];
 const STEP_TITLES = [
-  "Pick a Measurement Snapshot",
+  "Your Measurements",
   "Delivery and Notes",
   "Review Your Request",
 ];
@@ -128,18 +134,20 @@ export function RequestStepperSheet({
   const router = useRouter();
   const needsMeasuring =
     post !== null &&
-    !stepper.sessionsLoading &&
-    !stepper.sessionsError &&
-    stepper.sessions.length === 0;
+    !stepper.measuresLoading &&
+    !stepper.measuresError &&
+    stepper.measures.length === 0;
   // R7: the first Request with no measurements opens the capture, which
   // returns here once saved.
-  useEffect(() => {
-    if (!needsMeasuring) return;
+  const measure = useCallback(() => {
     onOpenChange(false);
     router.push(
       `/dashboard/measure?capture=1&next=${encodeURIComponent(window.location.pathname)}`,
     );
-  }, [needsMeasuring, onOpenChange, router]);
+  }, [onOpenChange, router]);
+  useEffect(() => {
+    if (needsMeasuring) measure();
+  }, [needsMeasuring, measure]);
   const [snapshotOpen, setSnapshotOpen] = useState(false);
 
   const close = (open: boolean) => {
@@ -151,13 +159,13 @@ export function RequestStepperSheet({
 
   const {
     step,
-    sessions,
-    sessionsLoading,
-    sessionsError,
-    reloadSessions,
-    selectedSessionId,
-    setSelectedSessionId,
-    selectedSession,
+    offered,
+    missing,
+    measures,
+    pickPhoto,
+    measuresLoading,
+    measuresError,
+    reloadMeasures,
     details,
     setDetails,
     setDelivery,
@@ -180,6 +188,7 @@ export function RequestStepperSheet({
     key: K,
     value: StepperDetails[K],
   ) => setDetails({ ...details, [key]: value });
+  const fromPhoto = measures.some((m) => m.source === "pipeline");
   const duplicate = failure?.code === "duplicate_request";
   // The outfit being requested, named on the first step and again on the review.
   const lookSubtitle = `${post.designer.username}${
@@ -305,10 +314,10 @@ export function RequestStepperSheet({
             >
               <legend className="pb-2">
                 <span className="block font-display text-body-lg font-bold text-text">
-                  {STEP_TITLES[0]}
+                  {t("resultsHeading")}
                 </span>
                 <span className="mt-1 block text-body text-text-2">
-                  {t("Choose the measurements the designer will use.")}
+                  {t("orderMeasuresNewest")}
                 </span>
               </legend>
               <div className="-mx-4 pb-2">
@@ -338,7 +347,7 @@ export function RequestStepperSheet({
                   className="-mx-4"
                 />
               ) : null}
-              {sessionsLoading ? (
+              {measuresLoading ? (
                 <div
                   role="status"
                   aria-busy="true"
@@ -359,13 +368,13 @@ export function RequestStepperSheet({
                     </div>
                   ))}
                 </div>
-              ) : sessionsError ? (
+              ) : measuresError ? (
                 <ErrorState
                   fill
                   title={t("Couldn't load your measurements")}
-                  onRetry={reloadSessions}
+                  onRetry={reloadMeasures}
                 />
-              ) : sessions.length === 0 ? (
+              ) : measures.length === 0 ? (
                 <EmptyState
                   context="vault"
                   line={t(
@@ -375,22 +384,35 @@ export function RequestStepperSheet({
                   onCta={() => router.push("/dashboard/measure?capture=1")}
                 />
               ) : (
-                <ul
-                  className="flex flex-col"
-                  role="radiogroup"
-                  aria-label={t("Measurement snapshots")}
-                >
-                  {sessions.map((session) => (
-                    <li key={session.id}>
-                      <SessionRow
-                        session={session}
-                        context="picker"
-                        selected={session.id === selectedSessionId}
-                        onSelect={() => setSelectedSessionId(session.id)}
+                <>
+                  {fromPhoto ? <PhotoEstimateNote className="pb-1" /> : null}
+                  <ul data-testid="stepper-measures">
+                    {offered.map((m, i) => (
+                      <MeasureLine
+                        key={m.name}
+                        offered={m}
+                        sent={measures[i]}
+                        unit={unit}
+                        onPickPhoto={(photo) => pickPhoto(m.name, photo)}
                       />
-                    </li>
-                  ))}
-                </ul>
+                    ))}
+                  </ul>
+                  {missing.length > 0 ? (
+                    <div className="flex flex-col items-start gap-2 pt-3">
+                      <p
+                        className="text-body text-text-2"
+                        data-testid="stepper-not-measured"
+                      >
+                        {t("orderMeasuresMissing", {
+                          names: missing.map(humanizeMeasureName).join(", "),
+                        })}
+                      </p>
+                      <Button kind="secondary" size="md" onClick={measure}>
+                        {t("orderMeasuresAdd")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </>
               )}
             </fieldset>
           ) : null}
@@ -419,46 +441,29 @@ export function RequestStepperSheet({
                   title={lookName(post.caption)}
                   subtitle={lookSubtitle}
                 />
-                {selectedSession ? (
-                  <>
-                    <SettingsRow
-                      icon={Ruler}
-                      title={t("Snapshot · {count} values", {
-                        count: selectedSession.measurements.length,
-                      })}
-                      subtitle={`${new Intl.DateTimeFormat(
-                        pickLocale("en-US"),
-                        {
-                          dateStyle: "medium",
-                        },
-                      ).format(new Date(selectedSession.created_at))} · ${t(
-                        methodLabel(selectedSession.method),
-                      )}`}
-                      chevron
-                      onClick={() => setSnapshotOpen((v) => !v)}
-                      testId="snapshot-toggle"
-                    />
-                    {snapshotOpen ? (
-                      <ul
-                        aria-label={t("Snapshot values")}
-                        className="border-t border-border px-4 py-2"
-                      >
-                        {selectedSession.measurements.map((m) => (
-                          <li
-                            key={m.id}
-                            className="flex justify-between py-1 text-body"
-                          >
-                            <span className="text-text-2">
-                              {humanizeMeasureName(m.name)}
-                            </span>
-                            <span className="tnum text-text">
-                              {formatCm(m.value_cm, unit)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </>
+                <SettingsRow
+                  icon={Ruler}
+                  title={t("Snapshot · {count} values", {
+                    count: measures.length,
+                  })}
+                  chevron
+                  onClick={() => setSnapshotOpen((v) => !v)}
+                  testId="snapshot-toggle"
+                />
+                {snapshotOpen ? (
+                  <ul
+                    aria-label={t("Snapshot values")}
+                    className="border-t border-border px-4 py-2"
+                  >
+                    {measures.map((m, i) => (
+                      <MeasureLine
+                        key={m.name}
+                        offered={offered[i]}
+                        sent={m}
+                        unit={unit}
+                      />
+                    ))}
+                  </ul>
                 ) : null}
                 <SettingsRow
                   icon={MapPin}
@@ -500,7 +505,7 @@ export function RequestStepperSheet({
                 />
               </div>
               <p className="pt-2 text-micro text-text-2">
-                {selectedSession?.method === "manual"
+                {!fromPhoto
                   ? t(
                       "Your measurements are shared only with this designer, for this order.",
                     )
@@ -513,6 +518,64 @@ export function RequestStepperSheet({
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** How a value was measured and when: "Manual · Dec 29, 2026". */
+function measuredHow(value: SnapshotValue, t: ReturnType<typeof useT>): string {
+  return [
+    t(value.source === "pipeline" ? "vaultSessionScan" : "measureSourceManual"),
+    value.measured_at
+      ? new Intl.DateTimeFormat(pickLocale("en-US"), {
+          dateStyle: "medium",
+        }).format(new Date(value.measured_at))
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** One measure the order sends; where a newer photo reading exists beside a typed value, the two are offered as chips. */
+function MeasureLine({
+  offered,
+  sent,
+  unit,
+  onPickPhoto,
+}: {
+  offered: OrderMeasurement;
+  sent: SnapshotValue;
+  unit: "cm" | "in";
+  onPickPhoto?: (photo: boolean) => void;
+}) {
+  const t = useT();
+  const name = humanizeMeasureName(offered.name);
+  return (
+    <li className="flex flex-col gap-2 border-b border-border py-2 last:border-0">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-body text-text">{name}</span>
+        <span className="text-end">
+          <span className="tnum block text-body text-text">
+            {formatCm(sent.value_cm, unit)}
+          </span>
+          <span className="block text-micro text-text-2">
+            {measuredHow(sent, t)}
+          </span>
+        </span>
+      </div>
+      {offered.photo && onPickPhoto ? (
+        <div role="group" aria-label={name} className="flex flex-wrap gap-2">
+          {[offered, offered.photo].map((value) => (
+            <Chip
+              key={value.source}
+              label={`${t(value.source === "pipeline" ? "vaultSessionScan" : "measureSourceManual")} · ${formatCm(value.value_cm, unit)}`}
+              kind={value.source === sent.source ? "selected" : "default"}
+              aria-pressed={value.source === sent.source}
+              onClick={() => onPickPhoto(value.source === "pipeline")}
+            />
+          ))}
+        </div>
+      ) : null}
+    </li>
   );
 }
 

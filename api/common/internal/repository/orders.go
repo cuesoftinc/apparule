@@ -662,8 +662,13 @@ type RequestFacts struct {
 	DesignerErr error
 	Paused      *time.Time
 	PausedErr   error
-	Session     *SessionRow
-	SessionErr  error
+	// Session is the picked session, nil when the request names none.
+	Session    *SessionRow
+	SessionErr error
+	// Values is what the customer's own vault holds (OrderValues), Template the measure list they fill.
+	Values    []OrderValue
+	Template  *string
+	ValuesErr error
 	// Open is the customer's open orders, ForPost whether one is for this post, and Today the orders made in the last day.
 	Open, Today     int
 	ForPost         bool
@@ -674,17 +679,62 @@ type RequestFacts struct {
 	GarmentErr      error
 }
 
+// OrderValue is one value of a buyer's vault. Typed says a person typed it, TypedSet that it came with a whole typed session; Template is the
+// measure list a capture was read against.
+type OrderValue struct {
+	SessionID  string
+	Name       string
+	ValueCM    float64
+	Typed      bool
+	TypedSet   bool
+	Template   *string
+	MeasuredAt time.Time
+}
+
+// orderValuesSQL is every value in vault $1's saved sessions, oldest first. A typed session files its rows as "pipeline" too, so its method
+// says they were typed. Rows written together share a time: the later position stands.
+const orderValuesSQL = `SELECT s.id, m.name, m.value_cm::float8, s.method = 'manual' OR m.source = 'manual_correction', s.method = 'manual',
+		s.template, m.created_at
+	FROM measurement m JOIN measurement_session s ON s.id = m.session_id
+	WHERE s.customer_id = $1 AND s.status = 'complete'
+	ORDER BY m.created_at, m.position, m.id`
+
+func scanOrderValues(rows pgx.Rows) ([]OrderValue, error) {
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (OrderValue, error) {
+		var v OrderValue
+		err := r.Scan(&v.SessionID, &v.Name, &v.ValueCM, &v.Typed, &v.TypedSet, &v.Template, &v.MeasuredAt)
+		return v, err
+	})
+}
+
+// OrderValues is what an order placed now by the owner of vault customerID is made from, and the measure list they fill (nil when not chosen).
+func OrderValues(ctx context.Context, tx pgx.Tx, customerID string) (values []OrderValue, template *string, err error) {
+	rows, err := tx.Query(ctx, orderValuesSQL, customerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if values, err = scanOrderValues(rows); err != nil {
+		return nil, nil, err
+	}
+	template, err = CustomerTemplate(ctx, tx, customerID)
+	return values, template, err
+}
+
 // ReadRequestFacts reads, in the order a request checks them, the designer of the post, whether they are paused, the
 // measurement session, the customer's open and recent orders, the post's pricing and the options of its garment.
-func ReadRequestFacts(ctx context.Context, tx pgx.Tx, customerID, designerID, sessionID, postID string) *RequestFacts {
+func ReadRequestFacts(ctx context.Context, tx pgx.Tx, customerID, vaultID, designerID, sessionID, postID string) *RequestFacts {
 	var f RequestFacts
 	b := &pgx.Batch{}
 	b.Queue(`SELECT `+designerCols+` FROM designer_profile d JOIN account a ON a.id = d.account_id
 		WHERE d.id = $1 AND d.kind = 'designer'`, designerID)
 	b.Queue(`SELECT (SELECT paused_at FROM designer_pause WHERE designer_id = $1 AND cleared_at IS NULL)`, designerID)
-	b.Queue(`SELECT `+sessionCols+` FROM measurement_session s WHERE s.id = $1`, sessionID)
-	b.Queue(sessionMeasurementsSQL, []string{sessionID})
-	b.Queue(sessionPosesSQL, []string{sessionID})
+	if sessionID != "" {
+		b.Queue(`SELECT `+sessionCols+` FROM measurement_session s WHERE s.id = $1`, sessionID)
+		b.Queue(sessionMeasurementsSQL, []string{sessionID})
+		b.Queue(sessionPosesSQL, []string{sessionID})
+	}
+	b.Queue(orderValuesSQL, vaultID)
+	b.Queue(customerTemplateSQL, vaultID)
 	b.Queue(`SELECT count(*), coalesce(bool_or(post_id = $2), false) FROM request
 		WHERE customer_account_id = $1 AND status IN ('requested', 'quoted', 'paid', 'in_progress', 'shipped', 'disputed')`, customerID, postID)
 	b.Queue(`SELECT count(*) FROM request WHERE customer_account_id = $1 AND created_at > now() - interval '1 day'`, customerID)
@@ -699,21 +749,33 @@ func ReadRequestFacts(ctx context.Context, tx pgx.Tx, customerID, designerID, se
 	if f.PausedErr = br.QueryRow().Scan(&f.Paused); f.PausedErr != nil {
 		return &f
 	}
-	if f.Session, f.SessionErr = scanSession(br.QueryRow()); f.SessionErr != nil {
-		return &f
-	}
-	byID := map[string]*SessionRow{f.Session.ID: f.Session}
-	f.Session.Measurements = []model.Measurement{}
-	rows, err := br.Query()
-	if err == nil {
-		err = attachMeasurements(rows, byID)
-	}
-	if err == nil {
-		if rows, err = br.Query(); err == nil {
-			err = attachPoses(rows, byID)
+	if sessionID != "" {
+		if f.Session, f.SessionErr = scanSession(br.QueryRow()); f.SessionErr != nil {
+			return &f
+		}
+		byID := map[string]*SessionRow{f.Session.ID: f.Session}
+		f.Session.Measurements = []model.Measurement{}
+		rows, err := br.Query()
+		if err == nil {
+			err = attachMeasurements(rows, byID)
+		}
+		if err == nil {
+			if rows, err = br.Query(); err == nil {
+				err = attachPoses(rows, byID)
+			}
+		}
+		if f.SessionErr = err; err != nil {
+			return &f
 		}
 	}
-	if f.SessionErr = err; err != nil {
+	rows, err := br.Query()
+	if err == nil {
+		f.Values, err = scanOrderValues(rows)
+	}
+	if err == nil {
+		err = br.QueryRow().Scan(&f.Template)
+	}
+	if f.ValuesErr = err; err != nil {
 		return &f
 	}
 	if f.CountErr = br.QueryRow().Scan(&f.Open, &f.ForPost); f.CountErr != nil {

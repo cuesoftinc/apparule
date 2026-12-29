@@ -1,7 +1,7 @@
 "use client";
 
 // Request-stepper controller (MI-10, flows/request.md §1): three steps —
-// Measurements (vault snapshot picker) → Details (notes/budget/delivery/
+// Measurements (what the order takes from the vault) → Details (notes/budget/delivery/
 // target date) → Review → submit with an Idempotency-Key per stepper
 // session (exactly-one request under retry). Owns every stepper state; the
 // sheet view renders from it.
@@ -10,7 +10,7 @@ import type {
   OrderChoice,
   CommissionRequest,
   DeliveryAddress,
-  MeasurementSession,
+  OrderMeasurements,
   Post,
 } from "@/models";
 import { freshnessOf } from "@/models";
@@ -19,7 +19,6 @@ import {
   ordersRepo,
   type LookOptions,
 } from "@/models/repositories/orders-repo";
-import { vaultRepo } from "@/models/repositories/vault-repo";
 import { choiceLine } from "@/lib/order-choice";
 import { fieldErrors, type AddressErrors } from "@/lib/address-errors";
 import { uuid } from "@/lib/uuid";
@@ -71,6 +70,8 @@ function isTurnaroundTight(
   return new Date(targetDate).getTime() < minimum;
 }
 
+const EMPTY: OrderMeasurements = { measurements: [], missing: [] };
+
 export function useRequestStepper(
   post: Post | null,
   prefill: Partial<DeliveryAddress> = {},
@@ -80,13 +81,12 @@ export function useRequestStepper(
   // order to copy; read once, when the stepper mounts.
   const [accountDelivery] = useState(prefill);
   const [step, setStep] = useState<StepperStep>(0);
-  const [sessions, setSessions] = useState<MeasurementSession[]>([]);
-  const [sessionsLoaded, setSessionsLoaded] = useState(false);
-  const [sessionsError, setSessionsError] = useState(false);
-  const [sessionsAttempt, setSessionsAttempt] = useState(0);
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
-    null,
-  );
+  const [vault, setVault] = useState<OrderMeasurements>(EMPTY);
+  const [measuresLoaded, setMeasuresLoaded] = useState(false);
+  const [measuresError, setMeasuresError] = useState(false);
+  const [measuresAttempt, setMeasuresAttempt] = useState(0);
+  // Measures whose newer photo reading was picked over the typed value.
+  const [photoPicked, setPhotoPicked] = useState<string[]>([]);
   const [details, setDetails] = useState<StepperDetails>({
     notes: "",
     fabric: "",
@@ -115,26 +115,24 @@ export function useRequestStepper(
 
   // Loading is derived (react-hooks/set-state-in-effect): the sheet is open
   // while a post is set and data settles only in promise callbacks.
-  const sessionsLoading = active && !sessionsLoaded;
+  const measuresLoading = active && !measuresLoaded;
 
-  // Step 1 data: complete vault sessions, latest preselected; step 2
+  // Step 1 data: the newest value of each measure, as the API picks it; step 2
   // delivery pre-fills from the most recent order (pages.md C5 note).
   useEffect(() => {
     if (!active || !postId) return;
     let cancelled = false;
-    vaultRepo.sessions().then(
-      (page) => {
+    ordersRepo.measurements().then(
+      (found) => {
         if (cancelled) return;
-        const complete = page.items.filter((s) => s.status === "complete");
-        setSessions(complete);
-        setSelectedSessionId((prev) => prev ?? complete[0]?.id ?? null);
-        setSessionsError(false);
-        setSessionsLoaded(true);
+        setVault(found);
+        setMeasuresError(false);
+        setMeasuresLoaded(true);
       },
       () => {
         if (cancelled) return;
-        setSessionsError(true);
-        setSessionsLoaded(true);
+        setMeasuresError(true);
+        setMeasuresLoaded(true);
       },
     );
     ordersRepo.lookOptions(postId).then(
@@ -176,24 +174,36 @@ export function useRequestStepper(
     return () => {
       cancelled = true;
     };
-  }, [active, postId, sessionsAttempt, accountDelivery]);
+  }, [active, postId, measuresAttempt, accountDelivery]);
 
-  /** Read the vault again after a failed read of the snapshots. */
-  const reloadSessions = useCallback(() => {
-    setSessionsLoaded(false);
-    setSessionsError(false);
-    setSessionsAttempt((n) => n + 1);
+  /** Read the vault again after a failed read of the measurements. */
+  const reloadMeasures = useCallback(() => {
+    setMeasuresLoaded(false);
+    setMeasuresError(false);
+    setMeasuresAttempt((n) => n + 1);
   }, []);
 
-  const selectedSession = useMemo(
-    () => sessions.find((s) => s.id === selectedSessionId) ?? null,
-    [sessions, selectedSessionId],
+  /** The values the order sends, the photo reading in place of a typed one where it was picked. */
+  const measures = useMemo(
+    () =>
+      vault.measurements.map((m) =>
+        m.photo && photoPicked.includes(m.name) ? m.photo : m,
+      ),
+    [vault, photoPicked],
   );
+  const pickPhoto = useCallback((name: string, photo: boolean) => {
+    setPhotoPicked((names) => [
+      ...names.filter((n) => n !== name),
+      ...(photo ? [name] : []),
+    ]);
+  }, []);
 
-  /** Step-1 freshness warning (>90d — warn, never block). */
+  /** Step-1 freshness warning (>90d — warn, never block): nothing in the set is newer. */
   const staleWarning =
-    selectedSession !== null &&
-    freshnessOf(selectedSession.created_at) === "stale";
+    measures.length > 0 &&
+    measures.every(
+      (m) => m.measured_at && freshnessOf(m.measured_at) === "stale",
+    );
 
   /** Soft warning: budget below the designer's base price. */
   const budgetWarning =
@@ -214,7 +224,7 @@ export function useRequestStepper(
 
   const canContinue =
     step === 0
-      ? selectedSession !== null && look.takesRequests
+      ? measures.length > 0 && look.takesRequests
       : step === 1
         ? deliveryComplete
         : true;
@@ -247,7 +257,7 @@ export function useRequestStepper(
   }, []);
 
   const submit = useCallback(async () => {
-    if (!post || !selectedSessionId || submitting) return;
+    if (!post || submitting) return;
     setSubmitting(true);
     setFailure(null);
     setAddressErrors({});
@@ -255,7 +265,7 @@ export function useRequestStepper(
       const order = await ordersRepo.create(
         post.id,
         {
-          session_id: selectedSessionId,
+          ...(photoPicked.length > 0 ? { photo_measures: photoPicked } : {}),
           notes:
             [choiceLine(choice), details.notes].filter(Boolean).join("\n") ||
             undefined,
@@ -280,15 +290,10 @@ export function useRequestStepper(
           setStep(1);
         }
         if (e.code === "snapshot_invalid") {
-          // Session vanished between steps — back to the picker, refreshed.
+          // The vault emptied between steps: back to the list, read again.
           setStep(0);
-          setSelectedSessionId(null);
-          const page = await vaultRepo.sessions().catch(() => null);
-          if (page) {
-            const complete = page.items.filter((s) => s.status === "complete");
-            setSessions(complete);
-            setSelectedSessionId(complete[0]?.id ?? null);
-          }
+          setPhotoPicked([]);
+          reloadMeasures();
         }
       } else {
         setFailure({
@@ -299,17 +304,25 @@ export function useRequestStepper(
     } finally {
       setSubmitting(false);
     }
-  }, [post, selectedSessionId, details, idempotencyKey, submitting, choice]);
+  }, [
+    post,
+    photoPicked,
+    details,
+    idempotencyKey,
+    submitting,
+    choice,
+    reloadMeasures,
+  ]);
 
   return {
     step,
-    sessions,
-    sessionsLoading,
-    sessionsError,
-    reloadSessions,
-    selectedSessionId,
-    setSelectedSessionId,
-    selectedSession,
+    offered: vault.measurements,
+    missing: vault.missing,
+    measures,
+    pickPhoto,
+    measuresLoading,
+    measuresError,
+    reloadMeasures,
     details,
     setDetails,
     setDelivery,

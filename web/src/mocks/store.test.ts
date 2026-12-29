@@ -42,11 +42,16 @@ describe("order lifecycle enforcement", () => {
       },
     });
     expect(created.status).toBe("requested");
-    // snapshot frozen from the chosen session
-    expect(created.snapshot.values.measurements).toEqual(
-      expect.arrayContaining([
-        { name: "shoulder", value_cm: 42.5, source: "pipeline" },
-      ]),
+    // the chosen session's values, but no photo reading of a measure it reads too far out
+    expect(created.snapshot.values.measurements).toContainEqual(
+      expect.objectContaining({
+        name: "bust",
+        value_cm: 96.5,
+        source: "pipeline",
+      }),
+    );
+    expect(created.snapshot.values.measurements).not.toContainEqual(
+      expect.objectContaining({ name: "shoulder", source: "pipeline" }),
     );
 
     const quoted = store.quote(

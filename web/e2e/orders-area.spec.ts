@@ -378,21 +378,13 @@ test.describe("request an outfit", () => {
       .click();
   }
 
-  test("three steps, stale warning, and the request lands in Orders", async ({
-    page,
-  }) => {
+  test("three steps, and the request lands in Orders", async ({ page }) => {
     await openStepper(page);
     await expect(page.getByTestId("stepper-step-1")).toBeVisible();
     await expect(page.getByText("New Request · 1 of 3")).toBeVisible();
-    // the oldest snapshot warns, the newest does not
-    await page.getByRole("radio").last().click();
     await expect(
-      page.getByText("This snapshot is over 90 days old"),
+      page.getByTestId("stepper-measures").getByRole("listitem").first(),
     ).toBeVisible();
-    await page.getByRole("radio").first().click();
-    await expect(
-      page.getByText("This snapshot is over 90 days old"),
-    ).toHaveCount(0);
     await page.getByRole("button", { name: "Continue" }).click();
 
     await expect(page.getByTestId("stepper-step-2")).toBeVisible();
@@ -482,10 +474,14 @@ test.describe("request an outfit", () => {
     });
   }
 
-  test("a failed read of the snapshots offers Try Again", async ({ page }) => {
+  test("a failed read of the measurements offers Try Again", async ({
+    page,
+  }) => {
     await signIn(page);
     await page.goto("/p/post-bridal-gown");
-    await page.route("**/api/mock/v1/me/sessions*", (route) => route.abort());
+    await page.route("**/api/mock/v1/me/order-measurements", (route) =>
+      route.abort(),
+    );
     await page
       .getByRole("button", { name: "Request this outfit" })
       .first()
@@ -493,9 +489,9 @@ test.describe("request an outfit", () => {
     await expect(
       page.getByText("Couldn't load your measurements"),
     ).toBeVisible();
-    await page.unroute("**/api/mock/v1/me/sessions*");
+    await page.unroute("**/api/mock/v1/me/order-measurements");
     await page.getByRole("button", { name: "Try Again" }).click();
-    await expect(page.getByRole("radio").first()).toBeVisible();
+    await expect(page.getByTestId("stepper-measures")).toBeVisible();
   });
 });
 

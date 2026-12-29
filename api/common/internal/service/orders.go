@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -8,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -110,13 +113,16 @@ func (s *Services) attachShipment(ctx context.Context, tx pgx.Tx, o *repository.
 }
 
 type RequestInput struct {
-	SessionID   string          `json:"session_id"`
-	Notes       string          `json:"notes"`
-	Fabric      string          `json:"fabric"`
-	Colour      string          `json:"colour"`
-	BudgetCents *int64          `json:"budget_cents"`
-	TargetDate  *string         `json:"target_date"`
-	Delivery    *model.Delivery `json:"delivery"`
+	// SessionID is a set the buyer picked in an app that asks for one. It must be theirs; its values stand, and the vault fills its gaps.
+	SessionID string `json:"session_id"`
+	// PhotoMeasures names the measures whose newer photo reading the buyer picked over the value they typed.
+	PhotoMeasures []string        `json:"photo_measures"`
+	Notes         string          `json:"notes"`
+	Fabric        string          `json:"fabric"`
+	Colour        string          `json:"colour"`
+	BudgetCents   *int64          `json:"budget_cents"`
+	TargetDate    *string         `json:"target_date"`
+	Delivery      *model.Delivery `json:"delivery"`
 }
 
 // CreateRequest submits a commission with a frozen measurement snapshot
@@ -158,7 +164,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// What the request is checked against is read in one round trip, and checked in the order it was read.
-		facts := repository.ReadRequestFacts(ctx, tx, p.AccountID, author.DesignerID, in.SessionID, postID)
+		facts := repository.ReadRequestFacts(ctx, tx, p.AccountID, p.SelfCustomerID, author.DesignerID, in.SessionID, postID)
 		if facts.DesignerErr != nil {
 			return facts.DesignerErr
 		}
@@ -177,8 +183,11 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return conflict("post_unavailable", "This designer isn't taking requests right now")
 		}
 		session := facts.Session
-		if facts.SessionErr != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
+		if facts.SessionErr != nil || session != nil && (session.CustomerID != p.SelfCustomerID || session.Status != "complete") {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
+		}
+		if facts.ValuesErr != nil {
+			return facts.ValuesErr
 		}
 		if facts.CountErr != nil {
 			return facts.CountErr
@@ -197,7 +206,12 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// Frozen copy: later vault changes never mutate an order (§5).
-		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Method, session.Measurements)}
+		taken := orderMeasurements(facts.Values, facts.Template, in.SessionID)
+		values := frozen(taken, in.PhotoMeasures)
+		values.Missing = missingMeasures(taken, facts.Values, facts.Template)
+		if len(values.Measurements) == 0 {
+			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
+		}
 		thumb := ""
 		if author.ThumbKey != nil {
 			thumb = *author.ThumbKey
@@ -311,23 +325,141 @@ func requestCurrency(f *repository.RequestFacts) (string, error) {
 	return setup.Currency, nil
 }
 
-// latestValues collapses corrections onto their measure: the snapshot
-// carries the value a tailor should use, one per name, in session order.
-// The vault files a typed session's rows as "pipeline" too, so its method
-// says they were typed.
-func latestValues(method string, ms []model.Measurement) []model.SnapshotValue {
-	index := map[string]int{}
-	out := []model.SnapshotValue{}
-	for _, m := range ms {
-		if method == "manual" {
-			m.Source = "manual_correction"
+// OrderMeasurements is GET /me/order-measurements: what the request form shows before it is sent, by the rule the order itself follows.
+func (s *Services) OrderMeasurements(ctx context.Context, p *Principal) (*model.OrderMeasurements, error) {
+	var values []repository.OrderValue
+	var template *string
+	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		values, template, err = repository.OrderValues(ctx, tx, p.SelfCustomerID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	taken := orderMeasurements(values, template, "")
+	return &model.OrderMeasurements{Measurements: taken, Missing: missingMeasures(taken, values, template)}, nil
+}
+
+// missingMeasures names what an order goes without: the measures of the buyer's list that none of the values it takes covers.
+func missingMeasures(taken []model.OrderMeasurement, values []repository.OrderValue, template *string) []string {
+	out := []string{}
+	has := func(name string) bool {
+		return slices.ContainsFunc(taken, func(m model.OrderMeasurement) bool { return m.Name == name })
+	}
+	for _, name := range measureList(template) {
+		if !has(name) {
+			out = append(out, name)
 		}
-		if i, ok := index[m.Name]; ok {
-			out[i].ValueCM, out[i].Source = m.ValueCM, m.Source
+	}
+	// With no list chosen, the measures a photo gave and an order leaves out are still named.
+	for _, v := range values {
+		if template == nil && !has(v.Name) && !slices.Contains(out, v.Name) {
+			out = append(out, v.Name)
+		}
+	}
+	return out
+}
+
+// measureList is the names of a template's measures in its order, nil when none is chosen.
+func measureList(template *string) []string {
+	if template == nil {
+		return nil
+	}
+	var names []string
+	for _, m := range Templates[*template] {
+		names = append(names, m.Name)
+	}
+	return names
+}
+
+// typedFormFixed ends the time in which a typed set can hold photo readings nobody typed: until it, the website's typed form opened filled in
+// with the newest values, photo readings included, and saved them all as typed. It leaves room for pages opened before the fix.
+var typedFormFixed = time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC)
+
+// typedFormRounding is how far a photo reading moves through that form: inches with one decimal, then centimetres with one decimal.
+const typedFormRounding = 0.1
+
+// orderMeasurements is what an order takes for each measure: the value of the set the buyer picked, if their app asks for one, else the newest
+// value they typed, else the newest read from photos. A photo reading too far out for a tailor (photoUnsafe) is never taken. A measure
+// outside the buyer's list is left out unless the picked set holds it: a list changed since would send another body's measures.
+func orderMeasurements(values []repository.OrderValue, template *string, pickedID string) []model.OrderMeasurement {
+	list := measureList(template)
+	rank := func(name string) int {
+		if i := slices.Index(list, name); i >= 0 {
+			return i
+		}
+		return len(list)
+	}
+	readings := map[string][]repository.OrderValue{} // every photo reading so far, the unsafe ones too
+	typed, photo, picked := map[string]model.SnapshotValue{}, map[string]model.SnapshotValue{}, map[string]model.SnapshotValue{}
+	inPicked := map[string]bool{}
+	for _, v := range values {
+		inSet := pickedID != "" && v.SessionID == pickedID
+		inPicked[v.Name] = inPicked[v.Name] || inSet
+		if v.TypedSet && v.MeasuredAt.Before(typedFormFixed) {
+			for _, r := range slices.Backward(readings[v.Name]) {
+				if math.Abs(r.ValueCM-v.ValueCM) < typedFormRounding+0.01 && r.MeasuredAt.Before(v.MeasuredAt) {
+					v = r
+					break
+				}
+			}
+		}
+		out := model.SnapshotValue{Name: v.Name, ValueCM: v.ValueCM, Source: "manual_correction", MeasuredAt: v.MeasuredAt}
+		into := typed
+		if !v.Typed {
+			readings[v.Name] = append(readings[v.Name], v)
+			if photoUnsafe(v.Template, v.Name) {
+				continue
+			}
+			out.Source, into = "pipeline", photo
+		}
+		if old, ok := into[v.Name]; !ok || !v.MeasuredAt.Before(old.MeasuredAt) {
+			into[v.Name] = out
+		}
+		if inSet {
+			picked[v.Name] = out
+		}
+	}
+	out := []model.OrderMeasurement{}
+	for name := range inPicked {
+		if list != nil && rank(name) == len(list) && !inPicked[name] {
 			continue
 		}
-		index[m.Name] = len(out)
-		out = append(out, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM, Source: m.Source})
+		read, hasRead := photo[name]
+		if v, ok := picked[name]; ok {
+			out = append(out, model.OrderMeasurement{SnapshotValue: v})
+		} else if v, ok := typed[name]; ok {
+			m := model.OrderMeasurement{SnapshotValue: v}
+			if hasRead && read.MeasuredAt.After(v.MeasuredAt) {
+				m.Photo = &read
+			}
+			out = append(out, m)
+		} else if hasRead {
+			out = append(out, model.OrderMeasurement{SnapshotValue: read})
+		}
+	}
+	slices.SortFunc(out, func(a, b model.OrderMeasurement) int {
+		return cmp.Or(rank(a.Name)-rank(b.Name), strings.Compare(a.Name, b.Name))
+	})
+	return out
+}
+
+// frozen is the copy an order keeps: each value with its own source and date, and the photo reading where the buyer picked it. One value read
+// from photos names the whole copy a scan, which is what shows the estimate line on orders whose values carry no source.
+func frozen(ms []model.OrderMeasurement, photo []string) model.SnapshotValues {
+	out := model.SnapshotValues{Method: "manual", Measurements: []model.SnapshotValue{}}
+	for _, m := range ms {
+		v := m.SnapshotValue
+		if m.Photo != nil && slices.Contains(photo, m.Name) {
+			v = *m.Photo
+		}
+		if v.Source == "pipeline" {
+			out.Method = "mediapipe_2d_v2"
+		}
+		if v.MeasuredAt.After(out.MeasuredAt) {
+			out.MeasuredAt = v.MeasuredAt
+		}
+		out.Measurements = append(out.Measurements, v)
 	}
 	return out
 }

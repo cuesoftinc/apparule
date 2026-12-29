@@ -532,6 +532,20 @@ type SnapshotValue struct {
 	// Source is the vault row the value came from: "pipeline" (read from photos) or "manual_correction" (typed). Orders placed before it was
 	// recorded have none.
 	Source string `json:"source,omitempty"`
+	// MeasuredAt is when this value was typed or read; orders placed before it was recorded have none.
+	MeasuredAt time.Time `json:"measured_at,omitzero"`
+}
+
+// OrderMeasurement is the value an order takes for one measure, and the newer photo reading its buyer can pick instead of an older typed one.
+type OrderMeasurement struct {
+	SnapshotValue
+	Photo *SnapshotValue `json:"photo,omitempty"`
+}
+
+// OrderMeasurements is what an order placed now would take from its buyer's vault, and the measures of their list with no value to send.
+type OrderMeasurements struct {
+	Measurements []OrderMeasurement `json:"measurements"`
+	Missing      []string           `json:"missing"`
 }
 
 // SnapshotValues is an order's measurement copy; an erased copy has no method or date.
@@ -539,6 +553,8 @@ type SnapshotValues struct {
 	Method       string          `json:"method,omitempty"`
 	MeasuredAt   time.Time       `json:"measured_at,omitzero"`
 	Measurements []SnapshotValue `json:"measurements"`
+	// Missing names the measures of the buyer's list the order was placed without; absent on earlier orders.
+	Missing []string `json:"missing,omitempty"`
 }
 
 type Snapshot struct {

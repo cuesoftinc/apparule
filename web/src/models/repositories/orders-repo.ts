@@ -8,6 +8,7 @@ import type {
   DeclineReason,
   DeliveryAddress,
   DisputeReason,
+  OrderMeasurements,
   CustomsItem,
   ShippingAddress,
   ShippingGarment,
@@ -86,7 +87,8 @@ async function payOnBackend(
 }
 
 export interface RequestCreate {
-  session_id: string;
+  /** Measures whose newer photo reading is sent instead of the typed value. */
+  photo_measures?: string[];
   notes?: string;
   fabric?: string;
   colour?: string;
@@ -108,6 +110,9 @@ export interface LookOptions {
 }
 
 export const ordersRepo = {
+  /** GET /api/v1/me/order-measurements: what an order placed now would send. */
+  measurements: () => apiFetch<OrderMeasurements>("/v1/me/order-measurements"),
+
   /** The look's fabric and colour names; empty lists when it names none. */
   lookOptions: async (postId: string): Promise<LookOptions> => {
     const look = await apiFetch<{
