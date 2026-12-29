@@ -121,7 +121,7 @@ class QCThresholds:
     """capture-qc.md §1-§2. Changing any value bumps `version`, which every
     result echoes as `thresholds_version` so old sessions stay interpretable."""
 
-    version: str = "qc-2026-12-30"
+    version: str = "qc-2026-12-31"
     # §1 image pre-checks
     min_short_edge_px: int = 480
     min_luma: float = 40.0
@@ -151,8 +151,11 @@ class QCThresholds:
     outline_below_foot_min: float = -0.06
     outline_below_foot_max: float = 0.08
     # The widest piece of outline at a knee or mid shin in the front photo, as a share of the nose to ankle distance. On 24 synthetic bodies one
-    # leg was at most 0.12; robes gave 0.43 and more, long skirts 0.27 and more. Loose tops are not caught: they are as wide as a larger body.
+    # leg was at most 0.12; robes gave 0.43 and more, long skirts 0.27 and more. A loose top is as wide as a larger body: its hem gives it away, below.
     max_leg_width: float = 0.26
+    # The biggest sudden inward step of the front outline below the waist, same share: a hem. 850 synthetic bodies in close clothes, the largest
+    # included, gave at most 0.007; wide shirts 0.042 and more, long tunics 0.023 and more. Loose trousers have no such step and are not caught.
+    max_hem_step: float = 0.015
     # §4 confidence
     confident_ratio_min: float = 1.2
     confident_ratio_max: float = 1.9

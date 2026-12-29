@@ -128,6 +128,8 @@ class CapturePipeline:
                 raise Refusal(NOT_MEASURABLE, "both", f"the outline does not end where the body does: {' and '.join(off)}")
             if not person_qc.legs_show(views["front"].detection, self._qc):
                 raise Refusal(NOT_MEASURABLE, "both", "loose clothes hide the legs")
+            if person_qc.hem_step(views["front"].detection) > self._qc.max_hem_step:
+                raise Refusal(NOT_MEASURABLE, "both", "a loose hem hides the hips")
             estimator = self._estimator(views, msg)
         except Refusal as e:
             log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})

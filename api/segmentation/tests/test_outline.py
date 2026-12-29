@@ -4,7 +4,7 @@ import pytest
 
 from app.config import QC
 from pipeline import CapturePipeline
-from qc.person import legs_show, one_outline
+from qc.person import hem_step, legs_show, one_outline
 from tests.conftest import FakeAnalyzer, person
 from tests.test_pipeline import _ready
 
@@ -57,6 +57,20 @@ async def test_an_outline_without_the_feet_is_refused(store):
 async def test_a_robe_is_refused(store):
     result, _ = await _values(store, _box(person("front"), 0.30, 0.70, 0.50, 0.92), person("side"))
     assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+
+
+async def test_a_loose_shirt_is_refused(store):
+    d = person("front")
+    x, y = ([getattr(d.landmarks[i], axis) for i in (23, 24)] for axis in ("x", "y"))
+    result, _ = await _values(store, _box(d, min(x) - 0.10, max(x) + 0.10, min(y) - 0.10, max(y) + 0.08), person("side"))
+    assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+
+
+def test_a_speck_in_the_outline_is_no_hem():
+    d = person("front")
+    before = hem_step(d)
+    knee = d.landmarks[25]
+    assert hem_step(_box(d, knee.x - 0.004, knee.x, knee.y, knee.y + 0.004, value=False)) == before < QC.max_hem_step
 
 
 def test_legs_that_touch_are_no_robe():

@@ -74,6 +74,42 @@ def legs_show(d: Detection, qc: QCThresholds) -> bool:
     return True
 
 
+def hem_step(d: Detection) -> float:
+    """The biggest sudden inward step of the front outline on its way down, as a share of the nose to ankle distance. A loose shirt or a skirt
+    ends in one, where the cloth stops and the leg goes on; a body narrows little by little, whatever its size. Read from the waist down: higher
+    up an arm that leaves the trunk makes the same step."""
+    if d.mask is None or not d.landmarks:
+        return 0.0
+    mask = d.mask.astype(bool)
+    rows, cols = mask.shape
+    x, y = (np.array([getattr(lm, axis) * size for lm in d.landmarks]) for axis, size in (("x", cols), ("y", rows)))
+    ankle = min(y[g.LEFT_ANKLE], y[g.RIGHT_ANKLE])
+    length = (y[g.LEFT_ANKLE] + y[g.RIGHT_ANKLE]) / 2 - y[g.NOSE]
+    shoulder, hip = (y[list(pair)].mean() for pair in ((g.LEFT_SHOULDER, g.RIGHT_SHOULDER), (g.LEFT_HIP, g.RIGHT_HIP)))
+    levels = np.arange(max(0, int(shoulder + 0.26 * length)), min(rows, int(ankle - 0.02 * length)))
+    drop, run = max(2, round(0.012 * length)), round(0.03 * length)  # a step happens within `drop` rows; `run` rows on each side say how the outline goes there
+    if length <= 0 or run < 1 or len(levels) <= 2 * (drop + run):
+        return 0.0
+    _, holes, stats, _ = cv2.connectedComponentsWithStats((~mask).astype(np.uint8), connectivity=4)
+    mask = mask | (stats[:, cv2.CC_STAT_AREA] < (0.02 * length) ** 2)[holes]  # a pinhole beside the knee is no edge
+    legs = sorted(((g.LEFT_HIP, g.LEFT_KNEE, g.LEFT_ANKLE), (g.RIGHT_HIP, g.RIGHT_KNEE, g.RIGHT_ANKLE)), key=lambda leg: x[leg[1]])
+    middle = x[[g.LEFT_HIP, g.RIGHT_HIP]].mean()
+    worst = 0.0
+    for leg, out in zip(legs, (-1, 1), strict=True):  # the outer edge of the left leg in the photo, then of the right one, and of the trunk above
+        edge = np.full(len(levels), np.nan)
+        for i, row in enumerate(levels):
+            col = int((x[leg[0]] + middle) / 2 if row < hip else np.interp(row, y[list(leg)], x[list(leg)]))
+            if 0 <= col < cols and mask[row, col]:
+                gaps = np.flatnonzero(~mask[row])
+                edge[i] = gaps[gaps < col].max(initial=-1) if out < 0 else gaps[gaps > col].min(initial=cols)
+        above, start, end, below = edge[: -drop - 2 * run], edge[run : -drop - run], edge[run + drop : -run], edge[2 * run + drop :]
+        slope = np.maximum(0, out * (above - start)) + np.maximum(0, out * (end - below))
+        steps = out * (start - end) - slope * drop / run
+        if np.isfinite(steps).any():
+            worst = max(worst, float(np.nanmax(steps)))
+    return worst / length
+
+
 def on_silhouette(mask: np.ndarray, x: float, y: float, reach: int) -> bool:
     """True when a silhouette pixel lies within `reach` pixels (a square) of the normalized point (x, y)."""
     rows, cols = mask.shape
