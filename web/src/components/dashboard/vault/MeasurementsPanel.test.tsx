@@ -62,13 +62,13 @@ describe("MeasurementsPanel", () => {
     );
   });
 
-  it("the confidence banner reads High Confidence with the accuracy", () => {
+  it("the confidence banner reads High Confidence and still asks for a tape", () => {
     setup();
     expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
       "High Confidence",
     );
     expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
-      "Most fields are within 0.6 in.",
+      "Check these with a tape for best accuracy.",
     );
   });
 
@@ -91,13 +91,10 @@ describe("MeasurementsPanel", () => {
     expect(screen.queryByTestId("confidence-summary")).toBeNull();
   });
 
-  it("metric accuracy and values read in cm", () => {
+  it("values read in cm", () => {
     setup({ system: "metric" });
     expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
       "38.1 cm",
-    );
-    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
-      "within 1.5 cm",
     );
   });
 

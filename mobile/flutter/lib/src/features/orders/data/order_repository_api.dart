@@ -726,6 +726,7 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
           SnapshotMeasurement(
             name: item['name'] as String,
             valueCm: (item['value_cm'] as num).toDouble(),
+            source: item['source'] as String? ?? '',
           ),
       ],
     ),

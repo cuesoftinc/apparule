@@ -305,7 +305,6 @@
   "resultsHeading": "Vos mensurations",
   "resultsHistory": "Historique",
   "resultsConfidenceHigh": "Confiance élevée",
-  "resultsConfidenceHighDetail": "La plupart des champs sont à moins de 1,5 cm. Vérifiez la manche avec un mètre ruban pour plus de précision.",
   "resultsVerifyOne": "1 champ à vérifier",
   "resultsVerifyMany": "{count} champs à vérifier",
   "resultsVerifyDetail": "Vérifiez-les avec un mètre ruban pour plus de précision.",

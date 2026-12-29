@@ -5137,13 +5137,6 @@
     "sw": "Sehemu {lowCount} za kuthibitisha",
     "ar": "{lowCount} حقول للتحقق"
   },
-  "webText0730": {
-    "en": "Most fields are within {accuracy}. Check the sleeve with a tape for best accuracy.",
-    "fr": "La plupart des champs sont à {accuracy} près. Vérifiez la manche au mètre ruban pour plus de précision.",
-    "pt": "A maioria dos campos está dentro de {accuracy}. Confirma a manga com uma fita métrica para maior precisão.",
-    "sw": "Sehemu nyingi ziko ndani ya {accuracy}. Angalia mkono wa shati kwa kipimo cha utepe kwa usahihi zaidi.",
-    "ar": "معظم الحقول ضمن {accuracy}. تحقق من الكم بشريط القياس للحصول على أعلى دقة."
-  },
   "webText0731": {
     "en": "{label} preview",
     "fr": "Aperçu : {label}",

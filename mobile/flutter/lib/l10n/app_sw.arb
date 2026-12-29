@@ -305,7 +305,6 @@
   "resultsHeading": "Vipimo vyako",
   "resultsHistory": "Historia",
   "resultsConfidenceHigh": "Uhakika wa juu",
-  "resultsConfidenceHighDetail": "Sehemu nyingi ziko ndani ya sentimita 1.5. Angalia mkono wa shati kwa kipimo cha utepe ili upate usahihi zaidi.",
   "resultsVerifyOne": "Sehemu 1 ya kuthibitisha",
   "resultsVerifyMany": "Sehemu {count} za kuthibitisha",
   "resultsVerifyDetail": "Zikague kwa kipimo cha utepe ili upate usahihi zaidi.",

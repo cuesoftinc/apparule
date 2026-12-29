@@ -7,6 +7,7 @@ import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/theme/tokens/language_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/layout_tokens.dart';
 import 'package:apparule/src/core/theme/tokens/spacing_tokens.dart';
+import 'package:apparule/src/core/ui/accuracy_disclaimer.dart';
 import 'package:apparule/src/core/ui/app_icons.dart';
 import 'package:apparule/src/core/ui/app_select.dart';
 import 'package:apparule/src/core/ui/app_surface.dart';
@@ -1132,12 +1133,18 @@ class _Details extends StatelessWidget {
           l10n.requestSnapshotValues(snapshot.measurements.length),
           measuredOn,
         ),
+        if (snapshot.fromPhoto) const PhotoEstimateNote(),
         for (final measurement in snapshot.measurements)
           row(
             AppIcons.ruler,
             humanizeMeasureName(measurement.name, context.l10n),
-            '${formatCm(measurement.valueCm)} · '
-            '${formatCm(measurement.valueCm, MeasureUnit.cm)}',
+            <String>[
+              formatCm(measurement.valueCm),
+              formatCm(measurement.valueCm, MeasureUnit.cm),
+              if (snapshot.fromPhoto &&
+                  measurement.source == 'manual_correction')
+                l10n.measureSourceManual,
+            ].join(' · '),
           ),
       ],
     ];

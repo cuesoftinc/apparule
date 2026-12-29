@@ -28,6 +28,24 @@ class _ErasedSnapshotOrders extends OrderRepositoryFake {
   );
 }
 
+/// One value read from photos beside one typed by the customer.
+class _MixedSnapshotOrders extends OrderRepositoryFake {
+  @override
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    snapshot: const OrderSnapshot(
+      method: 'mediapipe_2d_v2',
+      measurements: [
+        SnapshotMeasurement(name: 'shoulder', valueCm: 33, source: 'pipeline'),
+        SnapshotMeasurement(
+          name: 'waist',
+          valueCm: 80,
+          source: 'manual_correction',
+        ),
+      ],
+    ),
+  );
+}
+
 /// C8 detail over the seeded fake: MI-14 TimelineConnector timeline,
 /// frozen snapshot, MI-15 payment box (paying state, just-paid escrow
 /// explainer), danger-ladder actions (armed sheets born DISARMED —
@@ -96,6 +114,18 @@ void main() {
 
       // MI-17 thread narrates the order.
       expect(find.textContaining('Fabric cut today'), findsOneWidget);
+    });
+
+    testWidgets('photo values ask for a tape, typed ones say Manual', (
+      tester,
+    ) async {
+      await bootToOrder(
+        tester,
+        'req-apr-1042',
+        repository: _MixedSnapshotOrders(),
+      );
+      expect(find.byType(PhotoEstimateNote), findsOneWidget);
+      expect(find.textContaining('· Manual'), findsOneWidget);
     });
 
     testWidgets('an erased measurement copy shows the empty snapshot', (

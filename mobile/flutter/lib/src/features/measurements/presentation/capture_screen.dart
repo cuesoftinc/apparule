@@ -1355,7 +1355,7 @@ class _ResultsStep extends StatelessWidget {
         settled: (
           fit: AppFit.fits,
           title: l10n.resultsConfidenceHigh,
-          detail: l10n.resultsConfidenceHighDetail,
+          detail: l10n.resultsVerifyDetail,
         ),
       ),
       entries: <MeasurementEntry>[

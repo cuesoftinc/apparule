@@ -157,6 +157,10 @@ fixed hash of the subject id, so a run repeats). Both are reported side by side 
 
 **Report.** `results.md` is the tables; `results.csv` and `results_typed.csv` hold the same per
 measure, `pooled.csv` the summaries, `subjects.csv` and `subjects_typed.csv` every subject and measure.
+> **Void since 29 Dec 2026.** The accuracy figures here for shoulder, trouser, skirt and gown length and inside leg were scored against a
+> tape that did not follow the tailor's definition: trouser, skirt, gown and inside leg stopped at the ankle, shoulder was a straight line
+> beside the joints. Do not quote any figure from this page. New ones follow once the reference tape is corrected and real people are measured.
+
 Per measure: n scored, missing (the estimator returned nothing), mean absolute error (MAE), median
 absolute error and bias in cm and in inches (error is estimate minus truth, so a negative bias reads
 short), and whether the MAE is inside the target. The pooled summary is medians only (the median of the

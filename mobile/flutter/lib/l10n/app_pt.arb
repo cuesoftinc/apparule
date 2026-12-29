@@ -305,7 +305,6 @@
   "resultsHeading": "As tuas medidas",
   "resultsHistory": "Histórico",
   "resultsConfidenceHigh": "Confiança elevada",
-  "resultsConfidenceHighDetail": "A maioria dos campos está dentro de 1,5 cm. Verifica a manga com uma fita métrica para maior precisão.",
   "resultsVerifyOne": "1 campo a verificar",
   "resultsVerifyMany": "{count} campos a verificar",
   "resultsVerifyDetail": "Verifica-os com uma fita métrica para maior precisão.",

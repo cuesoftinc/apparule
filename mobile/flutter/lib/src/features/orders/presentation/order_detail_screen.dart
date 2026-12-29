@@ -841,6 +841,8 @@ class _SnapshotCard extends StatelessWidget {
     final colors = theme.extension<AppColors>()!;
     final typography = theme.extension<AppTypography>()!;
 
+    final fromPhoto = order.snapshot.fromPhoto;
+
     return AppSurface(
       padding: _cardPadding,
       child: Column(
@@ -877,7 +879,7 @@ class _SnapshotCard extends StatelessWidget {
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ] else ...<Widget>[
-            if (order.snapshot.method != 'manual') ...<Widget>[
+            if (fromPhoto) ...<Widget>[
               const PhotoEstimateNote(),
               const SizedBox(height: AppSpaceTokens.s8),
             ],
@@ -886,7 +888,11 @@ class _SnapshotCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
                 child: AppValueLine(
                   label: humanizeMeasureName(measurement.name, context.l10n),
-                  value: formatCm(measurement.valueCm),
+                  value: <String>[
+                    formatCm(measurement.valueCm),
+                    if (fromPhoto && measurement.source == 'manual_correction')
+                      l10n.measureSourceManual,
+                  ].join(' · '),
                   emphasis: AppValueLineEmphasis.value,
                 ),
               ),

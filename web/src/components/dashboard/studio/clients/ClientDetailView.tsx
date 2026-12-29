@@ -6,6 +6,7 @@
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
 import { SectionHead } from "@/components/ui/SectionHead";
+import { PhotoEstimateNote } from "@/components/ui/AccuracyDisclaimer";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { useMemo, useState } from "react";
@@ -522,6 +523,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           size="narrow"
           testId="client-capture-review"
         >
+          <PhotoEstimateNote className="px-page pb-2" />
           <ul className="flex max-h-[min(420px,calc(100dvh-280px))] flex-col overflow-y-auto px-page">
             {pending.measurements.map((m) => (
               <li

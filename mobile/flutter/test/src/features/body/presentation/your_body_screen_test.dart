@@ -106,7 +106,6 @@ void main() {
             '15.0 in',
             'Trouser Length',
             '40.0 in',
-            'Within 0.6 in',
             'Fit read from your photos and height.',
             'Try Looks on Your Body',
             'Front',

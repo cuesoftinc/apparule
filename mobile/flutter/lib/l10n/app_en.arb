@@ -659,7 +659,6 @@
   "resultsHeading": "Your Measurements",
   "resultsHistory": "History",
   "resultsConfidenceHigh": "High Confidence",
-  "resultsConfidenceHighDetail": "Most fields are within 0.6 in. Check the sleeve with a tape for best accuracy.",
   "resultsVerifyOne": "1 Field to Verify",
   "resultsVerifyMany": "{count} Fields to Verify",
   "@resultsVerifyMany": {

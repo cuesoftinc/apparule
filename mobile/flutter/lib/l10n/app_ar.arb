@@ -305,7 +305,6 @@
   "resultsHeading": "مقاساتك",
   "resultsHistory": "السجل",
   "resultsConfidenceHigh": "ثقة عالية",
-  "resultsConfidenceHighDetail": "معظم الحقول ضمن 1.5 سم. تحقق من الكمّ بشريط قياس لمزيد من الدقة.",
   "resultsVerifyOne": "حقل واحد للتحقق",
   "resultsVerifyMany": "{count} حقول للتحقق",
   "resultsVerifyDetail": "تحقق منها بشريط قياس لمزيد من الدقة.",
