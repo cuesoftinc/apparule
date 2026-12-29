@@ -37,7 +37,7 @@ import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
 import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
 
 import { swavesPasteText } from "../../vault/swaves-paste";
-import { valueText } from "../../vault/vault-data";
+import { typedValuesCm, valueText } from "../../vault/vault-data";
 import { ClientFormDialog } from "./ClientFormDialog";
 import { AskConsentDialog } from "./AskConsentDialog";
 import { SendCopyDialog } from "./SendCopyDialog";
@@ -492,9 +492,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           template={template}
           system={units.system}
           onSystemChange={units.setSystem}
-          initialValuesCm={Object.fromEntries(
-            [...values].map(([name, m]) => [name, m.value_cm]),
-          )}
+          initialValuesCm={typedValuesCm(values.values(), detail.sessions)}
           initialHeightCm={lastHeight}
           forClient
           onSave={async ({ measurements, heightCm, weightKg }) => {

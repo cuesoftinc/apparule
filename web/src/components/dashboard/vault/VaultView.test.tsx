@@ -383,8 +383,26 @@ describe("VaultView corrections (F2-5)", () => {
 });
 
 describe("VaultView manual entry", () => {
-  it("Enter Manually opens the form filled from the vault and saves a session", async () => {
-    const state = vaultState();
+  it("Enter Manually starts with typed values only, never a photo reading, and saves a session", async () => {
+    // Newest first: waist typed, shoulder corrected on the scan, the rest read from photos.
+    const typed: MeasurementSession = {
+      ...old,
+      id: "typed",
+      measurements: [row("typed", "waist", 76.2, null)],
+      created_at: daysAgo(1),
+    };
+    const corrected: MeasurementSession = {
+      ...scan,
+      measurements: [
+        ...scan.measurements,
+        {
+          ...row("scan", "shoulder", 40.6, null),
+          id: "fix",
+          source: "manual_correction",
+        },
+      ],
+    };
+    const state = vaultState({ sessions: [typed, corrected] });
     useVaultMock.mockReturnValue(state);
     renderView();
     fireEvent.click(screen.getByTestId("vault-retake"));
@@ -392,13 +410,15 @@ describe("VaultView manual entry", () => {
     expect(
       await screen.findByTestId("manual-entry-dialog"),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("manual-shoulder")).toHaveValue("15.0");
+    expect(screen.getByTestId("manual-bust")).toHaveValue("");
     fireEvent.click(screen.getByTestId("manual-save"));
     await waitFor(() => expect(state.addManualSession).toHaveBeenCalled());
-    expect(state.addManualSession).toHaveBeenCalledWith(expect.any(Array), {
-      heightCm: 167.6,
-      weightKg: null,
-    });
+    const [saved, body] = state.addManualSession.mock.calls[0]!;
+    expect(saved.map((m: { name: string }) => m.name).sort()).toEqual([
+      "shoulder",
+      "waist",
+    ]);
+    expect(body).toEqual({ heightCm: 167.6, weightKg: null });
     expect(await screen.findByText("Saved to your vault")).toBeInTheDocument();
     expect(localStorage.getItem("apparule.height_cm")).not.toBeNull();
   });

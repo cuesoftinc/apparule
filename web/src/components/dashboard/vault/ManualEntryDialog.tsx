@@ -87,7 +87,7 @@ export function ManualEntryDialog({
   template: MeasurementTemplate;
   system: UnitSystem;
   onSystemChange: (system: UnitSystem) => void;
-  /** Latest saved value per field name, in cm. */
+  /** Latest typed value per field name, in cm; never a photo reading. */
   initialValuesCm: Record<string, number>;
   initialHeightCm: number | null;
   /** A designer typing for a client: the weight hint says "their". */

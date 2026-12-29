@@ -80,6 +80,25 @@ export function latestByName(
   return map;
 }
 
+/**
+ * What the typed form may start with: values a person typed. A photo reading
+ * left in the form would be saved as a typed one and lose its estimate label.
+ * The API files a typed session's rows as "pipeline", so the session tells.
+ */
+export function typedValuesCm(
+  values: Iterable<Measurement>,
+  sessions: readonly { id: string; method: string }[],
+): Record<string, number> {
+  const typed = new Set(
+    sessions.filter((s) => s.method === "manual").map((s) => s.id),
+  );
+  return Object.fromEntries(
+    [...values]
+      .filter((m) => isCorrection(m) || typed.has(m.session_id))
+      .map((m) => [m.name, m.value_cm]),
+  );
+}
+
 export function valueText(cm: number | undefined, system: UnitSystem): string {
   if (cm === undefined) return "—";
   return system === "metric"

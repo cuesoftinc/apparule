@@ -133,33 +133,34 @@ describe("ClientDetailView", () => {
     expect(cancelConsent).toHaveBeenCalled();
   });
 
-  it("marks values read from photos as an estimate, and typed ones not", () => {
-    // The API files both as "pipeline"; only the session's method differs.
-    const measured = (method: string) => {
-      const value = {
-        id: "m1",
-        session_id: "s1",
-        name: "waist",
-        value_cm: 74.5,
-        source: "pipeline" as const,
-        confidence: null,
-      };
-      return detail({
-        latest: [value],
-        sessions: [
-          {
-            id: "s1",
-            source: "tailor",
-            method,
-            status: "complete",
-            input_height_cm: 170,
-            input_weight_kg: null,
-            measurements: [value],
-            created_at: "2026-12-01T00:00:00Z",
-          },
-        ],
-      });
+  // The API files both as "pipeline"; only the session's method differs.
+  const measured = (method: string) => {
+    const value = {
+      id: "m1",
+      session_id: "s1",
+      name: "waist",
+      value_cm: 74.5,
+      source: "pipeline" as const,
+      confidence: null,
     };
+    return detail({
+      latest: [value],
+      sessions: [
+        {
+          id: "s1",
+          source: "tailor",
+          method,
+          status: "complete",
+          input_height_cm: 170,
+          input_weight_kg: null,
+          measurements: [value],
+          created_at: "2026-12-01T00:00:00Z",
+        },
+      ],
+    });
+  };
+
+  it("marks values read from photos as an estimate, and typed ones not", () => {
     const marked = (method: string) => {
       loaded(measured(method));
       const { container, unmount } = render(<ClientDetailView clientId="c1" />);
@@ -169,6 +170,21 @@ describe("ClientDetailView", () => {
     };
     expect(marked("mediapipe_2d_v2")).toBe(true);
     expect(marked("manual")).toBe(false);
+  });
+
+  it("starts the typed form with typed values, never a photo reading", async () => {
+    const waist = async (method: string) => {
+      loaded({ ...measured(method), consent: consent("granted") });
+      const { unmount } = render(<ClientDetailView clientId="c1" />);
+      await userEvent.click(screen.getByTestId("client-measure"));
+      await userEvent.click(screen.getByTestId("capture-option-manual-entry"));
+      const { value } =
+        await screen.findByTestId<HTMLInputElement>("manual-waist");
+      unmount();
+      return value;
+    };
+    expect(await waist("mediapipe_2d_v2")).toBe("");
+    expect(await waist("manual")).not.toBe("");
   });
 
   it("lets a client who agreed be measured and offers nothing more to ask", () => {
