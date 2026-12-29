@@ -1,7 +1,12 @@
 // MEASUREMENT_SESSION / MEASUREMENT entities — data-model.md §2, flows/vault.md.
 
 export type MeasurementMethod =
-  "mediapipe_2d" | "mediapipe_2d_v2" | "mediapipe_2d_v3" | "anny_fit_v1" | "smpl_v1" | "manual";
+  | "mediapipe_2d"
+  | "mediapipe_2d_v2"
+  | "mediapipe_2d_v3"
+  | "anny_fit_v1"
+  | "smpl_v1"
+  | "manual";
 
 export type SessionStatus = "pending_save" | "complete" | "failed";
 
