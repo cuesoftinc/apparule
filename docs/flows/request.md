@@ -37,8 +37,8 @@ Success: MI-10 confetti + "View order". Failure taxonomy:
   stand and the vault fills only its gaps.
 - Only the buyer's own vault is read: never another account's, and never a
   client's in a designer's book.
-- A measure a photo reads with a typical error over 5 cm is never taken from a
-  photo (`photoTooFarOut` in `api/common/internal/service/photo_measures.go`,
+- A measure whose middle or average photo error is 5.0 cm or more is never
+  taken from a photo (`photoTooFarOut` in `api/common/internal/service/photo_measures.go`,
   women and men apart). It counts as not measured until it is typed, and
   leaves the list only when its corrected formula has passed the pass marks.
 - A value in a typed set saved before 8 January 2027 that only repeats an

@@ -2,12 +2,12 @@ package service
 
 import "slices"
 
-// photoTooFarOut are the measures a photo reads with a typical error over 5 cm, women and men apart (the error table of 29 December 2026,
-// 307 made-up bodies against the tailor's definitions). They are never sent to a tailor from a photo: they count as not measured until they
-// are typed. The rule: every measure over 5 cm is here, and one leaves only when its corrected formula has passed the pass marks, for the
-// sessions measured with that formula.
+// photoTooFarOut are the measures a photo reads too far out for a tailor, women and men apart: the middle or the average error is 5.0 cm or
+// more (the error table of 29 December 2026, 307 made-up bodies against the tailor's definitions). They are never sent to a tailor from a
+// photo: they count as not measured until they are typed. A measure leaves the list only when its corrected formula has passed the pass
+// marks, for the sessions measured with that formula.
 var photoTooFarOut = map[string][]string{
-	"women": {"shoulder", "under_bust", "waist", "half_length", "waist_to_knee", "gown_length", "skirt_length", "trouser_length", "thigh", "sleeve_length"},
+	"women": {"shoulder", "under_bust", "waist", "half_length", "waist_to_knee", "gown_length", "skirt_length", "trouser_length", "thigh", "sleeve_length", "sleeve_width"},
 	"men":   {"shoulder", "thigh", "shin", "waist_to_knee", "trouser_length", "sleeve_length", "neck"},
 }
 

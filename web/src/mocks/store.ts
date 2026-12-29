@@ -370,7 +370,7 @@ function id(prefix: string): string {
 const PHOTO_TOO_FAR_OUT = new Set([
   ...["shoulder", "under_bust", "waist", "half_length", "waist_to_knee"],
   ...["gown_length", "skirt_length", "trouser_length", "thigh"],
-  ...["sleeve_length", "shin", "neck"],
+  ...["sleeve_length", "sleeve_width", "shin", "neck"],
 ]);
 const AUTO_RELEASE_MS = 14 * 24 * 60 * 60 * 1000;
 
