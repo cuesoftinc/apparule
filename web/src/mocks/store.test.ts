@@ -44,7 +44,9 @@ describe("order lifecycle enforcement", () => {
     expect(created.status).toBe("requested");
     // snapshot frozen from the chosen session
     expect(created.snapshot.values.measurements).toEqual(
-      expect.arrayContaining([{ name: "shoulder", value_cm: 42.5 }]),
+      expect.arrayContaining([
+        { name: "shoulder", value_cm: 42.5, source: "pipeline" },
+      ]),
     );
 
     const quoted = store.quote(

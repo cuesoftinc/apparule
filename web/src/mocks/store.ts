@@ -2779,6 +2779,8 @@ export class MockStore {
           measurements: session.measurements.map((m) => ({
             name: m.name,
             value_cm: m.value_cm,
+            source:
+              session.method === "manual" ? "manual_correction" : m.source,
           })),
         },
         created_at: now,
