@@ -17,7 +17,9 @@ func exportRow() *repository.SessionRow {
 		ID: "sess-1", Method: "photo_scan", InputHeightCM: &h, CreatedAt: time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC),
 		Measurements: []model.Measurement{
 			{Name: "shoulder_width", ValueCM: 42.5, Source: "ai", Confidence: &conf},
-			{Name: "waist", ValueCM: 76, Source: "manual"},
+			{Name: "waist", ValueCM: 76, Source: "manual_correction"},
+			{Name: "trouser_length", ValueCM: 104, Source: "manual_correction", ToFloor: true},
+			{Name: "thigh", ValueCM: 44, Source: "pipeline"},
 		},
 	}}
 }
@@ -30,6 +32,10 @@ func TestExportDocFollowsTheUnitPicked(t *testing.T) {
 	cm := buildExportDoc(exportRow(), "Kiki Adeyemi", unitCM)
 	if cm.Height != "172.7 cm" || cm.Rows[0].Value != "42.5 cm" || cm.Rows[1].Value != "76.0 cm" {
 		t.Fatalf("centimetres: %+v", cm)
+	}
+	// A photo reads the thigh too far out for a tailor; a length taken to the floor says so.
+	if len(cm.Rows) != 3 || cm.Rows[2].Label != "Trouser length, to the floor" {
+		t.Fatalf("rows: %+v", cm.Rows)
 	}
 	for _, r := range append(cm.Rows, in.Rows...) {
 		if strings.Contains(r.Value, "cm") == strings.Contains(r.Value, " in") {

@@ -90,6 +90,8 @@ export interface SnapshotValue {
   source?: "pipeline" | "manual_correction";
   /** When this value was typed or read; absent on earlier orders. */
   measured_at?: string;
+  /** A length typed "to the floor, barefoot", not a finished one. */
+  to_floor?: boolean;
 }
 
 /** The value an order takes for one measure, and the newer photo reading its buyer can pick over an older typed one. */

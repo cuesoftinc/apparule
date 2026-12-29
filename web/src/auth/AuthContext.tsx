@@ -15,6 +15,7 @@ import {
 import { env } from "@/config/env";
 import type { Account } from "@/models";
 import { moveComposerDraft } from "@/lib/composer-draft";
+import { clearMeasureDrafts } from "@/lib/measure-draft";
 import { recordConsentOnce, withConsent } from "@/models/repositories/consent";
 import type {
   AuthProviderAdapter,
@@ -180,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    clearMeasureDrafts();
     await provider.signOut();
     setAccount(null);
     setStatus("signed_out");

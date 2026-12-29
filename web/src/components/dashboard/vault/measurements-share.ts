@@ -4,7 +4,7 @@
 // and the post share sheet's opt-in.
 import { formatCm } from "@/lib/format";
 import type { Measurement } from "@/models";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { siteUrl } from "@/lib/site";
 
 /** The product link the text ends with: this deployment's public origin. */
@@ -20,7 +20,7 @@ export function measurementsShareText(
   unit: "cm" | "in" = "in",
 ): string {
   const lines = latest.map(
-    (m) => `${humanizeMeasureName(m.name)}: ${formatCm(m.value_cm, unit)}`,
+    (m) => `${measureLabel(m)}: ${formatCm(m.value_cm, unit)}`,
   );
   return ["My measurements (Apparule)", ...lines, APPARULE_LINK].join("\n");
 }

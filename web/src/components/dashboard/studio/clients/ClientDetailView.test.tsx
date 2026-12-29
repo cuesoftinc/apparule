@@ -11,8 +11,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/controllers/use-client-book", () => ({
   useClient: () => useClient(),
 }));
-vi.mock("@/controllers/use-capture", () => ({
-  useCapture: () => ({ pending: null }),
+const capture = vi.hoisted(() => ({ pending: null as unknown }));
+vi.mock("@/controllers/use-capture", () => ({ useCapture: () => capture }));
+vi.mock("@/auth/AuthContext", () => ({
+  useAuth: () => ({ account: { id: "designer-1" } }),
 }));
 vi.mock("@/controllers/use-units", () => ({
   useUnits: () => ({ system: "metric" }),
@@ -22,6 +24,7 @@ vi.mock("../../toast-context", () => ({
 }));
 
 import type { ClientDetail } from "@/models/entities/client-book";
+import { readMeasureDraft, writeMeasureDraft } from "@/lib/measure-draft";
 import { ClientDetailView } from "./ClientDetailView";
 
 const state = (over: Record<string, unknown> = {}) => ({
@@ -185,6 +188,73 @@ describe("ClientDetailView", () => {
     };
     expect(await waist("mediapipe_2d_v2")).toBe("");
     expect(await waist("manual")).not.toBe("");
+  });
+
+  it("a length the client took to the floor is not copied into the designer's form, nor sent to Swaves in silence", async () => {
+    const d = measured("manual");
+    const trouser = {
+      ...d.sessions[0]!.measurements[0]!,
+      id: "t",
+      name: "trouser_length",
+      value_cm: 104,
+      to_floor: true,
+    };
+    d.sessions[0]!.measurements.push(trouser);
+    d.latest = [...d.latest, trouser];
+    loaded({ ...d, consent: consent("granted") });
+    render(<ClientDetailView clientId="c1" />);
+    expect(screen.getByTestId("client-swaves-left-out")).toHaveTextContent(
+      "Left out: Trouser length, to the floor",
+    );
+    await userEvent.click(screen.getByTestId("client-measure"));
+    await userEvent.click(screen.getByTestId("capture-option-manual-entry"));
+    expect(await screen.findByTestId("manual-trouser_length")).toHaveValue("");
+    expect(screen.queryByTestId("howto-trouser_length")).toBeNull();
+  });
+
+  it("the review after a scan names a reading too far out as not measured", () => {
+    const d = measured("mediapipe_2d_v2");
+    const [first] = d.sessions[0]!.measurements;
+    capture.pending = {
+      ...d.sessions[0]!,
+      measurements: [
+        {
+          ...first!,
+          id: "s",
+          name: "shoulder",
+          value_cm: 35,
+          not_for_tailor: true,
+        },
+        { ...first!, id: "h", name: "hip", value_cm: 99 },
+      ],
+    };
+    loaded({ ...d, consent: consent("granted") });
+    render(<ClientDetailView clientId="c1" />);
+    const review = screen.getByTestId("client-capture-review");
+    capture.pending = null;
+    expect(review).toHaveTextContent("ShoulderNot measured yet");
+    expect(review).toHaveTextContent("Hip99.0 cm");
+    expect(review).not.toHaveTextContent("35.0");
+  });
+
+  it("deleting a client removes what was typed for them on this device", async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    window.localStorage.clear();
+    writeMeasureDraft("designer-1.c1", {
+      valuesCm: { waist: 81 },
+      heightCm: 170,
+    });
+    writeMeasureDraft("designer-1.c2", {
+      valuesCm: { waist: 70 },
+      heightCm: 160,
+    });
+    loaded(detail(), { remove });
+    render(<ClientDetailView clientId="c1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^Delete/ }));
+    await userEvent.click(screen.getByTestId("client-delete-confirm"));
+    await vi.waitFor(() => expect(push).toHaveBeenCalled());
+    expect(readMeasureDraft("designer-1.c1")).toBeNull();
+    expect(readMeasureDraft("designer-1.c2")).not.toBeNull();
   });
 
   it("lets a client who agreed be measured and offers nothing more to ask", () => {

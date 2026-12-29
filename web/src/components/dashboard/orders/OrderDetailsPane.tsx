@@ -24,7 +24,10 @@ import {
 } from "@/components/icons";
 import { useOrder } from "@/controllers/use-orders";
 import { formatCm, formatMoney, isSameLocalDay } from "@/lib/format";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import {
+  humanizeMeasureName,
+  measureLabel,
+} from "@/components/ui/ManualMeasureRow";
 import { methodLabel } from "@/components/ui/SessionRow";
 import { regionName } from "@/models/entities/reference";
 import {
@@ -184,7 +187,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                 <li key={m.name}>
                   <SettingsRow
                     icon={Ruler}
-                    title={humanizeMeasureName(m.name)}
+                    title={measureLabel(m)}
                     subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}${fromPhoto && m.source === "manual_correction" ? ` · ${t("Manual")}` : ""}${ownDate(m.measured_at, measured_at)}`}
                   />
                 </li>

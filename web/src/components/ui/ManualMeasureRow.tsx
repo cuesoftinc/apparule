@@ -5,7 +5,7 @@
 // state default / active / error (MI-13). Value changes animate the
 // caller's sparkline preview via onChange.
 import { RangeInput } from "@/components/ui/Input";
-import { N_, translateMarked } from "@/i18n/marker";
+import { N_, tNow, translateMarked } from "@/i18n/marker";
 import clsx from "clsx";
 import { CM_PER_IN } from "@/lib/format";
 import { Input, type MeasureUnit } from "./Input";
@@ -71,6 +71,12 @@ const english = (name: string): string => {
 
 export function humanizeMeasureName(name: string): string {
   return translateMarked(english(name));
+}
+
+/** A value's label. A length taken to the floor says so, or a tailor cuts it as the finished length. */
+export function measureLabel(m: { name: string; to_floor?: boolean }): string {
+  const name = humanizeMeasureName(m.name);
+  return m.to_floor ? tNow("{name}, to the floor", { name }) : name;
 }
 
 export function ManualMeasureRow({

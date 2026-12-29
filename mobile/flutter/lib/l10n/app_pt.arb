@@ -2941,17 +2941,17 @@
   "measureNameShoulder": "Ombro",
   "measureNameBust": "Busto",
   "measureNameUnderBust": "Sob o busto",
-  "measureNameBustSpan": "Distância entre os seios",
+  "measureNameBustSpan": "Distância entre os pontos do busto",
   "measureNameWaist": "Cintura",
-  "measureNameHip": "Quadril",
+  "measureNameHip": "Ancas",
   "measureNameShoulderToBustPoint": "Ombro ao ponto do busto",
   "measureNameShoulderToUnderBust": "Ombro até abaixo do busto",
   "measureNameShoulderToWaist": "Ombro à cintura",
-  "measureNameHalfLength": "Meia-comprimento",
+  "measureNameHalfLength": "Meio-comprimento",
   "measureNameWaistToKnee": "Cintura ao joelho",
   "measureNameGownLength": "Comprimento do vestido",
   "measureNameSkirtLength": "Comprimento da saia",
-  "measureNameTrouserLength": "Comprimento da calça",
+  "measureNameTrouserLength": "Comprimento das calças",
   "measureNameThigh": "Coxa",
   "measureNameKnee": "Joelho",
   "measureNameSleeveLength": "Comprimento da manga",
@@ -2959,7 +2959,7 @@
   "measureNameChest": "Peito",
   "measureNameTopLength": "Comprimento da parte de cima",
   "measureNameShin": "Canela",
-  "measureNameTrouserInseam": "Entrepernas da calça",
+  "measureNameTrouserInseam": "Entrepernas das calças",
   "measureNameBiceps": "Bíceps",
   "measureNameNeck": "Pescoço",
   "adsRejectNotFashion": "O anúncio não é sobre moda",
@@ -3363,8 +3363,8 @@
   "garmentLengthSavedToast": "Comprimento guardado. A peça 3D está a ser redesenhada.",
   "garmentLengthSaveFailed": "Não foi possível guardar o comprimento. Tente novamente.",
   "frontPhotoWanted": "Suas fotos mostram apenas as costas da peça, então Experimentar está desativado. Publique de novo com uma foto da frente.",
-  "orderMeasuresNewest": "O designer recebe o teu valor mais recente de cada medida. Um valor introduzido por ti tem prioridade sobre a leitura de uma fotografia.",
-  "orderMeasuresMissing": "Ainda não medido: {names}.",
+  "orderMeasuresNewest": "O estilista recebe o teu valor mais recente de cada medida. Um valor introduzido por ti tem prioridade sobre a leitura de uma fotografia.",
+  "orderMeasuresMissing": "Ainda por medir: {names}.",
   "@orderMeasuresMissing": {
     "placeholders": {
       "names": {
@@ -3372,5 +3372,36 @@
       }
     }
   },
-  "orderMeasuresAdd": "Adicionar medidas"
+  "orderMeasuresAdd": "Adicionar medidas",
+  "measureHowHelp": "Pede a alguém que segure a fita. Usa roupa leve e justa ao corpo e fica de pé, à vontade.",
+  "measureHowToFloor": "{name}, até ao chão",
+  "@measureHowToFloor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureHowShoulder": "Pelas costas, da ponta de um ombro à ponta do outro.",
+  "measureHowBust": "À volta da parte mais larga, com a fita na horizontal.",
+  "measureHowUnderBust": "À volta das costelas, logo abaixo do busto.",
+  "measureHowBustSpan": "Em linha reta, de um ponto do busto ao outro.",
+  "measureHowWaist": "À volta da parte mais estreita. Ata aí um fio e deixa-o ficar.",
+  "measureHowHip": "À volta da parte mais larga das ancas e das nádegas.",
+  "measureHowShoulderToBustPoint": "Do lado do pescoço, pela frente, até ao ponto do busto.",
+  "measureHowShoulderToUnderBust": "Do lado do pescoço, pela frente, até logo abaixo do busto.",
+  "measureHowShoulderToWaist": "Do lado do pescoço, pela frente, até ao fio na cintura.",
+  "measureHowHalfLength": "Pergunta ao teu alfaiate como tira esta medida.",
+  "measureHowTopLength": "Do lado do pescoço, pela frente, até ao cimo do interior da perna.",
+  "measureHowWaistToKnee": "Do fio na cintura, pelo lado, até ao meio do joelho.",
+  "measureHowGownLength": "Do lado do pescoço, por cima do busto, até ao chão, com os pés descalços. O teu alfaiate define a bainha.",
+  "measureHowSkirtLength": "Do fio na cintura, pelo lado, até ao chão, com os pés descalços. O teu alfaiate define a bainha.",
+  "measureHowTrouserLength": "Do fio na cintura, pelo lado, até ao chão, com os pés descalços. O teu alfaiate define a bainha. Usas as calças mais abaixo? Diz ao teu alfaiate na nota da encomenda.",
+  "measureHowTrouserInseam": "Do cimo do interior da perna até ao chão, com os pés descalços.",
+  "measureHowThigh": "À volta do cimo da perna, logo abaixo das nádegas.",
+  "measureHowKnee": "À volta do meio do joelho, com a perna esticada.",
+  "measureHowShin": "Do meio do joelho até ao osso do tornozelo.",
+  "measureHowSleeveLength": "Da ponta do ombro, pelo lado de fora do braço relaxado, até ao pulso.",
+  "measureHowUpperArm": "À volta da parte de cima do braço, a meio entre o ombro e o cotovelo.",
+  "measureHowNeck": "À volta da base do pescoço, com um dedo por baixo da fita."
 }

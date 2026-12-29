@@ -93,6 +93,7 @@ func DeletionCancelled(to, lang, notice string) Message {
 type ClientCopyMeasure struct {
 	Name    string
 	ValueCM float64
+	ToFloor bool
 }
 
 // ClientCopySlots is the email that sends a client their measurements: the values, the link that shows them without
@@ -100,7 +101,7 @@ type ClientCopyMeasure struct {
 func ClientCopySlots(lang, designer, link string, measures []ClientCopyMeasure) email.Slots {
 	rows := make([]email.Row, len(measures))
 	for i, m := range measures {
-		rows[i] = email.Row{Label: MeasureLabel(m.Name), Value: fmt.Sprintf("%.1f cm / %.1f in", m.ValueCM, m.ValueCM/2.54)}
+		rows[i] = email.Row{Label: MeasureLabel(m.Name, m.ToFloor), Value: fmt.Sprintf("%.1f cm / %.1f in", m.ValueCM, m.ValueCM/2.54)}
 	}
 	return chrome(lang, email.Slots{
 		Title:      i18n.T(lang, "mail.client_copy.headline", "designer", designer),
@@ -125,7 +126,7 @@ func ClientCopy(to, lang, designer, link string, measures []ClientCopyMeasure) M
 func ClientConsentSlots(lang, designer, link string, measures []string) email.Slots {
 	labels := make([]string, len(measures))
 	for i, m := range measures {
-		labels[i] = MeasureLabel(m)
+		labels[i] = MeasureLabel(m, false)
 	}
 	return chrome(lang, email.Slots{
 		Title:     i18n.T(lang, "mail.client_consent.headline", "designer", designer),
@@ -145,11 +146,15 @@ func ClientConsent(to, lang, designer, link string, measures []string) Message {
 	return Designed(to, i18n.T(lang, "mail.client_consent.subject", "designer", designer), ClientConsentSlots(lang, designer, link, measures))
 }
 
-// MeasureLabel writes a measure's name as a row label: "shoulder_width" is "Shoulder width".
-func MeasureLabel(name string) string {
+// MeasureLabel writes a measure's name as a row label: "shoulder_width" is "Shoulder width". A length taken to the floor says so, or a
+// tailor cuts it as the finished length.
+func MeasureLabel(name string, toFloor bool) string {
 	label := strings.ReplaceAll(strings.TrimSpace(name), "_", " ")
 	if label == "" {
 		return label
+	}
+	if toFloor {
+		label += ", to the floor"
 	}
 	return strings.ToUpper(label[:1]) + label[1:]
 }

@@ -18,7 +18,7 @@ import {
   type Measurement,
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
 import { isCorrection, LOW_CONFIDENCE, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
@@ -64,6 +64,8 @@ export interface MeasurementsPanelProps {
   /** capture-qc.md §3: the scan on show does not fit the typed height. */
   heightSuspect?: boolean;
   onRowClick: () => void;
+  /** Opens the typed form from a measure with no value; absent while a scan waits to be saved. */
+  onMissingClick?: () => void;
   canSave: boolean;
   saving: boolean;
   onSave: () => void;
@@ -79,6 +81,7 @@ export function MeasurementsPanel({
   lessAccurate = false,
   heightSuspect = false,
   onRowClick,
+  onMissingClick,
   canSave,
   saving,
   onSave,
@@ -213,22 +216,28 @@ export function MeasurementsPanel({
             m?.confidence !== undefined &&
             m.confidence < LOW_CONFIDENCE;
           const corrected = m !== undefined && isCorrection(m);
-          const name = humanizeMeasureName(metric.name);
-          const text = valueText(m?.value_cm, system);
+          const name = measureLabel(m ?? metric);
+          const text = m
+            ? valueText(m.value_cm, system)
+            : t("Not measured yet");
           return (
             <li key={metric.name} className="border-b border-border">
               <Pressable
                 type="button"
-                onClick={onRowClick}
+                onClick={m ? onRowClick : (onMissingClick ?? onRowClick)}
                 data-testid={`measure-row-${metric.name}`}
-                aria-label={t(
-                  low
-                    ? "{name} {text}, verify with a tape, view history"
-                    : corrected
-                      ? "{name} {text}, corrected, view history"
-                      : "{name} {text}, view history",
-                  { name, text },
-                )}
+                aria-label={
+                  m
+                    ? t(
+                        low
+                          ? "{name} {text}, verify with a tape, view history"
+                          : corrected
+                            ? "{name} {text}, corrected, view history"
+                            : "{name} {text}, view history",
+                        { name, text },
+                      )
+                    : `${name}: ${text}`
+                }
                 // from 744 the names start on the column's edge; the hover
                 // band keeps its 4 px past it
                 className="flex min-h-[46px] w-full cursor-pointer items-center gap-2 px-1 py-3 text-start transition-colors duration-120 ease-standard hover:bg-border/30 active:bg-border/50 motion-reduce:transition-none md:-mx-1 md:w-[calc(100%+0.5rem)]"

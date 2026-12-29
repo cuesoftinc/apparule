@@ -28,7 +28,7 @@ import { vaultRepo } from "@/models/repositories/vault-repo";
 import { Button } from "@/components/ui/Button";
 import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { AppPage, PageBody, PageHeader, PageState } from "../../page-scaffold";
 import { useToasts } from "../../toast-context";
@@ -37,7 +37,9 @@ import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
 import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
 
 import { swavesPasteText } from "../../vault/swaves-paste";
-import { typedValuesCm, valueText } from "../../vault/vault-data";
+import { typedValues, valueText } from "../../vault/vault-data";
+import { measureDraftScope, writeMeasureDraft } from "@/lib/measure-draft";
+import { useAuth } from "@/auth/AuthContext";
 import { ClientFormDialog } from "./ClientFormDialog";
 import { AskConsentDialog } from "./AskConsentDialog";
 import { SendCopyDialog } from "./SendCopyDialog";
@@ -57,6 +59,14 @@ import { N_ } from "@/i18n/marker";
 import { pickLocale } from "@/i18n/active";
 import { Sheet } from "@/components/ui/Sheet";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+
+/** What the form opens with. A length the client took to the floor stays in their own set: copied, it would lose that mark. */
+const clientTyped = (sessions: Parameters<typeof typedValues>[0]) => {
+  const { cm, toFloor } = typedValues(sessions);
+  return Object.fromEntries(
+    Object.entries(cm).filter(([name]) => !toFloor.includes(name)),
+  );
+};
 
 /** "in_progress" reads "In progress". */
 const orderStatus = (status: string) =>
@@ -375,6 +385,7 @@ export function ClientDetailSkeleton() {
 export function ClientDetailView({ clientId }: { clientId: string }) {
   const t = useT();
   const router = useRouter();
+  const { account } = useAuth();
   const client = useClient(clientId);
   const units = useUnits();
   const { showToast } = useToasts();
@@ -402,6 +413,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
       detail?.sessions.find((x) => x.id === m.session_id)?.method !== "manual",
   );
   const swavesText = swavesPasteText([...values.values()], unit, template);
+  const notForSwaves = [...values.values()].filter((m) => m.to_floor);
   const back = {
     label: N_("Back"),
     onBack: () => router.push("/dashboard/studio/clients"),
@@ -492,9 +504,11 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           template={template}
           system={units.system}
           onSystemChange={units.setSystem}
-          initialValuesCm={typedValuesCm(values.values(), detail.sessions)}
+          initialValuesCm={clientTyped(detail.sessions)}
           initialHeightCm={lastHeight}
           forClient
+          draftScope={measureDraftScope(account?.id, detail.id)}
+          typedAt={typedValues(detail.sessions).at}
           onSave={async ({ measurements, heightCm, weightKg }) => {
             await client.addManual(measurements, { heightCm, weightKg });
             showToast({
@@ -534,9 +548,11 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 key={m.id}
                 className="flex min-h-[46px] items-center justify-between border-b border-border py-3 text-body"
               >
-                <span className="text-text">{humanizeMeasureName(m.name)}</span>
+                <span className="text-text">{measureLabel(m)}</span>
                 <span className="tabular-nums text-text-2">
-                  {valueText(m.value_cm, units.system)}
+                  {m.not_for_tailor
+                    ? t("Not measured yet")
+                    : valueText(m.value_cm, units.system)}
                 </span>
               </li>
             ))}
@@ -655,12 +671,10 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
         testId="client-delete-dialog"
         confirmTestId="client-delete-confirm"
         onConfirm={() =>
-          client
-            .remove()
-            .then(
-              () => router.push("/dashboard/studio/clients"),
-              fail("Couldn’t delete the client"),
-            )
+          client.remove().then(() => {
+            writeMeasureDraft(measureDraftScope(account?.id, clientId), null);
+            router.push("/dashboard/studio/clients");
+          }, fail("Couldn’t delete the client"))
         }
       />
     </>
@@ -814,14 +828,16 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     className="flex min-h-[46px] items-center gap-2 border-b border-border px-1 py-3"
                   >
                     <span className="text-body text-text">
-                      {humanizeMeasureName(metric.name)}
+                      {measureLabel(values.get(metric.name) ?? metric)}
                     </span>
                     <span className="grow" />
                     <span className="text-body tabular-nums text-text-2">
-                      {valueText(
-                        values.get(metric.name)?.value_cm,
-                        units.system,
-                      )}
+                      {values.has(metric.name)
+                        ? valueText(
+                            values.get(metric.name)?.value_cm,
+                            units.system,
+                          )
+                        : t("Not measured yet")}
                     </span>
                   </li>
                 ))}
@@ -881,6 +897,16 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     {t("Stop Sharing")}
                   </Button>
                 </div>
+              ) : null}
+              {swavesText && notForSwaves.length > 0 ? (
+                <p
+                  data-testid="client-swaves-left-out"
+                  className="text-caption text-text-2"
+                >
+                  {t("Left out: {names}", {
+                    names: notForSwaves.map(measureLabel).join(" · "),
+                  })}
+                </p>
               ) : null}
             </Panel>
 

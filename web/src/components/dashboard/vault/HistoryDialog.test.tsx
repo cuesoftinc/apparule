@@ -200,6 +200,42 @@ describe("HistoryDialog corrections", () => {
     );
   });
 
+  it("an older length saved as it stood does not become one to the floor; a new one does", async () => {
+    onCorrect.mockClear();
+    const skirt = {
+      ...sessions[0]!,
+      measurements: [
+        {
+          ...sessions[0]!.measurements[0]!,
+          name: "skirt_length",
+          value_cm: 95,
+        },
+      ],
+    };
+    setup({ onCorrect, sessions: [skirt] });
+    open("Correct Skirt length");
+    fireEvent.click(screen.getByTestId("correct-save-skirt_length"));
+    await waitFor(() => expect(onCorrect).toHaveBeenCalledTimes(1));
+    expect(onCorrect.mock.lastCall![1]).toEqual({
+      name: "skirt_length",
+      value_cm: 95,
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("correct-form-skirt_length")).toBeNull(),
+    );
+    open("Correct Skirt length");
+    fireEvent.change(screen.getByTestId("correct-skirt_length"), {
+      target: { value: "101" },
+    });
+    fireEvent.click(screen.getByTestId("correct-save-skirt_length"));
+    await waitFor(() => expect(onCorrect).toHaveBeenCalledTimes(2));
+    expect(onCorrect.mock.lastCall![1]).toEqual({
+      name: "skirt_length",
+      value_cm: 101,
+      to_floor: true,
+    });
+  });
+
   it("blocks a value the API would refuse and says the range", () => {
     onCorrect.mockClear();
     setup({ onCorrect });

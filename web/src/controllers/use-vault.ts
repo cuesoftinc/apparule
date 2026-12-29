@@ -81,7 +81,7 @@ export function useVault() {
 
   const addManualSession = useCallback(
     async (
-      measurements: { name: string; value_cm: number }[],
+      measurements: { name: string; value_cm: number; to_floor?: boolean }[],
       body: { heightCm?: number | null; weightKg?: number | null } = {},
     ) => {
       // R130: the height typed beside the values also builds the 3D body.
@@ -106,7 +106,10 @@ export function useVault() {
    * corrections after the scan's own rows, which stay as the original.
    */
   const correctMeasurement = useCallback(
-    async (id: string, corrections: { name: string; value_cm: number }[]) => {
+    async (
+      id: string,
+      corrections: { name: string; value_cm: number; to_floor?: boolean }[],
+    ) => {
       const session = await vaultRepo.appendCorrections(id, corrections);
       setSessions((prev) => prev.map((s) => (s.id === id ? session : s)));
       return session;

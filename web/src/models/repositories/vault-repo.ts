@@ -178,7 +178,7 @@ async function captureOnBackend(
 
 export interface ManualSessionCreate {
   method: "manual";
-  measurements: { name: string; value_cm: number }[];
+  measurements: { name: string; value_cm: number; to_floor?: boolean }[];
   /** R130: the form requires it; the API accepts a session without one. */
   input_height_cm?: number;
   input_weight_kg?: number;
@@ -224,7 +224,7 @@ export const vaultRepo = {
   /** PATCH /api/v1/sessions/{id}/measurements — append-only corrections. */
   appendCorrections: (
     id: string,
-    corrections: { name: string; value_cm: number }[],
+    corrections: { name: string; value_cm: number; to_floor?: boolean }[],
   ) =>
     apiFetch<MeasurementSession>(`/v1/sessions/${id}/measurements`, {
       method: "PATCH",

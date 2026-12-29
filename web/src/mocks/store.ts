@@ -581,6 +581,16 @@ function requireConsent(account: Account): void {
 }
 
 /** A session as model.Session answers it: the weight it was taken with, always on the wire. */
+/** Marks what a photo reads too far out for a tailor, as api/common does (service/photo_measures.go tailorMarked). */
+function markUnsafe(s: MeasurementSession): MeasurementSession {
+  if (s.method === "manual") return s;
+  for (const m of s.measurements) {
+    if (m.source === "pipeline" && PHOTO_TOO_FAR_OUT.has(m.name))
+      m.not_for_tailor = true;
+  }
+  return s;
+}
+
 function sessionOut(s: MeasurementSession): MeasurementSession {
   return deepClone({ input_weight_kg: null, weight_missing: false, ...s });
 }
@@ -590,7 +600,7 @@ export class MockStore {
   designers: DesignerProfile[] = deepClone(seedDesigners);
   posts: Post[] = deepClone(seedPosts);
   comments: Comment[] = deepClone(seedComments);
-  sessions: MeasurementSession[] = deepClone(seedSessions);
+  sessions: MeasurementSession[] = deepClone(seedSessions).map(markUnsafe);
   orders: CommissionRequest[] = deepClone(seedOrders).map(withOrderContract);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
@@ -2160,6 +2170,7 @@ export class MockStore {
           value_cm: m.value_cm,
           source: isTyped ? "manual_correction" : "pipeline",
           measured_at: session.created_at,
+          ...(m.to_floor ? { to_floor: true } : {}),
         });
       }
     }
@@ -2176,6 +2187,7 @@ export class MockStore {
         value_cm: m.value_cm,
         source: isTyped ? "manual_correction" : "pipeline",
         measured_at: picked?.created_at,
+        ...(m.to_floor ? { to_floor: true } : {}),
       });
     }
     const rank = (name: string) =>
@@ -2220,7 +2232,7 @@ export class MockStore {
   createManualSession(
     username: string,
     input: {
-      measurements: { name: string; value_cm: number }[];
+      measurements: { name: string; value_cm: number; to_floor?: boolean }[];
       input_height_cm?: number | null;
       input_weight_kg?: number | null;
     },
@@ -2268,6 +2280,7 @@ export class MockStore {
         value_cm: m.value_cm,
         source: "pipeline",
         confidence: null,
+        ...(m.to_floor ? { to_floor: true } : {}),
       })),
       weight_missing: false,
       pipeline_meta: {},
@@ -2371,7 +2384,7 @@ export class MockStore {
       weight_missing: input.input_weight_kg == null,
       created_at: new Date().toISOString(),
     };
-    this.sessions.unshift(session);
+    this.sessions.unshift(markUnsafe(session));
     return deepClone(session);
   }
 
@@ -2404,6 +2417,7 @@ export class MockStore {
     unit: "cm" | "in" = "in",
   ): { url: string; format: string } {
     const session = this.session(sessionId, username);
+    const measurements = session.measurements.filter((m) => !m.not_for_tailor);
     if (format === "pdf") {
       const inches = unit === "in";
       const length = (cm: number) =>
@@ -2414,7 +2428,7 @@ export class MockStore {
         `Captured ${new Date(session.created_at).toDateString()}`,
         ...(height === null ? [] : [`Height ${length(height)}`]),
         "",
-        ...session.measurements.map(
+        ...measurements.map(
           (m) => `${m.name.replace(/_/g, " ")}: ${length(m.value_cm)}`,
         ),
       ]);
@@ -2424,9 +2438,10 @@ export class MockStore {
       };
     }
     const rows = [
-      "name,value_cm,source,confidence",
-      ...session.measurements.map(
-        (m) => `${m.name},${m.value_cm},${m.source},${m.confidence ?? ""}`,
+      "name,value_cm,source,confidence,measured_to",
+      ...measurements.map(
+        (m) =>
+          `${m.name},${m.value_cm},${m.source},${m.confidence ?? ""},${m.to_floor ? "floor" : ""}`,
       ),
     ].join("\n");
     return {
@@ -2448,7 +2463,7 @@ export class MockStore {
   appendCorrections(
     sessionId: string,
     username: string,
-    corrections: { name: string; value_cm: number }[],
+    corrections: { name: string; value_cm: number; to_floor?: boolean }[],
   ): MeasurementSession {
     const account = this.accountByUsername(username);
     const session = this.sessions.find(
@@ -2471,6 +2486,7 @@ export class MockStore {
         value_cm: c.value_cm,
         source: "manual_correction",
         confidence: null,
+        ...(c.to_floor ? { to_floor: true } : {}),
       });
     }
     return deepClone(session);

@@ -2944,8 +2944,8 @@
   "measureNameBustSpan": "Écart de poitrine",
   "measureNameWaist": "Taille",
   "measureNameHip": "Hanches",
-  "measureNameShoulderToBustPoint": "Épaule au point de poitrine",
-  "measureNameShoulderToUnderBust": "Épaule à sous la poitrine",
+  "measureNameShoulderToBustPoint": "Épaule à la pointe de poitrine",
+  "measureNameShoulderToUnderBust": "Épaule jusque sous la poitrine",
   "measureNameShoulderToWaist": "Épaule à la taille",
   "measureNameHalfLength": "Demi-longueur",
   "measureNameWaistToKnee": "Taille au genou",
@@ -3363,7 +3363,7 @@
   "garmentLengthSavedToast": "Longueur enregistrée. Le vêtement 3D est redessiné.",
   "garmentLengthSaveFailed": "Impossible d'enregistrer la longueur. Réessayez.",
   "frontPhotoWanted": "Vos photos ne montrent que le dos du vêtement, donc Essayer est désactivé. Publiez-le de nouveau avec une photo de face.",
-  "orderMeasuresNewest": "Le créateur reçoit votre valeur la plus récente pour chaque mensuration. Une valeur saisie passe avant une lecture sur photo.",
+  "orderMeasuresNewest": "Le styliste reçoit votre valeur la plus récente pour chaque mensuration. Une valeur saisie passe avant une lecture sur photo.",
   "orderMeasuresMissing": "Pas encore mesuré : {names}.",
   "@orderMeasuresMissing": {
     "placeholders": {
@@ -3372,5 +3372,36 @@
       }
     }
   },
-  "orderMeasuresAdd": "Ajouter des mensurations"
+  "orderMeasuresAdd": "Ajouter des mensurations",
+  "measureHowHelp": "Demandez à quelqu’un de tenir le mètre ruban. Portez des vêtements légers et près du corps, et tenez-vous debout sans vous crisper.",
+  "measureHowToFloor": "{name}, jusqu’au sol",
+  "@measureHowToFloor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureHowShoulder": "Dans le dos, de la pointe d’une épaule à la pointe de l’autre.",
+  "measureHowBust": "Autour de la partie la plus forte, le mètre bien horizontal.",
+  "measureHowUnderBust": "Autour des côtes, juste sous la poitrine.",
+  "measureHowBustSpan": "En ligne droite, d’une pointe de poitrine à l’autre.",
+  "measureHowWaist": "Autour de la partie la plus étroite. Nouez-y une ficelle et laissez-la en place.",
+  "measureHowHip": "Autour de la partie la plus forte des hanches et des fesses.",
+  "measureHowShoulderToBustPoint": "Du côté du cou, le long du devant, jusqu’à la pointe de poitrine.",
+  "measureHowShoulderToUnderBust": "Du côté du cou, le long du devant, jusque juste sous la poitrine.",
+  "measureHowShoulderToWaist": "Du côté du cou, le long du devant, jusqu’à la ficelle à votre taille.",
+  "measureHowHalfLength": "Demandez à votre tailleur sa façon de prendre cette mesure.",
+  "measureHowTopLength": "Du côté du cou, le long du devant, jusqu’en haut de l’intérieur de la jambe.",
+  "measureHowWaistToKnee": "De la ficelle à votre taille, le long du côté, jusqu’au milieu du genou.",
+  "measureHowGownLength": "Du côté du cou, en passant sur la poitrine, jusqu’au sol, pieds nus. Votre tailleur fixe l’ourlet.",
+  "measureHowSkirtLength": "De la ficelle à votre taille, le long du côté, jusqu’au sol, pieds nus. Votre tailleur fixe l’ourlet.",
+  "measureHowTrouserLength": "De la ficelle à votre taille, le long du côté, jusqu’au sol, pieds nus. Votre tailleur fixe l’ourlet. Vous portez le pantalon plus bas ? Dites-le à votre tailleur dans la note de commande.",
+  "measureHowTrouserInseam": "Du haut de l’intérieur de la jambe jusqu’au sol, pieds nus.",
+  "measureHowThigh": "Autour du haut de la jambe, juste sous les fesses.",
+  "measureHowKnee": "Autour du milieu du genou, jambe tendue.",
+  "measureHowShin": "Du milieu du genou à l’os de la cheville.",
+  "measureHowSleeveLength": "De la pointe de l’épaule, le long de l’extérieur du bras détendu, jusqu’au poignet.",
+  "measureHowUpperArm": "Autour du haut du bras, à mi-chemin entre l’épaule et le coude.",
+  "measureHowNeck": "Autour de la base du cou, un doigt sous le mètre."
 }

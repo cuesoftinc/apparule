@@ -2941,7 +2941,7 @@
   "measureNameShoulder": "الكتف",
   "measureNameBust": "الصدر",
   "measureNameUnderBust": "أسفل الصدر",
-  "measureNameBustSpan": "المسافة بين الصدرين",
+  "measureNameBustSpan": "المسافة بين نقطتي الصدر",
   "measureNameWaist": "الخصر",
   "measureNameHip": "الورك",
   "measureNameShoulderToBustPoint": "من الكتف إلى نقطة الصدر",
@@ -2959,7 +2959,7 @@
   "measureNameChest": "الصدر",
   "measureNameTopLength": "طول الجزء العلوي",
   "measureNameShin": "الساق",
-  "measureNameTrouserInseam": "طول البنطال الداخلي",
+  "measureNameTrouserInseam": "الطول الداخلي للبنطال",
   "measureNameBiceps": "العضد",
   "measureNameNeck": "الرقبة",
   "adsRejectNotFashion": "الإعلان لا يتعلق بالموضة",
@@ -3372,5 +3372,36 @@
       }
     }
   },
-  "orderMeasuresAdd": "إضافة مقاسات"
+  "orderMeasuresAdd": "إضافة مقاسات",
+  "measureHowHelp": "اطلب من شخص أن يمسك شريط القياس. ارتدِ ملابس خفيفة ملاصقة للجسم وقف مسترخيًا.",
+  "measureHowToFloor": "{name}، حتى الأرض",
+  "@measureHowToFloor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "measureHowShoulder": "عبر الظهر، من طرف كتف إلى طرف الكتف الآخر.",
+  "measureHowBust": "حول أعرض جزء، مع إبقاء الشريط أفقيًا.",
+  "measureHowUnderBust": "حول الأضلاع، أسفل الصدر مباشرة.",
+  "measureHowBustSpan": "في خط مستقيم، من إحدى نقطتي الصدر إلى الأخرى.",
+  "measureHowWaist": "حول أضيق جزء. اربط خيطًا هناك واتركه.",
+  "measureHowHip": "حول أعرض جزء من الوركين والمؤخرة.",
+  "measureHowShoulderToBustPoint": "من جانب الرقبة، نزولًا من الأمام، إلى نقطة الصدر.",
+  "measureHowShoulderToUnderBust": "من جانب الرقبة، نزولًا من الأمام، إلى أسفل الصدر مباشرة.",
+  "measureHowShoulderToWaist": "من جانب الرقبة، نزولًا من الأمام، إلى الخيط عند خصرك.",
+  "measureHowHalfLength": "اسأل خياطك كيف يأخذ هذا المقاس.",
+  "measureHowTopLength": "من جانب الرقبة، نزولًا من الأمام، إلى أعلى الفخذ من الداخل.",
+  "measureHowWaistToKnee": "من الخيط عند خصرك، نزولًا على الجانب، إلى منتصف الركبة.",
+  "measureHowGownLength": "من جانب الرقبة، مرورًا فوق الصدر، إلى الأرض، دون حذاء. خياطك يحدد طول الحاشية.",
+  "measureHowSkirtLength": "من الخيط عند خصرك، نزولًا على الجانب، إلى الأرض، دون حذاء. خياطك يحدد طول الحاشية.",
+  "measureHowTrouserLength": "من الخيط عند خصرك، نزولًا على الجانب، إلى الأرض، دون حذاء. خياطك يحدد طول الحاشية. هل ترتدي البنطال أخفض من ذلك؟ أخبر خياطك في ملاحظة الطلب.",
+  "measureHowTrouserInseam": "من أعلى الفخذ من الداخل إلى الأرض، دون حذاء.",
+  "measureHowThigh": "حول أعلى الفخذ، أسفل المؤخرة مباشرة.",
+  "measureHowKnee": "حول منتصف الركبة، والساق مستقيمة.",
+  "measureHowShin": "من منتصف الركبة إلى عظم الكاحل.",
+  "measureHowSleeveLength": "من طرف الكتف، نزولًا على الجانب الخارجي للذراع المسترخية، إلى المعصم.",
+  "measureHowUpperArm": "حول أعلى الذراع، في منتصف المسافة بين الكتف والمرفق.",
+  "measureHowNeck": "حول قاعدة الرقبة، مع إصبع واحد تحت الشريط."
 }

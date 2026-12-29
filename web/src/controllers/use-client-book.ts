@@ -145,7 +145,7 @@ export function useClient(id: string) {
         clientsRepo.update(id, patch).then(replace),
       remove: () => clientsRepo.remove(id),
       addManual: async (
-        measurements: { name: string; value_cm: number }[],
+        measurements: { name: string; value_cm: number; to_floor?: boolean }[],
         body: { heightCm?: number | null; weightKg?: number | null } = {},
       ) => {
         await clientsRepo.addManualSession(id, measurements, uuid(), body);

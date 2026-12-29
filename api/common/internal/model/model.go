@@ -192,6 +192,12 @@ type Measurement struct {
 	ValueCM    float64  `json:"value_cm"`
 	Source     string   `json:"source"`
 	Confidence *float64 `json:"confidence"`
+	// NotForTailor marks a photo reading too far out for a tailor: it counts as not measured yet (service photo_measures.go).
+	NotForTailor bool `json:"not_for_tailor,omitempty"`
+	// ToFloor marks a length typed as "to the floor, barefoot": a body measure, not a finished length.
+	ToFloor bool `json:"to_floor,omitempty"`
+	// CopyOf is the measure list ("" for none) of the photo set a typed set's value only repeats; nil when it repeats none. Never served.
+	CopyOf *string `json:"copy_of,omitempty"`
 }
 
 // QCFailure is a failed_qc session's verdict, with the retake copy
@@ -534,6 +540,8 @@ type SnapshotValue struct {
 	Source string `json:"source,omitempty"`
 	// MeasuredAt is when this value was typed or read; orders placed before it was recorded have none.
 	MeasuredAt time.Time `json:"measured_at,omitzero"`
+	// ToFloor marks a length typed as "to the floor, barefoot", not a finished one.
+	ToFloor bool `json:"to_floor,omitempty"`
 }
 
 // OrderMeasurement is the value an order takes for one measure, and the newer photo reading its buyer can pick instead of an older typed one.

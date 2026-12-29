@@ -44,7 +44,10 @@ import {
   useRequestStepper,
   type StepperDetails,
 } from "@/controllers/use-request-stepper";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import {
+  humanizeMeasureName,
+  measureLabel,
+} from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import type { LookOptions } from "@/models/repositories/orders-repo";
@@ -548,7 +551,7 @@ function MeasureLine({
   onPickPhoto?: (photo: boolean) => void;
 }) {
   const t = useT();
-  const name = humanizeMeasureName(offered.name);
+  const name = measureLabel(offered);
   return (
     <li className="flex flex-col gap-2 border-b border-border py-2 last:border-0">
       <div className="flex items-baseline justify-between gap-3">

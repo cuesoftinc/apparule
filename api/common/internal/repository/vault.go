@@ -73,11 +73,24 @@ func QueueListSessions(b *pgx.Batch, out *[]*SessionRow, customerID string, offs
 	})
 }
 
+// TypedFormFixed ends the time in which a typed set can hold photo readings nobody typed: until it, the website's typed form opened filled in
+// with the newest values, photo readings included, and saved them all as typed. It leaves room for pages opened before the fix.
+var TypedFormFixed = time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC)
+
+// copyOfSQL is the measure list of the newest earlier photo reading that value m of typed session s only repeats, in the rounding of that
+// form (inches with one decimal, then centimetres with one decimal); null when it repeats none.
+const copyOfSQL = `CASE WHEN s.method = 'manual' AND m.source = 'pipeline' AND m.created_at < '2027-01-08T00:00:00Z' THEN
+			(SELECT COALESCE(ps.template, '') FROM measurement pm JOIN measurement_session ps ON ps.id = pm.session_id
+			WHERE ps.customer_id = s.customer_id AND ps.status = 'complete' AND ps.method <> 'manual' AND pm.source = 'pipeline'
+				AND pm.name = m.name AND abs(pm.value_cm - m.value_cm) <= 0.1 AND pm.created_at < m.created_at
+			ORDER BY pm.created_at DESC LIMIT 1) END`
+
 // listSessionsSQL reads a page of customer $1's saved sessions with their measurements and capture poses in one
 // statement, where they were three round trips (the sessions, then each list keyed by their ids).
 const listSessionsSQL = `SELECT ` + sessionCols + `,
 		(SELECT json_agg(json_build_object('id', m.id, 'session_id', m.session_id, 'name', m.name, 'value_cm', m.value_cm::float8,
-			'source', m.source, 'confidence', m.confidence::float8) ORDER BY m.position) FROM measurement m WHERE m.session_id = s.id),
+			'source', m.source, 'confidence', m.confidence::float8, 'to_floor', m.to_floor, 'copy_of', ` + copyOfSQL + `) ORDER BY m.position)
+			FROM measurement m WHERE m.session_id = s.id),
 		(SELECT json_agg(json_build_array(c.pose, c.accepted)) FROM capture_asset c WHERE c.session_id = s.id)
 	FROM measurement_session s
 	WHERE s.customer_id = $1 AND s.status IN ('pending_save', 'complete')
@@ -140,8 +153,9 @@ func loadSessionDetails(ctx context.Context, tx pgx.Tx, sessions []*SessionRow) 
 }
 
 const (
-	sessionMeasurementsSQL = `SELECT id, session_id, name, value_cm::float8, source, confidence::float8
-		FROM measurement WHERE session_id::text = ANY($1) ORDER BY session_id, position`
+	sessionMeasurementsSQL = `SELECT m.id, m.session_id, m.name, m.value_cm::float8, m.source, m.confidence::float8, m.to_floor, ` + copyOfSQL + `
+		FROM measurement m JOIN measurement_session s ON s.id = m.session_id
+		WHERE m.session_id::text = ANY($1) ORDER BY m.session_id, m.position`
 	sessionPosesSQL = `SELECT session_id, pose, accepted FROM capture_asset WHERE session_id::text = ANY($1)`
 )
 
@@ -159,7 +173,7 @@ func sessionIndex(sessions []*SessionRow) ([]string, map[string]*SessionRow) {
 func attachMeasurements(rows pgx.Rows, byID map[string]*SessionRow) error {
 	ms, err := collect(rows, func(r pgx.Row) (*model.Measurement, error) {
 		var m model.Measurement
-		return &m, r.Scan(&m.ID, &m.SessionID, &m.Name, &m.ValueCM, &m.Source, &m.Confidence)
+		return &m, r.Scan(&m.ID, &m.SessionID, &m.Name, &m.ValueCM, &m.Source, &m.Confidence, &m.ToFloor, &m.CopyOf)
 	})
 	if err != nil {
 		return err
@@ -229,6 +243,7 @@ type MeasurementInput struct {
 	ValueCM    float64
 	Source     string
 	Confidence *float64
+	ToFloor    bool
 }
 
 // AppendMeasurements adds rows after the session's last position.
@@ -239,8 +254,8 @@ func AppendMeasurements(ctx context.Context, tx pgx.Tx, sessionID, workspaceID s
 	}
 	batch := &pgx.Batch{}
 	for i, m := range ms {
-		batch.Queue(`INSERT INTO measurement (session_id, workspace_id, position, name, value_cm, source, confidence)
-			VALUES ($1, $2, $3, $4, $5, $6, $7)`, sessionID, workspaceID, next+i, m.Name, m.ValueCM, m.Source, m.Confidence)
+		batch.Queue(`INSERT INTO measurement (session_id, workspace_id, position, name, value_cm, source, confidence, to_floor)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, sessionID, workspaceID, next+i, m.Name, m.ValueCM, m.Source, m.Confidence, m.ToFloor)
 	}
 	return tx.SendBatch(ctx, batch).Close()
 }
