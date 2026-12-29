@@ -121,7 +121,7 @@ class QCThresholds:
     """capture-qc.md §1-§2. Changing any value bumps `version`, which every
     result echoes as `thresholds_version` so old sessions stay interpretable."""
 
-    version: str = "qc-2026-12-05"
+    version: str = "qc-2026-12-29"
     # §1 image pre-checks
     min_short_edge_px: int = 480
     min_luma: float = 40.0
@@ -144,6 +144,12 @@ class QCThresholds:
     max_tilt_degrees: float = 15.0
     arms_clearance: float = 0.05
     min_body_height_fraction: float = 0.4
+    # The outline's ends against the pose, as shares of the nose to ankle distance. Clean photos of ten synthetic bodies gave 0.07 to 0.11 above
+    # the nose and -0.01 to 0.06 below the lowest foot point; a mirrored floor gave 0.11 and more below it. The room above the nose is for hair.
+    outline_above_nose_min: float = 0.04
+    outline_above_nose_max: float = 0.20
+    outline_below_foot_min: float = -0.06
+    outline_below_foot_max: float = 0.08
     # §4 confidence
     confident_ratio_min: float = 1.2
     confident_ratio_max: float = 1.9

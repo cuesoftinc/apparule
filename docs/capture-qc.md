@@ -81,6 +81,17 @@ list, and reporting is **per pose**: the error names the failing pose,
 and an accepted pose is never discarded by the other pose's failure
 (flows/vault.md §1, the client re-enters the failing pose's camera only).
 
+### The outline sets the scale (both poses)
+
+Every measure is scaled by the outline's height, so the outline must be the person and nothing else
+(`api/segmentation/qc/person.py`):
+
+- **One person's outline**: only the pieces of the segmentation that a body point lies on are kept. A coat on a hook or a patterned rug
+  that the segmentation also marked is dropped before anything is measured.
+- **Its ends agree with the body**: as shares of the nose to ankle distance, the top lies 0.04 to 0.20 above the nose and the bottom
+  -0.06 to 0.08 below the lowest foot point. A reflection on a shiny floor, or feet missing from the outline, refuses both photos with
+  `not_measurable`.
+
 ## 3. Height-scale plausibility
 
 `scale = user_height_cm / body_height_px` uses the nose→ankle-midpoint
@@ -419,7 +430,7 @@ per-method — the field is method-agnostic by design.
 
 ## 5. Config block (single source)
 
-The thresholds version is `qc-2026-12-05` (`qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
+The thresholds version is `qc-2026-12-29` (`qc-2026-12-05` before the outline had to end where the body does, `qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
 logged (as config, not per-image) at service start, echoed into
 `pipeline_meta.qc.thresholds_version` per session so historical sessions
 remain interpretable after tuning.

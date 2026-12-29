@@ -7,12 +7,51 @@ photo is judged on the whole frame for lighting, never for blur, and fails `no_b
 """
 
 import math
+from dataclasses import replace
 
+import cv2
 import numpy as np
 
 from app.config import QCThresholds
 from measurement import geometry as g
 from pose.detector import Detection
+
+# The nose, shoulders, elbows, wrists, hips, knees, ankles, heels and toes: the points that say which pieces of the mask are the person.
+BODY_POINTS = (g.NOSE, *range(11, 17), *range(23, 33))
+FOOT_POINTS = tuple(range(27, 33))
+
+
+def one_outline(d: Detection, qc: QCThresholds) -> Detection:
+    """`d` with only the mask pieces a body point lies on, or for a point just off the mask the pieces within `qc.person_edge_tolerance` of it.
+    The segmentation also marks a coat on a hook or a patterned rug as person, and one such speck moves the head or sole row that sets the scale
+    of every measure. A person cut in two by a belt or a strap keeps both pieces. When no body point lies on the mask it is left alone:
+    `is_figure` judges it."""
+    if d.mask is None or not d.landmarks:
+        return d
+    _, pieces = cv2.connectedComponents(d.mask.astype(np.uint8), connectivity=8)
+    rows, cols = d.mask.shape
+    reach = int(qc.person_edge_tolerance * max(rows, cols))
+    ids: set[int] = set()
+    for i in BODY_POINTS:
+        y, x = int(round(d.landmarks[i].y * (rows - 1))), int(round(d.landmarks[i].x * (cols - 1)))
+        if 0 <= y < rows and 0 <= x < cols:
+            ids |= {int(pieces[y, x])} - {0} or set(np.unique(pieces[max(y - reach, 0) : y + reach + 1, max(x - reach, 0) : x + reach + 1]).tolist()) - {0}
+    return replace(d, mask=np.isin(pieces, list(ids))) if ids else d
+
+
+def outline_agrees(d: Detection, qc: QCThresholds) -> bool:
+    """Whether the outline ends where the body does. Its height is the scale of every measure, so a reflection under the feet or something tall
+    behind the head makes all of them too small. Both ends are judged as shares of the nose to ankle distance: the top above the nose, and the
+    bottom below the lowest foot point (negative when the feet are missing from the outline)."""
+    if d.mask is None or not d.mask.any():
+        return False
+    held = np.flatnonzero(d.mask.any(axis=1))
+    y = [lm.y * d.height for lm in d.landmarks]
+    length = max(y[g.LEFT_ANKLE], y[g.RIGHT_ANKLE]) - y[g.NOSE]
+    if length <= 0:
+        return False
+    above, below = (y[g.NOSE] - held[0]) / length, (held[-1] + 1 - max(y[i] for i in FOOT_POINTS)) / length
+    return qc.outline_above_nose_min <= above <= qc.outline_above_nose_max and qc.outline_below_foot_min <= below <= qc.outline_below_foot_max
 
 
 def on_silhouette(mask: np.ndarray, x: float, y: float, reach: int) -> bool:

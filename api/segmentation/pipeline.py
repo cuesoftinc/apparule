@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 
 METHOD = "mediapipe_2d_v2"
 POSES = ("front", "side")
+NOT_MEASURABLE = "not_measurable"
 
 
 class Refusal(Exception):
@@ -106,7 +107,7 @@ class CapturePipeline:
             pre = image_qc.precheck(images[pose], self._qc)
             code = pre.code
             if code is None:
-                detection = person_qc.only_a_figure(self._analyzer.analyze(pre.image), self._qc)
+                detection = person_qc.only_a_figure(person_qc.one_outline(self._analyzer.analyze(pre.image), self._qc), self._qc)
                 quality = image_qc.quality(pre.image, detection.mask, self._qc)
                 code = quality.code or pose_qc.check(detection, pose, self._qc)
                 if code is None:
@@ -122,6 +123,9 @@ class CapturePipeline:
             return {"status": "failed_qc", "poses": verdicts, "qc": {"code": code, "pose": pose}}
 
         try:
+            off = [pose for pose, v in views.items() if not person_qc.outline_agrees(v.detection, self._qc)]
+            if off:
+                raise Refusal(NOT_MEASURABLE, "both", f"the outline does not end where the body does: {' and '.join(off)}")
             estimator = self._estimator(views, msg)
         except Refusal as e:
             log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})
