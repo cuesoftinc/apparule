@@ -104,7 +104,10 @@ export function VaultView({
     void vault.refresh();
     if (backTo) router.push(backTo);
   });
-  const pending = capture.pending;
+  // The vault's copy of an unsaved result is the newer one: it is read again when the measurement set changes.
+  const held = capture.pending;
+  const pending =
+    held && (vault.sessions.find((s) => s.id === held.id) ?? held);
 
   // A result measured but not saved before a reload is shown again, once.
   const restored = useRef(false);
@@ -157,16 +160,26 @@ export function VaultView({
       : null;
 
   /** A scan or a tape session reads against the profile's measurement set. */
-  const ensureTemplate = async (): Promise<boolean> => {
-    if (account?.measurement_template === template) return true;
+  const ensureTemplate = async (list = template): Promise<boolean> => {
+    if (account?.measurement_template === list) return true;
     try {
-      await accountRepo.updateMe({ measurement_template: template });
+      await accountRepo.updateMe({ measurement_template: list });
       await refreshAccount();
       return true;
     } catch {
       showToast({ kind: "error", message: N_("Couldn’t save your choice") });
       return false;
     }
+  };
+
+  /** The chosen set is the person's list, which orders follow; which photo readings count depends on it. */
+  const chooseTemplate = async (list: MeasurementTemplate) => {
+    setTab(list);
+    if (!(await ensureTemplate(list))) {
+      setTab(null);
+      return;
+    }
+    await vault.refresh();
   };
 
   const exportSession = (session: MeasurementSession, format: "csv" | "pdf") =>
@@ -462,7 +475,7 @@ export function VaultView({
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel
               template={template}
-              onTemplateChange={setTab}
+              onTemplateChange={(list) => void chooseTemplate(list)}
               system={units.system}
               onSystemChange={units.setSystem}
               values={values}

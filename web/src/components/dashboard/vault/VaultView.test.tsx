@@ -60,6 +60,7 @@ vi.mock("@/components/body-viewer/Body3D", () => ({
 }));
 vi.mock("@/config/env", () => ({ env: { testMode: true } }));
 
+import { accountRepo } from "@/models/repositories/account-repo";
 import { VaultView } from "./VaultView";
 import { portraitRepo } from "@/models/repositories/portrait-repo";
 
@@ -230,6 +231,17 @@ describe("VaultView page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Men" }));
     expect(screen.getByTestId("measure-row-chest")).toBeInTheDocument();
     expect(screen.queryByTestId("measure-row-bust")).toBeNull();
+  });
+
+  it("choosing a set makes it the person's list and reads the values again", async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined);
+    useVaultMock.mockReturnValue({ ...useVaultMock(), refresh });
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Men" }));
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(accountRepo.updateMe).toHaveBeenCalledWith({
+      measurement_template: "men",
+    });
   });
 
   it("Share Measurements copies the values", async () => {
