@@ -47,6 +47,7 @@ import {
   heightSuspect,
   LOW_CONFIDENCE,
   measuredPhrase,
+  typedValuesCm,
   weightMissing,
 } from "./vault-data";
 import { slowDownMessage } from "@/lib/slow-down";
@@ -238,9 +239,7 @@ export function VaultView({
           template={template}
           system={units.system}
           onSystemChange={units.setSystem}
-          initialValuesCm={Object.fromEntries(
-            [...values].map(([name, m]) => [name, m.value_cm]),
-          )}
+          initialValuesCm={typedValuesCm(values.values(), vault.sessions)}
           initialHeightCm={knownHeight}
           onSave={async ({ measurements, heightCm, weightKg }) => {
             await vault.addManualSession(measurements, { heightCm, weightKg });
