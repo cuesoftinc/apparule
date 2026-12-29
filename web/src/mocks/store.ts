@@ -213,7 +213,7 @@ export const QC_ORDER_FRONT: [code: string, guidance: string][] = [
   // The estimator's own refusal comes after every pose row.
   [
     "not_measurable",
-    "We couldn't read your measurements. Retake both photos in fitted clothes, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
+    "We couldn't read your measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
   ],
 ];
 
@@ -231,7 +231,7 @@ export const QC_ORDER_SIDE: [code: string, guidance: string][] = [
   // The estimator's own refusal comes after every pose row.
   [
     "not_measurable",
-    "We couldn't read your measurements. Retake both photos in fitted clothes, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
+    "We couldn't read your measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
   ],
 ];
 

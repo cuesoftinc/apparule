@@ -27,7 +27,20 @@ Map<String, Object?> _client({
   'created_at': '2026-11-01T00:00:00Z',
   'updated_at': '2026-11-01T00:00:00Z',
   'latest': <Object?>[
-    <String, Object?>{'id': 'm1', 'name': 'waist', 'value_cm': 74.5},
+    <String, Object?>{
+      'id': 'm1',
+      'session_id': 'x1',
+      'name': 'waist',
+      'value_cm': 74.5,
+      'source': 'pipeline',
+    },
+    <String, Object?>{
+      'id': 'm2',
+      'session_id': 'x2',
+      'name': 'hip',
+      'value_cm': 98.0,
+      'source': 'pipeline',
+    },
   ],
   'sessions': sessions,
   'orders': <Object?>[
@@ -118,7 +131,12 @@ void main() {
       final detail = await repository.client('c-1');
       expect(detail.client.linked, isTrue);
       expect(detail.client.share!.username, 'kiki');
-      expect(detail.latest.single.valueCm, 74.5);
+      expect(detail.latest.first.valueCm, 74.5);
+      // Filed as "pipeline" by the API: x1 was typed, x2 read from photos.
+      expect(detail.latest.map((m) => m.source), <String>[
+        'manual_correction',
+        'pipeline',
+      ]);
       expect(detail.sessions.first.fromClient, isTrue);
       expect(detail.sessions.last.inputWeightKg, 68.3);
       expect(detail.sessions.last.lessAccurate, isFalse);

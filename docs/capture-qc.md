@@ -300,8 +300,8 @@ carries its `method`, and common stores it on the session.
   restart's body; `POOR_FIT` when the refinement residual is above the ceiling (the 99th percentile of held-out residual, 11.90).
   The first two read one photo at a time (`anny_fit/envelope.py`, numpy only), so a mismatched pair, which the agreement floor
   cannot catch, is still refused when either photo is out of range. All limits are written into `meta.json`; a model without
-  them does not load. The pipeline reports a refusal as the QC failure `not_measurable` ("We couldn't read your measurements, retake in
-  fitted clothes, arms slightly away, plain background") with both poses marked failed. The app asks for both photos again (mobile restarts at Pose 1, web re-opens both dropzones and
+  them does not load. The pipeline reports a refusal as the QC failure `not_measurable` (its text names fitted clothes, the floor, the feet, hair
+  and headwear, arms and background) with both poses marked failed. The app asks for both photos again (mobile restarts at Pose 1, web re-opens both dropzones and
   starts a fresh capture); the API also takes a retake ticket for either one pose and keeps the other photo. For
   `anny_fit_v1` a QC failure on the benchmark that is not a photo check is therefore a refusal, and the benchmark report lists the
   estimator's own reason beside the coverage.

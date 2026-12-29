@@ -574,7 +574,7 @@ func TestAnUnreadableCaptureCanBeRetakenOnEitherPose(t *testing.T) {
 		"method": "anny_fit_v1", "thresholds_version": "qc-test", "poses": map[string]string{"front": "failed", "side": "failed"},
 		"qc": map[string]string{"code": "not_measurable", "pose": "front"}}, e.s.OnCaptureMeasured)
 	s, err := e.s.Session(ctx, kiki, started.ID)
-	const want = "We couldn't read your measurements. Retake both photos in fitted clothes, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background."
+	const want = "We couldn't read your measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background."
 	if err != nil || s.Status != "failed_qc" || s.QC == nil || s.QC.Code != "not_measurable" || s.QC.Guidance != want ||
 		s.Poses["front"] != "failed" || s.Poses["side"] != "failed" {
 		t.Fatalf("after not_measurable: %v %+v", err, s)

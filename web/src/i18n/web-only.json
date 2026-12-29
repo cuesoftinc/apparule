@@ -9422,11 +9422,11 @@
     "ar": "تعذّرت قراءة جسمك"
   },
   "webText1335": {
-    "en": "We couldn't read your measurements. Retake both photos in fitted clothes, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
-    "fr": "Nous n’avons pas pu lire vos mesures. Reprenez les deux photos en vêtements ajustés, sur un sol qui ne brille pas, les pieds entièrement visibles. Gardez cheveux et coiffe à plat, les bras légèrement écartés, sur fond uni.",
-    "pt": "Não conseguimos ler as tuas medidas. Tira de novo as duas fotos com roupa justa, num chão que não brilhe, com os pés inteiros à vista. Mantém o cabelo e o que usares na cabeça rentes, os braços um pouco afastados e um fundo liso.",
-    "sw": "Hatukuweza kusoma vipimo vyako. Piga tena picha zote mbili ukiwa na nguo zinazobana, kwenye sakafu isiyong’aa, miguu yako yote ikionekana. Laza nywele na kilemba, weka mikono mbali kidogo na utumie mandharinyuma tupu.",
-    "ar": "لم نتمكن من قراءة قياساتك. أعد التقاط الصورتين بملابس ضيقة، على أرضية غير لامعة، مع ظهور قدميك كاملتين. اجعل الشعر وغطاء الرأس مسطّحين، وأبعد ذراعيك قليلًا، واستخدم خلفية سادة."
+    "en": "We couldn't read your measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
+    "fr": "Nous n’avons pas pu lire vos mesures. Reprenez les deux photos en vêtements ajustés, avec un pantalon ou des leggings plutôt qu’une jupe ou une robe longue, sur un sol qui ne brille pas, les pieds entièrement visibles. Gardez cheveux et coiffe à plat, les bras légèrement écartés, sur fond uni.",
+    "pt": "Não conseguimos ler as tuas medidas. Tira de novo as duas fotos com roupa justa, de calças ou leggings em vez de saia ou vestido comprido, num chão que não brilhe, com os pés inteiros à vista. Mantém o cabelo e o que usares na cabeça rentes, os braços um pouco afastados e um fundo liso.",
+    "sw": "Hatukuweza kusoma vipimo vyako. Piga tena picha zote mbili ukiwa na nguo zinazobana, suruali au leggings badala ya sketi au gauni, kwenye sakafu isiyong’aa, miguu yako yote ikionekana. Laza nywele na kilemba, weka mikono mbali kidogo na utumie mandharinyuma tupu.",
+    "ar": "لم نتمكن من قراءة قياساتك. أعد التقاط الصورتين بملابس ضيقة، مع بنطال أو ليغنز بدلًا من التنورة أو الفستان، على أرضية غير لامعة، مع ظهور قدميك كاملتين. اجعل الشعر وغطاء الرأس مسطّحين، وأبعد ذراعيك قليلًا، واستخدم خلفية سادة."
   },
   "webText1336": {
     "en": "Whole body not in frame",
@@ -9961,11 +9961,11 @@
     "ar": "أبقِ ذراعيه مبتعدتين قليلًا عن جسمه"
   },
   "webText1412": {
-    "en": "We couldn't read their measurements — retake in fitted clothes, arms slightly away, plain background",
-    "fr": "Nous n’avons pas pu lire ses mensurations — reprenez en vêtements ajustés, bras légèrement écartés, fond uni",
-    "pt": "Não conseguimos ler as medidas — tira de novo com roupa justa, braços ligeiramente afastados e fundo liso",
-    "sw": "Hatukuweza kusoma vipimo vyao — piga tena wakiwa wamevaa nguo zinazokubana, mikono mbali kidogo, mandharinyuma tupu",
-    "ar": "تعذّرت قراءة قياساته — أعد الالتقاط بملابس ملتصقة وذراعين مبتعدتين قليلًا وخلفية سادة"
+    "en": "We couldn't read their measurements. Retake both photos in fitted clothes, with trousers or leggings instead of a skirt or gown, on a floor that doesn't shine, with their whole feet showing. Ask for hair and headwear flat, arms slightly away and a plain background.",
+    "fr": "Nous n’avons pas pu lire leurs mesures. Reprenez les deux photos en vêtements ajustés, avec un pantalon ou des leggings plutôt qu’une jupe ou une robe longue, sur un sol qui ne brille pas, les pieds entièrement visibles. Demandez cheveux et coiffe à plat, bras légèrement écartés et fond uni.",
+    "pt": "Não conseguimos ler as medidas desta pessoa. Tira de novo as duas fotos com roupa justa, de calças ou leggings em vez de saia ou vestido comprido, num chão que não brilhe, com os pés inteiros à vista. Pede cabelo e cabeça sem volume, braços um pouco afastados e fundo liso.",
+    "sw": "Hatukuweza kusoma vipimo vyao. Piga tena picha zote mbili wakiwa na nguo zinazobana, suruali au leggings badala ya sketi au gauni, kwenye sakafu isiyong’aa, miguu yao yote ikionekana. Omba nywele na kilemba vilazwe, mikono iwe mbali kidogo na mandharinyuma iwe tupu.",
+    "ar": "لم نتمكن من قراءة قياساتهم. أعد التقاط الصورتين بملابس ضيقة، مع بنطال أو ليغنز بدلًا من التنورة أو الفستان، على أرضية غير لامعة، مع ظهور القدمين كاملتين. اطلب أن يكون الشعر وغطاء الرأس مسطّحين، والذراعان مبتعدتين قليلًا، والخلفية سادة."
   },
   "webText1413": {
     "en": "Measured today",
@@ -17211,5 +17211,19 @@
     "pt": "A Apparule acabou de tentar este pagamento e ainda não tem resposta. Tente mais tarde.",
     "sw": "Apparule imejaribu kulipa hivi punde na bado haina jibu. Jaribu tena baadaye.",
     "ar": "حاولت Apparule الدفع للتو ولم تتلقَّ ردًا بعد. حاول مرة أخرى لاحقًا."
+  },
+  "webText1753": {
+    "en": "Type your measurements instead",
+    "fr": "Saisir plutôt vos mesures",
+    "pt": "Escreve antes as tuas medidas",
+    "sw": "Andika vipimo vyako badala yake",
+    "ar": "اكتب قياساتك بدلًا من ذلك"
+  },
+  "webText1754": {
+    "en": "Type their measurements instead",
+    "fr": "Saisir plutôt leurs mesures",
+    "pt": "Escreve antes as medidas desta pessoa",
+    "sw": "Andika vipimo vyao badala yake",
+    "ar": "اكتب قياساتهم بدلًا من ذلك"
   }
 }

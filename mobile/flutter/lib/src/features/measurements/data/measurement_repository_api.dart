@@ -196,7 +196,7 @@ class MeasurementRepositoryApi implements MeasurementRepository {
     for (final raw in json['measurements'] as List<dynamic>? ?? <dynamic>[]) {
       final row = raw as Map<String, dynamic>;
       final name = row['name'] as String;
-      final source = row['source'] as String? ?? 'pipeline';
+      final source = measurementSource(json['method'] as String, row['source']);
       // A correction row replaces the read it corrects; later rows win.
       final existing = rows[name];
       if (existing != null &&

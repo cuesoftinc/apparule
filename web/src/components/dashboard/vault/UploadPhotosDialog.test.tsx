@@ -19,6 +19,7 @@ function setup(
     onFile: vi.fn(),
     onRemove: vi.fn(),
     onMeasure: vi.fn(),
+    onEnterManually: vi.fn(),
     ...over,
   };
   render(<UploadPhotosDialog {...props} />);
@@ -68,5 +69,23 @@ describe("UploadPhotosDialog", () => {
     expect(screen.getByTestId("measure-me")).toBeDisabled();
     // The check asked for a retake: the tile does not blame the file type.
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("a refusal always offers typing the measurements instead", () => {
+    const refused = {
+      code: "not_measurable",
+      guidance: "",
+      pose: "front",
+      poses: ["front", "side"],
+    } as React.ComponentProps<typeof UploadPhotosDialog>["qcFailure"];
+    const { onEnterManually } = setup({ qcFailure: refused });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Type your measurements instead" }),
+    );
+    expect(onEnterManually).toHaveBeenCalledTimes(1);
+    setup({ qcFailure: refused, clientName: "Ada" });
+    expect(
+      screen.getByRole("button", { name: "Type their measurements instead" }),
+    ).toBeInTheDocument();
   });
 });

@@ -395,6 +395,12 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
     () => new Map((detail?.latest ?? []).map((m) => [m.name, m])),
     [detail?.latest],
   );
+  // The API files typed rows as "pipeline" too: the value's session says how it was taken.
+  const readFromPhotos = (detail?.latest ?? []).some(
+    (m) =>
+      m.source === "pipeline" &&
+      detail?.sessions.find((x) => x.id === m.session_id)?.method !== "manual",
+  );
   const swavesText = swavesPasteText([...values.values()], unit, template);
   const back = {
     label: N_("Back"),
@@ -802,6 +808,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 </div>
               }
             >
+              {readFromPhotos ? <PhotoEstimateNote className="px-1" /> : null}
               <ul data-testid="client-measures">
                 {metrics.map((metric) => (
                   <li

@@ -91,6 +91,11 @@ func TestRequestTakesOneOfTheLooksFabricsAndColours(t *testing.T) {
 	if len(order.Snapshot.Values.Measurements) != 2 {
 		t.Fatalf("the measurements attached: %+v", order.Snapshot.Values)
 	}
+	for _, v := range order.Snapshot.Values.Measurements {
+		if v.Source != "manual_correction" {
+			t.Fatalf("a typed value is filed as read from photos: %+v", v)
+		}
+	}
 }
 
 func TestOrderThreadOpensWithTheChoiceAndMeasurements(t *testing.T) {

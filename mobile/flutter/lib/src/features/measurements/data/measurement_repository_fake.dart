@@ -143,7 +143,10 @@ class MeasurementRepositoryFake
             name: row['name'] as String,
             valueCm: (row['value_cm'] as num).toDouble(),
             confidence: (row['confidence'] as num?)?.toDouble(),
-            source: row['source'] as String? ?? 'pipeline',
+            source: measurementSource(
+              json['method'] as String,
+              row['source'],
+            ),
           ),
       ],
     );

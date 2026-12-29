@@ -242,13 +242,14 @@ Client clientFromJson(Map<String, dynamic> json) => Client(
   createdAt: _date(json['created_at']) ?? DateTime.now(),
 );
 
-Measurement _measurement(Map<String, dynamic> row) => Measurement(
-  id: row['id'] as String? ?? row['name'] as String,
-  name: row['name'] as String,
-  valueCm: (row['value_cm'] as num).toDouble(),
-  confidence: (row['confidence'] as num?)?.toDouble(),
-  source: row['source'] as String? ?? 'pipeline',
-);
+Measurement _measurement(Map<String, dynamic> row, String method) =>
+    Measurement(
+      id: row['id'] as String? ?? row['name'] as String,
+      name: row['name'] as String,
+      valueCm: (row['value_cm'] as num).toDouble(),
+      confidence: (row['confidence'] as num?)?.toDouble(),
+      source: measurementSource(method, row['source']),
+    );
 
 /// A client with their measurements as `GET /designer/clients/{id}` writes it.
 ClientDetail clientDetailFromJson(Map<String, dynamic> json) {
@@ -262,15 +263,19 @@ ClientDetail clientDetailFromJson(Map<String, dynamic> json) {
         inputHeightCm: (s['input_height_cm'] as num?)?.toDouble(),
         inputWeightKg: (s['input_weight_kg'] as num?)?.toDouble(),
         measurements: <Measurement>[
-          for (final m in listOf(s['measurements'])) _measurement(m),
+          for (final m in listOf(s['measurements']))
+            _measurement(m, s['method'] as String? ?? 'manual'),
         ],
         createdAt: _date(s['created_at']) ?? DateTime.now(),
       ),
   ];
+  // The newest values come from several sessions: each by its own method.
+  final methods = <String, String>{for (final s in sessions) s.id: s.method};
   return ClientDetail(
     client: clientFromJson(json),
     latest: <Measurement>[
-      for (final m in listOf(json['latest'])) _measurement(m),
+      for (final m in listOf(json['latest']))
+        _measurement(m, methods[m['session_id']] ?? ''),
     ],
     sessions: sessions,
     orders: <ClientOrder>[
