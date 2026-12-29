@@ -8,9 +8,9 @@ type List = MeasurementTemplate | null | undefined;
 /** Measures a photo reads too far out for a tailor (api/common service/photo_measures.go photoTooFarOut). */
 const TOO_FAR_OUT: Record<MeasurementTemplate, string[]> = {
   women: [
-    ...["shoulder", "under_bust", "waist", "half_length", "waist_to_knee"],
-    ...["gown_length", "skirt_length", "trouser_length", "thigh"],
-    ...["sleeve_length", "sleeve_width"],
+    ...["shoulder", "under_bust", "shoulder_to_waist", "waist", "half_length"],
+    ...["waist_to_knee", "gown_length", "skirt_length", "trouser_length"],
+    ...["thigh", "sleeve_length", "sleeve_width"],
   ],
   men: [
     ...["shoulder", "thigh", "shin", "waist_to_knee", "trouser_length"],
