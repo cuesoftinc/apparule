@@ -401,6 +401,23 @@ describe("RedisBus against a cache that stops answering", () => {
     await second.close();
   }, 25_000);
 
+  it("closes within its limit while the cache is gone", async () => {
+    const redis = fakeRedis();
+    const port = await redis.listen();
+    const bus = new RedisBus(redisCfg(port), recorder().log, {
+      probe: () => Promise.resolve(),
+      heartbeatMs: 50,
+    });
+    await bus.start();
+    await until("both clients ready", () => bus.ready());
+    await redis.close();
+    // Long enough for a heartbeat's ping to be waiting for the connection.
+    await new Promise((r) => setTimeout(r, 300));
+    const began = Date.now();
+    await bus.close();
+    expect(Date.now() - began).toBeLessThan(6_000);
+  }, 15_000);
+
   it("replaces a quiet subscriber whose connection died", async () => {
     const { log } = recorder();
     const redis = fakeRedis();

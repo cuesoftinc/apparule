@@ -304,6 +304,10 @@ export class RedisBus implements Bus {
   async close() {
     this.stopping.abort();
     clearInterval(this.heartbeat);
-    await Promise.allSettled([this.pub.quit(), this.sub.quit()]);
+    // A quit behind a waiting ping is never answered while the cache is gone.
+    await Promise.allSettled(
+      [this.pub, this.sub].map((c) => within(COMMAND_TIMEOUT_MS, c.quit())),
+    );
+    for (const c of [this.pub, this.sub]) c.disconnect();
   }
 }
