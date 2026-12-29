@@ -4,7 +4,7 @@ import pytest
 
 from app.config import QC
 from pipeline import CapturePipeline
-from qc.person import hem_step, legs_show, one_outline
+from qc.person import hem_step, leg_taper, legs_show, one_outline
 from tests.conftest import FakeAnalyzer, person
 from tests.test_pipeline import _ready
 
@@ -59,11 +59,29 @@ async def test_a_robe_is_refused(store):
     assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
 
 
-async def test_a_loose_shirt_is_refused(store):
-    d = person("front")
+def _loose_shirt(d):
     x, y = ([getattr(d.landmarks[i], axis) for i in (23, 24)] for axis in ("x", "y"))
-    result, _ = await _values(store, _box(d, min(x) - 0.10, max(x) + 0.10, min(y) - 0.10, max(y) + 0.08), person("side"))
+    return _box(d, min(x) - 0.10, max(x) + 0.10, min(y) - 0.10, max(y) + 0.08)
+
+
+def _loose_trousers(d):
+    for i in (25, 26):
+        _box(d, d.landmarks[i].x - 0.06, d.landmarks[i].x + 0.06, 0.60, 0.92)
+    return d
+
+
+@pytest.mark.parametrize("cloth, reason", [(_loose_shirt, "loose hem"), (_loose_trousers, "loose trouser legs")])
+async def test_loose_clothes_are_refused_unless_the_check_is_off(store, caplog, cloth, reason):
+    front = cloth(person("front"))
+    result, _ = await _values(store, front, person("side"))
     assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+    assert [r.reason for r in caplog.records if r.message == "capture refused"] == [reason]
+    result = await CapturePipeline(store, FakeAnalyzer(front, person("side")), loose_clothes_check=False).run(_ready(store))
+    assert result["status"] == "measured"
+
+
+def test_legs_that_touch_are_no_loose_trousers():
+    assert leg_taper(_box(person("front"), 0.40, 0.60, 0.86, 0.92)) == 0
 
 
 def test_a_speck_in_the_outline_is_no_hem():

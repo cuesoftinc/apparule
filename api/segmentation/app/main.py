@@ -75,7 +75,7 @@ async def _serve(app: FastAPI):
     else:
         producer = Producer(settings, contract, store)
     analyzer = PoseAnalyzer(settings.pose_model_path, settings.segmentation_model_path)
-    pipeline = build_pipeline(settings.measure_method, store, analyzer, threads=settings.model_threads)
+    pipeline = build_pipeline(settings.measure_method, store, analyzer, threads=settings.model_threads, loose_clothes_check=settings.loose_clothes_check)
     # On pubsub common reads results by push: no URL, so settle() never calls it.
     waker = CommonWaker("" if pubsub else settings.wake_common_url, settings.on_cloud_run)
     await asyncio.to_thread(pipeline.warm)  # a missing model or body asset stops the start, not the first capture

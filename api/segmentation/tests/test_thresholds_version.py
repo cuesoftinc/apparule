@@ -8,7 +8,7 @@ from app.config import QC, QCThresholds
 # test until QCThresholds.version is bumped and the pin below is updated with it, so a retuned threshold never shares a version with the
 # old one (a session's pipeline_meta.qc.thresholds_version stays interpretable).
 PINNED_VERSION = "qc-2026-12-31"
-PINNED_FINGERPRINT = "76d48fdfec5f9ed3"
+PINNED_FINGERPRINT = "d097136d78a7b728"
 
 
 def _fingerprint(thresholds: QCThresholds) -> str:

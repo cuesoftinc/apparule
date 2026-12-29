@@ -275,7 +275,7 @@ async def test_on_pubsub_the_app_has_no_consumer_no_drain_and_no_wake(monkeypatc
     monkeypatch.setattr(main, "get_settings", lambda: settings)
     monkeypatch.setattr(main, "configure_logging", lambda level, service=None: None)
     monkeypatch.setattr(main, "from_settings", lambda s: object())
-    monkeypatch.setattr(main, "build_pipeline", lambda name, store, analyzer, threads: pipeline)
+    monkeypatch.setattr(main, "build_pipeline", lambda name, store, analyzer, threads, loose_clothes_check: pipeline)
     monkeypatch.setattr(main, "PoseAnalyzer", Closeable)
     monkeypatch.setattr(main, "CommonWaker", Waker)
     for name in ("Consumer", "BrokerGate", "Producer"):

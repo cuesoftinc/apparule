@@ -31,6 +31,8 @@ class Settings(BaseSettings):
 
     # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
     measure_method: str = Field(default="mediapipe_2d_v2", validation_alias=AliasChoices("MEASURE_METHOD"))
+    # The check that refuses a loose hem or loose trouser legs (capture-qc.md §2); false turns only that check off.
+    loose_clothes_check: bool = Field(default=True, validation_alias=AliasChoices("LOOSE_CLOTHES_CHECK"))
     # torch threads for the Anny fit: the vCPUs the service has (Cloud Run's quota is not what torch counts). 0 leaves torch's default.
     model_threads: int = Field(default=0, ge=0, validation_alias=AliasChoices("MODEL_THREADS"))
 
@@ -154,8 +156,11 @@ class QCThresholds:
     # leg was at most 0.12; robes gave 0.43 and more, long skirts 0.27 and more. A loose top is as wide as a larger body: its hem gives it away, below.
     max_leg_width: float = 0.26
     # The biggest sudden inward step of the front outline below the waist, same share: a hem. 850 synthetic bodies in close clothes, the largest
-    # included, gave at most 0.007; wide shirts 0.042 and more, long tunics 0.023 and more. Loose trousers have no such step and are not caught.
+    # included, gave at most 0.007; wide shirts 0.042 and more, long tunics 0.023 and more.
     max_hem_step: float = 0.015
+    # A leg's width a little above the ankle as a share of its width at the knee. The same bodies gave at most 0.70; all
+    # 40 synthetic bodies in loose trousers lay above the limit.
+    max_leg_taper: float = 0.80
     # §4 confidence
     confident_ratio_min: float = 1.2
     confident_ratio_max: float = 1.9

@@ -110,6 +110,32 @@ def hem_step(d: Detection) -> float:
     return worst / length
 
 
+def leg_taper(d: Detection) -> float:
+    """How wide the outline of a leg is a little above the ankle, as a share of its width at the knee; the wider leg of the two in the front
+    photo. A leg narrows by a third or more, whatever its size; a loose trouser leg hangs straight or widens. 0 where it cannot be told: a leg
+    off the mask, or two that touch."""
+    if d.mask is None or not d.landmarks:
+        return 0.0
+    rows, cols = d.mask.shape
+    x, y = (np.array([getattr(lm, axis) * size for lm in d.landmarks]) for axis, size in (("x", cols), ("y", rows)))
+
+    def width(part: float, knee: int, ankle: int, other: tuple[int, int]) -> float | None:
+        cx, cy = (round(v[knee] + part * (v[ankle] - v[knee])) for v in (x, y))
+        if not (0 <= cy < rows and 0 <= cx < cols and d.mask[cy, cx]):
+            return None
+        gaps = np.flatnonzero(~d.mask[cy].astype(bool))
+        left, right = gaps[gaps < cx].max(initial=-1), gaps[gaps > cx].min(initial=cols)
+        return None if left < x[other[0]] + part * (x[other[1]] - x[other[0]]) < right else right - left - 1
+
+    legs = ((g.LEFT_KNEE, g.LEFT_ANKLE), (g.RIGHT_KNEE, g.RIGHT_ANKLE))
+    worst = 0.0
+    for leg, other in (legs, legs[::-1]):
+        knee, low = width(0.0, *leg, other), width(0.85, *leg, other)
+        if knee and low:
+            worst = max(worst, low / knee)
+    return worst
+
+
 def on_silhouette(mask: np.ndarray, x: float, y: float, reach: int) -> bool:
     """True when a silhouette pixel lies within `reach` pixels (a square) of the normalized point (x, y)."""
     rows, cols = mask.shape
