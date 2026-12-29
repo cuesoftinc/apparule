@@ -66,7 +66,8 @@ export function swavesPasteText(
   const linesFor = (which: MeasurementTemplate): string[] =>
     SWAVES_FIELDS[which].flatMap(([key, label]) => {
       const m = byName.get(key);
-      if (!m) return [];
+      // Swaves cuts to the length it is given and has no way to be told "to the floor".
+      if (!m || m.to_floor) return [];
       const value = unit === "in" ? m.value_cm / CM_PER_IN : m.value_cm;
       return [`${label}: ${value.toFixed(1)} ${unit}`];
     });

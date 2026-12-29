@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,9 +35,7 @@ func view(s *repository.SessionRow) model.Session {
 	if len(out.PipelineMeta) == 0 {
 		out.PipelineMeta = json.RawMessage(`{}`)
 	}
-	if out.Measurements == nil {
-		out.Measurements = []model.Measurement{}
-	}
+	out.Measurements = tailorMarked(s)
 	out.WeightMissing = weightMissing(s)
 	if s.Status == "failed_qc" && s.QCCode != nil && s.QCPose != nil {
 		copyText := qcCopy(*s.QCCode, *s.QCPose)
@@ -80,7 +79,12 @@ func (s *Services) Session(ctx context.Context, p *Principal, id string) (*model
 type ManualInput struct {
 	Name    string  `json:"name"`
 	ValueCM float64 `json:"value_cm"`
+	// ToFloor says a trouser, skirt or gown length was taken to the floor, as the form asks.
+	ToFloor bool `json:"to_floor"`
 }
+
+// floorLengths are the lengths the form asks for to the floor.
+var floorLengths = []string{"trouser_length", "skirt_length", "gown_length"}
 
 func (s *Services) requireConsent(ctx context.Context, tx pgx.Tx, p *Principal) error {
 	ok, err := repository.HasConsent(ctx, tx, p.AccountID)
@@ -104,6 +108,9 @@ func validMeasurements(ms []ManualInput) error {
 		// flows/vault.md §2: 10-200 cm; the advisory ranges are client-side.
 		if m.ValueCM < 10 || m.ValueCM > 200 || math.IsNaN(m.ValueCM) {
 			return invalid("Values must be 10-200 cm")
+		}
+		if m.ToFloor && !slices.Contains(floorLengths, m.Name) {
+			return invalid("Only trouser, skirt and gown lengths are taken to the floor")
 		}
 	}
 	return nil
@@ -175,7 +182,7 @@ func (s *Services) createManual(ctx context.Context, p *Principal, customerID st
 		}
 		inputs := make([]repository.MeasurementInput, len(ms))
 		for i, m := range ms {
-			inputs[i] = repository.MeasurementInput{Name: m.Name, ValueCM: round1(m.ValueCM), Source: "pipeline"}
+			inputs[i] = repository.MeasurementInput{Name: m.Name, ValueCM: round1(m.ValueCM), Source: "pipeline", ToFloor: m.ToFloor}
 		}
 		if err := repository.AppendMeasurements(ctx, tx, id, p.WorkspaceID, inputs); err != nil {
 			return err
@@ -578,7 +585,7 @@ func (s *Services) AppendCorrections(ctx context.Context, p *Principal, id strin
 		}
 		inputs := make([]repository.MeasurementInput, len(ms))
 		for i, m := range ms {
-			inputs[i] = repository.MeasurementInput{Name: m.Name, ValueCM: round1(m.ValueCM), Source: "manual_correction"}
+			inputs[i] = repository.MeasurementInput{Name: m.Name, ValueCM: round1(m.ValueCM), Source: "manual_correction", ToFloor: m.ToFloor}
 		}
 		if err := repository.AppendMeasurements(ctx, tx, id, row.WorkspaceID, inputs); err != nil {
 			return err
@@ -717,13 +724,17 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 func renderExport(row *repository.SessionRow, format, name, unit string) ([]byte, string, error) {
 	if format == "csv" {
 		var b strings.Builder
-		b.WriteString("name,value_cm,source,confidence\n")
-		for _, m := range row.Measurements {
+		b.WriteString("name,value_cm,source,confidence,measured_to\n")
+		for _, m := range forTailor(row) {
 			conf := ""
 			if m.Confidence != nil {
 				conf = trimFloat(*m.Confidence)
 			}
-			fmt.Fprintf(&b, "%s,%s,%s,%s\n", m.Name, trimFloat(m.ValueCM), m.Source, conf)
+			to := ""
+			if m.ToFloor {
+				to = "floor"
+			}
+			fmt.Fprintf(&b, "%s,%s,%s,%s,%s\n", m.Name, trimFloat(m.ValueCM), m.Source, conf, to)
 		}
 		return []byte(b.String()), "text/csv", nil
 	}

@@ -47,7 +47,7 @@ export const clientsRepo = {
   /** Tape values typed by hand for a client; saved at once. */
   addManualSession: (
     id: string,
-    measurements: { name: string; value_cm: number }[],
+    measurements: { name: string; value_cm: number; to_floor?: boolean }[],
     idempotencyKey: string,
     body: { heightCm?: number | null; weightKg?: number | null } = {},
   ) =>

@@ -5,7 +5,9 @@
 // on hairlines. Values already in the
 // vault are filled in; a value outside the usual range asks for a
 // double-check and never blocks the save (flows/vault.md §2).
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isFloorLength, MEASURE_HELP, MEASURE_HOWTO } from "./measure-howto";
+import { readMeasureDraft, writeMeasureDraft } from "@/lib/measure-draft";
 import { CM_PER_IN } from "@/lib/format";
 import {
   heightCmFromText,
@@ -65,7 +67,7 @@ export function manualAdvisory(
 }
 
 export interface ManualEntrySave {
-  measurements: { name: string; value_cm: number }[];
+  measurements: { name: string; value_cm: number; to_floor?: boolean }[];
   /** Required: a manual session with a height also builds the 3D body. */
   heightCm: number;
   weightKg: number | null;
@@ -80,6 +82,8 @@ export function ManualEntryDialog({
   initialValuesCm,
   initialHeightCm,
   forClient = false,
+  draftScope,
+  initialToFloor = [],
   onSave,
 }: {
   open: boolean;
@@ -92,19 +96,35 @@ export function ManualEntryDialog({
   initialHeightCm: number | null;
   /** A designer typing for a client: the weight hint says "their". */
   forClient?: boolean;
+  /** Whose draft this form keeps on the device: "me", or the client's id. */
+  draftScope: string;
+  /** Lengths among the initial values that were taken to the floor. */
+  initialToFloor?: readonly string[];
   onSave: (entry: ManualEntrySave) => Promise<void>;
 }) {
   const t = useT();
-  const metrics = MANUAL_TEMPLATES[template];
+  const [draft] = useState(() => readMeasureDraft(draftScope));
+  // What is still to measure comes first; the order holds while typing.
+  const [metrics] = useState(() =>
+    [...MANUAL_TEMPLATES[template]].sort(
+      (a, b) =>
+        Number(initialValuesCm[a.name] !== undefined) -
+        Number(initialValuesCm[b.name] !== undefined),
+    ),
+  );
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       metrics
-        .filter((m) => initialValuesCm[m.name] !== undefined)
-        .map((m) => [m.name, cmToText(initialValuesCm[m.name]!, system)]),
+        .map((m) => ({
+          name: m.name,
+          cm: draft?.valuesCm[m.name] ?? initialValuesCm[m.name],
+        }))
+        .filter((m) => m.cm !== undefined)
+        .map((m) => [m.name, cmToText(m.cm!, system)]),
     ),
   );
   const [height, setHeight] = useState<HeightText>(() =>
-    heightTextFromCm(initialHeightCm),
+    heightTextFromCm(draft?.heightCm ?? initialHeightCm),
   );
   const [weight, setWeight] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,8 +136,30 @@ export function ManualEntryDialog({
   const weightInvalid = weight.trim() !== "" && weightKg === null;
   const entered = metrics.flatMap((m) => {
     const cm = textToCm(values[m.name] ?? "", system);
-    return cm === null ? [] : [{ name: m.name, value_cm: round1(cm) }];
+    if (cm === null) return [];
+    const initial = initialValuesCm[m.name];
+    // Inches round a value left as it was: it goes back as it came, with what was known of it.
+    const untouched = initial !== undefined && Math.abs(cm - initial) < 0.15;
+    const value_cm = untouched ? initial : round1(cm);
+    const toFloor = untouched
+      ? initialToFloor.includes(m.name)
+      : !forClient && isFloorLength(m.name);
+    return [{ name: m.name, value_cm, ...(toFloor ? { to_floor: true } : {}) }];
   });
+  // Kept as typed, once a value differs from what the form opened with.
+  const typedNow = Object.fromEntries(
+    entered
+      .filter((m) => m.value_cm !== initialValuesCm[m.name])
+      .map((m) => [m.name, m.value_cm]),
+  );
+  const draftText = JSON.stringify(typedNow);
+  useEffect(() => {
+    if (draftText !== "{}")
+      writeMeasureDraft(draftScope, {
+        valuesCm: JSON.parse(draftText) as Record<string, number>,
+        heightCm,
+      });
+  }, [draftScope, draftText, heightCm]);
   const canSave =
     entered.length > 0 && heightCm !== null && !weightInvalid && !busy;
 
@@ -142,6 +184,7 @@ export function ManualEntryDialog({
     setError(null);
     try {
       await onSave({ measurements: entered, heightCm, weightKg });
+      writeMeasureDraft(draftScope, null);
       onOpenChange(false);
     } catch {
       setError("Couldn’t save the session — try again.");
@@ -184,6 +227,9 @@ export function ManualEntryDialog({
             forClient={forClient}
             testId="manual-weight"
           />
+          {forClient ? null : (
+            <p className="text-body text-text-2">{t(MEASURE_HELP)}</p>
+          )}
           {metrics.map((metric) => {
             const cm = textToCm(values[metric.name] ?? "", system);
             const advisory = manualAdvisory(cm, metric.min, metric.max, system);
@@ -198,6 +244,14 @@ export function ManualEntryDialog({
                   }
                   testId={`manual-${metric.name}`}
                 />
+                {!forClient && MEASURE_HOWTO[metric.name] ? (
+                  <p
+                    data-testid={`howto-${metric.name}`}
+                    className="text-caption text-text-2"
+                  >
+                    {t(MEASURE_HOWTO[metric.name]!)}
+                  </p>
+                ) : null}
                 {advisory ? (
                   <p role="status" className="text-caption text-warn-text">
                     {advisory}

@@ -372,10 +372,6 @@ func measureList(template *string) []string {
 	return names
 }
 
-// typedFormFixed ends the time in which a typed set can hold photo readings nobody typed: until it, the website's typed form opened filled in
-// with the newest values, photo readings included, and saved them all as typed. It leaves room for pages opened before the fix.
-var typedFormFixed = time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC)
-
 // typedFormRounding is how far a photo reading moves through that form: inches with one decimal, then centimetres with one decimal.
 const typedFormRounding = 0.1
 
@@ -396,7 +392,7 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 	for _, v := range values {
 		inSet := pickedID != "" && v.SessionID == pickedID
 		inPicked[v.Name] = inPicked[v.Name] || inSet
-		if v.TypedSet && v.MeasuredAt.Before(typedFormFixed) {
+		if v.TypedSet && v.MeasuredAt.Before(repository.TypedFormFixed) {
 			for _, r := range slices.Backward(readings[v.Name]) {
 				if math.Abs(r.ValueCM-v.ValueCM) < typedFormRounding+0.01 && r.MeasuredAt.Before(v.MeasuredAt) {
 					v = r
@@ -404,7 +400,7 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 				}
 			}
 		}
-		out := model.SnapshotValue{Name: v.Name, ValueCM: v.ValueCM, Source: "manual_correction", MeasuredAt: v.MeasuredAt}
+		out := model.SnapshotValue{Name: v.Name, ValueCM: v.ValueCM, Source: "manual_correction", ToFloor: v.ToFloor, MeasuredAt: v.MeasuredAt}
 		into := typed
 		if !v.Typed {
 			readings[v.Name] = append(readings[v.Name], v)

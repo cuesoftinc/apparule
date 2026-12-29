@@ -346,7 +346,7 @@ paths:
           application/json:
             schema:
               oneOf:
-                - { type: object, required: [method, measurements], properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230, description: "R130: sent by current apps (required in their form), optional here so older builds keep working. A manual session with a height also builds the 3D body (GET /me/body)." }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R130): stored on the session." } } }
+                - { type: object, required: [method, measurements], properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 }, to_floor: { type: boolean, description: "only for trouser_length, skirt_length and gown_length: taken to the floor, barefoot" } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230, description: "R130: sent by current apps (required in their form), optional here so older builds keep working. A manual session with a height also builds the 3D body (GET /me/body)." }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R130): stored on the session." } } }
                 - { type: object, required: [input_height_cm], properties: { method: { const: capture }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300, description: "Optional (R38): sent to the measuring service as weight_kg. Without it the result is marked weight_missing." } } }
       responses:
         "201": { description: "Manual: the complete session. Capture: the session (awaiting_upload) with `upload` — POST the photos to /api/v1/uploads with it", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
@@ -381,7 +381,7 @@ paths:
   /api/v1/sessions/{id}/save:
     post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Save to vault: pending_save -> complete; images kept 30 days", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/measurements:
-    patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Append manual corrections (append-only, source=manual_correction)", responses: { "200": { description: Session } } }
+    patch: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: "Append manual corrections (append-only, source=manual_correction); a trouser, skirt or gown length taken to the floor is sent with to_floor true", responses: { "200": { description: Session } } }
   /api/v1/sessions/{id}/exports:
     post: { tags: [vault], parameters: [{ $ref: "#/components/parameters/Id" }], summary: Generate PDF/CSV export (the PDF is in the Apparule email branding and writes every value in the unit picked, in by default), requestBody: { content: { application/json: { schema: { type: object, properties: { format: { enum: [pdf, csv] }, unit: { enum: [in, cm], description: "Defaults to the unit saved on the account (PATCH /me measurement_unit), inches when none" } } } } } }, responses: { "201": { description: Signed URL (TTL) }, "429": { description: "rate_limited: 20 exports a day per account (Retry-After)" } } }
 
@@ -724,7 +724,7 @@ paths:
       summary: "Measure a client: {method: manual, measurements, input_height_cm?, input_weight_kg?} stores tape values at once; {input_height_cm, input_weight_kg?} starts the two-photo capture on the client's behalf and answers an upload ticket (R38). Save, retake, correct and delete use /sessions/{id}"
       description: "Same checks as POST /me/sessions (consent, photo-processing switch, the client's template, quotas); Idempotency-Key is per client. input_weight_kg is optional, 25 to 300; a result without it is less accurate. A manual session may carry input_height_cm (100 to 230) and input_weight_kg the same way."
       parameters: [{ $ref: "#/components/parameters/Id" }]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300 } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { method: { const: manual }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number, minimum: 10, maximum: 200 }, to_floor: { type: boolean, description: "only for trouser_length, skirt_length and gown_length: taken to the floor, barefoot" } } } }, input_height_cm: { type: number, minimum: 100, maximum: 230 }, input_weight_kg: { type: number, minimum: 25, maximum: 300 } } } } } }
       responses:
         "201": { description: "MeasurementSession (manual) or CaptureStarted", content: { application/json: { schema: { $ref: "#/components/schemas/CaptureStarted" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -3347,7 +3347,7 @@ components:
         weight_missing: { type: boolean, description: "true for a scan measured without a weight: its girths are less accurate. The result's meta.weight_missing wins; always false for manual" }
         measurements:
           type: array
-          items: { type: object, properties: { name: { type: string }, value_cm: { type: number }, source: { enum: [pipeline, manual_correction] }, confidence: { type: number } } }
+          items: { type: object, properties: { name: { type: string }, value_cm: { type: number }, source: { enum: [pipeline, manual_correction] }, confidence: { type: number }, not_for_tailor: { type: boolean, description: "a photo reading too far out for a tailor, or a typed set's copy of one: show it as not measured yet" }, to_floor: { type: boolean, description: "a trouser, skirt or gown length typed as to the floor, barefoot: not a finished length" } } }
         pipeline_meta: { type: object }
     ClientInput:
       type: object
@@ -3985,7 +3985,7 @@ components:
           properties:
             id: { type: string, format: uuid }
             request_id: { type: string, format: uuid }
-            values: { type: object, required: [measurements], properties: { method: { type: string }, measured_at: { type: string, format: date-time }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number }, source: { type: string, description: "pipeline (read from photos) or manual_correction (typed); absent on orders placed before 29 December 2026" }, measured_at: { type: string, format: date-time, description: "when this value was typed or read; absent on earlier orders" } } } }, missing: { type: array, items: { type: string }, description: "the measures of the buyer's list this order was placed without, frozen with it; absent when none, and on orders placed before it was recorded" } } }
+            values: { type: object, required: [measurements], properties: { method: { type: string }, measured_at: { type: string, format: date-time }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number }, source: { type: string, description: "pipeline (read from photos) or manual_correction (typed); absent on orders placed before 29 December 2026" }, measured_at: { type: string, format: date-time, description: "when this value was typed or read; absent on earlier orders" }, to_floor: { type: boolean, description: "typed as to the floor, barefoot: not a finished length" } } } }, missing: { type: array, items: { type: string }, description: "the measures of the buyer's list this order was placed without, frozen with it; absent when none, and on orders placed before it was recorded" } } }
             created_at: { type: string, format: date-time }
         events: { type: array, items: { type: object, required: [id, request_id, kind, actor, created_at], properties: { id: { type: string, format: uuid }, request_id: { type: string, format: uuid }, kind: { type: string }, actor: { type: string }, created_at: { type: string, format: date-time } } } }
         payment:

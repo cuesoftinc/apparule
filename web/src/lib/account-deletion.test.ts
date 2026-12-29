@@ -349,7 +349,7 @@ describe("what the vault and orders say about keeping measurements", () => {
       /repository\.PruneWithdrawnSnapshots\(ctx, tx, 30\*24\*time\.Hour\)/,
     );
     expect(read("api/common/internal/repository/orders.go")).toMatch(
-      /UPDATE request SET snapshot = jsonb_set\(snapshot, '\{measurements\}', '\[\]'\)\s+WHERE status IN \('cancelled', 'declined'\)/,
+      /UPDATE request SET snapshot = jsonb_set\(snapshot, '\{measurements\}', '\[\]'\) - 'missing'\s+WHERE status IN \('cancelled', 'declined'\)/,
     );
     expect(read(PRIVACY_TESTS)).toContain(
       "func TestAWithdrawnOrdersMeasurementsGoAfterThirtyDays",

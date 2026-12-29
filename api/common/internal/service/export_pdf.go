@@ -56,8 +56,8 @@ func buildExportDoc(row *repository.SessionRow, name, unit string) exportDoc {
 	if row.InputHeightCM != nil {
 		d.Height = formatLength(*row.InputHeightCM, unit)
 	}
-	for _, m := range row.Measurements {
-		d.Rows = append(d.Rows, email.Row{Label: mail.MeasureLabel(m.Name), Value: formatLength(m.ValueCM, unit)})
+	for _, m := range forTailor(row) {
+		d.Rows = append(d.Rows, email.Row{Label: mail.MeasureLabel(m.Name, m.ToFloor), Value: formatLength(m.ValueCM, unit)})
 	}
 	return d
 }

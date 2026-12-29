@@ -194,3 +194,68 @@ func TestAnOrderKeepsThePickedSetsOwnValues(t *testing.T) {
 		t.Errorf("the order sends %v, want %v", got, want)
 	}
 }
+
+// The owner's own page marks what a photo reads too far out, copied into a typed set or not; a client book holds none of it. A length typed
+// "to the floor" says so all the way to the tailor, one typed before does not.
+func TestSetsMarkPhotoReadingsNotForATailor(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := newVaultRig(t, e, "marked")
+	mine := r.customer.SelfCustomerID
+	r.add(mine, byPhoto, "complete", 1, map[string]float64{"shoulder": 38.3, "bust": 92})
+	r.add(mine, "manual", "complete", 2, map[string]float64{"shoulder": 38.4, "waist": 83, "skirt_length": 95})
+	if _, err := e.s.CreateManualSession(ctx, r.customer, []service.ManualInput{{Name: "trouser_length", ValueCM: 104, ToFloor: true}}, nil, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	page, err := e.s.Sessions(ctx, r.customer, service.Paging{Limit: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var marked, floor, plain []string
+	for _, set := range page.(struct {
+		Items      []model.Session `json:"items"`
+		NextCursor *string         `json:"next_cursor"`
+	}).Items {
+		for _, m := range set.Measurements {
+			switch {
+			case m.NotForTailor:
+				marked = append(marked, set.Method+" "+m.Name)
+			case m.ToFloor:
+				floor = append(floor, m.Name)
+			default:
+				plain = append(plain, m.Name)
+			}
+			if m.CopyOf != nil {
+				t.Errorf("%s serves where it was copied from", m.Name)
+			}
+		}
+	}
+	slices.Sort(plain)
+	if !slices.Equal(marked, []string{"manual shoulder", byPhoto + " shoulder"}) || !slices.Equal(floor, []string{"trouser_length"}) ||
+		!slices.Equal(plain, []string{"bust", "skirt_length", "waist"}) {
+		t.Errorf("marked %v, to the floor %v, others %v", marked, floor, plain)
+	}
+
+	order, err := e.s.CreateRequest(ctx, r.customer, r.post, r.in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range order.Snapshot.Values.Measurements {
+		if m.ToFloor != (m.Name == "trouser_length") {
+			t.Errorf("the order says %s to the floor = %v", m.Name, m.ToFloor)
+		}
+	}
+
+	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.add(client.ID, byPhoto, "complete", 3, map[string]float64{"shoulder": 35, "hip": 99})
+	book, err := e.s.Client(ctx, r.designer, client.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(book.Latest) != 1 || book.Latest[0].Name != "hip" || len(book.Sessions[0].Measurements) != 1 {
+		t.Errorf("the client book holds %+v", book.Latest)
+	}
+}

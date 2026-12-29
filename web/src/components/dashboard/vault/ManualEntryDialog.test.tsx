@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { UnitSystem } from "@/lib/height";
@@ -11,6 +11,7 @@ function Dialog({
   start = "imperial" as UnitSystem,
   values = { shoulder: 38.1, bust: 92.7 } as Record<string, number>,
   height = 172.7 as number | null,
+  toFloor = [] as string[],
 }) {
   const [system, setSystem] = useState<UnitSystem>(start);
   return (
@@ -22,6 +23,8 @@ function Dialog({
       onSystemChange={setSystem}
       initialValuesCm={values}
       initialHeightCm={height}
+      initialToFloor={toFloor}
+      draftScope="me"
       onSave={onSave}
     />
   );
@@ -41,6 +44,56 @@ describe("manualAdvisory", () => {
 });
 
 describe("ManualEntryDialog", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("asks for what is not measured yet first, each with how to take it", () => {
+    render(<Dialog />);
+    const names = screen
+      .getAllByTestId(/^manual-(?!height|weight|save|entry)/)
+      .map((field) => field.getAttribute("data-testid"));
+    expect(names[0]).toBe("manual-under_bust");
+    expect(names.slice(-2)).toEqual(["manual-shoulder", "manual-bust"]);
+    expect(screen.getByTestId("howto-shoulder")).toHaveTextContent(
+      "Across the back, from the tip of one shoulder to the tip of the other.",
+    );
+  });
+
+  it("keeps what was typed until it is saved", async () => {
+    const { unmount } = render(<Dialog />);
+    fireEvent.change(screen.getByTestId("manual-waist"), {
+      target: { value: "32" },
+    });
+    unmount();
+    const { unmount: close } = render(<Dialog />);
+    expect(screen.getByTestId("manual-waist")).toHaveValue("32.0");
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(window.localStorage).toHaveLength(0));
+    close();
+    render(<Dialog />);
+    expect(screen.getByTestId("manual-waist")).toHaveValue("");
+  });
+
+  it("says to the floor only of lengths typed under the line that asks for it", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <Dialog
+        onSave={onSave}
+        values={{ skirt_length: 95.2, gown_length: 131.1 }}
+        toFloor={["gown_length"]}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("manual-trouser_length"), {
+      target: { value: "41" },
+    });
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].measurements).toEqual([
+      { name: "trouser_length", value_cm: 104.1, to_floor: true },
+      { name: "gown_length", value_cm: 131.1, to_floor: true },
+      { name: "skirt_length", value_cm: 95.2 },
+    ]);
+  });
+
   it("fills in what the vault holds, in inches, with the template's fields", () => {
     render(<Dialog />);
     expect(

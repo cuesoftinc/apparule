@@ -47,7 +47,7 @@ import {
   heightSuspect,
   LOW_CONFIDENCE,
   measuredPhrase,
-  typedValuesCm,
+  typedValues,
   weightMissing,
 } from "./vault-data";
 import { slowDownMessage } from "@/lib/slow-down";
@@ -239,8 +239,10 @@ export function VaultView({
           template={template}
           system={units.system}
           onSystemChange={units.setSystem}
-          initialValuesCm={typedValuesCm(values.values(), vault.sessions)}
+          initialValuesCm={typedValues(complete).cm}
+          initialToFloor={typedValues(complete).toFloor}
           initialHeightCm={knownHeight}
+          draftScope="me"
           onSave={async ({ measurements, heightCm, weightKg }) => {
             await vault.addManualSession(measurements, { heightCm, weightKg });
             units.setHeightCm(heightCm);
@@ -369,7 +371,10 @@ export function VaultView({
               bodySession
                 ? {
                     valuesCm: Object.fromEntries(
-                      bodySession.measurements.map((m) => [m.name, m.value_cm]),
+                      currentMeasurements(bodySession).map((m) => [
+                        m.name,
+                        m.value_cm,
+                      ]),
                     ),
                     heightCm: knownHeight,
                     photoCount: bodySession.method === "manual" ? null : 2,
@@ -466,6 +471,14 @@ export function VaultView({
                 setCard("history");
                 void vault.refresh();
               }}
+              onMissingClick={
+                pending
+                  ? undefined
+                  : () =>
+                      void ensureTemplate().then(
+                        (ok) => ok && setCard("manual"),
+                      )
+              }
               canSave={pending !== null}
               saving={savingPending || capture.phase === "saving"}
               onSave={() => {

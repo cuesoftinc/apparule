@@ -2836,8 +2836,8 @@
   },
   "webText0406": {
     "en": "Trouser length",
-    "fr": "Longueur de pantalon",
-    "pt": "Comprimento da calça",
+    "fr": "Longueur du pantalon",
+    "pt": "Comprimento das calças",
     "sw": "Urefu wa suruali",
     "ar": "طول البنطال"
   },
@@ -8732,15 +8732,15 @@
     "en": "Biceps",
     "fr": "Biceps",
     "pt": "Bíceps",
-    "sw": "Msuli wa mkono",
+    "sw": "Mkono wa juu",
     "ar": "العضد"
   },
   "webText1237": {
     "en": "Bust span",
     "fr": "Écart de poitrine",
-    "pt": "Distância entre bustos",
-    "sw": "Upana wa kifua",
-    "ar": "المسافة بين الصدرين"
+    "pt": "Distância entre os pontos do busto",
+    "sw": "Umbali kati ya ncha za kifua",
+    "ar": "المسافة بين نقطتي الصدر"
   },
   "webText1238": {
     "en": "Gown length",
@@ -8752,7 +8752,7 @@
   "webText1239": {
     "en": "Half length",
     "fr": "Demi-longueur",
-    "pt": "Meio comprimento",
+    "pt": "Meio-comprimento",
     "sw": "Nusu urefu",
     "ar": "نصف الطول"
   },
@@ -8774,20 +8774,20 @@
     "en": "Shin",
     "fr": "Tibia",
     "pt": "Canela",
-    "sw": "Kigimbi",
+    "sw": "Muundi",
     "ar": "الساق"
   },
   "webText1243": {
     "en": "Shoulder to bust point",
-    "fr": "Épaule au point de poitrine",
+    "fr": "Épaule à la pointe de poitrine",
     "pt": "Ombro ao ponto do busto",
-    "sw": "Bega hadi kilele cha kifua",
+    "sw": "Bega hadi ncha ya kifua",
     "ar": "من الكتف إلى نقطة الصدر"
   },
   "webText1244": {
     "en": "Shoulder to under bust",
-    "fr": "Épaule sous la poitrine",
-    "pt": "Ombro à base do busto",
+    "fr": "Épaule jusque sous la poitrine",
+    "pt": "Ombro até abaixo do busto",
     "sw": "Bega hadi chini ya kifua",
     "ar": "من الكتف إلى أسفل الصدر"
   },
@@ -8809,14 +8809,14 @@
     "en": "Sleeve length",
     "fr": "Longueur de manche",
     "pt": "Comprimento da manga",
-    "sw": "Urefu wa mkono wa shati",
+    "sw": "Urefu wa mkono wa nguo",
     "ar": "طول الكم"
   },
   "webText1248": {
     "en": "Sleeve width",
     "fr": "Largeur de manche",
     "pt": "Largura da manga",
-    "sw": "Upana wa mkono wa shati",
+    "sw": "Upana wa mkono wa nguo",
     "ar": "عرض الكم"
   },
   "webText1249": {
@@ -8829,21 +8829,21 @@
   "webText1250": {
     "en": "Top length",
     "fr": "Longueur du haut",
-    "pt": "Comprimento da blusa",
-    "sw": "Urefu wa kilele",
-    "ar": "طول القطعة العلوية"
+    "pt": "Comprimento da parte de cima",
+    "sw": "Urefu wa vazi la juu",
+    "ar": "طول الجزء العلوي"
   },
   "webText1251": {
     "en": "Trouser inseam",
     "fr": "Entrejambe du pantalon",
-    "pt": "Entrepernas da calça",
+    "pt": "Entrepernas das calças",
     "sw": "Urefu wa ndani wa suruali",
-    "ar": "طول الساق الداخلي للبنطال"
+    "ar": "الطول الداخلي للبنطال"
   },
   "webText1252": {
     "en": "Under bust",
     "fr": "Sous la poitrine",
-    "pt": "Base do busto",
+    "pt": "Sob o busto",
     "sw": "Chini ya kifua",
     "ar": "أسفل الصدر"
   },

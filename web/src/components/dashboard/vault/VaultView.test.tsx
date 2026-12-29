@@ -287,7 +287,9 @@ describe("VaultView history", () => {
     expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
       "14.9 in",
     );
-    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent("—");
+    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent(
+      "Not measured yet",
+    );
     expect(screen.queryByTestId("confidence-summary")).toBeNull();
   });
 

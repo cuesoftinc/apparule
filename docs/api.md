@@ -70,7 +70,7 @@ account-scoped with row-level security behind it; cross-account access is
 | `GET /sessions/{id}` | poll: `status` `awaiting_upload` → `processing` → `pending_save` \| `failed_qc` (with `qc {code, pose, message, guidance}`) \| `failed` (`error_code: pipeline_busy`, which a later result still turns `pending_save`); `poses {front, side}` says which were accepted |
 | `POST /sessions/{id}/poses/{front\|side}/ticket` | retake one pose of a `failed_qc` capture; the accepted pose is kept (`409 pose_accepted`) |
 | `POST /sessions/{id}/save` | `pending_save` → `complete`; images move to `captures/` with a 30-day clock |
-| `PATCH /sessions/{id}/measurements` | append `manual_correction` rows |
+| `PATCH /sessions/{id}/measurements` | append `manual_correction` rows; `to_floor: true` on a trouser, skirt or gown length taken to the floor, as on `POST /me/sessions` |
 | `DELETE /sessions/{id}` | delete a session and its images ("Retake" discards unsaved results this way) |
 | `POST /sessions/{id}/exports` | `{format: pdf \| csv, unit: in \| cm}` → `{url}` (signed, 15 minutes); the PDF uses the email branding and writes every value in `unit` (default `in`), with no confidence or other technical fields |
 

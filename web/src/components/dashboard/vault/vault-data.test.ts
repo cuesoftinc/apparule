@@ -4,6 +4,7 @@ import {
   currentMeasurements,
   isCorrection,
   latestByName,
+  typedValues,
   sessionReads,
 } from "./vault-data";
 
@@ -90,5 +91,36 @@ describe("latestByName", () => {
     expect(values.get("waist")?.value_cm).toBe(76);
     expect(values.get("waist")?.source).toBe("manual_correction");
     expect(values.get("hip")?.value_cm).toBe(100);
+  });
+});
+
+describe("photo readings too far out for a tailor", () => {
+  const scan = session("scan", "2026-12-05T10:00:00Z", [
+    { ...row("a", "shoulder", 35), not_for_tailor: true },
+    row("b", "bust", 92),
+    { ...row("c", "waist", 78), not_for_tailor: true },
+    row("d", "waist", 83, "manual_correction"),
+  ]);
+  const typed = {
+    ...session("typed", "2026-11-01T10:00:00Z", [
+      row("e", "shoulder", 44),
+      row("f", "bust", 90),
+      { ...row("g", "trouser_length", 104), to_floor: true },
+    ]),
+    method: "manual" as const,
+  };
+
+  it("leave the older typed value, or none, on show", () => {
+    const values = latestByName([scan, typed]);
+    expect(values.get("shoulder")?.value_cm).toBe(44);
+    expect(values.get("waist")?.value_cm).toBe(83);
+    expect(latestByName([scan]).has("shoulder")).toBe(false);
+  });
+
+  it("the form opens with every typed value, also one a later photo reads", () => {
+    expect(typedValues([scan, typed])).toEqual({
+      cm: { waist: 83, shoulder: 44, bust: 90, trouser_length: 104 },
+      toFloor: ["trouser_length"],
+    });
   });
 });

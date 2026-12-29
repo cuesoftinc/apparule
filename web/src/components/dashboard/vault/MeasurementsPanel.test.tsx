@@ -41,14 +41,16 @@ function setup(over: Partial<MeasurementsPanelProps> = {}) {
 }
 
 describe("MeasurementsPanel", () => {
-  it("lists the women's fields with values, dashes for what is missing", () => {
+  it("lists the women's fields with values, and says what is not measured yet", () => {
     setup();
     const grid = screen.getByTestId("vault-grid");
     expect(grid.querySelectorAll("li")).toHaveLength(18);
     expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
       "15.0 in",
     );
-    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent("—");
+    expect(screen.getByTestId("measure-row-bust")).toHaveTextContent(
+      "Not measured yet",
+    );
     expect(screen.getByTestId("measure-row-bust_span")).toHaveTextContent(
       "7.0 in",
     );

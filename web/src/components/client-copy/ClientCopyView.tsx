@@ -9,7 +9,7 @@ import { Banner } from "@/components/ui/Banner";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { valueText } from "@/components/dashboard/vault/vault-data";
 import { consentDate } from "@/components/parent-consent/parent-consent-copy";
@@ -199,9 +199,7 @@ function CopyBody({
               key={m.name}
               className="flex min-h-[46px] items-center gap-2 border-b border-border px-1 py-3"
             >
-              <span className="text-body text-text">
-                {humanizeMeasureName(m.name)}
-              </span>
+              <span className="text-body text-text">{measureLabel(m)}</span>
               <span className="grow" />
               <span className="text-body tabular-nums text-text-2">
                 {valueText(m.value_cm, units.system)}

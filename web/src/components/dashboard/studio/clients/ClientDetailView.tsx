@@ -28,7 +28,7 @@ import { vaultRepo } from "@/models/repositories/vault-repo";
 import { Button } from "@/components/ui/Button";
 import { DefaultAvatarArt } from "@/components/ui/DefaultAvatarArt";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { SkeletonBlock } from "@/components/ui/Skeleton";
 import { AppPage, PageBody, PageHeader, PageState } from "../../page-scaffold";
 import { useToasts } from "../../toast-context";
@@ -37,7 +37,7 @@ import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
 import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
 
 import { swavesPasteText } from "../../vault/swaves-paste";
-import { typedValuesCm, valueText } from "../../vault/vault-data";
+import { typedValues, valueText } from "../../vault/vault-data";
 import { ClientFormDialog } from "./ClientFormDialog";
 import { AskConsentDialog } from "./AskConsentDialog";
 import { SendCopyDialog } from "./SendCopyDialog";
@@ -492,9 +492,11 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           template={template}
           system={units.system}
           onSystemChange={units.setSystem}
-          initialValuesCm={typedValuesCm(values.values(), detail.sessions)}
+          initialValuesCm={typedValues(detail.sessions).cm}
+          initialToFloor={typedValues(detail.sessions).toFloor}
           initialHeightCm={lastHeight}
           forClient
+          draftScope={detail.id}
           onSave={async ({ measurements, heightCm, weightKg }) => {
             await client.addManual(measurements, { heightCm, weightKg });
             showToast({
@@ -534,7 +536,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                 key={m.id}
                 className="flex min-h-[46px] items-center justify-between border-b border-border py-3 text-body"
               >
-                <span className="text-text">{humanizeMeasureName(m.name)}</span>
+                <span className="text-text">{measureLabel(m)}</span>
                 <span className="tabular-nums text-text-2">
                   {valueText(m.value_cm, units.system)}
                 </span>
@@ -814,14 +816,16 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     className="flex min-h-[46px] items-center gap-2 border-b border-border px-1 py-3"
                   >
                     <span className="text-body text-text">
-                      {humanizeMeasureName(metric.name)}
+                      {measureLabel(values.get(metric.name) ?? metric)}
                     </span>
                     <span className="grow" />
                     <span className="text-body tabular-nums text-text-2">
-                      {valueText(
-                        values.get(metric.name)?.value_cm,
-                        units.system,
-                      )}
+                      {values.has(metric.name)
+                        ? valueText(
+                            values.get(metric.name)?.value_cm,
+                            units.system,
+                          )
+                        : t("Not measured yet")}
                     </span>
                   </li>
                 ))}

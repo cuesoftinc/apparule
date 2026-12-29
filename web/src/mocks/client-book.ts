@@ -91,7 +91,8 @@ const id = (prefix: string) => `${prefix}-${uuid().slice(0, 8)}`;
 
 function effective(session: MeasurementSession) {
   const out = new Map<string, MeasurementSession["measurements"][number]>();
-  for (const m of session.measurements) out.set(m.name, m);
+  for (const m of session.measurements)
+    if (!m.not_for_tailor) out.set(m.name, m);
   return [...out.values()];
 }
 

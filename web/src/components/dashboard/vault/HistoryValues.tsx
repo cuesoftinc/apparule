@@ -14,7 +14,7 @@ import {
   type MeasurementSession,
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
-import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { UnitField } from "@/components/ui/FormFields";
@@ -33,6 +33,7 @@ import {
   valueText,
   type MeasureRead,
 } from "./vault-data";
+import { isFloorLength, MEASURE_HOWTO } from "./measure-howto";
 import { PillBadge } from "@/components/ui/StatusPill";
 
 /** The API holds a value to 10 to 200 cm (flows/vault.md §2). */
@@ -81,7 +82,7 @@ export interface HistoryValuesProps {
   /** Appends a tape value for one measure; rejects when it could not be saved. */
   onCorrect: (
     session: MeasurementSession,
-    correction: { name: string; value_cm: number },
+    correction: { name: string; value_cm: number; to_floor?: boolean },
   ) => Promise<void>;
 }
 
@@ -149,8 +150,9 @@ function ValueRow({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const name = humanizeMeasureName(read.name);
+  const name = measureLabel(read.current);
   const corrected = isCorrection(read.current);
+  const unread = read.current.not_for_tailor === true;
   const cm = textToCm(text, system);
   const range = advisoryRange(read.name, template);
   const blocking = text.trim() === "" ? undefined : correctionError(cm, system);
@@ -161,7 +163,7 @@ function ValueRow({
   const canSave = cm !== null && !blocking && !busy;
 
   const open = () => {
-    setText(cmToText(read.current.value_cm, system));
+    setText(unread ? "" : cmToText(read.current.value_cm, system));
     setFailed(false);
     onEdit(true);
   };
@@ -171,7 +173,11 @@ function ValueRow({
     setBusy(true);
     setFailed(false);
     try {
-      await onCorrect(session, { name: read.name, value_cm: round1(cm) });
+      await onCorrect(session, {
+        name: read.name,
+        value_cm: round1(cm),
+        ...(isFloorLength(read.name) ? { to_floor: true } : {}),
+      });
       onEdit(false);
     } catch {
       setFailed(true);
@@ -203,6 +209,11 @@ function ValueRow({
           invalid={blocking !== undefined}
           testId={`correct-${read.name}`}
         />
+        {MEASURE_HOWTO[read.name] ? (
+          <p className="text-caption text-text-2">
+            {t(MEASURE_HOWTO[read.name]!)}
+          </p>
+        ) : null}
         {blocking ? (
           <p role="alert" className="text-caption text-error">
             {blocking}
@@ -249,7 +260,7 @@ function ValueRow({
             </PillBadge>
           ) : null}
         </span>
-        {read.original ? (
+        {read.original && !read.original.not_for_tailor ? (
           <span
             data-testid={`original-${read.name}`}
             className="text-caption text-text-2"
@@ -261,7 +272,9 @@ function ValueRow({
         ) : null}
       </span>
       <span className="text-body tabular-nums text-text-2">
-        {valueText(read.current.value_cm, system)}
+        {unread
+          ? t("Not measured yet")
+          : valueText(read.current.value_cm, system)}
       </span>
       {canCorrect ? (
         <Button

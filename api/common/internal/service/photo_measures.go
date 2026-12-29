@@ -1,6 +1,11 @@
 package service
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
+	"github.com/cuesoftinc/apparule/api/common/internal/repository"
+)
 
 // photoTooFarOut are the measures a photo reads too far out for a tailor, women and men apart: the middle or the average error is 5.0 cm or
 // more (the error table of 29 December 2026, 307 made-up bodies against the tailor's definitions). They are never sent to a tailor from a
@@ -18,4 +23,29 @@ func photoUnsafe(template *string, name string) bool {
 		return slices.Contains(photoTooFarOut[*template], name)
 	}
 	return slices.Contains(photoTooFarOut["women"], name) || slices.Contains(photoTooFarOut["men"], name)
+}
+
+// tailorMarked is a set's values with every photo reading too far out for a tailor marked, one copied into a typed set included.
+func tailorMarked(row *repository.SessionRow) []model.Measurement {
+	out := make([]model.Measurement, len(row.Measurements))
+	for i, m := range row.Measurements {
+		switch {
+		case m.CopyOf != nil:
+			template := m.CopyOf
+			if *template == "" {
+				template = nil
+			}
+			m.NotForTailor = photoUnsafe(template, m.Name)
+		case row.Method != "manual" && m.Source != "manual_correction":
+			m.NotForTailor = photoUnsafe(row.Template, m.Name)
+		}
+		m.CopyOf = nil
+		out[i] = m
+	}
+	return out
+}
+
+// forTailor is a set's values without the marked ones: what a client book, a client's copy and an export hold.
+func forTailor(row *repository.SessionRow) []model.Measurement {
+	return slices.DeleteFunc(tailorMarked(row), func(m model.Measurement) bool { return m.NotForTailor })
 }

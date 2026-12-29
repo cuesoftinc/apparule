@@ -122,7 +122,7 @@ func latestOf(sessions []model.ClientSession) []model.Measurement {
 
 func clientSession(r *repository.SessionRow, source string) model.ClientSession {
 	out := model.ClientSession{ID: r.ID, Source: source, Method: r.Method, Status: r.Status, InputHeightCM: r.InputHeightCM,
-		Measurements: effectiveMeasurements(r.Measurements), CreatedAt: r.CreatedAt}
+		Measurements: effectiveMeasurements(forTailor(r)), CreatedAt: r.CreatedAt}
 	out.InputWeightKG = r.InputWeightKG
 	out.WeightMissing = weightMissing(r)
 	return out

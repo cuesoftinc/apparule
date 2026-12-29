@@ -36,7 +36,9 @@ export interface MeasureRead {
  * the pipeline rows and never overwrite them, so the latest correction is the
  * value in use and the pipeline read is kept as the original.
  */
-export function sessionReads(session: MeasurementSession): MeasureRead[] {
+export function sessionReads(
+  session: Pick<MeasurementSession, "measurements">,
+): MeasureRead[] {
   const order: string[] = [];
   const current = new Map<string, Measurement>();
   const original = new Map<string, Measurement>();
@@ -60,11 +62,13 @@ export function sessionReads(session: MeasurementSession): MeasureRead[] {
   });
 }
 
-/** The values in use for a session, one per measure. */
+/** The values in use for a session, one per measure; a photo reading too far out for a tailor is none. */
 export function currentMeasurements(
-  session: MeasurementSession,
+  session: Pick<MeasurementSession, "measurements">,
 ): Measurement[] {
-  return sessionReads(session).map((read) => read.current);
+  return sessionReads(session)
+    .map((read) => read.current)
+    .filter((m) => !m.not_for_tailor);
 }
 
 /** name to the newest value across the sessions given (newest first). */
@@ -81,22 +85,25 @@ export function latestByName(
 }
 
 /**
- * What the typed form may start with: values a person typed. A photo reading
- * left in the form would be saved as a typed one and lose its estimate label.
- * The API files a typed session's rows as "pipeline", so the session tells.
+ * What the typed form may start with: the newest value a person typed for each
+ * measure, kept when a later photo reads it too. A photo reading left in the
+ * form would be saved as a typed one and lose its estimate label. The API files
+ * a typed session's rows as "pipeline", so the session tells.
  */
-export function typedValuesCm(
-  values: Iterable<Measurement>,
-  sessions: readonly { id: string; method: string }[],
-): Record<string, number> {
-  const typed = new Set(
-    sessions.filter((s) => s.method === "manual").map((s) => s.id),
-  );
-  return Object.fromEntries(
-    [...values]
-      .filter((m) => isCorrection(m) || typed.has(m.session_id))
-      .map((m) => [m.name, m.value_cm]),
-  );
+export function typedValues(
+  newestFirst: readonly { method: string; measurements: Measurement[] }[],
+): { cm: Record<string, number>; toFloor: string[] } {
+  const cm: Record<string, number> = {};
+  const toFloor: string[] = [];
+  for (const session of newestFirst) {
+    for (const m of currentMeasurements(session)) {
+      if (session.method !== "manual" && !isCorrection(m)) continue;
+      if (cm[m.name] !== undefined) continue;
+      cm[m.name] = m.value_cm;
+      if (m.to_floor) toFloor.push(m.name);
+    }
+  }
+  return { cm, toFloor };
 }
 
 export function valueText(cm: number | undefined, system: UnitSystem): string {
