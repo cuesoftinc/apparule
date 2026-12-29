@@ -402,3 +402,61 @@ func TestAPhotoReadingIsHeldByTheListOfTodayToo(t *testing.T) {
 		}
 	}
 }
+
+// A photo reads a woman's shoulder to waist too far out: her page, an order, an export and a client book all hold it back, the men's list as before not.
+func TestShoulderToWaistIsHeldOnTheWomensListOnly(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := newVaultRig(t, e, "to-waist")
+	mine := r.customer.SelfCustomerID
+	values := map[string]float64{"shoulder_to_waist": 41, "hip": 100}
+	scan := r.add(mine, byPhoto, "complete", 1, values)
+	for _, list := range []string{"women", "men"} {
+		held := list == "women"
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE id = $1`, mine, list); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `UPDATE measurement_session SET template = $2 WHERE id = $1`, scan, list)
+			return err
+		})
+		set, err := e.s.Session(ctx, r.customer, scan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range set.Measurements {
+			if m.NotForTailor != (held && m.Name == "shoulder_to_waist") {
+				t.Errorf("%s: the page holds %s back = %v", list, m.Name, m.NotForTailor)
+			}
+		}
+		file, err := e.s.ExportSession(ctx, r.customer, scan, "csv", "cm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]), "shoulder_to_waist,"); got == held {
+			t.Errorf("%s: the export holds it = %v", list, got)
+		}
+		if !held {
+			continue
+		}
+		order, err := e.s.CreateRequest(ctx, r.customer, r.post, r.in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := sentValues(order.Snapshot.Values.Measurements); !slices.Equal(got, []sentValue{{"hip", "pipeline", 100}}) || !slices.Contains(order.Snapshot.Values.Missing, "shoulder_to_waist") {
+			t.Errorf("the order sends %v without %v", got, order.Snapshot.Values.Missing)
+		}
+		client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada", Template: &list})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.add(client.ID, byPhoto, "complete", 1, values)
+		book, err := e.s.Client(ctx, r.designer, client.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(book.Latest) != 1 || book.Latest[0].Name != "hip" {
+			t.Errorf("the client book holds %+v", book.Latest)
+		}
+	}
+}
