@@ -77,7 +77,7 @@ export default async function SignInPage({
               </span>
             </h1>
             <p className="text-body text-text-2">
-              {t("Precision measurement meets social fashion")}
+              {t("Measurement meets social fashion")}
             </p>
           </header>
 

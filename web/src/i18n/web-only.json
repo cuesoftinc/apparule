@@ -140,11 +140,11 @@
     "ar": "جارٍ التحميل…"
   },
   "webText0011": {
-    "en": "Precision measurement meets social fashion",
-    "fr": "La mesure précise rencontre la mode sociale",
-    "pt": "Medição precisa encontra a moda social",
-    "sw": "Upimaji sahihi hukutana na mitindo ya kijamii",
-    "ar": "القياس الدقيق يلتقي بالموضة الاجتماعية"
+    "en": "Measurement meets social fashion",
+    "fr": "La mesure rencontre la mode sociale",
+    "pt": "As medidas encontram a moda social",
+    "sw": "Vipimo vyakutana na mitindo ya kijamii",
+    "ar": "القياس يلتقي بالموضة الاجتماعية"
   },
   "webText0012": {
     "en": "or",
@@ -9422,11 +9422,11 @@
     "ar": "تعذّرت قراءة جسمك"
   },
   "webText1335": {
-    "en": "We couldn't read your measurements — retake in fitted clothes, arms slightly away, plain background",
-    "fr": "Nous n’avons pas pu lire vos mensurations — reprenez en vêtements ajustés, bras légèrement écartés, fond uni",
-    "pt": "Não conseguimos ler as tuas medidas — tira de novo com roupa justa, braços ligeiramente afastados e fundo liso",
-    "sw": "Hatukuweza kusoma vipimo vyako — piga tena ukiwa umevaa nguo zinazokubana, mikono mbali kidogo, mandharinyuma tupu",
-    "ar": "تعذّرت قراءة قياساتك — أعد الالتقاط بملابس ملتصقة وذراعين مبتعدتين قليلًا وخلفية سادة"
+    "en": "We couldn't read your measurements. Retake both photos in fitted clothes, on a floor that doesn't shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
+    "fr": "Nous n’avons pas pu lire vos mesures. Reprenez les deux photos en vêtements ajustés, sur un sol qui ne brille pas, les pieds entièrement visibles. Gardez cheveux et coiffe à plat, les bras légèrement écartés, sur fond uni.",
+    "pt": "Não conseguimos ler as tuas medidas. Tira de novo as duas fotos com roupa justa, num chão que não brilhe, com os pés inteiros à vista. Mantém o cabelo e o que usares na cabeça rentes, os braços um pouco afastados e um fundo liso.",
+    "sw": "Hatukuweza kusoma vipimo vyako. Piga tena picha zote mbili ukiwa na nguo zinazobana, kwenye sakafu isiyong’aa, miguu yako yote ikionekana. Laza nywele na kilemba, weka mikono mbali kidogo na utumie mandharinyuma tupu.",
+    "ar": "لم نتمكن من قراءة قياساتك. أعد التقاط الصورتين بملابس ضيقة، على أرضية غير لامعة، مع ظهور قدميك كاملتين. اجعل الشعر وغطاء الرأس مسطّحين، وأبعد ذراعيك قليلًا، واستخدم خلفية سادة."
   },
   "webText1336": {
     "en": "Whole body not in frame",
@@ -16029,12 +16029,12 @@
     "sw": "Vipimo vya kamera ni sahihi kwa kiasi gani?",
     "ar": "ما مدى دقة المقاسات المأخوذة بالكاميرا؟"
   },
-  "lnWeTargetWithin08": {
-    "en": "We target within ±0.8 in of a professional tape measure for most values. Good lighting and a full-body frame matter — the capture guide checks both, and you can correct any value manually.",
-    "fr": "Nous visons ±0,8 po d’un mètre ruban professionnel pour la plupart des valeurs. Une bonne lumière et un cadre en pied comptent — le guide de capture vérifie les deux, et vous pouvez corriger n’importe quelle valeur à la main.",
-    "pt": "O nosso objetivo é ficar a ±0.8 in de uma fita métrica profissional na maioria dos valores. Uma boa iluminação e um enquadramento do corpo inteiro contam — o guia de captura verifica ambos e podes corrigir qualquer valor manualmente.",
-    "sw": "Tunalenga kuwa ndani ya ±0.8 in ya utepe wa kitaalamu kwa vipimo vingi. Mwanga mzuri na picha ya mwili mzima ni muhimu — mwongozo wa kunasa hukagua yote mawili, na unaweza kurekebisha kipimo chochote kwa mkono.",
-    "ar": "نستهدف أن تكون القيم ضمن ±0.8 بوصة من شريط القياس المهني في معظمها. الإضاءة الجيدة وإطار يُظهر الجسم كاملًا مهمّان — ويفحصهما دليل الالتقاط، ويمكنك تصحيح أي قيمة يدويًا."
+  "lnMeasurementsAreEstimates": {
+    "en": "Measurements from photos are estimates. Check them with a tape before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
+    "fr": "Les mesures prises sur photo sont des estimations. Vérifiez-les au mètre ruban avant la coupe. Une bonne lumière et un cadre en pied aident, et vous pouvez corriger chaque valeur vous-même.",
+    "pt": "As medidas tiradas de fotos são estimativas. Confirma-as com uma fita métrica antes do corte. Uma boa iluminação e o corpo inteiro no enquadramento ajudam, e podes corrigir qualquer valor.",
+    "sw": "Vipimo kutoka kwenye picha ni makadirio. Vikague kwa utepe wa kupimia kabla ya kukata. Mwanga mzuri na picha ya mwili mzima husaidia, na unaweza kurekebisha kipimo chochote mwenyewe.",
+    "ar": "القياسات المأخوذة من الصور تقديرية. تحقق منها بشريط القياس قبل القص. تساعد الإضاءة الجيدة وظهور الجسم كاملًا، ويمكنك تصحيح أي قيمة بنفسك."
   },
   "lnWhatHappensToMyPhotos": {
     "en": "What happens to my photos?",

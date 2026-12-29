@@ -9,7 +9,7 @@ import type { MetadataRoute } from "next";
 // favicon.ico plus the 180×180 apple-icon.png.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Apparule — Two photos. A perfect fit.",
+    name: "Apparule",
     short_name: "Apparule",
     description:
       "Apparule turns two phone photos into a complete, private body-measurement profile. Follow designers, try a look on your own 3D body, and commission outfits sewn to your measurements.",

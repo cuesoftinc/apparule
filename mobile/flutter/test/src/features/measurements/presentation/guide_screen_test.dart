@@ -106,8 +106,8 @@ void main() {
     expect(find.text('Guide A-Z'), findsOneWidget);
     expect(
       find.text(
-        'How to take your body measurement accurately — two photos '
-        '(front and side) plus your height is all it takes.',
+        'How to take your body measurements: two photos (front and side) '
+        'plus your height.',
       ),
       findsOneWidget,
     );

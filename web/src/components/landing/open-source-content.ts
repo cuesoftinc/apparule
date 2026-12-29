@@ -86,7 +86,7 @@ export const FAQ = {
       id: "faq-1",
       question: N_("How accurate are camera measurements?"),
       answer: N_(
-        "We target within ±0.8 in of a professional tape measure for most values. Good lighting and a full-body frame matter — the capture guide checks both, and you can correct any value manually.",
+        "Measurements from photos are estimates. Check them with a tape before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
       ),
     },
     {

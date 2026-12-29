@@ -269,7 +269,7 @@
   "composerCaptionLabel": "Caption",
   "composerCaptionHint": "Tell customers about the piece — fabric, fit, occasion…",
   "composerSnapshotTitle": "Attach Measurement Snapshot",
-  "composerSnapshotHelper": "Posts carry the fit data this look was tailored for — buyers request with exact measurements.",
+  "composerSnapshotHelper": "Posts carry the fit data this look was tailored for — buyers request with their measurements.",
   "@composerSnapshotHelper": {
     "description": "C15 snapshot-attach card helper (canvas 551:4251) — the M-11 differentiator copy."
   },
@@ -471,13 +471,14 @@
     }
   },
   "guideStep1Title": "Guide A-Z",
-  "guideStep1Body1": "How to take your body measurement accurately — two photos (front and side) plus your height is all it takes.",
+  "guideStep1Body1": "How to take your body measurements: two photos (front and side) plus your height.",
   "@guideStep1Body1": {
     "description": "GuidePage step=intro body (canvas 529:2441 — two-photo canon, M-10)."
   },
   "guideStep2Title": "Get Ready",
   "guideStep2Body1": "Wear fitted clothes — loose fabric hides your shape. Tie long hair back.",
   "guideStep2Body2": "Bare feet on the floor — socks are fine.",
+  "guideStep2Body4": "Stand on a floor that doesn’t shine, and keep hair and headwear flat.",
   "guideStep2Body3": "Keep your clothes on — a photo that shows nudity can’t be used.",
   "@guideStep2Body3": {
     "description": "GuidePage step=ready clothing bullet: the upload gate's safety check refuses a measurement photo showing nudity (refused_unsafe)."
@@ -2027,7 +2028,7 @@
   "onboardingFeedBadge": "Fits You",
   "onboardingBodyEyebrow": "How It Works",
   "onboardingBodyTitle": "From Two Photos to Made to Measure",
-  "onboardingBodyBody": "No tape measure and no guessing a size. Your phone reads your measurements and each designer cuts to your numbers.",
+  "onboardingBodyBody": "No guessing a size. Your phone estimates your measurements, you confirm them with a tape, and each designer cuts to your numbers.",
   "onboardingBodyBadge": "3D Preview",
   "onboardingGarmentEyebrow": "Designer Sketches",
   "onboardingGarmentTitle": "Sketch to 3D Garment",
@@ -5124,7 +5125,7 @@
       }
     }
   },
-  "clientGuideStep1Body1": "How to take {name}’s body measurement accurately — two photos (front and side) plus their height is all it takes.",
+  "clientGuideStep1Body1": "How to take {name}’s body measurements: two photos (front and side) plus their height.",
   "@clientGuideStep1Body1": {
     "placeholders": {
       "name": {
@@ -6015,7 +6016,7 @@
   "measureDetailArmsSideOwn": "Keep arms straight down at your sides, then retake the side photo.",
   "measureDetailClientArmsFront": "Keep arms slightly away from their body",
   "measureDetailClientNotSide": "Turn their right side to the camera",
-  "measureDetailClientNotMeasurable": "We couldn’t read their measurements — retake in fitted clothes, arms slightly away, plain background",
+  "measureDetailClientNotMeasurable": "We couldn’t read their measurements. Retake both photos in fitted clothes, on a floor that doesn’t shine, with their whole feet showing. Ask for hair and headwear flat, arms slightly away and a plain background.",
   "measureHintNoBody": "Make sure your whole body is visible",
   "measureHintMultipleBodies": "Make sure you’re alone in frame",
   "measureHintPartialBody": "Include head to ankles",
@@ -6028,7 +6029,7 @@
   "measureHintArmsPosition": "Keep arms slightly away from your body",
   "measureHintTooFar": "Move closer — fill more of the frame",
   "measureHintNotSideProfile": "Turn your right side to the camera",
-  "measureHintNotMeasurable": "We couldn’t read your measurements — retake in fitted clothes, arms slightly away, plain background",
+  "measureHintNotMeasurable": "We couldn’t read your measurements. Retake both photos in fitted clothes, on a floor that doesn’t shine, with your whole feet showing. Wear hair and headwear flat, keep your arms slightly away and use a plain background.",
   "measureHintRefusedUnsafe": "This photo can’t be used for measuring. It may show nudity, violence or hateful symbols. Retake it in fitted clothes.",
   "measureHintArmsRelaxed": "Let your arms hang relaxed at your sides",
   "measureOptionCameraTitle": "Use your camera",
