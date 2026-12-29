@@ -33,6 +33,7 @@ export interface SessionRowProps {
 const METHOD_LABEL: Record<string, string> = {
   mediapipe_2d: N_("Scan"),
   mediapipe_2d_v2: N_("Scan"),
+  mediapipe_2d_v3: N_("Scan"),
   anny_fit_v1: N_("Scan"),
   smpl_v1: N_("Scan (3D)"),
   manual: N_("Manual"),
