@@ -406,9 +406,11 @@ func InsertExport(ctx context.Context, tx pgx.Tx, sessionID, workspaceID, format
 
 // ── Customers ───────────────────────────────────────────────────────────
 
+const customerTemplateSQL = `SELECT measurement_template FROM customer WHERE id = $1`
+
 func CustomerTemplate(ctx context.Context, tx pgx.Tx, customerID string) (*string, error) {
 	var t *string
-	err := tx.QueryRow(ctx, `SELECT measurement_template FROM customer WHERE id = $1`, customerID).Scan(&t)
+	err := tx.QueryRow(ctx, customerTemplateSQL, customerID).Scan(&t)
 	return t, translate(err)
 }
 

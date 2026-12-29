@@ -24,6 +24,8 @@ import type {
   NotificationKind,
   NotificationPrefs,
   PrivacyPrefs,
+  OrderMeasurement,
+  OrderMeasurements,
   OrderStatus,
   ParentConsentLink,
   PayoutBanks,
@@ -38,12 +40,14 @@ import type {
   ReviewPage,
   ReviewStatus,
   UnderReviewItem,
+  SnapshotValue,
   StaffDispute,
   ThreadMessage,
   UserSummary,
 } from "@/models";
 import { PARENT_CONSENT_NOTICES, canTransition, rateTotal } from "@/models";
 import { bodyChoiceOf } from "@/models/entities/account";
+import { MANUAL_TEMPLATES } from "@/models/entities/measurement";
 import { isLocale } from "@/i18n/config";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { CURRENCIES } from "@/lib/currencies.generated";
@@ -362,6 +366,13 @@ function id(prefix: string): string {
 }
 
 /** A shipped order confirms itself after 14 days (order-lifecycle.md §1). */
+/** Lengths an order never takes from a photo (api/common service/orders.go photoLengthsOff). */
+const PHOTO_LENGTHS_OFF = [
+  "shoulder",
+  "trouser_length",
+  "skirt_length",
+  "gown_length",
+];
 const AUTO_RELEASE_MS = 14 * 24 * 60 * 60 * 1000;
 
 interface MockReview extends Omit<Review, "mine" | "can_reply"> {
@@ -2127,6 +2138,62 @@ export class MockStore {
     );
   }
 
+  /** What an order takes from the vault, as api/common's orderMeasurements picks it (service/orders.go). */
+  orderMeasurements(
+    username: string,
+    picked?: MeasurementSession,
+  ): OrderMeasurements {
+    const account = this.accountByUsername(username);
+    const list = account.measurement_template
+      ? MANUAL_TEMPLATES[account.measurement_template].map((m) => m.name)
+      : [];
+    const typed = new Map<string, SnapshotValue>();
+    const photo = new Map<string, SnapshotValue>();
+    const complete = this.sessions
+      .filter((s) => s.customer_id === account.id && s.status === "complete")
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    for (const session of complete) {
+      for (const m of session.measurements) {
+        const isTyped =
+          session.method === "manual" || m.source === "manual_correction";
+        (isTyped ? typed : photo).set(m.name, {
+          name: m.name,
+          value_cm: m.value_cm,
+          source: isTyped ? "manual_correction" : "pipeline",
+          measured_at: session.created_at,
+        });
+      }
+    }
+    const named = [...new Set([...typed.keys(), ...photo.keys()])].sort();
+    for (const name of PHOTO_LENGTHS_OFF) photo.delete(name);
+    const rank = (name: string) =>
+      list.includes(name) ? list.indexOf(name) : list.length;
+    const measurements = named
+      .filter(
+        (name) =>
+          list.length === 0 ||
+          list.includes(name) ||
+          picked?.measurements.some((m) => m.name === name),
+      )
+      .sort((a, b) => rank(a) - rank(b))
+      .flatMap((name): OrderMeasurement[] => {
+        const own = typed.get(name);
+        const read = photo.get(name);
+        if (!own) return read ? [read] : [];
+        return [
+          read && (read.measured_at ?? "") > (own.measured_at ?? "")
+            ? { ...own, photo: read }
+            : own,
+        ];
+      });
+    return {
+      measurements,
+      missing: (list.length > 0 ? list : named).filter(
+        (name) => !measurements.some((m) => m.name === name),
+      ),
+    };
+  }
+
   sessionsFor(username: string): MeasurementSession[] {
     const account = this.accountByUsername(username);
     return this.sessions
@@ -2656,7 +2723,8 @@ export class MockStore {
     customerUsername: string,
     postId: string,
     input: {
-      session_id: string;
+      session_id?: string;
+      photo_measures?: string[];
       notes?: string;
       fabric?: string;
       colour?: string;
@@ -2686,10 +2754,19 @@ export class MockStore {
         409,
       );
     }
-    const session = this.sessions.find(
+    const picked = this.sessions.find(
       (s) => s.id === input.session_id && s.customer_id === customer.id,
     );
-    if (!session || session.status !== "complete") {
+    const values = this.orderMeasurements(
+      customerUsername,
+      picked,
+    ).measurements.map(({ photo, ...typed }) =>
+      photo && input.photo_measures?.includes(typed.name) ? photo : typed,
+    );
+    if (
+      (input.session_id && picked?.status !== "complete") ||
+      values.length === 0
+    ) {
       throw new MockApiError(
         "snapshot_invalid",
         "The selected measurement session is not usable",
@@ -2773,15 +2850,15 @@ export class MockStore {
         id: id("snap"),
         request_id: orderId,
         values: {
-          method: session.method,
-          measured_at: session.created_at,
+          method: values.some((v) => v.source === "pipeline")
+            ? "mediapipe_2d_v2"
+            : "manual",
+          measured_at: values
+            .map((v) => v.measured_at ?? "")
+            .sort()
+            .at(-1),
           // frozen copy — vault changes never mutate an order
-          measurements: session.measurements.map((m) => ({
-            name: m.name,
-            value_cm: m.value_cm,
-            source:
-              session.method === "manual" ? "manual_correction" : m.source,
-          })),
+          measurements: values,
         },
         created_at: now,
       },

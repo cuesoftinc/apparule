@@ -177,6 +177,7 @@ func apiRoutes(h *handler.Handlers) map[string]http.HandlerFunc {
 		"GET /api/v1/me/body/look":                       h.BodyLook,
 		"PUT /api/v1/me/body/look":                       h.SetBodyLook,
 		"GET /api/v1/me/sessions":                        h.Sessions,
+		"GET /api/v1/me/order-measurements":              h.OrderMeasurements,
 		"POST /api/v1/me/sessions":                       h.CreateSession,
 		"GET /api/v1/sessions/{id}":                      h.Session,
 		"DELETE /api/v1/sessions/{id}":                   h.DeleteSession,

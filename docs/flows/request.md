@@ -10,7 +10,7 @@
 
 | Step | Content | Validation | Errors |
 | --- | --- | --- | --- |
-| 1 · Measurements | vault snapshot picker: latest session preselected; freshness warning if >90d ("Measurements are 4 months old, retake?"), warning, not block; shows exactly which values will be shared | ≥1 measurement in selection; session must be `complete` | vault empty → redirect to vault flow with return-path |
+| 1 · Measurements | the values the order will send, each with how and when it was measured (`GET /me/order-measurements`); the measures with none are named with a way to add them, warning, not block; where a photo reading is newer than the typed value, either can be picked; freshness warning when every value is >90d | ≥1 value | vault empty → redirect to vault flow with return-path |
 | 2 · Details | notes (0–500 chars), budget (optional, ≥ post base price if designer set one, soft warning below), delivery address (recipient, phone, line1/2, city, state, frozen into `REQUEST.delivery` at submit, data-model §6.3), target date (≥ designer turnaround, soft warning) | notes length; date ≥ today+turnaround → else "Designer's typical turnaround is 14 days" warning | |
 | 3 · Review | outfit summary, snapshot values (expandable), notes, budget; legal line: accuracy disclaimer + "measurements shared only with this designer for this order" | —   | post deleted/designer deactivated since step 1 → `409 post_unavailable` → "This outfit is no longer available" + close |
 
@@ -27,8 +27,17 @@ Success: MI-10 confetti + "View order". Failure taxonomy:
 
 ## 2. Snapshot semantics (privacy-critical)
 
-- Snapshot is a **server-side frozen copy** created at submit — the client
-  sends a session id, never raw values.
+- Snapshot is a **server-side frozen copy** created at submit; the client
+  never sends raw values.
+- For each measure it takes the newest value the buyer typed, else the newest
+  read from photos, out of all their own saved sessions. Each value keeps its
+  source and date. `photo_measures` names those where the buyer picked a newer
+  photo reading over their typed value.
+- Only the buyer's own vault is read: never another account's, and never a
+  client's in a designer's book.
+- Shoulder, trouser, skirt and gown length are never taken from a photo: that
+  reading does not run between the points a tailor tapes. They count as not
+  measured until they are typed.
 - Designer sees values only from `requested` on, only for this order
   (order-lifecycle.md §2 matrix).
 - Withdrawing (`cancelled`) or `declined` requests: the snapshot's

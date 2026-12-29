@@ -76,14 +76,29 @@ export interface MeasurementSnapshot {
   values: {
     method?: string;
     measured_at?: string;
-    measurements: {
-      name: string;
-      value_cm: number;
-      /** Absent on orders placed before the source was recorded. */
-      source?: "pipeline" | "manual_correction";
-    }[];
+    measurements: SnapshotValue[];
   };
   created_at: string;
+}
+
+export interface SnapshotValue {
+  name: string;
+  value_cm: number;
+  /** Absent on orders placed before the source was recorded. */
+  source?: "pipeline" | "manual_correction";
+  /** When this value was typed or read; absent on earlier orders. */
+  measured_at?: string;
+}
+
+/** The value an order takes for one measure, and the newer photo reading its buyer can pick over an older typed one. */
+export interface OrderMeasurement extends SnapshotValue {
+  photo?: SnapshotValue;
+}
+
+/** What an order placed now takes from the vault (GET /me/order-measurements), and the measures with no value to send. */
+export interface OrderMeasurements {
+  measurements: OrderMeasurement[];
+  missing: string[];
 }
 
 export interface OrderEvent {

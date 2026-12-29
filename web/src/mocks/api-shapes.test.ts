@@ -202,6 +202,7 @@ const ROUTES: Record<string, Call> = {
   "v1/me/bookings": {},
   "v1/me/event-invites": {},
   "v1/me/measurement-shares": {},
+  "v1/me/order-measurements": {},
   "v1/me/saved": {},
   "v1/me/sessions": {},
   "v1/me/ship-from": { actor: DESIGNER },

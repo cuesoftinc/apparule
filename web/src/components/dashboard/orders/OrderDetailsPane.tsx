@@ -23,7 +23,7 @@ import {
   Truck,
 } from "@/components/icons";
 import { useOrder } from "@/controllers/use-orders";
-import { formatCm, formatMoney } from "@/lib/format";
+import { formatCm, formatMoney, isSameLocalDay } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { methodLabel } from "@/components/ui/SessionRow";
 import { regionName } from "@/models/entities/reference";
@@ -55,6 +55,12 @@ const GARMENT_LABEL: Record<string, string> = {
   skirt: N_("Skirt"),
   shirt: N_("Shirt"),
 };
+
+/** A value's own date, where it was measured on another day than the copy says. */
+function ownDate(at: string | undefined, copyAt: string | undefined): string {
+  if (!at || (copyAt && isSameLocalDay(at, copyAt))) return "";
+  return ` · ${format(new Date(at), "MMM d, yyyy")}`;
+}
 
 export function OrderDetailsPane({ orderId }: { orderId: string }) {
   const t = useT();
@@ -179,7 +185,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                   <SettingsRow
                     icon={Ruler}
                     title={humanizeMeasureName(m.name)}
-                    subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}${fromPhoto && m.source === "manual_correction" ? ` · ${t("Manual")}` : ""}`}
+                    subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}${fromPhoto && m.source === "manual_correction" ? ` · ${t("Manual")}` : ""}${ownDate(m.measured_at, measured_at)}`}
                   />
                 </li>
               ))}

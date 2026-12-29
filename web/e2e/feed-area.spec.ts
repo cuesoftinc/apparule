@@ -288,8 +288,7 @@ test.describe("desktop 1440", () => {
       .click();
     const dialog = page.getByRole("dialog", { name: "Request This Outfit" });
     await expect(dialog.getByText("New Request · 1 of 3")).toBeVisible();
-    await expect(dialog.getByText("Pick a Measurement Snapshot")).toBeVisible();
-    await dialog.getByRole("radio").first().click();
+    await expect(dialog.getByTestId("stepper-measures")).toBeVisible();
     await dialog.getByRole("button", { name: "Continue" }).click();
     await expect(dialog.getByText("New Request · 2 of 3")).toBeVisible();
     await dialog.getByRole("button", { name: "Back" }).click();

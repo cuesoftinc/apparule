@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { OrderChoice, Post } from "@/models";
-import { fixturePost, fixtureSession, daysAgo } from "@/components/ui/fixtures";
+import { fixturePost, daysAgo } from "@/components/ui/fixtures";
 import { orderAt } from "../orders/pane-test-utils";
 
 const useStepperMock = vi.fn();
@@ -38,16 +38,30 @@ import { RequestStepperSheet } from "./RequestStepperSheet";
 
 const post = fixturePost as Post;
 
+const TYPED = {
+  name: "waist",
+  value_cm: 84,
+  source: "manual_correction" as const,
+  measured_at: daysAgo(120),
+};
+const PHOTO = {
+  name: "waist",
+  value_cm: 78,
+  source: "pipeline" as const,
+  measured_at: daysAgo(5),
+};
+const KNEE = { ...PHOTO, name: "knee", value_cm: 37 };
+
 function stepper(extra = {}) {
   return {
     step: 0,
-    sessions: [fixtureSession],
-    sessionsLoading: false,
-    sessionsError: false,
-    reloadSessions: vi.fn(),
-    selectedSessionId: fixtureSession.id,
-    setSelectedSessionId: vi.fn(),
-    selectedSession: fixtureSession,
+    offered: [{ ...TYPED, photo: PHOTO }, KNEE],
+    missing: ["shoulder", "gown_length"],
+    measures: [TYPED, KNEE],
+    pickPhoto: vi.fn(),
+    measuresLoading: false,
+    measuresError: false,
+    reloadMeasures: vi.fn(),
     look: { fabrics: [], colours: [], takesRequests: true },
     details: {
       notes: "",
@@ -162,23 +176,49 @@ describe("RequestStepperSheet", () => {
     );
   });
 
-  it("step 1 lists the snapshots as radio rows with a freshness badge", async () => {
+  it("step 1 lists each value with how and when it was measured, and offers a newer photo reading", async () => {
+    window.localStorage.setItem("apparule.unit_system", "metric");
     const state = show();
-    expect(screen.getByText("Pick a Measurement Snapshot")).toBeInTheDocument();
     expect(screen.getByText("New Request · 1 of 3")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { checked: true })).toBeInTheDocument();
-    expect(screen.getByText("Active")).toBeInTheDocument();
+    const [waist, knee] = screen
+      .getByTestId("stepper-measures")
+      .querySelectorAll("li");
+    const day = (iso: string) =>
+      new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(
+        new Date(iso),
+      );
+    expect(waist).toHaveTextContent(`Manual · ${day(TYPED.measured_at)}`);
+    expect(knee).toHaveTextContent(`Scan · ${day(KNEE.measured_at)}`);
+    expect(knee.querySelector("button")).toBeNull();
+    expect(screen.getByTestId("photo-estimate")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Manual · 84.0 cm" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Scan · 78.0 cm" }),
+    );
+    expect(state.pickPhoto).toHaveBeenCalledWith("waist", true);
     await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(state.next).toHaveBeenCalledOnce();
+    window.localStorage.removeItem("apparule.unit_system");
+  });
+
+  it("step 1 names what is not measured yet, opens the capture for it and does not block", async () => {
+    show();
+    expect(screen.getByTestId("stepper-not-measured")).toHaveTextContent(
+      "Not measured yet: Shoulder, Gown length.",
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add Measurements" }),
+    );
+    expect(push).toHaveBeenCalledWith(
+      expect.stringContaining("/dashboard/measure?capture=1&next="),
+    );
   });
 
   it("step 1 warns about a snapshot over 90 days old", () => {
-    show(
-      stepper({
-        staleWarning: true,
-        sessions: [{ ...fixtureSession, created_at: daysAgo(120) }],
-      }),
-    );
+    show(stepper({ staleWarning: true }));
     expect(
       screen.getByText("This snapshot is over 90 days old"),
     ).toBeInTheDocument();
@@ -191,7 +231,7 @@ describe("RequestStepperSheet", () => {
 
   it("with no measurements the request opens the capture and comes back (R7)", () => {
     useStepperMock.mockReturnValue(
-      stepper({ sessions: [], selectedSession: null, canContinue: false }),
+      stepper({ offered: [], measures: [], canContinue: false }),
     );
     const onOpenChange = vi.fn();
     render(<RequestStepperSheet post={post} onOpenChange={onOpenChange} />);
@@ -276,7 +316,6 @@ describe("RequestStepperSheet", () => {
     );
     expect(screen.getByText("Review Your Request")).toBeInTheDocument();
     expect(screen.getByText("Snapshot · 2 values")).toBeInTheDocument();
-    expect(screen.getByText(/· Scan$/)).toBeInTheDocument();
     expect(screen.getByText(/AI-assisted/)).toBeInTheDocument();
     expect(screen.getByText("Kiki Adeyemi")).toBeInTheDocument();
     expect(screen.getByText("14 Adeola Odeku St, Lagos")).toBeInTheDocument();
@@ -288,14 +327,12 @@ describe("RequestStepperSheet", () => {
     expect(screen.getByLabelText("Snapshot values")).toBeInTheDocument();
   });
 
-  it("step 3 labels a manual snapshot Manual, drops the AI line and shows values in the chosen unit", async () => {
+  it("step 3 with typed values alone drops the AI line and shows them in the chosen unit", async () => {
     window.localStorage.setItem("apparule.unit_system", "metric");
-    const manual = { ...fixtureSession, method: "manual" as const };
-    show(stepper({ step: 2, selectedSession: manual }));
-    expect(screen.getByText(/· Manual$/)).toBeInTheDocument();
+    show(stepper({ step: 2, offered: [TYPED], measures: [TYPED] }));
     expect(screen.queryByText(/AI-assisted/)).toBeNull();
     await userEvent.click(screen.getByTestId("snapshot-toggle"));
-    expect(screen.getByText("42.5 cm")).toBeInTheDocument();
+    expect(screen.getByText("84.0 cm")).toBeInTheDocument();
     window.localStorage.removeItem("apparule.unit_system");
   });
 

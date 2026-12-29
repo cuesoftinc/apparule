@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -110,13 +111,16 @@ func (s *Services) attachShipment(ctx context.Context, tx pgx.Tx, o *repository.
 }
 
 type RequestInput struct {
-	SessionID   string          `json:"session_id"`
-	Notes       string          `json:"notes"`
-	Fabric      string          `json:"fabric"`
-	Colour      string          `json:"colour"`
-	BudgetCents *int64          `json:"budget_cents"`
-	TargetDate  *string         `json:"target_date"`
-	Delivery    *model.Delivery `json:"delivery"`
+	// SessionID is a set the buyer picked in an app that still asks for one: it must be theirs, but the order takes the newest values.
+	SessionID string `json:"session_id"`
+	// PhotoMeasures names the measures whose newer photo reading the buyer picked over the value they typed.
+	PhotoMeasures []string        `json:"photo_measures"`
+	Notes         string          `json:"notes"`
+	Fabric        string          `json:"fabric"`
+	Colour        string          `json:"colour"`
+	BudgetCents   *int64          `json:"budget_cents"`
+	TargetDate    *string         `json:"target_date"`
+	Delivery      *model.Delivery `json:"delivery"`
 }
 
 // CreateRequest submits a commission with a frozen measurement snapshot
@@ -158,7 +162,7 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// What the request is checked against is read in one round trip, and checked in the order it was read.
-		facts := repository.ReadRequestFacts(ctx, tx, p.AccountID, author.DesignerID, in.SessionID, postID)
+		facts := repository.ReadRequestFacts(ctx, tx, p.AccountID, p.SelfCustomerID, author.DesignerID, in.SessionID, postID)
 		if facts.DesignerErr != nil {
 			return facts.DesignerErr
 		}
@@ -177,8 +181,11 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return conflict("post_unavailable", "This designer isn't taking requests right now")
 		}
 		session := facts.Session
-		if facts.SessionErr != nil || session.CustomerID != p.SelfCustomerID || session.Status != "complete" {
+		if facts.SessionErr != nil || session != nil && (session.CustomerID != p.SelfCustomerID || session.Status != "complete") {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
+		}
+		if facts.ValuesErr != nil {
+			return facts.ValuesErr
 		}
 		if facts.CountErr != nil {
 			return facts.CountErr
@@ -197,7 +204,10 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// Frozen copy: later vault changes never mutate an order (§5).
-		values := model.SnapshotValues{Method: session.Method, MeasuredAt: session.CreatedAt, Measurements: latestValues(session.Method, session.Measurements)}
+		values := frozen(orderMeasurements(facts.Values, facts.Template, session), in.PhotoMeasures)
+		if len(values.Measurements) == 0 {
+			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
+		}
 		thumb := ""
 		if author.ThumbKey != nil {
 			thumb = *author.ThumbKey
@@ -311,23 +321,108 @@ func requestCurrency(f *repository.RequestFacts) (string, error) {
 	return setup.Currency, nil
 }
 
-// latestValues collapses corrections onto their measure: the snapshot
-// carries the value a tailor should use, one per name, in session order.
-// The vault files a typed session's rows as "pipeline" too, so its method
-// says they were typed.
-func latestValues(method string, ms []model.Measurement) []model.SnapshotValue {
-	index := map[string]int{}
-	out := []model.SnapshotValue{}
-	for _, m := range ms {
-		if method == "manual" {
-			m.Source = "manual_correction"
+// photoLengthsOff are the measures a photo reads between the wrong points: the shoulder joint to joint, not tip to tip, and the full lengths
+// to the ankle, not the floor. An order never takes them from a photo, old or new; they count as not measured until typed. A corrected reading
+// needs a new session method, and only that method may leave this list.
+var photoLengthsOff = []string{"shoulder", "trouser_length", "skirt_length", "gown_length"}
+
+// OrderMeasurements is GET /me/order-measurements: what the request form shows before it is sent, by the rule the order itself follows.
+func (s *Services) OrderMeasurements(ctx context.Context, p *Principal) (*model.OrderMeasurements, error) {
+	var values []repository.OrderValue
+	var template *string
+	err := s.as(ctx, p, func(tx pgx.Tx) (err error) {
+		values, template, err = repository.OrderValues(ctx, tx, p.SelfCustomerID)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := &model.OrderMeasurements{Measurements: orderMeasurements(values, template, nil), Missing: []string{}}
+	has := func(name string) bool {
+		return slices.ContainsFunc(out.Measurements, func(m model.OrderMeasurement) bool { return m.Name == name })
+	}
+	for _, name := range measureList(template) {
+		if !has(name) {
+			out.Missing = append(out.Missing, name)
 		}
-		if i, ok := index[m.Name]; ok {
-			out[i].ValueCM, out[i].Source = m.ValueCM, m.Source
+	}
+	// A list never chosen still names the lengths a photo gave and an order leaves out.
+	for _, v := range values {
+		if template == nil && !has(v.Name) && !slices.Contains(out.Missing, v.Name) {
+			out.Missing = append(out.Missing, v.Name)
+		}
+	}
+	return out, nil
+}
+
+// measureList is the names of a template's measures in its order, nil when none is chosen.
+func measureList(template *string) []string {
+	if template == nil {
+		return nil
+	}
+	var names []string
+	for _, m := range Templates[*template] {
+		names = append(names, m.Name)
+	}
+	return names
+}
+
+// orderMeasurements is what an order takes for each measure: the newest value its buyer typed, else the newest read from photos. A measure
+// outside the buyer's list is left out unless the picked session holds it: a list changed since would send another body's measures.
+func orderMeasurements(values []repository.OrderValue, template *string, picked *repository.SessionRow) []model.OrderMeasurement {
+	list := measureList(template)
+	rank := func(name string) int {
+		if i := slices.Index(list, name); i >= 0 {
+			return i
+		}
+		return len(list)
+	}
+	inPicked := func(name string) bool {
+		return picked != nil && slices.ContainsFunc(picked.Measurements, func(m model.Measurement) bool { return m.Name == name })
+	}
+	out := []model.OrderMeasurement{}
+	for _, v := range values {
+		if list != nil && rank(v.Name) == len(list) && !inPicked(v.Name) {
 			continue
 		}
-		index[m.Name] = len(out)
-		out = append(out, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM, Source: m.Source})
+		value := model.SnapshotValue{Name: v.Name, ValueCM: v.ValueCM, Source: "manual_correction", MeasuredAt: v.MeasuredAt}
+		if v.Typed {
+			out = append(out, model.OrderMeasurement{SnapshotValue: value})
+			continue
+		}
+		if slices.Contains(photoLengthsOff, v.Name) {
+			continue
+		}
+		value.Source = "pipeline"
+		// The values come by name, the typed one first.
+		if n := len(out); n > 0 && out[n-1].Name == v.Name {
+			if v.MeasuredAt.After(out[n-1].MeasuredAt) {
+				out[n-1].Photo = &value
+			}
+			continue
+		}
+		out = append(out, model.OrderMeasurement{SnapshotValue: value})
+	}
+	slices.SortStableFunc(out, func(a, b model.OrderMeasurement) int { return rank(a.Name) - rank(b.Name) })
+	return out
+}
+
+// frozen is the copy an order keeps: each value with its own source and date, and the photo reading where the buyer picked it. One value read
+// from photos names the whole copy a scan, which is what shows the estimate line on orders whose values carry no source.
+func frozen(ms []model.OrderMeasurement, photo []string) model.SnapshotValues {
+	out := model.SnapshotValues{Method: "manual", Measurements: []model.SnapshotValue{}}
+	for _, m := range ms {
+		v := m.SnapshotValue
+		if m.Photo != nil && slices.Contains(photo, m.Name) {
+			v = *m.Photo
+		}
+		if v.Source == "pipeline" {
+			out.Method = "mediapipe_2d_v2"
+		}
+		if v.MeasuredAt.After(out.MeasuredAt) {
+			out.MeasuredAt = v.MeasuredAt
+		}
+		out.Measurements = append(out.Measurements, v)
 	}
 	return out
 }

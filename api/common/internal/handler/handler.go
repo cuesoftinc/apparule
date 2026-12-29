@@ -176,6 +176,12 @@ func (h *Handlers) Sessions(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, out, err)
 }
 
+// OrderMeasurements is GET /me/order-measurements: the values an order placed now would send, and the measures with none.
+func (h *Handlers) OrderMeasurements(w http.ResponseWriter, r *http.Request) {
+	out, err := h.S.OrderMeasurements(r.Context(), principal(r))
+	h.respond(w, r, http.StatusOK, out, err)
+}
+
 // CreateSession is POST /me/sessions: tape values (method manual, with an
 // optional height and weight) are stored at once; a capture (input_height_cm) is created awaiting its
 // photos, which go to api/uploads with the returned ticket (§6.1).

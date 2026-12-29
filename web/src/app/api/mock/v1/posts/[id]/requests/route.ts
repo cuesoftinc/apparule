@@ -8,6 +8,7 @@ type Params = { params: Promise<{ id: string }> };
 
 interface RequestBody {
   session_id?: string;
+  photo_measures?: string[];
   notes?: string;
   fabric?: string;
   colour?: string;
@@ -28,7 +29,8 @@ export async function POST(request: Request, { params }: Params) {
       JSON.stringify(body),
       () =>
         store.createRequest(actor, id, {
-          session_id: body.session_id ?? "",
+          session_id: body.session_id,
+          photo_measures: body.photo_measures,
           notes: body.notes,
           fabric: body.fabric,
           colour: body.colour,

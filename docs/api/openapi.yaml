@@ -354,6 +354,8 @@ paths:
         "409": { description: template_required (A-10b) }
         "429": { description: "rate_limited (captures 10/min, 100/day; uploads 100 MB/day)" }
     get: { tags: [vault], summary: "Own vault: complete and pending_save sessions, newest first", parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }], responses: { "200": { description: Sessions page } } }
+  /api/v1/me/order-measurements:
+    get: { tags: [vault], summary: "What an order placed now would send from the caller's own vault: each measure's newest typed value, else its newest photo reading", responses: { "200": { description: Order measurements, content: { application/json: { schema: { $ref: "#/components/schemas/OrderMeasurements" } } } } } }
   /api/v1/uploads:
     post:
       tags: [uploads]
@@ -3418,11 +3420,35 @@ components:
                 max_files: { type: integer }
                 max_bytes: { type: integer }
                 expires_at: { type: string, format: date-time }
+    SnapshotValue:
+      type: object
+      required: [name, value_cm]
+      properties:
+        name: { type: string }
+        value_cm: { type: number }
+        source: { type: string, description: "pipeline (read from photos) or manual_correction (typed)" }
+        measured_at: { type: string, format: date-time }
+    OrderMeasurement:
+      type: object
+      required: [name, value_cm]
+      properties:
+        name: { type: string }
+        value_cm: { type: number }
+        source: { type: string, description: "pipeline (read from photos) or manual_correction (typed)" }
+        measured_at: { type: string, format: date-time }
+        photo: { $ref: "#/components/schemas/SnapshotValue" }
+    OrderMeasurements:
+      type: object
+      required: [measurements, missing]
+      properties:
+        measurements: { type: array, description: "photo is a newer photo reading the buyer can pick over the typed value", items: { $ref: "#/components/schemas/OrderMeasurement" } }
+        missing: { type: array, description: "the measures of the buyer's list with no value to send, the lengths a photo cannot give included", items: { type: string } }
     RequestCreate:
       type: object
-      required: [session_id, delivery]
+      required: [delivery]
       properties:
-        session_id: { type: string, description: vault session snapshotted server-side }
+        session_id: { type: string, description: "optional: a vault session the buyer picked, refused unless it is theirs and saved. The order takes the newest value of each measure whichever it is" }
+        photo_measures: { type: array, items: { type: string }, description: "measures whose newer photo reading is sent instead of the typed value (GET /me/order-measurements)" }
         notes: { type: string, maxLength: 500 }
         fabric: { type: string, description: "the fabric asked for: one of the look's fabric names when it offers some (else 422 choice_invalid), free text otherwise" }
         colour: { type: string, description: "the colour asked for: one of the look's colour names when it offers some (else 422 choice_invalid), free text otherwise" }
@@ -3959,7 +3985,7 @@ components:
           properties:
             id: { type: string, format: uuid }
             request_id: { type: string, format: uuid }
-            values: { type: object, required: [measurements], properties: { method: { type: string }, measured_at: { type: string, format: date-time }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number }, source: { type: string, description: "pipeline (read from photos) or manual_correction (typed); absent on orders placed before 29 December 2026" } } } } } }
+            values: { type: object, required: [measurements], properties: { method: { type: string }, measured_at: { type: string, format: date-time }, measurements: { type: array, items: { type: object, required: [name, value_cm], properties: { name: { type: string }, value_cm: { type: number }, source: { type: string, description: "pipeline (read from photos) or manual_correction (typed); absent on orders placed before 29 December 2026" }, measured_at: { type: string, format: date-time, description: "when this value was typed or read; absent on earlier orders" } } } } } }
             created_at: { type: string, format: date-time }
         events: { type: array, items: { type: object, required: [id, request_id, kind, actor, created_at], properties: { id: { type: string, format: uuid }, request_id: { type: string, format: uuid }, kind: { type: string }, actor: { type: string }, created_at: { type: string, format: date-time } } } }
         payment:
