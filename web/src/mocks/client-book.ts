@@ -16,10 +16,14 @@ import type {
   MeasurementShare,
   ShareStatus,
 } from "@/models/entities/client-book";
-import type { MeasurementSession } from "@/models/entities/measurement";
+import type {
+  MeasurementSession,
+  MeasurementTemplate,
+} from "@/models/entities/measurement";
 import type { Account, CommissionRequest, Notification } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { MockApiError } from "./http";
+import { tailorMarked } from "./photo-measures";
 import { daysAgo } from "./seed";
 
 interface MockClient {
@@ -52,6 +56,7 @@ interface MockShare {
 export interface BookHost {
   accountByUsername(username: string): Account;
   sessions: MeasurementSession[];
+  listOf(session: MeasurementSession): MeasurementTemplate | null;
   orders: CommissionRequest[];
   accounts: Account[];
   notifications: Notification[];
@@ -89,9 +94,12 @@ interface MockConsent {
 
 const id = (prefix: string) => `${prefix}-${uuid().slice(0, 8)}`;
 
-function effective(session: MeasurementSession) {
+function effective(
+  session: MeasurementSession,
+  list: MeasurementTemplate | null,
+) {
   const out = new Map<string, MeasurementSession["measurements"][number]>();
-  for (const m of session.measurements)
+  for (const m of tailorMarked(session, list).measurements)
     if (!m.not_for_tailor) out.set(m.name, m);
   return [...out.values()];
 }
@@ -289,6 +297,10 @@ export class ClientBook {
     return sh && sh.status === "active" ? sh.account : null;
   }
 
+  listOf(clientId: string): MeasurementTemplate | null {
+    return this.clients.find((c) => c.id === clientId)?.template ?? null;
+  }
+
   private sessionsOf(c: MockClient): ClientSession[] {
     const own = this.host.sessions
       .filter(
@@ -324,7 +336,7 @@ export class ClientBook {
       status: s.status === "pending_save" ? "pending_save" : "complete",
       input_height_cm: s.input_height_cm,
       input_weight_kg: this.weights.get(s.id) ?? null,
-      measurements: effective(s),
+      measurements: effective(s, this.host.listOf(s)),
       created_at: s.created_at,
     };
   }

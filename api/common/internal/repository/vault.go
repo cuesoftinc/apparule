@@ -17,22 +17,24 @@ type SessionRow struct {
 	model.Session
 	WorkspaceID string
 	Template    *string
-	QCCode      *string
-	QCPose      *string
-	Attempt     int
-	Processing  *time.Time
-	ResentAt    *time.Time
+	// ListNow is the measure list its person fills now, nil when none is chosen.
+	ListNow    *string
+	QCCode     *string
+	QCPose     *string
+	Attempt    int
+	Processing *time.Time
+	ResentAt   *time.Time
 }
 
 const sessionCols = `s.id, s.workspace_id, s.customer_id, s.method, s.input_height_cm::float8, s.input_weight_kg::float8, s.status, s.template,
-	s.qc_code, s.qc_pose, s.error_code, s.attempt, s.pipeline_meta, s.processing_since, s.resent_at, s.created_at`
+	(SELECT c.measurement_template FROM customer c WHERE c.id = s.customer_id), s.qc_code, s.qc_pose, s.error_code, s.attempt, s.pipeline_meta, s.processing_since, s.resent_at, s.created_at`
 
 // scanSession reads sessionCols, then any further columns into extra.
 func scanSession(r pgx.Row, extra ...any) (*SessionRow, error) {
 	var s SessionRow
 	var meta []byte
 	err := r.Scan(append([]any{&s.ID, &s.WorkspaceID, &s.CustomerID, &s.Method, &s.InputHeightCM, &s.InputWeightKG, &s.Status, &s.Template,
-		&s.QCCode, &s.QCPose, &s.ErrorCode, &s.Attempt, &meta, &s.Processing, &s.ResentAt, &s.CreatedAt}, extra...)...)
+		&s.ListNow, &s.QCCode, &s.QCPose, &s.ErrorCode, &s.Attempt, &meta, &s.Processing, &s.ResentAt, &s.CreatedAt}, extra...)...)
 	if err != nil {
 		return nil, translate(err)
 	}

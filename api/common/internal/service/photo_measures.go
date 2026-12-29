@@ -16,13 +16,16 @@ var photoTooFarOut = map[string][]string{
 	"men":   {"shoulder", "thigh", "shin", "waist_to_knee", "trouser_length", "sleeve_length", "neck"},
 }
 
-// photoUnsafe says whether a photo's reading of a measure is too far out for a tailor. template is the list the session was measured against;
-// a session that names none is held to both lists.
-func photoUnsafe(template *string, name string) bool {
-	if template != nil {
-		return slices.Contains(photoTooFarOut[*template], name)
+// photoUnsafe says whether a photo's reading of a measure is too far out for a tailor: on the list it was scanned against, or on the list its
+// person fills now. Either list refuses it; one that isn't known counts as both.
+func photoUnsafe(scanned, now *string, name string) bool {
+	refuses := func(list *string) bool {
+		if list != nil {
+			return slices.Contains(photoTooFarOut[*list], name)
+		}
+		return slices.Contains(photoTooFarOut["women"], name) || slices.Contains(photoTooFarOut["men"], name)
 	}
-	return slices.Contains(photoTooFarOut["women"], name) || slices.Contains(photoTooFarOut["men"], name)
+	return refuses(scanned) || refuses(now)
 }
 
 // tailorMarked is a set's values with every photo reading too far out for a tailor marked, one copied into a typed set included.
@@ -35,9 +38,9 @@ func tailorMarked(row *repository.SessionRow) []model.Measurement {
 			if *template == "" {
 				template = nil
 			}
-			m.NotForTailor = photoUnsafe(template, m.Name)
+			m.NotForTailor = photoUnsafe(template, row.ListNow, m.Name)
 		case row.Method != "manual" && m.Source != "manual_correction":
-			m.NotForTailor = photoUnsafe(row.Template, m.Name)
+			m.NotForTailor = photoUnsafe(row.Template, row.ListNow, m.Name)
 		}
 		m.CopyOf = nil
 		out[i] = m

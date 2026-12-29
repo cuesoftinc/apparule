@@ -58,6 +58,7 @@ import { ClientBook } from "./client-book";
 import { MoneyOutcomes } from "./money-outcomes";
 import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
+import { noteScan, photoUnsafe, tailorMarked } from "./photo-measures";
 import { inCategory, type PostCategory } from "./post-category";
 import { modelTagsFor } from "./model-tags";
 import { withOrderContract, withPaymentContract } from "./contract-defaults";
@@ -366,12 +367,6 @@ function id(prefix: string): string {
 }
 
 /** A shipped order confirms itself after 14 days (order-lifecycle.md §1). */
-/** Measures an order never takes from a photo (api/common service/photo_measures.go photoTooFarOut). */
-const PHOTO_TOO_FAR_OUT = new Set([
-  ...["shoulder", "under_bust", "waist", "half_length", "waist_to_knee"],
-  ...["gown_length", "skirt_length", "trouser_length", "thigh"],
-  ...["sleeve_length", "sleeve_width", "shin", "neck"],
-]);
 const AUTO_RELEASE_MS = 14 * 24 * 60 * 60 * 1000;
 
 interface MockReview extends Omit<Review, "mine" | "can_reply"> {
@@ -581,18 +576,15 @@ function requireConsent(account: Account): void {
 }
 
 /** A session as model.Session answers it: the weight it was taken with, always on the wire. */
-/** Marks what a photo reads too far out for a tailor, as api/common does (service/photo_measures.go tailorMarked). */
-function markUnsafe(s: MeasurementSession): MeasurementSession {
-  if (s.method === "manual") return s;
-  for (const m of s.measurements) {
-    if (m.source === "pipeline" && PHOTO_TOO_FAR_OUT.has(m.name))
-      m.not_for_tailor = true;
-  }
-  return s;
-}
-
-function sessionOut(s: MeasurementSession): MeasurementSession {
-  return deepClone({ input_weight_kg: null, weight_missing: false, ...s });
+function sessionOut(
+  s: MeasurementSession,
+  list: MeasurementTemplate | null,
+): MeasurementSession {
+  return deepClone({
+    input_weight_kg: null,
+    weight_missing: false,
+    ...tailorMarked(s, list),
+  });
 }
 
 export class MockStore {
@@ -600,7 +592,7 @@ export class MockStore {
   designers: DesignerProfile[] = deepClone(seedDesigners);
   posts: Post[] = deepClone(seedPosts);
   comments: Comment[] = deepClone(seedComments);
-  sessions: MeasurementSession[] = deepClone(seedSessions).map(markUnsafe);
+  sessions: MeasurementSession[] = deepClone(seedSessions);
   orders: CommissionRequest[] = deepClone(seedOrders).map(withOrderContract);
   messages: ThreadMessage[] = deepClone(seedThreadMessages);
   notifications: Notification[] = deepClone(seedNotifications);
@@ -2158,6 +2150,9 @@ export class MockStore {
       : [];
     const typed = new Map<string, SnapshotValue>();
     const photo = new Map<string, SnapshotValue>();
+    const all = new Set<string>();
+    const unsafe = (set: MeasurementSession, name: string) =>
+      photoUnsafe(set.id, account.measurement_template, name);
     const complete = this.sessions
       .filter((s) => s.customer_id === account.id && s.status === "complete")
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -2165,6 +2160,8 @@ export class MockStore {
       for (const m of session.measurements) {
         const isTyped =
           session.method === "manual" || m.source === "manual_correction";
+        all.add(m.name);
+        if (!isTyped && unsafe(session, m.name)) continue;
         (isTyped ? typed : photo).set(m.name, {
           name: m.name,
           value_cm: m.value_cm,
@@ -2174,13 +2171,12 @@ export class MockStore {
         });
       }
     }
-    const named = [...new Set([...typed.keys(), ...photo.keys()])].sort();
-    for (const name of PHOTO_TOO_FAR_OUT) photo.delete(name);
+    const named = [...all].sort();
     // The picked set's own values stand, a photo reading too far out apart.
     for (const m of picked?.measurements ?? []) {
       const isTyped =
         picked?.method === "manual" || m.source === "manual_correction";
-      if (!isTyped && PHOTO_TOO_FAR_OUT.has(m.name)) continue;
+      if (picked && !isTyped && unsafe(picked, m.name)) continue;
       if (!isTyped) typed.delete(m.name);
       (isTyped ? typed : photo).set(m.name, {
         name: m.name,
@@ -2218,6 +2214,14 @@ export class MockStore {
     };
   }
 
+  /** The measure list the person of a set fills now: the account's own, or their entry's in a client book. */
+  listOf(session: MeasurementSession): MeasurementTemplate | null {
+    const owner = this.accounts.find((a) => a.id === session.customer_id);
+    return owner
+      ? owner.measurement_template
+      : this.clientBook.listOf(session.customer_id);
+  }
+
   sessionsFor(username: string): MeasurementSession[] {
     const account = this.accountByUsername(username);
     return this.sessions
@@ -2226,7 +2230,7 @@ export class MockStore {
         (a, b) =>
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
       )
-      .map(sessionOut);
+      .map((s) => sessionOut(s, account.measurement_template));
   }
 
   createManualSession(
@@ -2384,8 +2388,9 @@ export class MockStore {
       weight_missing: input.input_weight_kg == null,
       created_at: new Date().toISOString(),
     };
-    this.sessions.unshift(markUnsafe(session));
-    return deepClone(session);
+    noteScan(sessionId, template);
+    this.sessions.unshift(session);
+    return sessionOut(session, template);
   }
 
   /** "Save to vault" — flips pending_save → complete (flows/vault.md §1). */
@@ -2403,7 +2408,7 @@ export class MockStore {
       );
     }
     session.status = "complete";
-    return deepClone(session);
+    return sessionOut(session, this.listOf(session));
   }
 
   /**
@@ -2457,7 +2462,7 @@ export class MockStore {
     );
     // cross-tenant access reads as not_found, never 403 (openapi.yaml)
     if (!session) throw new MockApiError("not_found", "Session not found", 404);
-    return sessionOut(session);
+    return sessionOut(session, this.listOf(session));
   }
 
   appendCorrections(
@@ -2489,7 +2494,7 @@ export class MockStore {
         ...(c.to_floor ? { to_floor: true } : {}),
       });
     }
-    return deepClone(session);
+    return sessionOut(session, this.listOf(session));
   }
 
   deleteSession(sessionId: string, username: string): void {

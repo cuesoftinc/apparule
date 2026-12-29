@@ -427,7 +427,7 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 		into := typed
 		if !v.Typed {
 			readings[v.Name] = append(readings[v.Name], v)
-			if photoUnsafe(v.Template, v.Name) {
+			if photoUnsafe(v.Template, template, v.Name) {
 				continue
 			}
 			out.Source, into = "pipeline", photo

@@ -303,3 +303,102 @@ func TestACorrectedTypedValueIsNoCopyOfAPhotoReading(t *testing.T) {
 		t.Errorf("the order sends %+v", form.Measurements)
 	}
 }
+
+// A waist read on the men's list went to a tailor after the buyer changed to the women's list, which refuses it (staging, 29 Dec 2026).
+// Either list holds a photo reading back: on the page, the order, an export and in a client book.
+func TestAPhotoReadingIsHeldByTheListOfTodayToo(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := newVaultRig(t, e, "switched")
+	mine := r.customer.SelfCustomerID
+	change := func(sql string, args ...any) {
+		t.Helper()
+		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, sql, args...)
+			return err
+		})
+	}
+	scannedOnMen := func(person string) string {
+		id := r.add(person, byPhoto, "complete", 1, map[string]float64{"waist": 82, "hip": 100})
+		change(`UPDATE measurement_session SET template = 'men' WHERE id = $1`, id)
+		return id
+	}
+	fills := func(person, list string) {
+		change(`UPDATE customer SET measurement_template = $2 WHERE id = $1`, person, list)
+	}
+	scan := scannedOnMen(mine)
+	copied := r.add(mine, "manual", "complete", 2, map[string]float64{"waist": 82.1})
+
+	// check reads the waist everywhere it is judged: counts is the value an order takes, 0 for none.
+	check := func(when string, counts float64, held bool) {
+		t.Helper()
+		for _, id := range []string{scan, copied} {
+			set, err := e.s.Session(ctx, r.customer, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range set.Measurements {
+				if m.Name == "waist" && m.NotForTailor != held {
+					t.Errorf("%s: the page holds the waist of a %s set back = %v", when, set.Method, m.NotForTailor)
+				}
+			}
+		}
+		form, err := e.s.OrderMeasurements(ctx, r.customer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var waist float64
+		for _, m := range form.Measurements {
+			if m.Name == "waist" {
+				waist = m.ValueCM
+				if m.Photo != nil && held {
+					t.Errorf("%s: the form offers the photo's waist %v", when, m.Photo.ValueCM)
+				}
+			}
+		}
+		if waist != counts || slices.Contains(form.Missing, "waist") != (counts == 0) {
+			t.Errorf("%s: an order takes the waist %v and misses %v, want %v", when, waist, form.Missing, counts)
+		}
+		file, err := e.s.ExportSession(ctx, r.customer, scan, "csv", "cm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]), "waist,"); got == held {
+			t.Errorf("%s: the export holds the waist = %v", when, got)
+		}
+	}
+	fills(mine, "men")
+	check("on the men's list", 82, false)
+	fills(mine, "women")
+	check("changed to the women's list", 0, true)
+	order, err := e.s.CreateRequest(ctx, r.customer, r.post, r.in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := sentValues(order.Snapshot.Values.Measurements); !slices.Equal(got, []sentValue{{"hip", "pipeline", 100}}) || !slices.Contains(order.Snapshot.Values.Missing, "waist") {
+		t.Errorf("the order sends %v without %v", got, order.Snapshot.Values.Missing)
+	}
+	fills(mine, "men")
+	check("back on the men's list", 82, false)
+	change(`UPDATE measurement_session SET template = 'women' WHERE id = $1`, scan)
+	check("scanned on the women's list, now on the men's", 0, true)
+	r.add(mine, "manual", "complete", 3, map[string]float64{"waist": 90})
+	fills(mine, "women")
+	check("typed", 90, true)
+
+	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scannedOnMen(client.ID)
+	for list, want := range map[string]int{"men": 2, "women": 1} {
+		fills(client.ID, list)
+		book, err := e.s.Client(ctx, r.designer, client.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(book.Latest) != want {
+			t.Errorf("the book of a client on the %s's list holds %+v", list, book.Latest)
+		}
+	}
+}

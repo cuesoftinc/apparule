@@ -104,7 +104,10 @@ export function VaultView({
     void vault.refresh();
     if (backTo) router.push(backTo);
   });
-  const pending = capture.pending;
+  // The vault's copy of an unsaved result is the newer one: it is read again when the measurement set changes.
+  const held = capture.pending;
+  const pending =
+    held && (vault.sessions.find((s) => s.id === held.id) ?? held);
 
   // A result measured but not saved before a reload is shown again, once.
   const restored = useRef(false);
@@ -156,17 +159,40 @@ export function VaultView({
         }
       : null;
 
+  // Saves of the measurement set run one after another, so the last choice is the one that stays; `list` is the last one saved here.
+  const listSaves = useRef<{
+    running: Promise<unknown>;
+    list: MeasurementTemplate | null;
+    taps: number;
+  }>({ running: Promise.resolve(), list: null, taps: 0 });
+
   /** A scan or a tape session reads against the profile's measurement set. */
-  const ensureTemplate = async (): Promise<boolean> => {
-    if (account?.measurement_template === template) return true;
-    try {
-      await accountRepo.updateMe({ measurement_template: template });
-      await refreshAccount();
-      return true;
-    } catch {
-      showToast({ kind: "error", message: N_("Couldn’t save your choice") });
-      return false;
-    }
+  const ensureTemplate = (list = template): Promise<boolean> => {
+    const saves = listSaves.current;
+    const save = saves.running.then(async () => {
+      if ((saves.list ?? account?.measurement_template) === list) return true;
+      try {
+        await accountRepo.updateMe({ measurement_template: list });
+        saves.list = list;
+        await refreshAccount();
+        return true;
+      } catch {
+        showToast({ kind: "error", message: N_("Couldn’t save your choice") });
+        return saves.list === list;
+      }
+    });
+    saves.running = save;
+    return save;
+  };
+
+  /** The chosen set is the person's list, which orders follow; which photo readings count depends on it. */
+  const chooseTemplate = async (list: MeasurementTemplate) => {
+    setTab(list);
+    const tap = ++listSaves.current.taps;
+    const saved = await ensureTemplate(list);
+    if (tap !== listSaves.current.taps) return;
+    if (!saved) setTab(listSaves.current.list);
+    else await vault.refresh();
   };
 
   const exportSession = (session: MeasurementSession, format: "csv" | "pdf") =>
@@ -462,7 +488,7 @@ export function VaultView({
           <div className="flex min-w-0 flex-col gap-3">
             <MeasurementsPanel
               template={template}
-              onTemplateChange={setTab}
+              onTemplateChange={(list) => void chooseTemplate(list)}
               system={units.system}
               onSystemChange={units.setSystem}
               values={values}
