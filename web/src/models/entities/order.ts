@@ -77,6 +77,8 @@ export interface MeasurementSnapshot {
     method?: string;
     measured_at?: string;
     measurements: SnapshotValue[];
+    /** Measures of the buyer's list the order was placed without; absent on earlier orders. */
+    missing?: string[];
   };
   created_at: string;
 }

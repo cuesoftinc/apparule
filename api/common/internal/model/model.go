@@ -553,6 +553,8 @@ type SnapshotValues struct {
 	Method       string          `json:"method,omitempty"`
 	MeasuredAt   time.Time       `json:"measured_at,omitzero"`
 	Measurements []SnapshotValue `json:"measurements"`
+	// Missing names the measures of the buyer's list the order was placed without; absent on earlier orders.
+	Missing []string `json:"missing,omitempty"`
 }
 
 type Snapshot struct {

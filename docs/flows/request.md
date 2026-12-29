@@ -44,6 +44,9 @@ Success: MI-10 confetti + "View order". Failure taxonomy:
 - A value in a typed set saved before 8 January 2027 that only repeats an
   earlier photo reading of the same vault counts as that photo reading: the
   website's typed form used to open filled in with them.
+- The copy also names the measures of the buyer's list it goes without
+  (`missing`), and the order's details show them as not measured yet. An order
+  placed before this was recorded says nothing about it.
 - Designer sees values only from `requested` on, only for this order
   (order-lifecycle.md §2 matrix).
 - Withdrawing (`cancelled`) or `declined` requests: the snapshot's

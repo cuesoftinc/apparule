@@ -114,7 +114,7 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
       order.shipping?.status ?? "",
     ) &&
     ["requested", "quoted", "paid", "in_progress"].includes(order.status);
-  const { measurements, measured_at, method } = order.snapshot.values;
+  const { measurements, measured_at, method, missing } = order.snapshot.values;
   // Older orders say only how the whole set was measured, not each value.
   const fromPhoto = measurements.some((m) =>
     m.source ? m.source === "pipeline" : method !== "manual",
@@ -190,6 +190,16 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
                 </li>
               ))}
             </ul>
+            {missing?.length ? (
+              <p
+                data-testid="snapshot-missing"
+                className="px-page py-2 text-body text-text"
+              >
+                {t("Not measured yet: {names}.", {
+                  names: missing.map(humanizeMeasureName).join(", "),
+                })}
+              </p>
+            ) : null}
             <AccuracyDisclaimer className="px-page py-2" />
           </>
         )}

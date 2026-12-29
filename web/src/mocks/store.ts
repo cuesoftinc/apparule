@@ -2769,10 +2769,8 @@ export class MockStore {
     const picked = this.sessions.find(
       (s) => s.id === input.session_id && s.customer_id === customer.id,
     );
-    const values = this.orderMeasurements(
-      customerUsername,
-      picked,
-    ).measurements.map(({ photo, ...typed }) =>
+    const taken = this.orderMeasurements(customerUsername, picked);
+    const values = taken.measurements.map(({ photo, ...typed }) =>
       photo && input.photo_measures?.includes(typed.name) ? photo : typed,
     );
     if (
@@ -2871,6 +2869,7 @@ export class MockStore {
             .at(-1),
           // frozen copy — vault changes never mutate an order
           measurements: values,
+          ...(taken.missing.length > 0 ? { missing: taken.missing } : {}),
         },
         created_at: now,
       },

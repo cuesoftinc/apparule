@@ -206,7 +206,9 @@ func (s *Services) CreateRequest(ctx context.Context, p *Principal, postID strin
 			return err
 		}
 		// Frozen copy: later vault changes never mutate an order (§5).
-		values := frozen(orderMeasurements(facts.Values, facts.Template, in.SessionID), in.PhotoMeasures)
+		taken := orderMeasurements(facts.Values, facts.Template, in.SessionID)
+		values := frozen(taken, in.PhotoMeasures)
+		values.Missing = missingMeasures(taken, facts.Values, facts.Template)
 		if len(values.Measurements) == 0 {
 			return &Error{Status: http.StatusUnprocessableEntity, Code: "snapshot_invalid", Message: "The selected measurement session is not usable"}
 		}
@@ -334,22 +336,28 @@ func (s *Services) OrderMeasurements(ctx context.Context, p *Principal) (*model.
 	if err != nil {
 		return nil, err
 	}
-	out := &model.OrderMeasurements{Measurements: orderMeasurements(values, template, ""), Missing: []string{}}
+	taken := orderMeasurements(values, template, "")
+	return &model.OrderMeasurements{Measurements: taken, Missing: missingMeasures(taken, values, template)}, nil
+}
+
+// missingMeasures names what an order goes without: the measures of the buyer's list that none of the values it takes covers.
+func missingMeasures(taken []model.OrderMeasurement, values []repository.OrderValue, template *string) []string {
+	out := []string{}
 	has := func(name string) bool {
-		return slices.ContainsFunc(out.Measurements, func(m model.OrderMeasurement) bool { return m.Name == name })
+		return slices.ContainsFunc(taken, func(m model.OrderMeasurement) bool { return m.Name == name })
 	}
 	for _, name := range measureList(template) {
 		if !has(name) {
-			out.Missing = append(out.Missing, name)
+			out = append(out, name)
 		}
 	}
 	// With no list chosen, the measures a photo gave and an order leaves out are still named.
 	for _, v := range values {
-		if template == nil && !has(v.Name) && !slices.Contains(out.Missing, v.Name) {
-			out.Missing = append(out.Missing, v.Name)
+		if template == nil && !has(v.Name) && !slices.Contains(out, v.Name) {
+			out = append(out, v.Name)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // measureList is the names of a template's measures in its order, nil when none is chosen.

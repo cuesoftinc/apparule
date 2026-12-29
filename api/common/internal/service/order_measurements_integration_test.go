@@ -130,6 +130,10 @@ func TestAnOrderSendsTheNewestValueOfEachMeasure(t *testing.T) {
 	if got := sentValues(sent.Measurements); !slices.Equal(got, want) {
 		t.Errorf("the order sends %v, want %v", got, want)
 	}
+	// The tailor is told what the order goes without, by the buyer's list of that day.
+	if !slices.Equal(sent.Missing, form.Missing) {
+		t.Errorf("the order names %v as missing, the form named %v", sent.Missing, form.Missing)
+	}
 	if knee := sent.Measurements[4]; knee.MeasuredAt.Day() != 1 {
 		t.Errorf("the knee was read on the 1st, the order says %s", knee.MeasuredAt)
 	}
@@ -137,14 +141,21 @@ func TestAnOrderSendsTheNewestValueOfEachMeasure(t *testing.T) {
 		t.Errorf("an order with photo readings is named %q, want %q", sent.Method, byPhoto)
 	}
 
-	// The order keeps what it was placed with.
-	r.add(mine, "manual", "complete", 28, map[string]float64{"knee": 41})
+	// The order keeps what it was placed with, also when the buyer changes to another list.
+	r.add(mine, "manual", "complete", 28, map[string]float64{"knee": 41, "shoulder": 40})
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = 'men' WHERE id = $1`, mine)
+		return err
+	})
 	kept, err := e.s.Order(ctx, r.customer, order.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := sentValues(kept.Snapshot.Values.Measurements); !slices.Equal(got, want) {
 		t.Errorf("a later measure changed the order: %v", got)
+	}
+	if !slices.Equal(kept.Snapshot.Values.Missing, form.Missing) {
+		t.Errorf("a later list changed what the order was placed without: %v", kept.Snapshot.Values.Missing)
 	}
 }
 
