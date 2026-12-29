@@ -7,6 +7,7 @@ import 'package:apparule/src/core/ui/sheet.dart';
 import 'package:apparule/src/core/ui/status_pill.dart';
 import 'package:apparule/src/core/ui/timeline_connector.dart';
 import 'package:apparule/src/core/ui/typing_bubble.dart';
+import 'package:apparule/src/core/ui/flat_list.dart';
 import 'package:apparule/src/features/auth/data/auth_repository_fake.dart';
 import 'package:apparule/src/features/orders/data/order_repository_fake.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
@@ -125,7 +126,10 @@ void main() {
         repository: _MixedSnapshotOrders(),
       );
       expect(find.byType(PhotoEstimateNote), findsOneWidget);
-      expect(find.textContaining('· Manual'), findsOneWidget);
+      final values = tester
+          .widgetList<AppValueLine>(find.byType(AppValueLine))
+          .map((line) => line.value);
+      expect(values, containsAll(<String>['13.0 in', '31.5 in · Manual']));
     });
 
     testWidgets('an erased measurement copy shows the empty snapshot', (
