@@ -3364,7 +3364,7 @@
   "garmentLengthSaveFailed": "Imeshindwa kuhifadhi urefu. Jaribu tena.",
   "frontPhotoWanted": "Picha zako zinaonyesha mgongo wa vazi pekee, kwa hiyo Jaribu limezimwa. Chapisha tena ukiwa na picha ya mbele.",
   "orderMeasuresNewest": "Mbunifu hupokea thamani yako ya karibuni ya kila kipimo. Thamani uliyoandika hutangulia iliyosomwa kwenye picha.",
-  "orderMeasuresMissing": "Bado hazijapimwa: {names}.",
+  "orderMeasuresMissing": "Bado havijapimwa: {names}.",
   "@orderMeasuresMissing": {
     "placeholders": {
       "names": {

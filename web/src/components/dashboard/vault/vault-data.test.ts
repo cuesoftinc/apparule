@@ -121,6 +121,7 @@ describe("photo readings too far out for a tailor", () => {
     expect(typedValues([scan, typed])).toEqual({
       cm: { waist: 83, shoulder: 44, bust: 90, trouser_length: 104 },
       toFloor: ["trouser_length"],
+      at: "2026-11-01T10:00:00Z",
     });
   });
 });

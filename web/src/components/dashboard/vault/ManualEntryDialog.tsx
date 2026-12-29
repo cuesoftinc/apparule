@@ -46,6 +46,13 @@ export const textToCm = (text: string, system: UnitSystem): number | null => {
   return system === "metric" ? n : n * CM_PER_IN;
 };
 
+/** Whether the field still shows the value it opened with, in the unit on screen. */
+export const isUntouched = (
+  text: string,
+  initialCm: number | undefined,
+  system: UnitSystem,
+): boolean => initialCm !== undefined && text === cmToText(initialCm, system);
+
 /** The non-blocking out-of-range advisory, in the unit the person types. */
 export function manualAdvisory(
   cm: number | null,
@@ -84,6 +91,7 @@ export function ManualEntryDialog({
   forClient = false,
   draftScope,
   initialToFloor = [],
+  typedAt,
   onSave,
 }: {
   open: boolean;
@@ -96,14 +104,16 @@ export function ManualEntryDialog({
   initialHeightCm: number | null;
   /** A designer typing for a client: the weight hint says "their". */
   forClient?: boolean;
-  /** Whose draft this form keeps on the device: "me", or the client's id. */
-  draftScope: string;
+  /** The draft this form keeps on the device (measureDraftScope). */
+  draftScope: string | null;
+  /** When the newest typed set was saved: an older draft is dropped. */
+  typedAt?: string;
   /** Lengths among the initial values that were taken to the floor. */
   initialToFloor?: readonly string[];
   onSave: (entry: ManualEntrySave) => Promise<void>;
 }) {
   const t = useT();
-  const [draft] = useState(() => readMeasureDraft(draftScope));
+  const [draft] = useState(() => readMeasureDraft(draftScope, typedAt));
   // What is still to measure comes first; the order holds while typing.
   const [metrics] = useState(() =>
     [...MANUAL_TEMPLATES[template]].sort(
@@ -135,11 +145,12 @@ export function ManualEntryDialog({
   const weightKg = weightKgFromText(weight, system);
   const weightInvalid = weight.trim() !== "" && weightKg === null;
   const entered = metrics.flatMap((m) => {
-    const cm = textToCm(values[m.name] ?? "", system);
+    const text = values[m.name] ?? "";
+    const cm = textToCm(text, system);
     if (cm === null) return [];
     const initial = initialValuesCm[m.name];
     // Inches round a value left as it was: it goes back as it came, with what was known of it.
-    const untouched = initial !== undefined && Math.abs(cm - initial) < 0.15;
+    const untouched = isUntouched(text, initial, system);
     const value_cm = untouched ? initial : round1(cm);
     const toFloor = untouched
       ? initialToFloor.includes(m.name)
@@ -154,11 +165,16 @@ export function ManualEntryDialog({
   );
   const draftText = JSON.stringify(typedNow);
   useEffect(() => {
-    if (draftText !== "{}")
-      writeMeasureDraft(draftScope, {
-        valuesCm: JSON.parse(draftText) as Record<string, number>,
-        heightCm,
-      });
+    // Nothing typed, or taken back: no draft, or the mistake would return.
+    writeMeasureDraft(
+      draftScope,
+      draftText === "{}"
+        ? null
+        : {
+            valuesCm: JSON.parse(draftText) as Record<string, number>,
+            heightCm,
+          },
+    );
   }, [draftScope, draftText, heightCm]);
   const canSave =
     entered.length > 0 && heightCm !== null && !weightInvalid && !busy;
@@ -168,7 +184,10 @@ export function ManualEntryDialog({
     setValues((prev) =>
       Object.fromEntries(
         Object.entries(prev).map(([name, text]) => {
-          const cm = textToCm(text, system);
+          const initial = initialValuesCm[name];
+          const cm = isUntouched(text, initial, system)
+            ? initial!
+            : textToCm(text, system);
           return [name, cm === null ? text : cmToText(cm, next)];
         }),
       ),

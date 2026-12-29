@@ -3272,7 +3272,7 @@
   "garmentLengthSaveFailed": "Imeshindwa kuhifadhi urefu. Jaribu tena.",
   "frontPhotoWanted": "Picha zako zinaonyesha mgongo wa vazi pekee, kwa hiyo Jaribu limezimwa. Chapisha tena ukiwa na picha ya mbele.",
   "orderMeasuresNewest": "Mbunifu hupokea thamani yako ya karibuni ya kila kipimo. Thamani uliyoandika hutangulia iliyosomwa kwenye picha.",
-  "orderMeasuresMissing": "Bado hazijapimwa: {names}.",
+  "orderMeasuresMissing": "Bado havijapimwa: {names}.",
   "orderMeasuresAdd": "Ongeza vipimo",
   "measureHowHelp": "Mwombe mtu ashike utepe wa kupimia. Vaa nguo nyepesi zinazobana kidogo na usimame ukiwa umetulia.",
   "measureHowToFloor": "{name}, hadi sakafuni",
@@ -5758,5 +5758,6 @@
   "webPayoutResolveHint": "Tatua hili tu ikiwa mbunifu analipwa kwa njia nyingine: Apparule itaacha kujaribu kumlipa. Tatua kwanza, kisha lipa.",
   "webPayoutAskPending": "Apparule imejaribu kulipa hivi punde na bado haina jibu. Jaribu tena baadaye.",
   "webText1753": "Andika vipimo vyako badala yake",
-  "webText1754": "Andika vipimo vyao badala yake"
+  "webText1754": "Andika vipimo vyao badala yake",
+  "webText1755": "Vilivyoachwa: {names}"
 }

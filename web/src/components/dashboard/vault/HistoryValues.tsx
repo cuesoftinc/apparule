@@ -24,6 +24,7 @@ import {
   cmToText,
   manualAdvisory,
   round1,
+  isUntouched,
   textToCm,
   unitWord,
 } from "./ManualEntryDialog";
@@ -173,10 +174,16 @@ function ValueRow({
     setBusy(true);
     setFailed(false);
     try {
+      // Saved as it stood, a value keeps what was known of it.
+      const untouched =
+        !unread && isUntouched(text, read.current.value_cm, system);
+      const toFloor = untouched
+        ? read.current.to_floor
+        : isFloorLength(read.name);
       await onCorrect(session, {
         name: read.name,
-        value_cm: round1(cm),
-        ...(isFloorLength(read.name) ? { to_floor: true } : {}),
+        value_cm: untouched ? read.current.value_cm : round1(cm),
+        ...(toFloor ? { to_floor: true } : {}),
       });
       onEdit(false);
     } catch {

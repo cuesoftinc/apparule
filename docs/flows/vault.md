@@ -78,12 +78,15 @@ flowchart TD
   height optional so older builds keep working.
   The website's form lists what is not typed yet first, each with a line on how
   to take it; for a designer's client the lines are left out. What is typed
-  stays on the device until it is saved or the person signs out
-  (`web/src/lib/measure-draft.ts`).
+  stays on the device under the account's id until it is saved, for at most a week;
+  it gives way to a set typed later elsewhere, and goes when the client is
+  deleted or the person signs out (`web/src/lib/measure-draft.ts`).
 - A trouser, skirt or gown length is asked for to the floor, barefoot. Typed so,
   it carries `to_floor` and reads "to the floor" on the order, the client's copy,
   the PDF and the CSV (`measured_to`), or a tailor would cut it as the finished
-  length. An earlier value keeps its plain name: nobody knows how it was taken.
+  length. An earlier value keeps its plain name: nobody knows how it was taken; for the
+  same reason the API refuses the mark on a client's length. The order's first
+  message says it too, since the apps in the stores show the bare name.
   Swaves' paste text leaves these out, since its form cannot say it.
 - A photo reading too far out for a tailor (`photoTooFarOut`, flows/request.md
   §2) stays stored but counts as not measured: the vault marks it

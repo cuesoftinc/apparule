@@ -14,6 +14,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useCapture } from "@/controllers/use-capture";
 import { useUnits } from "@/controllers/use-units";
 import { useVault } from "@/controllers/use-vault";
+import { measureDraftScope } from "@/lib/measure-draft";
 import { accountRepo } from "@/models/repositories/account-repo";
 import type { MeasurementSession } from "@/models";
 import { freshnessOf } from "@/models";
@@ -242,7 +243,8 @@ export function VaultView({
           initialValuesCm={typedValues(complete).cm}
           initialToFloor={typedValues(complete).toFloor}
           initialHeightCm={knownHeight}
-          draftScope="me"
+          draftScope={measureDraftScope(account?.id, "me")}
+          typedAt={typedValues(complete).at}
           onSave={async ({ measurements, heightCm, weightKg }) => {
             await vault.addManualSession(measurements, { heightCm, weightKg });
             units.setHeightCm(heightCm);

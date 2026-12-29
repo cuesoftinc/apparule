@@ -73,6 +73,42 @@ describe("ManualEntryDialog", () => {
     expect(screen.getByTestId("manual-waist")).toHaveValue("");
   });
 
+  it("a mistake taken back does not return with the draft", () => {
+    const { unmount } = render(<Dialog />);
+    const bust = screen.getByTestId("manual-bust");
+    fireEvent.change(bust, { target: { value: "63.5" } });
+    fireEvent.change(bust, { target: { value: "36.5" } });
+    unmount();
+    render(<Dialog />);
+    expect(screen.getByTestId("manual-bust")).toHaveValue("36.5");
+  });
+
+  it("a change of a millimetre is saved", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog start="metric" onSave={onSave} values={{ waist: 98 }} />);
+    fireEvent.change(screen.getByTestId("manual-waist"), {
+      target: { value: "98.1" },
+    });
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].measurements).toEqual([
+      { name: "waist", value_cm: 98.1 },
+    ]);
+  });
+
+  it("a value left alone goes back as it came, through both units", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(<Dialog start="metric" onSave={onSave} values={{ bust: 98.2 }} />);
+    fireEvent.click(screen.getByRole("radio", { name: "ft in" }));
+    expect(screen.getByTestId("manual-bust")).toHaveValue("38.7");
+    fireEvent.click(screen.getByRole("radio", { name: "cm" }));
+    fireEvent.click(screen.getByTestId("manual-save"));
+    await vi.waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].measurements).toEqual([
+      { name: "bust", value_cm: 98.2 },
+    ]);
+  });
+
   it("says to the floor only of lengths typed under the line that asks for it", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(

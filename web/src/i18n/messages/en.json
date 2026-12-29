@@ -5758,5 +5758,6 @@
   "webPayoutResolveHint": "Resolve this only if the designer is being paid another way: Apparule stops trying to pay them. Resolve first, then pay.",
   "webPayoutAskPending": "Apparule just tried to pay this and has no answer yet. Try again later.",
   "webText1753": "Type your measurements instead",
-  "webText1754": "Type their measurements instead"
+  "webText1754": "Type their measurements instead",
+  "webText1755": "Left out: {names}"
 }

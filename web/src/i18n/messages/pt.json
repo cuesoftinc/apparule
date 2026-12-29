@@ -5758,5 +5758,6 @@
   "webPayoutResolveHint": "Resolva apenas se o designer for pago de outra forma: a Apparule deixa de tentar pagar-lhe. Resolva primeiro e pague depois.",
   "webPayoutAskPending": "A Apparule acabou de tentar este pagamento e ainda não tem resposta. Tente mais tarde.",
   "webText1753": "Escreve antes as tuas medidas",
-  "webText1754": "Escreve antes as medidas desta pessoa"
+  "webText1754": "Escreve antes as medidas desta pessoa",
+  "webText1755": "Fora da cópia: {names}"
 }

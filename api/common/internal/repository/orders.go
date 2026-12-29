@@ -680,7 +680,7 @@ type RequestFacts struct {
 	GarmentErr      error
 }
 
-// OrderValue is one value of a buyer's vault. Typed says a person typed it, TypedSet that it came with a whole typed session; Template is the
+// OrderValue is one value of a buyer's vault. Typed says a person typed it, TypedSet that it came with a whole typed session (a correction in one is typed on purpose); Template is the
 // measure list a capture was read against.
 type OrderValue struct {
 	SessionID  string
@@ -695,7 +695,7 @@ type OrderValue struct {
 
 // orderValuesSQL is every value in vault $1's saved sessions, oldest first. A typed session files its rows as "pipeline" too, so its method
 // says they were typed. Rows written together share a time: the later position stands.
-const orderValuesSQL = `SELECT s.id, m.name, m.value_cm::float8, s.method = 'manual' OR m.source = 'manual_correction', s.method = 'manual',
+const orderValuesSQL = `SELECT s.id, m.name, m.value_cm::float8, s.method = 'manual' OR m.source = 'manual_correction', s.method = 'manual' AND m.source = 'pipeline',
 		s.template, m.to_floor, m.created_at
 	FROM measurement m JOIN measurement_session s ON s.id = m.session_id
 	WHERE s.customer_id = $1 AND s.status = 'complete'

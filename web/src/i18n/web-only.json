@@ -17225,5 +17225,12 @@
     "pt": "Escreve antes as medidas desta pessoa",
     "sw": "Andika vipimo vyao badala yake",
     "ar": "اكتب قياساتهم بدلًا من ذلك"
+  },
+  "webText1755": {
+    "en": "Left out: {names}",
+    "fr": "Non inclus : {names}",
+    "pt": "Fora da cópia: {names}",
+    "sw": "Vilivyoachwa: {names}",
+    "ar": "لم يُدرج: {names}"
   }
 }

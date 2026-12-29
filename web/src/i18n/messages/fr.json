@@ -5758,5 +5758,6 @@
   "webPayoutResolveHint": "Ne clôturez que si le créateur est payé autrement : Apparule n’essaiera plus de le payer. Clôturez d’abord, puis payez.",
   "webPayoutAskPending": "Apparule vient de tenter ce paiement et n’a pas encore de réponse. Réessayez plus tard.",
   "webText1753": "Saisir plutôt vos mesures",
-  "webText1754": "Saisir plutôt leurs mesures"
+  "webText1754": "Saisir plutôt leurs mesures",
+  "webText1755": "Non inclus : {names}"
 }

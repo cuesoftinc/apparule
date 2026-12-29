@@ -23,6 +23,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/currency"
 	"github.com/cuesoftinc/apparule/api/common/internal/kafka"
 	"github.com/cuesoftinc/apparule/api/common/internal/logging"
+	"github.com/cuesoftinc/apparule/api/common/internal/mail"
 	"github.com/cuesoftinc/apparule/api/common/internal/metrics"
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/payroute"
@@ -299,7 +300,29 @@ func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
 		parts = append(parts, "Needed by "+*o.TargetDate+".")
 	}
 	parts = append(parts, fmt.Sprintf("My measurements (%d, taken %s) are attached.", len(v.Measurements), v.MeasuredAt.UTC().Format("2006-01-02")))
+	if line := toFloorLine(v.Measurements); line != "" {
+		parts = append(parts, line)
+	}
 	return strings.Join(parts, " ")
+}
+
+// toFloorLine names the lengths taken to the floor. The apps in the stores show a length's bare name: said here, no tailor cuts it as the
+// finished one.
+func toFloorLine(ms []model.SnapshotValue) string {
+	var names []string
+	for _, m := range ms {
+		if m.ToFloor {
+			names = append(names, strings.ToLower(mail.MeasureLabel(m.Name, false)))
+		}
+	}
+	switch n := len(names); n {
+	case 0:
+		return ""
+	case 1:
+		return "My " + names[0] + " is measured to the floor, barefoot. It is not the finished length."
+	default:
+		return "My " + strings.Join(names[:n-1], ", ") + " and " + names[n-1] + " are measured to the floor, barefoot. They are not the finished lengths."
+	}
 }
 
 // errOrderCurrency refuses a request when neither the post nor its designer

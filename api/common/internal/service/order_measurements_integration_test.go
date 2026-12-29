@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -245,6 +246,14 @@ func TestSetsMarkPhotoReadingsNotForATailor(t *testing.T) {
 			t.Errorf("the order says %s to the floor = %v", m.Name, m.ToFloor)
 		}
 	}
+	// The apps in the stores show no mark: the order's first message says it.
+	var opening string
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT body FROM thread_message WHERE request_id = $1 ORDER BY created_at LIMIT 1`, order.ID).Scan(&opening)
+	})
+	if !strings.HasSuffix(opening, "are attached. My trouser length is measured to the floor, barefoot. It is not the finished length.") {
+		t.Errorf("the order opens with %q", opening)
+	}
 
 	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
 	if err != nil {
@@ -257,5 +266,40 @@ func TestSetsMarkPhotoReadingsNotForATailor(t *testing.T) {
 	}
 	if len(book.Latest) != 1 || book.Latest[0].Name != "hip" || len(book.Sessions[0].Measurements) != 1 {
 		t.Errorf("the client book holds %+v", book.Latest)
+	}
+	// Nobody knows how a tailor took a client's length: neither way in takes the mark.
+	floorOnly := []service.ManualInput{{Name: "skirt_length", ValueCM: 100, ToFloor: true}}
+	if _, err := e.s.CreateClientManual(ctx, r.designer, client.ID, floorOnly, nil, nil, ""); code(err) != "validation_failed" {
+		t.Errorf("a client's set took the floor mark: %v", err)
+	}
+	if _, err := e.s.AppendCorrections(ctx, r.designer, book.Sessions[0].ID, floorOnly); code(err) != "validation_failed" {
+		t.Errorf("a client's correction took the floor mark: %v", err)
+	}
+}
+
+// A correction in a typed set is typed on purpose, also when it lands beside a photo reading: the person's page and the order agree.
+func TestACorrectedTypedValueIsNoCopyOfAPhotoReading(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := newVaultRig(t, e, "corrected")
+	mine := r.customer.SelfCustomerID
+	r.add(mine, byPhoto, "complete", 1, map[string]float64{"shoulder": 38.3})
+	set := r.add(mine, "manual", "complete", 2, map[string]float64{"shoulder": 41})
+	if _, err := e.s.AppendCorrections(ctx, r.customer, set, []service.ManualInput{{Name: "shoulder", ValueCM: 38.4}}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := e.s.Session(ctx, r.customer, set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := page.Measurements[len(page.Measurements)-1]; last.ValueCM != 38.4 || last.NotForTailor {
+		t.Errorf("the page shows %+v", last)
+	}
+	form, err := e.s.OrderMeasurements(ctx, r.customer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(form.Measurements) != 1 || form.Measurements[0].ValueCM != 38.4 {
+		t.Errorf("the order sends %+v", form.Measurements)
 	}
 }

@@ -123,6 +123,15 @@ func (s *Services) CreateManualSession(ctx context.Context, p *Principal, ms []M
 	return s.createManual(ctx, p, p.SelfCustomerID, ms, heightCM, weightKG, key)
 }
 
+// ownFloor refuses the floor mark on a client's length: the form asks only a person measuring themselves to go to the floor, and nobody
+// knows how a tailor took it.
+func ownFloor(p *Principal, customerID string, ms []ManualInput) error {
+	if customerID != p.SelfCustomerID && slices.ContainsFunc(ms, func(m ManualInput) bool { return m.ToFloor }) {
+		return invalid("Only your own lengths can be marked as taken to the floor")
+	}
+	return nil
+}
+
 // validHeight is the capture range for a height that is optional.
 func validHeight(cm *float64) error {
 	if cm == nil {
@@ -138,6 +147,9 @@ func validHeight(cm *float64) error {
 // one of their clients.
 func (s *Services) createManual(ctx context.Context, p *Principal, customerID string, ms []ManualInput, heightCM, weightKG *float64, key string) (*model.Session, error) {
 	if err := validMeasurements(ms); err != nil {
+		return nil, err
+	}
+	if err := ownFloor(p, customerID, ms); err != nil {
 		return nil, err
 	}
 	if err := validHeight(heightCM); err != nil {
@@ -578,6 +590,9 @@ func (s *Services) AppendCorrections(ctx context.Context, p *Principal, id strin
 			return err
 		}
 		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
+		if err := ownFloor(p, row.CustomerID, ms); err != nil {
 			return err
 		}
 		if row.Status != "complete" && row.Status != "pending_save" {

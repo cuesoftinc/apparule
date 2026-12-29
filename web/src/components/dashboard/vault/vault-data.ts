@@ -91,8 +91,12 @@ export function latestByName(
  * a typed session's rows as "pipeline", so the session tells.
  */
 export function typedValues(
-  newestFirst: readonly { method: string; measurements: Measurement[] }[],
-): { cm: Record<string, number>; toFloor: string[] } {
+  newestFirst: readonly {
+    method: string;
+    created_at: string;
+    measurements: Measurement[];
+  }[],
+): { cm: Record<string, number>; toFloor: string[]; at?: string } {
   const cm: Record<string, number> = {};
   const toFloor: string[] = [];
   for (const session of newestFirst) {
@@ -103,7 +107,8 @@ export function typedValues(
       if (m.to_floor) toFloor.push(m.name);
     }
   }
-  return { cm, toFloor };
+  const at = newestFirst.find((s) => s.method === "manual")?.created_at;
+  return { cm, toFloor, at };
 }
 
 export function valueText(cm: number | undefined, system: UnitSystem): string {
