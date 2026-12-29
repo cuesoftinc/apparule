@@ -13,6 +13,7 @@ from app.config import QC
 
 RELEASED = {
     "qc-2026-12-05": "167da73fa3d6d9c3",
+    "qc-2026-12-29": "895b61fac8dd4af9",
 }
 
 

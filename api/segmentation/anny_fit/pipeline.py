@@ -15,10 +15,9 @@ from anny_fit.features import raw_features
 from app.config import Calibration, QCThresholds
 from benchmark.fields import TEMPLATES
 from measurement.estimate import Estimate, Estimator, View
-from pipeline import CapturePipeline, Refusal
+from pipeline import NOT_MEASURABLE, CapturePipeline, Refusal
 from qc.pose import shoulder_hip_ratio
 
-NOT_MEASURABLE = "not_measurable"
 NO_SILHOUETTE = "no_silhouette"
 
 

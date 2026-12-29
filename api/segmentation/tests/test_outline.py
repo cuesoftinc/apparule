@@ -1,0 +1,59 @@
+"""The outline's height is the scale of every measure: things in the room must not stretch it, and a photo where they do is refused."""
+
+import pytest
+
+from app.config import QC
+from pipeline import CapturePipeline
+from qc.person import one_outline
+from tests.conftest import FakeAnalyzer, person
+from tests.test_pipeline import _ready
+
+
+def _box(d, x0, x1, y0, y1, value=True):
+    d.mask[int(y0 * d.height) : int(y1 * d.height), int(x0 * d.width) : int(x1 * d.width)] = value
+    return d
+
+
+def _coat(d):
+    return _box(d, 0.05, 0.12, 0.0, 0.05)
+
+
+def _rug(d):
+    return _box(d, 0.20, 0.90, 0.97, 1.0)
+
+
+def _shiny_floor(d):
+    return _box(d, 0.38, 0.62, 0.94, 1.0)  # the feet mirrored below the soles, joined to them
+
+
+async def _values(store, front, side):
+    result = await CapturePipeline(store, FakeAnalyzer(front, side)).run(_ready(store))
+    return result, {m["name"]: m["value_cm"] for m in result.get("measurements", [])}
+
+
+@pytest.mark.parametrize("pose", ["front", "side"])
+@pytest.mark.parametrize("thing", [_coat, _rug])
+async def test_a_thing_in_the_room_changes_no_measure(store, thing, pose):
+    _, clean = await _values(store, person("front"), person("side"))
+    views = {p: thing(person(p)) if p == pose else person(p) for p in ("front", "side")}
+    result, cluttered = await _values(store, views["front"], views["side"])
+    assert result["status"] == "measured"
+    assert cluttered == clean
+
+
+@pytest.mark.parametrize("pose", ["front", "side"])
+async def test_a_reflection_under_the_feet_is_refused(store, pose):
+    views = {p: _shiny_floor(person(p)) if p == pose else person(p) for p in ("front", "side")}
+    result, _ = await _values(store, views["front"], views["side"])
+    assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+    assert result["poses"] == {"front": "failed", "side": "failed"}
+
+
+async def test_an_outline_without_the_feet_is_refused(store):
+    result, _ = await _values(store, _box(person("front"), 0.0, 1.0, 0.84, 1.0, value=False), person("side"))
+    assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+
+
+def test_a_person_cut_in_two_by_a_belt_stays_whole():
+    d = _box(person("front"), 0.0, 1.0, 0.58, 0.585, value=False)
+    assert (one_outline(d, QC).mask == d.mask).all()
