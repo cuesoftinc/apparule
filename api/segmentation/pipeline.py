@@ -45,12 +45,14 @@ class CapturePipeline:
         qc: QCThresholds = QC,
         calibration: Calibration = CALIBRATION,
         model_names: tuple[str, str] = ("pose_landmarker", "selfie_segmenter"),
+        loose_clothes_check: bool = True,
     ):
         self._store = store
         self._analyzer = analyzer
         self._qc = qc
         self._cal = calibration
         self._models = model_names
+        self._loose_clothes_check = loose_clothes_check
 
     def warm(self) -> None:
         """Load what the estimator needs before the first capture; the production estimator needs nothing."""
@@ -128,6 +130,11 @@ class CapturePipeline:
                 raise Refusal(NOT_MEASURABLE, "both", f"the outline does not end where the body does: {' and '.join(off)}")
             if not person_qc.legs_show(views["front"].detection, self._qc):
                 raise Refusal(NOT_MEASURABLE, "both", "loose clothes hide the legs")
+            if self._loose_clothes_check:
+                if person_qc.hem_step(views["front"].detection) > self._qc.max_hem_step:
+                    raise Refusal(NOT_MEASURABLE, "both", "loose hem")
+                if person_qc.leg_taper(views["front"].detection) > self._qc.max_leg_taper:
+                    raise Refusal(NOT_MEASURABLE, "both", "loose trouser legs")
             estimator = self._estimator(views, msg)
         except Refusal as e:
             log.warning("capture refused", extra={"step": "estimate", "reason": e.reason, "method": self.method})

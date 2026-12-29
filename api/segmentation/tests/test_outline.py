@@ -4,7 +4,7 @@ import pytest
 
 from app.config import QC
 from pipeline import CapturePipeline
-from qc.person import legs_show, one_outline
+from qc.person import hem_step, leg_taper, legs_show, one_outline
 from tests.conftest import FakeAnalyzer, person
 from tests.test_pipeline import _ready
 
@@ -57,6 +57,53 @@ async def test_an_outline_without_the_feet_is_refused(store):
 async def test_a_robe_is_refused(store):
     result, _ = await _values(store, _box(person("front"), 0.30, 0.70, 0.50, 0.92), person("side"))
     assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+
+
+def _loose_shirt(d):
+    x, y = ([getattr(d.landmarks[i], axis) for i in (23, 24)] for axis in ("x", "y"))
+    return _box(d, min(x) - 0.08, max(x) + 0.08, min(y) - 0.10, max(y) + 0.08)
+
+
+def _loose_trousers(d):
+    for i in (25, 26):
+        _box(d, d.landmarks[i].x - 0.06, d.landmarks[i].x + 0.06, 0.60, 0.92)
+    return d
+
+
+@pytest.mark.parametrize("cloth, reason", [(_loose_shirt, "loose hem"), (_loose_trousers, "loose trouser legs")])
+async def test_loose_clothes_are_refused_unless_the_check_is_off(store, caplog, cloth, reason):
+    front = cloth(person("front"))
+    result, _ = await _values(store, front, person("side"))
+    assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+    assert [r.reason for r in caplog.records if r.message == "capture refused"] == [reason]
+    result = await CapturePipeline(store, FakeAnalyzer(front, person("side")), loose_clothes_check=False).run(_ready(store))
+    assert result["status"] == "measured"
+
+
+@pytest.mark.parametrize("sides", [(1,), (-1,), (1, -1)])
+@pytest.mark.parametrize("height", [0.52, 0.56, 0.62])
+def test_a_hand_that_rests_on_the_hip_is_no_hem(sides, height):
+    """Fitted clothes and a relaxed arm: the hand joins the trunk's outline, which steps inward where the fingers end."""
+    moves = {}
+    for side in sides:
+        elbow, wrist = (13, 15) if side > 0 else (14, 16)
+        moves |= {str(elbow): (0.5 + side * 0.20, height - 0.13), str(wrist): (0.5 + side * 0.15, height)}
+    d = person("front", **moves)
+    for side in sides:
+        x = sorted((0.5 + side * 0.11, 0.5 + side * 0.165))
+        _box(d, *x, height, height + 0.09)
+    assert hem_step(d) <= QC.max_hem_step
+
+
+def test_legs_that_touch_are_no_loose_trousers():
+    assert leg_taper(_box(person("front"), 0.40, 0.60, 0.86, 0.92)) == 0
+
+
+def test_a_speck_in_the_outline_is_no_hem():
+    d = person("front")
+    before = hem_step(d)
+    knee = d.landmarks[25]
+    assert hem_step(_box(d, knee.x - 0.004, knee.x, knee.y, knee.y + 0.004, value=False)) == before < QC.max_hem_step
 
 
 def test_legs_that_touch_are_no_robe():

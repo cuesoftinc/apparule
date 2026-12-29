@@ -96,6 +96,9 @@ def person(pose: str = "front", *, size: tuple[int, int] = (W, H), **moves: tupl
     leg = 0.035 if not side else 0.05
     for cx in (0.5,) if side else (0.42, 0.58):
         mask[int(0.60 * h) : int(0.94 * h), int((cx - leg) * w) : int((cx + leg) * w)] = True  # legs
+        if not side:
+            for x in (cx - leg, cx + 0.6 * leg):
+                mask[int(0.87 * h) : int(0.92 * h), int(x * w) : int((x + 0.4 * leg) * w)] = False  # narrower above the ankles
     if not side:
         for sign in (1, -1):  # arms, clear of the torso
             x0 = 0.5 + sign * 0.17

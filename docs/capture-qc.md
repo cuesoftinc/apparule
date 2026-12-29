@@ -92,8 +92,17 @@ Every measure is scaled by the outline's height, so the outline must be the pers
   -0.06 to 0.08 below the lowest foot point. A reflection on a shiny floor, or feet missing from the outline, refuses both photos with
   `not_measurable`.
 - **The legs show** (front photo): the piece of outline at each knee and mid shin is at most 0.26 of the nose to ankle distance wide, room for
-  two legs that touch. A robe, a gown or a long skirt refuses both photos with `not_measurable`. A loose top is not caught: its outline is as
-  wide as a larger body's.
+  two legs that touch. A robe, a gown or a long skirt refuses both photos with `not_measurable`.
+- **No loose hem** (front photo, waist to ankles): the outline never steps inward by more than 0.015 of the nose to ankle distance at once. A
+  body narrows little by little whatever its size (at most 0.007 on 850 synthetic bodies, the largest included); a wide shirt or a long tunic
+  ends in a step of 0.023 and more, and refuses both photos with `not_measurable`. The rows an arm or a hand covers on its side are left out:
+  fingers that rest on a hip end in the same kind of step.
+- **The legs narrow** (front photo): a leg's outline a little above the ankle is at most 0.80 of its width at the knee. The same bodies gave at
+  most 0.70; a loose trouser leg hangs straight or widens, and refuses both photos with `not_measurable`. Legs that touch are not judged.
+
+  The last two rows are the loose-clothes check: they compare the outline with itself, never with a size, so a large body passes like a slim
+  one. They do not catch every loose garment. Their refusals carry the log reasons `loose hem` and `loose trouser legs`, and
+  `LOOSE_CLOTHES_CHECK=false` turns these two off and nothing else.
 
 ## 3. Height-scale plausibility
 
@@ -437,7 +446,7 @@ per-method — the field is method-agnostic by design.
 
 ## 5. Config block (single source)
 
-The thresholds version is `qc-2026-12-30` (`qc-2026-12-29` before a robe or long skirt was refused, `qc-2026-12-05` before the outline had to end where the body does, `qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
+The thresholds version is `qc-2026-12-31` (`qc-2026-12-30` before a loose hem was refused, `qc-2026-12-29` before a robe or long skirt was refused, `qc-2026-12-05` before the outline had to end where the body does, `qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
 logged (as config, not per-image) at service start, echoed into
 `pipeline_meta.qc.thresholds_version` per session so historical sessions
 remain interpretable after tuning.

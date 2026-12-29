@@ -74,6 +74,76 @@ def legs_show(d: Detection, qc: QCThresholds) -> bool:
     return True
 
 
+def hem_step(d: Detection) -> float:
+    """The biggest sudden inward step of the front outline on its way down, as a share of the nose to ankle distance. A loose shirt or a skirt
+    ends in one, where the cloth stops and the leg goes on; a body narrows little by little, whatever its size. Read from the waist down: higher
+    up an arm that leaves the trunk makes the same step. So does a hand that rests against the hip or thigh, where its fingers end: the rows it
+    may cover are left out on its side."""
+    if d.mask is None or not d.landmarks:
+        return 0.0
+    mask = d.mask.astype(bool)
+    rows, cols = mask.shape
+    x, y = (np.array([getattr(lm, axis) * size for lm in d.landmarks]) for axis, size in (("x", cols), ("y", rows)))
+    ankle = min(y[g.LEFT_ANKLE], y[g.RIGHT_ANKLE])
+    length = (y[g.LEFT_ANKLE] + y[g.RIGHT_ANKLE]) / 2 - y[g.NOSE]
+    shoulder, hip = (y[list(pair)].mean() for pair in ((g.LEFT_SHOULDER, g.RIGHT_SHOULDER), (g.LEFT_HIP, g.RIGHT_HIP)))
+    levels = np.arange(max(0, int(shoulder + 0.26 * length)), min(rows, int(ankle - 0.02 * length)))
+    drop, run = max(2, round(0.012 * length)), round(0.03 * length)  # a step happens within `drop` rows; `run` rows on each side say how the outline goes there
+    if length <= 0 or run < 1 or len(levels) <= 2 * (drop + run):
+        return 0.0
+    _, holes, stats, _ = cv2.connectedComponentsWithStats((~mask).astype(np.uint8), connectivity=4)
+    mask = mask | (stats[:, cv2.CC_STAT_AREA] < (0.02 * length) ** 2)[holes]  # a pinhole beside the knee is no edge
+    legs = sorted(((g.LEFT_HIP, g.LEFT_KNEE, g.LEFT_ANKLE), (g.RIGHT_HIP, g.RIGHT_KNEE, g.RIGHT_ANKLE)), key=lambda leg: x[leg[1]])
+    middle = x[[g.LEFT_HIP, g.RIGHT_HIP]].mean()
+    arms = sorted(((g.LEFT_ELBOW, g.LEFT_WRIST), (g.RIGHT_ELBOW, g.RIGHT_WRIST)), key=lambda arm: x[arm[1]])
+    worst = 0.0
+    for leg, (elbow, wrist), out in zip(legs, arms, (-1, 1), strict=True):  # the outer edge of the left leg in the photo, then of the right one, and of the trunk above
+        edge = np.full(len(levels), np.nan)
+        for i, row in enumerate(levels):
+            col = int((x[leg[0]] + middle) / 2 if row < hip else np.interp(row, y[list(leg)], x[list(leg)]))
+            if 0 <= col < cols and mask[row, col]:
+                gaps = np.flatnonzero(~mask[row])
+                edge[i] = gaps[gaps < col].max(initial=-1) if out < 0 else gaps[gaps > col].min(initial=cols)
+        # The hand reaches 0.75 of the forearm past the wrist, and 1.0 leaves room; its inner side lies half a hand (0.03) in from the arm's line.
+        tip = y[wrist] + (y[wrist] - y[elbow])
+        if tip > y[elbow]:
+            arm = np.interp(levels, (y[elbow], tip), (x[elbow], 2 * x[wrist] - x[elbow]))
+            touched = (levels >= y[elbow]) & (levels <= tip) & (out * (edge - arm) >= -0.03 * length)
+            edge[np.convolve(touched, np.ones(2 * drop + 1), "same") > 0] = np.nan
+        above, start, end, below = edge[: -drop - 2 * run], edge[run : -drop - run], edge[run + drop : -run], edge[2 * run + drop :]
+        slope = np.maximum(0, out * (above - start)) + np.maximum(0, out * (end - below))
+        steps = out * (start - end) - slope * drop / run
+        if np.isfinite(steps).any():
+            worst = max(worst, float(np.nanmax(steps)))
+    return worst / length
+
+
+def leg_taper(d: Detection) -> float:
+    """How wide the outline of a leg is a little above the ankle, as a share of its width at the knee; the wider leg of the two in the front
+    photo. A leg narrows by a third or more, whatever its size; a loose trouser leg hangs straight or widens. 0 where it cannot be told: a leg
+    off the mask, or two that touch."""
+    if d.mask is None or not d.landmarks:
+        return 0.0
+    rows, cols = d.mask.shape
+    x, y = (np.array([getattr(lm, axis) * size for lm in d.landmarks]) for axis, size in (("x", cols), ("y", rows)))
+
+    def width(part: float, knee: int, ankle: int, other: tuple[int, int]) -> float | None:
+        cx, cy = (round(v[knee] + part * (v[ankle] - v[knee])) for v in (x, y))
+        if not (0 <= cy < rows and 0 <= cx < cols and d.mask[cy, cx]):
+            return None
+        gaps = np.flatnonzero(~d.mask[cy].astype(bool))
+        left, right = gaps[gaps < cx].max(initial=-1), gaps[gaps > cx].min(initial=cols)
+        return None if left < x[other[0]] + part * (x[other[1]] - x[other[0]]) < right else right - left - 1
+
+    legs = ((g.LEFT_KNEE, g.LEFT_ANKLE), (g.RIGHT_KNEE, g.RIGHT_ANKLE))
+    worst = 0.0
+    for leg, other in (legs, legs[::-1]):
+        knee, low = width(0.0, *leg, other), width(0.85, *leg, other)
+        if knee and low:
+            worst = max(worst, low / knee)
+    return worst
+
+
 def on_silhouette(mask: np.ndarray, x: float, y: float, reach: int) -> bool:
     """True when a silhouette pixel lies within `reach` pixels (a square) of the normalized point (x, y)."""
     rows, cols = mask.shape

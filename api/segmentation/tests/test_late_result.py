@@ -170,7 +170,7 @@ def service(monkeypatch):
     main.get_settings.cache_clear()
     pipeline = SimpleNamespace(fit=None)
 
-    def build(method, store_, analyzer, threads):
+    def build(method, store_, analyzer, threads, loose_clothes_check):
         assert method == "anny_fit_v1"
         return pipeline.fit
 
