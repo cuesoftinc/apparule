@@ -4,7 +4,7 @@ import pytest
 
 from app.config import QC
 from pipeline import CapturePipeline
-from qc.person import one_outline
+from qc.person import legs_show, one_outline
 from tests.conftest import FakeAnalyzer, person
 from tests.test_pipeline import _ready
 
@@ -52,6 +52,17 @@ async def test_a_reflection_under_the_feet_is_refused(store, pose):
 async def test_an_outline_without_the_feet_is_refused(store):
     result, _ = await _values(store, _box(person("front"), 0.0, 1.0, 0.84, 1.0, value=False), person("side"))
     assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+
+
+async def test_a_robe_is_refused(store):
+    result, _ = await _values(store, _box(person("front"), 0.30, 0.70, 0.50, 0.92), person("side"))
+    assert result["status"] == "failed_qc" and result["qc"]["code"] == "not_measurable"
+
+
+def test_legs_that_touch_are_no_robe():
+    d = person("front")
+    knees = [d.landmarks[i].x for i in (25, 26)]
+    assert legs_show(_box(d, min(knees) - 0.02, max(knees) + 0.02, 0.60, 0.92), QC)
 
 
 def test_a_person_cut_in_two_by_a_belt_stays_whole():

@@ -366,6 +366,58 @@ describe("RedisBus against a cache that stops answering", () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }, 40_000);
 
+  it("reports a lost cache and its return while nobody is connected", async () => {
+    const { lines, log } = recorder();
+    const first = fakeRedis();
+    const port = await first.listen();
+    const bus = new RedisBus(redisCfg(port), log, {
+      probe: () => Promise.resolve(),
+      heartbeatMs: 50,
+    });
+    await bus.start();
+    await until("both clients ready", () => bus.ready());
+    await first.close();
+    const of = (message: string) => lines.filter((l) => l.message === message);
+    await until(
+      "the outage line",
+      () => of("cache_unavailable").length > 0,
+      10_000,
+    );
+    expect(of("cache_unavailable")).toEqual([
+      expect.objectContaining({
+        level: "error",
+        fields: expect.objectContaining({ event: "cache_unavailable" }),
+      }),
+    ]);
+    const second = fakeRedis();
+    await second.listen(port);
+    await until(
+      "the recovery line",
+      () => of("cache_available").length > 0,
+      10_000,
+    );
+    expect(of("cache_unavailable")).toHaveLength(1);
+    await bus.close();
+    await second.close();
+  }, 25_000);
+
+  it("closes within its limit while the cache is gone", async () => {
+    const redis = fakeRedis();
+    const port = await redis.listen();
+    const bus = new RedisBus(redisCfg(port), recorder().log, {
+      probe: () => Promise.resolve(),
+      heartbeatMs: 50,
+    });
+    await bus.start();
+    await until("both clients ready", () => bus.ready());
+    await redis.close();
+    // Long enough for a heartbeat's ping to be waiting for the connection.
+    await new Promise((r) => setTimeout(r, 300));
+    const began = Date.now();
+    await bus.close();
+    expect(Date.now() - began).toBeLessThan(6_000);
+  }, 15_000);
+
   it("replaces a quiet subscriber whose connection died", async () => {
     const { log } = recorder();
     const redis = fakeRedis();

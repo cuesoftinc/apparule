@@ -91,6 +91,9 @@ Every measure is scaled by the outline's height, so the outline must be the pers
 - **Its ends agree with the body**: as shares of the nose to ankle distance, the top lies 0.04 to 0.20 above the nose and the bottom
   -0.06 to 0.08 below the lowest foot point. A reflection on a shiny floor, or feet missing from the outline, refuses both photos with
   `not_measurable`.
+- **The legs show** (front photo): the piece of outline at each knee and mid shin is at most 0.26 of the nose to ankle distance wide, room for
+  two legs that touch. A robe, a gown or a long skirt refuses both photos with `not_measurable`. A loose top is not caught: its outline is as
+  wide as a larger body's.
 
 ## 3. Height-scale plausibility
 
@@ -434,7 +437,7 @@ per-method — the field is method-agnostic by design.
 
 ## 5. Config block (single source)
 
-The thresholds version is `qc-2026-12-29` (`qc-2026-12-05` before the outline had to end where the body does, `qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
+The thresholds version is `qc-2026-12-30` (`qc-2026-12-29` before a robe or long skirt was refused, `qc-2026-12-05` before the outline had to end where the body does, `qc-2026-12-04` before a turned or tilted figure counted by pixel distance, `qc-2026-10-21` before the person-found row, `qc-2026-10-19` before the side-pose and on-the-person revisions). All constants above live in `api/segmentation/app/config.py :: QCThresholds` (one dataclass; the v2 calibration constants beside it in `Calibration`),
 logged (as config, not per-image) at service start, echoed into
 `pipeline_meta.qc.thresholds_version` per session so historical sessions
 remain interpretable after tuning.

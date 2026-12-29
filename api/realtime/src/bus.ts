@@ -202,12 +202,16 @@ export class RedisBus implements Bus {
     client.disconnect(true);
   }
 
-  /** The subscriber sends nothing by itself, so only a ping tells a quiet channel from a dead connection. */
+  /**
+   * The subscriber sends nothing by itself, so only a ping tells a quiet channel from a dead connection. With nobody connected it is also
+   * the only thing that notices a lost cache: a ping sent while reconnecting waits, so a short drop is not reported.
+   */
   private async beat() {
-    if (this.sub.status !== "ready") return;
     try {
       await within(COMMAND_TIMEOUT_MS, this.sub.ping());
+      this.answered(true);
     } catch {
+      if (this.stopping.signal.aborted) return;
       this.answered(false);
       this.reopen(this.sub);
     }
@@ -300,6 +304,10 @@ export class RedisBus implements Bus {
   async close() {
     this.stopping.abort();
     clearInterval(this.heartbeat);
-    await Promise.allSettled([this.pub.quit(), this.sub.quit()]);
+    // A quit behind a waiting ping is never answered while the cache is gone.
+    await Promise.allSettled(
+      [this.pub, this.sub].map((c) => within(COMMAND_TIMEOUT_MS, c.quit())),
+    );
+    for (const c of [this.pub, this.sub]) c.disconnect();
   }
 }
