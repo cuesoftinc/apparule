@@ -877,6 +877,10 @@ class _SnapshotCard extends StatelessWidget {
               style: typography.caption.copyWith(color: colors.textSecondary),
             ),
           ] else ...<Widget>[
+            if (order.snapshot.method != 'manual') ...<Widget>[
+              const PhotoEstimateNote(),
+              const SizedBox(height: AppSpaceTokens.s8),
+            ],
             for (final measurement in order.snapshot.measurements)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),

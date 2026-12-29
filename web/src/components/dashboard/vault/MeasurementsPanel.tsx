@@ -29,7 +29,10 @@ import {
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
-import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
+import {
+  AccuracyDisclaimer,
+  PhotoEstimateNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { PillBadge } from "@/components/ui/StatusPill";
 
 export const HELP_HREF = SUPPORT_PATH;
@@ -162,6 +165,7 @@ export function MeasurementsPanel({
         </p>
       ) : null}
 
+      {confidence ? <PhotoEstimateNote /> : null}
       <AccuracyDisclaimer />
 
       {lessAccurate ? (

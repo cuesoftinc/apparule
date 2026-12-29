@@ -27,7 +27,10 @@ import { formatCm, formatMoney } from "@/lib/format";
 import { humanizeMeasureName } from "@/components/ui/ManualMeasureRow";
 import { methodLabel } from "@/components/ui/SessionRow";
 import { regionName } from "@/models/entities/reference";
-import { AccuracyDisclaimer } from "@/components/ui/AccuracyDisclaimer";
+import {
+  AccuracyDisclaimer,
+  PhotoEstimateNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
 import { DECLINE_REASONS, DISPUTE_REASONS } from "./OrderDialogs";
 import { useViewerRole } from "./order-pane-data";
@@ -106,6 +109,10 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
     ) &&
     ["requested", "quoted", "paid", "in_progress"].includes(order.status);
   const { measurements, measured_at, method } = order.snapshot.values;
+  // Older orders say only how the whole set was measured, not each value.
+  const fromPhoto = measurements.some((m) =>
+    m.source ? m.source === "pipeline" : method !== "manual",
+  );
   const measuredOn = [
     measured_at ? format(new Date(measured_at), "MMM d, yyyy") : "",
     method ? t(methodLabel(method)) : "",
@@ -165,13 +172,14 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
               subtitle={measuredOn}
               testId="snapshot-row"
             />
+            {fromPhoto ? <PhotoEstimateNote className="px-page py-2" /> : null}
             <ul data-testid="snapshot-values">
               {measurements.map((m) => (
                 <li key={m.name}>
                   <SettingsRow
                     icon={Ruler}
                     title={humanizeMeasureName(m.name)}
-                    subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}`}
+                    subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}${fromPhoto && m.source === "manual_correction" ? ` · ${t("Manual")}` : ""}`}
                   />
                 </li>
               ))}

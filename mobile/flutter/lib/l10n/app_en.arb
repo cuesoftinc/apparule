@@ -709,6 +709,10 @@
   "@measureHeightSuspect": {
     "description": "F2-4: the hint on a result whose size does not fit the typed height (capture-qc.md section 3)."
   },
+  "measurePhotoEstimate": "Estimated from a photo. Confirm with a tape.",
+  "@measurePhotoEstimate": {
+    "description": "Above values read from photos (capture results, vault, order snapshot), so nobody cuts cloth on them unchecked."
+  },
   "measureAccuracyDisclaimer": "Measurements are estimates, and decisions about making a garment are yours.",
   "@measureAccuracyDisclaimer": {
     "description": "PRD-6: the one accuracy line wherever measurements render (vault, capture results, order snapshot)."

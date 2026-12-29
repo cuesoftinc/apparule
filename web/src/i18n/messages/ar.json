@@ -323,6 +323,7 @@
   "weightUnitLb": "رطل",
   "measureLessAccurate": "أقل دقة دون الوزن",
   "measureHeightSuspect": "تحقق من طولك. لا تبدو هذه النتائج صحيحة للطول الذي أدخلته.",
+  "measurePhotoEstimate": "قياس تقديري من صورة. تأكد منه بشريط القياس.",
   "measureAccuracyDisclaimer": "القياسات تقديرية، وقرارات تفصيل الملابس تعود إليك.",
   "measureTabTitle": "قياس",
   "measureTabMeasureAgain": "قياس مرة أخرى",

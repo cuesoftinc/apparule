@@ -318,11 +318,11 @@ func latestValues(ms []model.Measurement) []model.SnapshotValue {
 	out := []model.SnapshotValue{}
 	for _, m := range ms {
 		if i, ok := index[m.Name]; ok {
-			out[i].ValueCM = m.ValueCM
+			out[i].ValueCM, out[i].Source = m.ValueCM, m.Source
 			continue
 		}
 		index[m.Name] = len(out)
-		out = append(out, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM})
+		out = append(out, model.SnapshotValue{Name: m.Name, ValueCM: m.ValueCM, Source: m.Source})
 	}
 	return out
 }

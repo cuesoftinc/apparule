@@ -403,6 +403,7 @@ class _VaultBody extends ConsumerWidget {
       trailingLabel: l10n.vaultHistory,
       onTrailing: () => unawaited(showSessionsSheet(context)),
       onBack: showBack ? () => _goBack(context) : null,
+      fromPhoto: metrics.any((m) => m.latest.source == 'pipeline'),
       readout: measurementsStatus(
         context,
         measurements: <Measurement>[

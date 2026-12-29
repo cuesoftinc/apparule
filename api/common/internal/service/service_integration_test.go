@@ -788,7 +788,7 @@ func TestCommissionMoneyFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if order.Snapshot.Values.Measurements[0].ValueCM != 92 || order.Status != "requested" {
+	if order.Snapshot.Values.Measurements[0].ValueCM != 92 || order.Snapshot.Values.Measurements[0].Source != "manual_correction" || order.Status != "requested" {
 		t.Fatalf("order: %+v", order)
 	}
 	if _, err := e.s.CreateRequest(ctx, customer, post.ID, in); code(err) != "duplicate_request" {

@@ -8,7 +8,7 @@ import { Children, type ReactNode } from "react";
 import clsx from "clsx";
 import { Button } from "./Button";
 import { useT } from "@/i18n/I18nProvider";
-import { AccuracyDisclaimer } from "./AccuracyDisclaimer";
+import { AccuracyDisclaimer, PhotoEstimateNote } from "./AccuracyDisclaimer";
 
 export interface CaptureResultsProps {
   /** Per-measurement confidence values (capture-qc.md §4) for the summary. */
@@ -64,6 +64,7 @@ export function CaptureResults({
         </span>
       </header>
 
+      <PhotoEstimateNote />
       <div className="flex flex-col gap-3">
         {Children.map(children, (child, i) => (
           <div

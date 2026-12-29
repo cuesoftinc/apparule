@@ -324,6 +324,7 @@
   "weightUnitLb": "lb",
   "measureLessAccurate": "Menos preciso sem o peso",
   "measureHeightSuspect": "Confirme a sua altura. Estes resultados não parecem certos para a altura que introduziu.",
+  "measurePhotoEstimate": "Estimado a partir de uma fotografia. Confirme com uma fita métrica.",
   "measureAccuracyDisclaimer": "As medidas são estimativas; as decisões sobre a confeção da peça são suas.",
   "measureTabTitle": "Medir",
   "measureTabMeasureAgain": "Medir novamente",

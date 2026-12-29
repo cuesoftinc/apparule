@@ -1342,6 +1342,7 @@ class _ResultsStep extends StatelessWidget {
           ? onHelp
           : () => unawaited(const VaultRoute().push<void>(context)),
       animate: true,
+      fromPhoto: true,
       template: state.template,
       onTemplateChanged: state.template == null || state.saving
           ? null

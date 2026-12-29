@@ -16,3 +16,16 @@ export function AccuracyDisclaimer({ className }: { className?: string }) {
     </p>
   );
 }
+
+/** Stands above values read from photos, so nobody cuts cloth on them unchecked. */
+export function PhotoEstimateNote({ className }: { className?: string }) {
+  const t = useT();
+  return (
+    <p
+      data-testid="photo-estimate"
+      className={clsx("text-caption text-warn-text", className)}
+    >
+      {t("measurePhotoEstimate")}
+    </p>
+  );
+}

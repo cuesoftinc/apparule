@@ -324,6 +324,7 @@
   "weightUnitLb": "lb",
   "measureLessAccurate": "Si sahihi sana bila uzito",
   "measureHeightSuspect": "Hakiki urefu wako. Matokeo haya hayaonekani sawa kwa urefu uliouingiza.",
+  "measurePhotoEstimate": "Makadirio kutoka kwenye picha. Thibitisha kwa futi ya kupimia.",
   "measureAccuracyDisclaimer": "Vipimo ni makadirio; maamuzi ya kushona vazi ni yako.",
   "measureTabTitle": "Pima",
   "measureTabMeasureAgain": "Pima tena",
