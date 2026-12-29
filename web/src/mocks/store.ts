@@ -366,13 +366,12 @@ function id(prefix: string): string {
 }
 
 /** A shipped order confirms itself after 14 days (order-lifecycle.md §1). */
-/** Lengths an order never takes from a photo (api/common service/orders.go photoLengthsOff). */
-const PHOTO_LENGTHS_OFF = [
-  "shoulder",
-  "trouser_length",
-  "skirt_length",
-  "gown_length",
-];
+/** Measures an order never takes from a photo (api/common service/photo_measures.go photoTooFarOut). */
+const PHOTO_TOO_FAR_OUT = new Set([
+  ...["shoulder", "under_bust", "waist", "half_length", "waist_to_knee"],
+  ...["gown_length", "skirt_length", "trouser_length", "thigh"],
+  ...["sleeve_length", "shin", "neck"],
+]);
 const AUTO_RELEASE_MS = 14 * 24 * 60 * 60 * 1000;
 
 interface MockReview extends Omit<Review, "mine" | "can_reply"> {
@@ -2165,7 +2164,20 @@ export class MockStore {
       }
     }
     const named = [...new Set([...typed.keys(), ...photo.keys()])].sort();
-    for (const name of PHOTO_LENGTHS_OFF) photo.delete(name);
+    for (const name of PHOTO_TOO_FAR_OUT) photo.delete(name);
+    // The picked set's own values stand, a photo reading too far out apart.
+    for (const m of picked?.measurements ?? []) {
+      const isTyped =
+        picked?.method === "manual" || m.source === "manual_correction";
+      if (!isTyped && PHOTO_TOO_FAR_OUT.has(m.name)) continue;
+      if (!isTyped) typed.delete(m.name);
+      (isTyped ? typed : photo).set(m.name, {
+        name: m.name,
+        value_cm: m.value_cm,
+        source: isTyped ? "manual_correction" : "pipeline",
+        measured_at: picked?.created_at,
+      });
+    }
     const rank = (name: string) =>
       list.includes(name) ? list.indexOf(name) : list.length;
     const measurements = named

@@ -33,11 +33,17 @@ Success: MI-10 confetti + "View order". Failure taxonomy:
   read from photos, out of all their own saved sessions. Each value keeps its
   source and date. `photo_measures` names those where the buyer picked a newer
   photo reading over their typed value.
+- With a `session_id` (the apps, which show one set) that set's own values
+  stand and the vault fills only its gaps.
 - Only the buyer's own vault is read: never another account's, and never a
   client's in a designer's book.
-- Shoulder, trouser, skirt and gown length are never taken from a photo: that
-  reading does not run between the points a tailor tapes. They count as not
-  measured until they are typed.
+- A measure a photo reads with a typical error over 5 cm is never taken from a
+  photo (`photoTooFarOut` in `api/common/internal/service/photo_measures.go`,
+  women and men apart). It counts as not measured until it is typed, and
+  leaves the list only when its corrected formula has passed the pass marks.
+- A value in a typed set saved before 8 January 2027 that only repeats an
+  earlier photo reading of the same vault counts as that photo reading: the
+  website's typed form used to open filled in with them.
 - Designer sees values only from `requested` on, only for this order
   (order-lifecycle.md §2 matrix).
 - Withdrawing (`cancelled`) or `declined` requests: the snapshot's

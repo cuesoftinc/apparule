@@ -665,7 +665,7 @@ type RequestFacts struct {
 	// Session is the picked session, nil when the request names none.
 	Session    *SessionRow
 	SessionErr error
-	// Values is what the customer's own vault holds for each measure (OrderValues), Template the measure list they fill.
+	// Values is what the customer's own vault holds (OrderValues), Template the measure list they fill.
 	Values    []OrderValue
 	Template  *string
 	ValuesErr error
@@ -679,33 +679,35 @@ type RequestFacts struct {
 	GarmentErr      error
 }
 
-// OrderValue is a value an order can take for one measure: the newest its buyer typed, or the newest read from photos.
+// OrderValue is one value of a buyer's vault. Typed says a person typed it, TypedSet that it came with a whole typed session; Template is the
+// measure list a capture was read against.
 type OrderValue struct {
-	Name    string
-	ValueCM float64
-	// Typed says a person typed it; Method is the way of the session it is from.
+	SessionID  string
+	Name       string
+	ValueCM    float64
 	Typed      bool
-	Method     string
+	TypedSet   bool
+	Template   *string
 	MeasuredAt time.Time
 }
 
-// orderValuesSQL is, for each measure in vault $1's saved sessions, the newest typed value, then the newest one read from photos. A typed
-// session files its rows as "pipeline" too, so its method says they were typed. Rows written together share a time: the later one stands.
-const orderValuesSQL = `SELECT DISTINCT ON (m.name, typed) m.name, m.value_cm::float8, (s.method = 'manual' OR m.source = 'manual_correction') AS typed,
-		s.method, m.created_at
+// orderValuesSQL is every value in vault $1's saved sessions, oldest first. A typed session files its rows as "pipeline" too, so its method
+// says they were typed. Rows written together share a time: the later position stands.
+const orderValuesSQL = `SELECT s.id, m.name, m.value_cm::float8, s.method = 'manual' OR m.source = 'manual_correction', s.method = 'manual',
+		s.template, m.created_at
 	FROM measurement m JOIN measurement_session s ON s.id = m.session_id
 	WHERE s.customer_id = $1 AND s.status = 'complete'
-	ORDER BY m.name, typed DESC, m.created_at DESC, m.position DESC`
+	ORDER BY m.created_at, m.position, m.id`
 
 func scanOrderValues(rows pgx.Rows) ([]OrderValue, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (OrderValue, error) {
 		var v OrderValue
-		err := r.Scan(&v.Name, &v.ValueCM, &v.Typed, &v.Method, &v.MeasuredAt)
+		err := r.Scan(&v.SessionID, &v.Name, &v.ValueCM, &v.Typed, &v.TypedSet, &v.Template, &v.MeasuredAt)
 		return v, err
 	})
 }
 
-// OrderValues is what an order placed now by the owner of vault customerID can take, and the measure list they fill (nil when not chosen).
+// OrderValues is what an order placed now by the owner of vault customerID is made from, and the measure list they fill (nil when not chosen).
 func OrderValues(ctx context.Context, tx pgx.Tx, customerID string) (values []OrderValue, template *string, err error) {
 	rows, err := tx.Query(ctx, orderValuesSQL, customerID)
 	if err != nil {
