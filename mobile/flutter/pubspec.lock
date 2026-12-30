@@ -277,10 +277,10 @@ packages:
     dependency: "direct main"
     description:
       name: cupertino_native_better
-      sha256: e63e95aa12cfa7f19cde4f0ea3c83522133efd56896a0b6a5e64fed25e246408
+      sha256: "395746dc588145804a9fd3666acb5cfa83290fa6e5d1a60467c8ad5e1283e236"
       url: "https://pub.dev"
     source: hosted
-    version: "2.24.2"
+    version: "2.26.1"
   cupertino_ui:
     dependency: transitive
     description:
@@ -675,10 +675,10 @@ packages:
     dependency: "direct main"
     description:
       name: haishin_kit
-      sha256: "783dd7c422ce08f825a679b2afdd21c9d84bf4576adb2d4f20817bf7772778f5"
+      sha256: "19cc1c50d16f91de7a53a855c6e8fd3e121bcc66b3c853591dedf8f10c9b29f2"
       url: "https://pub.dev"
     source: hosted
-    version: "0.20.0"
+    version: "0.21.0"
   hooks:
     dependency: transitive
     description:
@@ -1597,10 +1597,10 @@ packages:
     dependency: "direct dev"
     description:
       name: vm_service
-      sha256: "0016aef94fc66495ac78af5859181e3f3bf2026bd8eecc72b9565601e19ab360"
+      sha256: "89b11d62e1040ee681af3b4f1c97a803ecbf010c6e8b9c5896ee5b08c3bf7b78"
       url: "https://pub.dev"
     source: hosted
-    version: "15.2.0"
+    version: "15.4.0"
   watcher:
     dependency: transitive
     description:
