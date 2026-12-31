@@ -3251,7 +3251,7 @@
   "measureFilterAll": "Todas {count}",
   "measureFilterNeedsCheck": "Verificar {count}",
   "measureNeedsCheckNote": "Precisa de verificação. A leitura da foto é menos segura aqui, por isso uma fita métrica dá a medida exata.",
-  "measureConfirmBeforeCut": "Confirme esta medida com o seu cliente antes de cortar.",
+  "measureConfirmBeforeCut": "Confirma esta medida com o teu cliente antes de cortar, por favor.",
   "measureLessCertain": "Temos menos certeza desta medida. Talvez seja bom confirmá-la.",
   "measureRowEdit": "Editar",
   "measureGroupUpperBody": "Parte superior",
