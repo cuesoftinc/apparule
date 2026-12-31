@@ -10,6 +10,10 @@ import { BrandWordmark } from "@/components/ui/BrandWordmark";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { measureLabel } from "@/components/ui/ManualMeasureRow";
+import {
+  LessCertainDot,
+  LessCertainNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { valueText } from "@/components/dashboard/vault/vault-data";
 import { consentDate } from "@/components/parent-consent/parent-consent-copy";
@@ -193,6 +197,7 @@ function CopyBody({
             label={t("cm")}
           />
         </div>
+        <LessCertainNote values={copy.measurements} className="px-1" />
         <ul data-testid="client-copy-measures">
           {copy.measurements.map((m) => (
             <li
@@ -200,6 +205,7 @@ function CopyBody({
               className="flex min-h-[46px] items-center gap-2 border-b border-border px-1 py-3"
             >
               <span className="text-body text-text">{measureLabel(m)}</span>
+              {m.less_certain ? <LessCertainDot /> : null}
               <span className="grow" />
               <span className="text-body tabular-nums text-text-2">
                 {valueText(m.value_cm, units.system)}

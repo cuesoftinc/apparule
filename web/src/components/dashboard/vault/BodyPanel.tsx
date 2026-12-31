@@ -25,6 +25,7 @@ import type { UnitSystem } from "@/lib/height";
 import { formatHeight } from "@/lib/height";
 import type { Freshness } from "@/models";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
+import { LessCertainDot } from "@/components/ui/AccuracyDisclaimer";
 import { valueText } from "./vault-data";
 import { useT } from "@/i18n/I18nProvider";
 import { N_, tNow } from "@/i18n/marker";
@@ -54,6 +55,8 @@ export const PORTRAIT_COPY: PhotoCopy = {
 export interface BodyFigures {
   /** name to cm, from the session the preview was built from. */
   valuesCm: Record<string, number>;
+  /** The names among them that are less certain; the list beside the panel says what the dot means. */
+  lessCertain?: string[];
   heightCm: number | null;
   photoCount: number | null;
   /** Typed with a tape, not photographed: the photo count is left out. */
@@ -103,6 +106,8 @@ function BodyStats({
 }) {
   const t = useT();
   const values = built?.valuesCm ?? {};
+  const dot = (name: string) =>
+    built?.lessCertain?.includes(name) ? <LessCertainDot /> : null;
   return (
     <div data-testid="body-stats" className={clsx(STATS_GRID, className)}>
       <Pressable
@@ -123,16 +128,18 @@ function BodyStats({
       </Pressable>
       <div>
         <span className="block text-caption text-text-2">{t("Shoulder")}</span>
-        <span className="block text-body-lg font-bold text-text">
+        <span className="flex gap-2 text-body-lg font-bold text-text">
           {valueText(values.shoulder, system)}
+          {dot("shoulder")}
         </span>
       </div>
       <div>
         <span className="block text-caption text-text-2">
           {t("Trouser length")}
         </span>
-        <span className="block text-body-lg font-bold text-text">
+        <span className="flex gap-2 text-body-lg font-bold text-text">
           {valueText(values.trouser_length, system)}
+          {dot("trouser_length")}
         </span>
       </div>
     </div>
@@ -195,7 +202,12 @@ export function BodyPanel({
       cm: values[bustName],
       top: CALLOUT_TOPS[0],
     },
-    { label: N_("Waist"), cm: values.waist, top: CALLOUT_TOPS[1] },
+    {
+      label: N_("Waist"),
+      cm: values.waist,
+      top: CALLOUT_TOPS[1],
+      low: built?.lessCertain?.includes("waist"),
+    },
     { label: N_("Hips"), cm: values.hip, top: CALLOUT_TOPS[2] },
   ];
 
@@ -325,8 +337,9 @@ export function BodyPanel({
                     style={{ top: c.top }}
                   >
                     <span className="text-micro text-text-2">{c.label}</span>
-                    <span className="text-title font-bold leading-6 text-text">
+                    <span className="flex gap-2 text-title font-bold leading-6 text-text">
                       {valueText(c.cm, system)}
+                      {c.low ? <LessCertainDot /> : null}
                     </span>
                   </div>
                 ))}

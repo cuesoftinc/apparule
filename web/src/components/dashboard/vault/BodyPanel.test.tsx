@@ -58,6 +58,14 @@ describe("BodyPanel", () => {
     expect(screen.getByText("40.0 in")).toBeInTheDocument();
   });
 
+  it("marks only the figures that are less certain", () => {
+    setup({ built: { ...built, lessCertain: ["waist", "shoulder"] } });
+    const marked = screen
+      .getAllByTestId("less-certain")
+      .map((dot) => dot.parentElement?.parentElement?.firstChild?.textContent);
+    expect(marked.sort()).toEqual(["15.0 in", "29.0 in"]);
+  });
+
   it("follows the unit choice: centimetres everywhere", () => {
     setup({ system: "metric" });
     expect(screen.getByText("92.7 cm")).toBeInTheDocument();

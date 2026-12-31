@@ -404,6 +404,9 @@ export function VaultView({
                         m.value_cm,
                       ]),
                     ),
+                    lessCertain: currentMeasurements(bodySession)
+                      .filter((m) => m.less_certain)
+                      .map((m) => m.name),
                     heightCm: knownHeight,
                     photoCount: bodySession.method === "manual" ? null : 2,
                     fromTape: bodySession.method === "manual",

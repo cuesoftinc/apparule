@@ -8,6 +8,10 @@ import { useDisputeDetail } from "@/controllers/use-dispute-detail";
 import type { CommissionRequest, StaffDispute, ThreadMessage } from "@/models";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import {
+  LessCertainDot,
+  LessCertainNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
 import { formatAgoPhrase, formatMoney } from "@/lib/format";
@@ -102,6 +106,7 @@ function Detail({
         <h4 className="text-caption font-semibold text-text-2">
           {t("Measurements")}
         </h4>
+        <LessCertainNote values={order.snapshot.values.measurements} />
         <dl
           data-testid="dispute-measurements"
           className="grid grid-cols-2 gap-2 text-body text-text"
@@ -109,7 +114,10 @@ function Detail({
           {order.snapshot.values.measurements.map((m) => (
             <div key={m.name} className="flex justify-between gap-2">
               <dt className="text-text-2">{m.name}</dt>
-              <dd className="tnum">{m.value_cm} cm</dd>
+              <dd className="tnum flex gap-2">
+                {m.less_certain ? <LessCertainDot /> : null}
+                {m.value_cm} cm
+              </dd>
             </div>
           ))}
         </dl>
