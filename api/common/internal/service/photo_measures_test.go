@@ -57,3 +57,42 @@ func TestALessCertainReadingLeavesAnOlderTypedValueOnShow(t *testing.T) {
 		t.Errorf("latest = %+v", got)
 	}
 }
+
+// An order placed before the mark existed shows it too, by the list its own measures belong to, and keeps every number.
+func TestAnOrderAlreadyPlacedIsMarkedWhenShown(t *testing.T) {
+	copyOf := func(method string, missing []string, source string, names ...string) *model.SnapshotValues {
+		v := &model.SnapshotValues{Method: method, Missing: missing}
+		for _, n := range names {
+			v.Measurements = append(v.Measurements, model.SnapshotValue{Name: n, ValueCM: 80, Source: source})
+		}
+		return v
+	}
+	for _, c := range []struct {
+		name string
+		v    *model.SnapshotValues
+		want string
+	}{
+		{"women's list", copyOf(firstMethod, nil, "pipeline", "bust", "waist", "hip"), "waist"},
+		{"men's list", copyOf(firstMethod, nil, "pipeline", "chest", "waist", "neck"), "neck"},
+		{"men's list, by what it went without", copyOf(firstMethod, []string{"neck"}, "pipeline", "waist", "hip"), ""},
+		{"either list", copyOf(firstMethod, nil, "pipeline", "waist", "hip"), "waist"},
+		{"from before each value named its source", copyOf(firstMethod, nil, "", "bust", "thigh"), "thigh"},
+		{"named typed, from before then", copyOf("manual", nil, "", "bust", "thigh"), "thigh"},
+		{"typed", copyOf(firstMethod, nil, "manual_correction", "bust", "thigh"), ""},
+		{"erased", &model.SnapshotValues{}, ""},
+	} {
+		markPlaced(c.v)
+		got := ""
+		for _, m := range c.v.Measurements {
+			if m.LessCertain {
+				got += m.Name
+			}
+			if m.ValueCM != 80 {
+				t.Errorf("%s: the order's %s changed to %v", c.name, m.Name, m.ValueCM)
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: marked %q, want %q", c.name, got, c.want)
+		}
+	}
+}

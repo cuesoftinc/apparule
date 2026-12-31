@@ -41,6 +41,9 @@ Success: MI-10 confetti + "View order". Failure taxonomy:
   (`lessCertain` in `api/common/internal/service/photo_measures.go`, women and
   men apart), and never in place of a value the buyer typed. It leaves the list
   only when its formula has passed the pass marks.
+  An order placed before the mark existed is marked when it is shown
+  (`markPlaced`); its numbers stay as placed. An order from before each value
+  named its source is marked whole, typed or not: it could hold photo readings.
 - A value in a typed set saved before 8 January 2027 that only repeats an
   earlier photo reading of the same vault counts as that photo reading: the
   website's typed form used to open filled in with them.

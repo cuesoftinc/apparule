@@ -237,6 +237,7 @@ func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
 	}
 	o.RefundOpen = refundOpen(o)
+	markPlaced(&o.Snapshot.Values)
 	if sh := o.Shipping; sh != nil {
 		sh.LabelURL, sh.InvoiceURL = s.documentLink(ctx, sh.LabelURL), s.documentLink(ctx, sh.InvoiceURL)
 	}

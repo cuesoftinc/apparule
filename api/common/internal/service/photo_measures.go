@@ -48,16 +48,45 @@ type photoValue struct {
 	toFloor, lessCertain bool
 }
 
+// listed says whether a list marks a photo reading of the measure; one that isn't known counts as both.
+func listed(list *string, name string) bool {
+	if list != nil {
+		return slices.Contains(lessCertain[*list], name)
+	}
+	return slices.Contains(lessCertain["women"], name) || slices.Contains(lessCertain["men"], name)
+}
+
+// markPlaced marks the readings not known to be typed in the copy an order was placed with, also one from before the mark existed. The numbers stay as placed.
+// The copy names no list: its measures, those it went without included, tell which one it was.
+func markPlaced(v *model.SnapshotValues) {
+	var lists []string
+	for list, specs := range Templates {
+		has := func(name string) bool {
+			return slices.ContainsFunc(specs, func(s MeasureSpec) bool { return s.Name == name })
+		}
+		if !slices.ContainsFunc(v.Measurements, func(m model.SnapshotValue) bool { return !has(m.Name) }) &&
+			!slices.ContainsFunc(v.Missing, func(name string) bool { return !has(name) }) {
+			lists = append(lists, list)
+		}
+	}
+	var list *string
+	if len(lists) == 1 {
+		list = &lists[0]
+	}
+	for i := range v.Measurements {
+		m := &v.Measurements[i]
+		// An earlier order doesn't say where a value came from, and one named typed could hold copied photo readings: all are marked. A mark too
+		// many does no harm, a wrong cut does.
+		if m.Source != "manual_correction" {
+			m.LessCertain = m.LessCertain || listed(list, m.Name)
+		}
+	}
+}
+
 // photoRead is what a stored photo reading says. scanned is the list the photo was read against,
 // now the one its person fills: either marks it, and one that isn't known counts as both. The fit is the scanned list's own, so without that
 // list, or without the height, the stored value of firstMethod stands.
 func photoRead(method string, scanned, now *string, name string, heightCM *float64, value float64) photoValue {
-	listed := func(list *string) bool {
-		if list != nil {
-			return slices.Contains(lessCertain[*list], name)
-		}
-		return slices.Contains(lessCertain["women"], name) || slices.Contains(lessCertain["men"], name)
-	}
 	corrected := method == correctedMethod
 	if method == firstMethod && scanned != nil && heightCM != nil {
 		if fit, ok := rereadFits[*scanned][name]; ok {
@@ -66,7 +95,7 @@ func photoRead(method string, scanned, now *string, name string, heightCM *float
 			corrected = true
 		}
 	}
-	return photoValue{cm: value, toFloor: corrected && slices.Contains(floorLengths, name), lessCertain: listed(scanned) || listed(now)}
+	return photoValue{cm: value, toFloor: corrected && slices.Contains(floorLengths, name), lessCertain: listed(scanned, name) || listed(now, name)}
 }
 
 // photoOrigin takes copyOfSQL's "method/list/height" apart; an empty part is one the photo set doesn't have.
