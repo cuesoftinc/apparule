@@ -73,6 +73,10 @@ export interface MeasurementsPanelProps {
   onSave: () => void;
 }
 
+const isLow = (m: Measurement) =>
+  m.less_certain === true ||
+  (m.confidence !== null && m.confidence < LOW_CONFIDENCE);
+
 export function MeasurementsPanel({
   template,
   onTemplateChange,
@@ -141,11 +145,11 @@ export function MeasurementsPanel({
                       lowCount: confidence.lowCount,
                     })}
             </span>
-            <span className="text-caption text-text-2">
-              {confidence.lowCount > 0
-                ? t("measureLessCertain")
-                : t("Check these with a tape for best accuracy.")}
-            </span>
+            {confidence.lowCount === 0 ? (
+              <span className="text-caption text-text-2">
+                {t("Check these with a tape for best accuracy.")}
+              </span>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -207,7 +211,10 @@ export function MeasurementsPanel({
         </div>
       </div>
 
-      <LessCertainNote values={values.values()} className="px-1 md:px-0" />
+      <LessCertainNote
+        values={[...values.values()].map((m) => ({ less_certain: isLow(m) }))}
+        className="px-1 md:px-0"
+      />
       <ul
         data-testid="vault-grid"
         // every row in the page's own scroll: no inner scroll box that hides
@@ -216,10 +223,7 @@ export function MeasurementsPanel({
       >
         {metrics.map((metric) => {
           const m = values.get(metric.name);
-          const low =
-            m?.confidence !== null &&
-            m?.confidence !== undefined &&
-            m.confidence < LOW_CONFIDENCE;
+          const low = m !== undefined && isLow(m);
           const corrected = m !== undefined && isCorrection(m);
           const name = measureLabel(m ?? metric);
           const text = m

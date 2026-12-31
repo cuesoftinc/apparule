@@ -56,9 +56,15 @@ describe("MeasurementsPanel", () => {
     );
   });
 
-  it("a low-confidence row carries the dot and says to verify it", () => {
+  it("a less certain row carries the dot, and one line says what it means", () => {
     setup();
     expect(screen.getAllByTestId("less-certain")).toHaveLength(1);
+    expect(
+      screen.getAllByText(
+        "This one is less certain. You may want to confirm it.",
+        { ignore: ".sr-only" },
+      ),
+    ).toHaveLength(1);
     expect(screen.getByTestId("measure-row-bust_span")).toHaveAccessibleName(
       "Bust span 7.0 in, less certain, view history",
     );
