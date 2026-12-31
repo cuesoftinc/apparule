@@ -149,7 +149,9 @@ export function MeasurementsPanel({
               <span className="text-caption text-text-2">
                 {t("Check these with a tape for best accuracy.")}
               </span>
-            ) : null}
+            ) : (
+              <LessCertainNote values={[{ less_certain: true }]} />
+            )}
           </div>
         </div>
       ) : null}
@@ -211,10 +213,12 @@ export function MeasurementsPanel({
         </div>
       </div>
 
-      <LessCertainNote
-        values={[...values.values()].map((m) => ({ less_certain: isLow(m) }))}
-        className="px-1 md:px-0"
-      />
+      {confidence && confidence.lowCount > 0 ? null : (
+        <LessCertainNote
+          values={[...values.values()].map((m) => ({ less_certain: isLow(m) }))}
+          className="px-1 md:px-0"
+        />
+      )}
       <ul
         data-testid="vault-grid"
         // every row in the page's own scroll: no inner scroll box that hides

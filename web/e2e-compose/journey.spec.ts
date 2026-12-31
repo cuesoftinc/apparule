@@ -6,6 +6,7 @@
 // (make mint-session). The stack must run with the Stripe emulator so a USD order starts a checkout (make up-stripe-emulator).
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import sharp from "sharp";
+import { MANUAL_TEMPLATES } from "../src/models/entities/measurement";
 import { shapeDiff } from "./shape";
 
 const STACK = process.env.STACK_API ?? "http://127.0.0.1:8080";
@@ -224,12 +225,11 @@ test("post, request, quote and a stubbed pay answer the same shapes on the mock 
 }) => {
   const photo = await image(640, 800, { r: 20, g: 190, b: 30 }); // green: the local upload gate's deterministic fake reads it as fashion
 
-  // The customer's snapshot: a manual vault session, complete at once on both sides.
-  const measurements = [
-    { name: "bust", value_cm: 90 },
-    { name: "waist", value_cm: 72 },
-    { name: "hip", value_cm: 98 },
-  ];
+  // The customer's snapshot: a manual vault session, complete at once on both sides. The whole list, so neither order goes without a measure.
+  const measurements = MANUAL_TEMPLATES.women.map((m) => ({
+    name: m.name,
+    value_cm: Math.round((m.min + m.max) / 2),
+  }));
   const sessions: Record<Side, string> = { mock: "", stack: "" };
   const manual: Record<Side, Reply> = {
     mock: await call(request, "mock", "customer", "POST", "/me/sessions", {
