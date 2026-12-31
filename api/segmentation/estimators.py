@@ -1,5 +1,5 @@
-"""The estimators a capture can be measured with, by name: the default `mediapipe_2d_v2`, the corrected formulas
-`mediapipe_2d_v3` and the Anny fit `anny_fit_v1`."""
+"""The estimators a capture can be measured with, by name: the corrected formulas `mediapipe_2d_v3` (the service's default), the first ones
+`mediapipe_2d_v2` and the Anny fit `anny_fit_v1`."""
 
 from pipeline import METHOD as DEFAULT_METHOD
 from pipeline import TAILOR_METHOD, CapturePipeline, TailorPipeline

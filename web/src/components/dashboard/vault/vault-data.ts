@@ -101,6 +101,8 @@ export function typedValues(
   for (const session of newestFirst) {
     for (const m of currentMeasurements(session)) {
       if (session.method !== "manual" && !isCorrection(m)) continue;
+      // A typed set that only repeats a photo reading: a value a person typed is never less certain.
+      if (m.less_certain) continue;
       if (cm[m.name] !== undefined) continue;
       cm[m.name] = m.value_cm;
       if (m.to_floor) toFloor.push(m.name);

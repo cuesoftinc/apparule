@@ -124,4 +124,22 @@ describe("less certain photo readings", () => {
       at: "2026-11-01T10:00:00Z",
     });
   });
+
+  it("leaves out a photo reading a typed set only repeats, and finds the older typed value under it", () => {
+    const set = (created_at: string, measurements: Measurement[]) => ({
+      method: "manual",
+      created_at,
+      measurements,
+    });
+    const repeated = set("2026-12-20T10:00:00Z", [
+      { ...row("a", "shoulder", 43.1), less_certain: true },
+      row("b", "hip", 98),
+    ]);
+    const older = set("2026-12-01T10:00:00Z", [row("c", "shoulder", 41)]);
+    expect(typedValues([repeated]).cm).toEqual({ hip: 98 });
+    expect(typedValues([repeated, older]).cm).toEqual({
+      hip: 98,
+      shoulder: 41,
+    });
+  });
 });
