@@ -95,7 +95,9 @@ func TestAnOrderSendsTheNewestValueOfEachMeasure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []sentValue{{"bust", "pipeline", 95}, {"bust_span", wasTyped, 19}, {"waist", wasTyped, 84}, {"hip", wasTyped, 101}, {"knee", "pipeline", 37}}
+	// The first formulas read the shoulder and the gown length far short: the order takes them put right.
+	want := []sentValue{{"shoulder", "pipeline", 43.5}, {"bust", "pipeline", 95}, {"bust_span", wasTyped, 19}, {"waist", wasTyped, 84}, {"hip", wasTyped, 101},
+		{"gown_length", "pipeline", 144.4}, {"knee", "pipeline", 37}}
 	form, err := e.s.OrderMeasurements(ctx, r.customer)
 	if err != nil {
 		t.Fatal(err)
@@ -111,9 +113,8 @@ func TestAnOrderSendsTheNewestValueOfEachMeasure(t *testing.T) {
 	if got := sentValues(shown); !slices.Equal(got, want) {
 		t.Errorf("the form shows %v, want %v", got, want)
 	}
-	// A photo reads the shoulder and the gown length too far out: they are asked for, never sent.
-	if len(form.Missing) != 13 || form.Missing[0] != "shoulder" || !slices.Contains(form.Missing, "gown_length") {
-		t.Errorf("missing = %v, want the 13 other measures of the women's list", form.Missing)
+	if len(form.Missing) != 11 || slices.Contains(form.Missing, "shoulder") {
+		t.Errorf("missing = %v, want the 11 other measures of the women's list", form.Missing)
 	}
 
 	// A client in the same workspace is another person: their set is refused.
@@ -122,7 +123,7 @@ func TestAnOrderSendsTheNewestValueOfEachMeasure(t *testing.T) {
 		t.Fatalf("another person's set: %v", err)
 	}
 	r.in.SessionID, r.in.PhotoMeasures = "", []string{"bust_span", "hip"}
-	want[1] = sentValue{"bust_span", "pipeline", 21}
+	want[2] = sentValue{"bust_span", "pipeline", 21}
 	order, err := e.s.CreateRequest(ctx, r.customer, r.post, r.in)
 	if err != nil {
 		t.Fatal(err)
@@ -135,8 +136,15 @@ func TestAnOrderSendsTheNewestValueOfEachMeasure(t *testing.T) {
 	if !slices.Equal(sent.Missing, form.Missing) {
 		t.Errorf("the order names %v as missing, the form named %v", sent.Missing, form.Missing)
 	}
-	if knee := sent.Measurements[4]; knee.MeasuredAt.Day() != 1 {
+	if knee := sent.Measurements[6]; knee.MeasuredAt.Day() != 1 {
 		t.Errorf("the knee was read on the 1st, the order says %s", knee.MeasuredAt)
+	}
+	// The tailor's copy keeps the mark, and says which length runs to the floor.
+	for _, m := range sent.Measurements {
+		less := m.Name == "shoulder" || m.Name == "gown_length"
+		if m.LessCertain != less || m.ToFloor != (m.Name == "gown_length") {
+			t.Errorf("%s: less certain %v, to the floor %v", m.Name, m.LessCertain, m.ToFloor)
+		}
 	}
 	if sent.Method != byPhoto {
 		t.Errorf("an order with photo readings is named %q, want %q", sent.Method, byPhoto)
@@ -173,7 +181,7 @@ func TestAnOrderKnowsAPhotoReadingInATypedSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []sentValue{{"bust", "pipeline", 94}, {"waist", wasTyped, 83}}
+	want := []sentValue{{"shoulder", "pipeline", 46.3}, {"bust", "pipeline", 94}, {"waist", wasTyped, 83}, {"gown_length", "pipeline", 144.4}}
 	if got := sentValues(order.Snapshot.Values.Measurements); !slices.Equal(got, want) {
 		t.Errorf("the order sends %v, want %v", got, want)
 	}
@@ -196,9 +204,9 @@ func TestAnOrderKeepsThePickedSetsOwnValues(t *testing.T) {
 	}
 }
 
-// The owner's own page marks what a photo reads too far out, copied into a typed set or not; a client book holds none of it. A length typed
+// The owner's own page and a client book mark what a photo reads less well, copied into a typed set or not. A length typed
 // "to the floor" says so all the way to the tailor, one typed before does not.
-func TestSetsMarkPhotoReadingsNotForATailor(t *testing.T) {
+func TestSetsMarkLessCertainPhotoReadings(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	r := newVaultRig(t, e, "marked")
@@ -219,7 +227,7 @@ func TestSetsMarkPhotoReadingsNotForATailor(t *testing.T) {
 	}).Items {
 		for _, m := range set.Measurements {
 			switch {
-			case m.NotForTailor:
+			case m.LessCertain:
 				marked = append(marked, set.Method+" "+m.Name)
 			case m.ToFloor:
 				floor = append(floor, m.Name)
@@ -264,7 +272,7 @@ func TestSetsMarkPhotoReadingsNotForATailor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(book.Latest) != 1 || book.Latest[0].Name != "hip" || len(book.Sessions[0].Measurements) != 1 {
+	if len(book.Latest) != 2 || book.Latest[0].LessCertain != (book.Latest[0].Name == "shoulder") || book.Latest[1].LessCertain != (book.Latest[1].Name == "shoulder") {
 		t.Errorf("the client book holds %+v", book.Latest)
 	}
 	// Nobody knows how a tailor took a client's length: neither way in takes the mark.
@@ -292,7 +300,7 @@ func TestACorrectedTypedValueIsNoCopyOfAPhotoReading(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if last := page.Measurements[len(page.Measurements)-1]; last.ValueCM != 38.4 || last.NotForTailor {
+	if last := page.Measurements[len(page.Measurements)-1]; last.ValueCM != 38.4 || last.LessCertain {
 		t.Errorf("the page shows %+v", last)
 	}
 	form, err := e.s.OrderMeasurements(ctx, r.customer)
@@ -304,9 +312,9 @@ func TestACorrectedTypedValueIsNoCopyOfAPhotoReading(t *testing.T) {
 	}
 }
 
-// A waist read on the men's list went to a tailor after the buyer changed to the women's list, which refuses it (staging, 29 Dec 2026).
-// Either list holds a photo reading back: on the page, the order, an export and in a client book.
-func TestAPhotoReadingIsHeldByTheListOfTodayToo(t *testing.T) {
+// A waist read on the men's list is less certain once its person fills the women's list, which marks it: either list marks a photo reading,
+// on the page, in the order, in an export and in a client book.
+func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	r := newVaultRig(t, e, "switched")
@@ -329,8 +337,8 @@ func TestAPhotoReadingIsHeldByTheListOfTodayToo(t *testing.T) {
 	scan := scannedOnMen(mine)
 	copied := r.add(mine, "manual", "complete", 2, map[string]float64{"waist": 82.1})
 
-	// check reads the waist everywhere it is judged: counts is the value an order takes, 0 for none.
-	check := func(when string, counts float64, held bool) {
+	// check reads the waist everywhere it is shown: marked on its sets and in the file, and as the order takes it.
+	check := func(when string, marked bool, sent float64, sentMarked bool) {
 		t.Helper()
 		for _, id := range []string{scan, copied} {
 			set, err := e.s.Session(ctx, r.customer, id)
@@ -338,8 +346,8 @@ func TestAPhotoReadingIsHeldByTheListOfTodayToo(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, m := range set.Measurements {
-				if m.Name == "waist" && m.NotForTailor != held {
-					t.Errorf("%s: the page holds the waist of a %s set back = %v", when, set.Method, m.NotForTailor)
+				if m.Name == "waist" && m.LessCertain != marked {
+					t.Errorf("%s: the page marks the waist of a %s set = %v", when, set.Method, m.LessCertain)
 				}
 			}
 		}
@@ -347,116 +355,52 @@ func TestAPhotoReadingIsHeldByTheListOfTodayToo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var waist float64
 		for _, m := range form.Measurements {
-			if m.Name == "waist" {
-				waist = m.ValueCM
-				if m.Photo != nil && held {
-					t.Errorf("%s: the form offers the photo's waist %v", when, m.Photo.ValueCM)
-				}
+			if m.Name == "waist" && (m.ValueCM != sent || m.LessCertain != sentMarked || m.Photo != nil) {
+				t.Errorf("%s: an order takes the waist %+v, want %v marked %v", when, m, sent, sentMarked)
 			}
 		}
-		if waist != counts || slices.Contains(form.Missing, "waist") != (counts == 0) {
-			t.Errorf("%s: an order takes the waist %v and misses %v, want %v", when, waist, form.Missing, counts)
+		if slices.Contains(form.Missing, "waist") {
+			t.Errorf("%s: the waist is missing", when)
 		}
 		file, err := e.s.ExportSession(ctx, r.customer, scan, "csv", "cm")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.Contains(string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]), "waist,"); got == held {
-			t.Errorf("%s: the export holds the waist = %v", when, got)
+		row := "waist,82,pipeline,,,\n"
+		if marked {
+			row = "waist,82,pipeline,0.69,,yes\n"
+		}
+		if got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]); !strings.Contains(got, row) {
+			t.Errorf("%s: the export says %q, want %q", when, got, row)
 		}
 	}
 	fills(mine, "men")
-	check("on the men's list", 82, false)
+	check("on the men's list", false, 82, false)
 	fills(mine, "women")
-	check("changed to the women's list", 0, true)
-	order, err := e.s.CreateRequest(ctx, r.customer, r.post, r.in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := sentValues(order.Snapshot.Values.Measurements); !slices.Equal(got, []sentValue{{"hip", "pipeline", 100}}) || !slices.Contains(order.Snapshot.Values.Missing, "waist") {
-		t.Errorf("the order sends %v without %v", got, order.Snapshot.Values.Missing)
-	}
+	check("changed to the women's list", true, 82, true)
 	fills(mine, "men")
-	check("back on the men's list", 82, false)
 	change(`UPDATE measurement_session SET template = 'women' WHERE id = $1`, scan)
-	check("scanned on the women's list, now on the men's", 0, true)
+	check("scanned on the women's list, now on the men's", true, 82, true)
 	r.add(mine, "manual", "complete", 3, map[string]float64{"waist": 90})
 	fills(mine, "women")
-	check("typed", 90, true)
+	check("typed", true, 90, false)
 
 	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	scannedOnMen(client.ID)
-	for list, want := range map[string]int{"men": 2, "women": 1} {
+	for list, marked := range map[string]bool{"men": false, "women": true} {
 		fills(client.ID, list)
 		book, err := e.s.Client(ctx, r.designer, client.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(book.Latest) != want {
-			t.Errorf("the book of a client on the %s's list holds %+v", list, book.Latest)
-		}
-	}
-}
-
-// A photo reads a woman's shoulder to waist too far out: her page, an order, an export and a client book all hold it back, the men's list as before not.
-func TestShoulderToWaistIsHeldOnTheWomensListOnly(t *testing.T) {
-	e := setup(t)
-	ctx := context.Background()
-	r := newVaultRig(t, e, "to-waist")
-	mine := r.customer.SelfCustomerID
-	values := map[string]float64{"shoulder_to_waist": 41, "hip": 100}
-	scan := r.add(mine, byPhoto, "complete", 1, values)
-	for _, list := range []string{"women", "men"} {
-		held := list == "women"
-		e.system(t, func(ctx context.Context, tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, `UPDATE customer SET measurement_template = $2 WHERE id = $1`, mine, list); err != nil {
-				return err
+		for _, m := range book.Latest {
+			if len(book.Latest) != 2 || m.LessCertain != (marked && m.Name == "waist") {
+				t.Errorf("the book of a client on the %s's list holds %+v", list, book.Latest)
 			}
-			_, err := tx.Exec(ctx, `UPDATE measurement_session SET template = $2 WHERE id = $1`, scan, list)
-			return err
-		})
-		set, err := e.s.Session(ctx, r.customer, scan)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, m := range set.Measurements {
-			if m.NotForTailor != (held && m.Name == "shoulder_to_waist") {
-				t.Errorf("%s: the page holds %s back = %v", list, m.Name, m.NotForTailor)
-			}
-		}
-		file, err := e.s.ExportSession(ctx, r.customer, scan, "csv", "cm")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Contains(string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]), "shoulder_to_waist,"); got == held {
-			t.Errorf("%s: the export holds it = %v", list, got)
-		}
-		if !held {
-			continue
-		}
-		order, err := e.s.CreateRequest(ctx, r.customer, r.post, r.in)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := sentValues(order.Snapshot.Values.Measurements); !slices.Equal(got, []sentValue{{"hip", "pipeline", 100}}) || !slices.Contains(order.Snapshot.Values.Missing, "shoulder_to_waist") {
-			t.Errorf("the order sends %v without %v", got, order.Snapshot.Values.Missing)
-		}
-		client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada", Template: &list})
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.add(client.ID, byPhoto, "complete", 1, values)
-		book, err := e.s.Client(ctx, r.designer, client.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(book.Latest) != 1 || book.Latest[0].Name != "hip" {
-			t.Errorf("the client book holds %+v", book.Latest)
 		}
 	}
 }

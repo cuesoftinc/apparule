@@ -42,7 +42,7 @@ describe("order lifecycle enforcement", () => {
       },
     });
     expect(created.status).toBe("requested");
-    // the chosen session's values, but no photo reading of a measure it reads too far out
+    // the chosen session's values, marked where a photo reads them less well
     expect(created.snapshot.values.measurements).toContainEqual(
       expect.objectContaining({
         name: "bust",
@@ -50,8 +50,12 @@ describe("order lifecycle enforcement", () => {
         source: "pipeline",
       }),
     );
-    expect(created.snapshot.values.measurements).not.toContainEqual(
-      expect.objectContaining({ name: "shoulder", source: "pipeline" }),
+    expect(created.snapshot.values.measurements).toContainEqual(
+      expect.objectContaining({
+        name: "shoulder",
+        source: "pipeline",
+        less_certain: true,
+      }),
     );
 
     const quoted = store.quote(

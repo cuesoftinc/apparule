@@ -19,7 +19,7 @@ export interface Measurement {
   source: "pipeline" | "manual_correction";
   confidence: number | null;
   /** A photo reading too far out for a tailor: it counts as not measured yet. */
-  not_for_tailor?: boolean;
+  less_certain?: boolean;
   /** A length typed "to the floor, barefoot": a body measure, not a finished length. */
   to_floor?: boolean;
 }

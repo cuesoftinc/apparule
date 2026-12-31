@@ -313,8 +313,8 @@ def test_reliability_falls_as_the_members_or_the_routes_disagree():
 # -- behind the pipeline ----------------------------------------------------------
 
 
-def test_the_registry_names_both_estimators_and_refuses_others(fit):
-    assert METHODS == ("mediapipe_2d_v2", METHOD) == ("mediapipe_2d_v2", "anny_fit_v1")
+def test_the_registry_names_every_estimator_and_refuses_others(fit):
+    assert METHODS == ("mediapipe_2d_v2", "mediapipe_2d_v3", METHOD) == ("mediapipe_2d_v2", "mediapipe_2d_v3", "anny_fit_v1")
     assert type(build_pipeline("mediapipe_2d_v2", None, None)) is CapturePipeline
     assert isinstance(build_pipeline(METHOD, None, None, fit=fit, mesh=False), AnnyFitPipeline)
     with pytest.raises(ValueError, match="unknown estimator"):

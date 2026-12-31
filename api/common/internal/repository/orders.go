@@ -680,14 +680,16 @@ type RequestFacts struct {
 	GarmentErr      error
 }
 
-// OrderValue is one value of a buyer's vault. Typed says a person typed it, TypedSet that it came with a whole typed session (a correction in one is typed on purpose); Template is the
-// measure list a capture was read against.
+// OrderValue is one value of a buyer's vault. Typed says a person typed it, TypedSet that it came with a whole typed session (a correction in one is typed on purpose); Method is
+// the session's estimator, HeightCM the height it was read with and Template the measure list a capture was read against.
 type OrderValue struct {
 	SessionID  string
 	Name       string
 	ValueCM    float64
 	Typed      bool
 	TypedSet   bool
+	Method     string
+	HeightCM   *float64
 	Template   *string
 	ToFloor    bool
 	MeasuredAt time.Time
@@ -696,7 +698,7 @@ type OrderValue struct {
 // orderValuesSQL is every value in vault $1's saved sessions, oldest first. A typed session files its rows as "pipeline" too, so its method
 // says they were typed. Rows written together share a time: the later position stands.
 const orderValuesSQL = `SELECT s.id, m.name, m.value_cm::float8, s.method = 'manual' OR m.source = 'manual_correction', s.method = 'manual' AND m.source = 'pipeline',
-		s.template, m.to_floor, m.created_at
+		s.method, s.template, s.input_height_cm::float8, m.to_floor, m.created_at
 	FROM measurement m JOIN measurement_session s ON s.id = m.session_id
 	WHERE s.customer_id = $1 AND s.status = 'complete'
 	ORDER BY m.created_at, m.position, m.id`
@@ -704,7 +706,7 @@ const orderValuesSQL = `SELECT s.id, m.name, m.value_cm::float8, s.method = 'man
 func scanOrderValues(rows pgx.Rows) ([]OrderValue, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (OrderValue, error) {
 		var v OrderValue
-		err := r.Scan(&v.SessionID, &v.Name, &v.ValueCM, &v.Typed, &v.TypedSet, &v.Template, &v.ToFloor, &v.MeasuredAt)
+		err := r.Scan(&v.SessionID, &v.Name, &v.ValueCM, &v.Typed, &v.TypedSet, &v.Method, &v.Template, &v.HeightCM, &v.ToFloor, &v.MeasuredAt)
 		return v, err
 	})
 }

@@ -94,11 +94,11 @@ describe("latestByName", () => {
   });
 });
 
-describe("photo readings too far out for a tailor", () => {
+describe("less certain photo readings", () => {
   const scan = session("scan", "2026-12-05T10:00:00Z", [
-    { ...row("a", "shoulder", 35), not_for_tailor: true },
+    { ...row("a", "shoulder", 35), less_certain: true },
     row("b", "bust", 92),
-    { ...row("c", "waist", 78), not_for_tailor: true },
+    { ...row("c", "waist", 78), less_certain: true },
     row("d", "waist", 83, "manual_correction"),
   ]);
   const typed = {
@@ -110,11 +110,11 @@ describe("photo readings too far out for a tailor", () => {
     method: "manual" as const,
   };
 
-  it("leave the older typed value, or none, on show", () => {
+  it("leave an older typed value on show, and stand where there is none", () => {
     const values = latestByName([scan, typed]);
     expect(values.get("shoulder")?.value_cm).toBe(44);
     expect(values.get("waist")?.value_cm).toBe(83);
-    expect(latestByName([scan]).has("shoulder")).toBe(false);
+    expect(latestByName([scan]).get("shoulder")?.value_cm).toBe(35);
   });
 
   it("the form opens with every typed value, also one a later photo reads", () => {

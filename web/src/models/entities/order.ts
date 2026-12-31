@@ -92,6 +92,8 @@ export interface SnapshotValue {
   measured_at?: string;
   /** A length typed "to the floor, barefoot", not a finished one. */
   to_floor?: boolean;
+  /** A photo reading the tailor may want to confirm; absent on earlier orders. */
+  less_certain?: boolean;
 }
 
 /** The value an order takes for one measure, and the newer photo reading its buyer can pick over an older typed one. */

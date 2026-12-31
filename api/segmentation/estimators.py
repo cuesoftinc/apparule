@@ -1,9 +1,10 @@
-"""The estimators a capture can be measured with, by name: the production `mediapipe_2d_v2` and the Anny fit `anny_fit_v1`."""
+"""The estimators a capture can be measured with, by name: the default `mediapipe_2d_v2`, the corrected formulas
+`mediapipe_2d_v3` and the Anny fit `anny_fit_v1`."""
 
 from pipeline import METHOD as DEFAULT_METHOD
-from pipeline import CapturePipeline
+from pipeline import TAILOR_METHOD, CapturePipeline, TailorPipeline
 
-METHODS = (DEFAULT_METHOD, "anny_fit_v1")
+METHODS = (DEFAULT_METHOD, TAILOR_METHOD, "anny_fit_v1")
 
 
 def build_pipeline(method: str = DEFAULT_METHOD, store=None, analyzer=None, threads: int = 0, **kwargs) -> CapturePipeline:
@@ -11,6 +12,8 @@ def build_pipeline(method: str = DEFAULT_METHOD, store=None, analyzer=None, thre
     torch on `threads` threads (0: torch's default)."""
     if method == DEFAULT_METHOD:
         return CapturePipeline(store, analyzer, **kwargs)
+    if method == TAILOR_METHOD:
+        return TailorPipeline(store, analyzer, **kwargs)
     if method == "anny_fit_v1":
         from anny_fit.pipeline import AnnyFitPipeline
 

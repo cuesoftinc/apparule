@@ -58,9 +58,9 @@ describe("MeasurementsPanel", () => {
 
   it("a low-confidence row carries the dot and says to verify it", () => {
     setup();
-    expect(screen.getAllByTestId("low-confidence")).toHaveLength(1);
+    expect(screen.getAllByTestId("less-certain")).toHaveLength(1);
     expect(screen.getByTestId("measure-row-bust_span")).toHaveAccessibleName(
-      "Bust span 7.0 in, verify with a tape, view history",
+      "Bust span 7.0 in, less certain, view history",
     );
   });
 

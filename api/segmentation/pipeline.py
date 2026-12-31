@@ -11,8 +11,9 @@ import logging
 import time
 
 from app.config import CALIBRATION, QC, Calibration, QCThresholds
-from measurement import skin_tone
+from measurement import outline_models, skin_tone
 from measurement.estimate import Estimator, View
+from measurement.tailor import TailorEstimator
 from pose.detector import PoseAnalyzer
 from qc import image as image_qc
 from qc import person as person_qc
@@ -22,6 +23,7 @@ from storage import ObjectMissing, ObjectStore
 log = logging.getLogger(__name__)
 
 METHOD = "mediapipe_2d_v2"
+TAILOR_METHOD = "mediapipe_2d_v3"
 POSES = ("front", "side")
 NOT_MEASURABLE = "not_measurable"
 
@@ -97,6 +99,10 @@ class CapturePipeline:
         weight = msg.get("weight_kg")
         return Estimator(views["front"], views["side"], float(msg["height_cm"]), self._cal, self._qc, None if weight is None else float(weight), msg.get("template"))
 
+    def _method_of(self, estimator) -> str:
+        """The name a capture is filed under: what read it."""
+        return self.method
+
     def _measure(self, images: dict[str, bytes], msg: dict) -> dict:
         views: dict[str, View] = {}
         front: tuple | None = None  # the front photo and what was found in it, for the skin tone
@@ -157,4 +163,25 @@ class CapturePipeline:
         tone = skin_tone.sample_safely(front[0], front[1].landmarks, front[1].mask) if front else None
         if tone:
             meta["skin_tone"] = tone
-        return {"status": "measured", "poses": verdicts, "measurements": measurements, "meta": meta}
+        return {"status": "measured", "method": self._method_of(estimator), "poses": verdicts, "measurements": measurements, "meta": meta}
+
+
+class TailorPipeline(CapturePipeline):
+    """The corrected formulas (measurement/tailor.py)."""
+
+    method = TAILOR_METHOD
+
+    def warm(self) -> None:
+        outline_models.load()
+
+    def _method_of(self, estimator) -> str:
+        return self.method if isinstance(estimator, TailorEstimator) else CapturePipeline.method
+
+    def _estimator(self, views: dict[str, View], msg: dict):
+        """The first formulas stand in, under their own name, for outlines like no body the fits know: no photo is refused for that."""
+        first = super()._estimator(views, msg)
+        corrected = TailorEstimator(first.front, first.side, first.height_cm, first.cal, first.qc, first.weight_kg, first.template)
+        if corrected.shares is not None:
+            return corrected
+        log.warning("outline outside the corrected formulas", extra={"step": "estimate", "method": CapturePipeline.method})
+        return first

@@ -32,6 +32,8 @@ import { methodLabel } from "@/components/ui/SessionRow";
 import { regionName } from "@/models/entities/reference";
 import {
   AccuracyDisclaimer,
+  LessCertainDot,
+  LessCertainNote,
   PhotoEstimateNote,
 } from "@/components/ui/AccuracyDisclaimer";
 import { SettingsRow } from "@/components/dashboard/settings/SettingsRow";
@@ -182,12 +184,15 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
               testId="snapshot-row"
             />
             {fromPhoto ? <PhotoEstimateNote className="px-page py-2" /> : null}
+            <LessCertainNote values={measurements} className="px-page pb-2" />
             <ul data-testid="snapshot-values">
               {measurements.map((m) => (
                 <li key={m.name}>
                   <SettingsRow
                     icon={Ruler}
                     title={measureLabel(m)}
+                    wrap={false}
+                    trailing={m.less_certain ? <LessCertainDot /> : undefined}
                     subtitle={`${formatCm(m.value_cm)} · ${formatCm(m.value_cm, "cm")}${fromPhoto && m.source === "manual_correction" ? ` · ${t("Manual")}` : ""}${ownDate(m.measured_at, measured_at)}`}
                   />
                 </li>

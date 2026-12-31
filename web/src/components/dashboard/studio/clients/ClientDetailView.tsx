@@ -6,7 +6,11 @@
 // their behalf with height and optional weight, R38), the history of every
 // session, and the client's orders with this designer.
 import { SectionHead } from "@/components/ui/SectionHead";
-import { PhotoEstimateNote } from "@/components/ui/AccuracyDisclaimer";
+import {
+  LessCertainDot,
+  LessCertainNote,
+  PhotoEstimateNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { useMemo, useState } from "react";
@@ -542,17 +546,22 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
           testId="client-capture-review"
         >
           <PhotoEstimateNote className="px-page pb-2" />
+          <LessCertainNote
+            values={pending.measurements}
+            className="px-page pb-2"
+          />
           <ul className="flex max-h-[min(420px,calc(100dvh-280px))] flex-col overflow-y-auto px-page">
             {pending.measurements.map((m) => (
               <li
                 key={m.id}
                 className="flex min-h-[46px] items-center justify-between border-b border-border py-3 text-body"
               >
-                <span className="text-text">{measureLabel(m)}</span>
+                <span className="flex items-center gap-2 text-text">
+                  {measureLabel(m)}
+                  {m.less_certain ? <LessCertainDot /> : null}
+                </span>
                 <span className="tabular-nums text-text-2">
-                  {m.not_for_tailor
-                    ? t("Not measured yet")
-                    : valueText(m.value_cm, units.system)}
+                  {valueText(m.value_cm, units.system)}
                 </span>
               </li>
             ))}
@@ -821,6 +830,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
               }
             >
               {readFromPhotos ? <PhotoEstimateNote className="px-1" /> : null}
+              <LessCertainNote values={values.values()} className="px-1" />
               <ul data-testid="client-measures">
                 {metrics.map((metric) => (
                   <li
@@ -830,6 +840,9 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                     <span className="text-body text-text">
                       {measureLabel(values.get(metric.name) ?? metric)}
                     </span>
+                    {values.get(metric.name)?.less_certain ? (
+                      <LessCertainDot />
+                    ) : null}
                     <span className="grow" />
                     <span className="text-body tabular-nums text-text-2">
                       {values.has(metric.name)

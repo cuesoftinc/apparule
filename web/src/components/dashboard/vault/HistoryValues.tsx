@@ -15,6 +15,7 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { measureLabel } from "@/components/ui/ManualMeasureRow";
+import { LessCertainDot } from "@/components/ui/AccuracyDisclaimer";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { UnitField } from "@/components/ui/FormFields";
@@ -153,7 +154,6 @@ function ValueRow({
   const [failed, setFailed] = useState(false);
   const name = measureLabel(read.current);
   const corrected = isCorrection(read.current);
-  const unread = read.current.not_for_tailor === true;
   const cm = textToCm(text, system);
   const range = advisoryRange(read.name, template);
   const blocking = text.trim() === "" ? undefined : correctionError(cm, system);
@@ -164,7 +164,7 @@ function ValueRow({
   const canSave = cm !== null && !blocking && !busy;
 
   const open = () => {
-    setText(unread ? "" : cmToText(read.current.value_cm, system));
+    setText(cmToText(read.current.value_cm, system));
     setFailed(false);
     onEdit(true);
   };
@@ -266,8 +266,9 @@ function ValueRow({
               {t("Corrected")}
             </PillBadge>
           ) : null}
+          {read.current.less_certain ? <LessCertainDot /> : null}
         </span>
-        {read.original && !read.original.not_for_tailor ? (
+        {read.original ? (
           <span
             data-testid={`original-${read.name}`}
             className="text-caption text-text-2"
@@ -279,9 +280,7 @@ function ValueRow({
         ) : null}
       </span>
       <span className="text-body tabular-nums text-text-2">
-        {unread
-          ? t("Not measured yet")
-          : valueText(read.current.value_cm, system)}
+        {valueText(read.current.value_cm, system)}
       </span>
       {canCorrect ? (
         <Button

@@ -88,11 +88,15 @@ flowchart TD
   same reason the API refuses the mark on a client's length. The order's first
   message says it too, since the apps in the stores show the bare name.
   Swaves' paste text leaves these out, since its form cannot say it.
-- A photo reading too far out for a tailor (`photoTooFarOut`, flows/request.md
-  §2) stays stored but counts as not measured: the vault marks it
-  `not_for_tailor` and the website shows "Not measured yet"; the client book, a
-  client's copy, the PDF and the CSV leave it out. A typed set's copy of such a
-  reading is treated the same.
+- Every measure a photo reads is shown. One it reads less well (`lessCertain`,
+  flows/request.md §2) carries `less_certain`: a dot and one line on the
+  website, a star and one line in a client's copy and the PDF, a `less_certain`
+  column in the CSV. Its confidence is served as at most 0.69, so apps that
+  don't know the mark ask for a check. A typed value is never covered by such a
+  reading, and a typed set's copy of one is treated the same.
+- A reading of the first photo method is put right from the stored value and the
+  height where that brings it closer (`rereadFits`), at reading time: the stored
+  value never changes.
 
   **Women** (18):
 

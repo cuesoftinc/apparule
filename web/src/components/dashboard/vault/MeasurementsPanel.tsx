@@ -26,6 +26,8 @@ import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import {
   AccuracyDisclaimer,
+  LessCertainDot,
+  LessCertainNote,
   PhotoEstimateNote,
 } from "@/components/ui/AccuracyDisclaimer";
 import { PillBadge } from "@/components/ui/StatusPill";
@@ -140,7 +142,9 @@ export function MeasurementsPanel({
                     })}
             </span>
             <span className="text-caption text-text-2">
-              {t("Check these with a tape for best accuracy.")}
+              {confidence.lowCount > 0
+                ? t("measureLessCertain")
+                : t("Check these with a tape for best accuracy.")}
             </span>
           </div>
         </div>
@@ -203,6 +207,7 @@ export function MeasurementsPanel({
         </div>
       </div>
 
+      <LessCertainNote values={values.values()} className="px-1 md:px-0" />
       <ul
         data-testid="vault-grid"
         // every row in the page's own scroll: no inner scroll box that hides
@@ -230,7 +235,7 @@ export function MeasurementsPanel({
                   m
                     ? t(
                         low
-                          ? "{name} {text}, verify with a tape, view history"
+                          ? "{name} {text}, less certain, view history"
                           : corrected
                             ? "{name} {text}, corrected, view history"
                             : "{name} {text}, view history",
@@ -248,13 +253,7 @@ export function MeasurementsPanel({
                     {t("Corrected")}
                   </PillBadge>
                 ) : null}
-                {low ? (
-                  <span
-                    aria-hidden
-                    data-testid="low-confidence"
-                    className="size-2 rounded-pill bg-warn"
-                  />
-                ) : null}
+                {low ? <LessCertainDot /> : null}
                 <span className="grow" />
                 <span className="text-body tabular-nums text-text-2">
                   {text}

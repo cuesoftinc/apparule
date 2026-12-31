@@ -62,23 +62,22 @@ export function sessionReads(
   });
 }
 
-/** The values in use for a session, one per measure; a photo reading too far out for a tailor is none. */
+/** The values in use for a session, one per measure. */
 export function currentMeasurements(
   session: Pick<MeasurementSession, "measurements">,
 ): Measurement[] {
-  return sessionReads(session)
-    .map((read) => read.current)
-    .filter((m) => !m.not_for_tailor);
+  return sessionReads(session).map((read) => read.current);
 }
 
-/** name to the newest value across the sessions given (newest first). */
+/** name to the newest value across the sessions given (newest first); a less certain reading never covers an older typed value. */
 export function latestByName(
   sessions: MeasurementSession[],
 ): Map<string, Measurement> {
   const map = new Map<string, Measurement>();
   for (const session of sessions) {
     for (const m of currentMeasurements(session)) {
-      if (!map.has(m.name)) map.set(m.name, m);
+      const newer = map.get(m.name);
+      if (!newer || (newer.less_certain && !m.less_certain)) map.set(m.name, m);
     }
   }
   return map;
