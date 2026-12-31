@@ -57,8 +57,10 @@ func listed(list *string, name string) bool {
 }
 
 // markPlaced marks the readings not known to be typed in the copy an order was placed with, also one from before the mark existed. The numbers stay as placed.
-// The copy names no list: its measures, those it went without included, tell which one it was.
-func markPlaced(v *model.SnapshotValues) {
+// The copy names no list: its measures, those it went without included, tell which one it was. It says whether the order was placed before the
+// mark existed and holds such a reading: its tailor was never told.
+func markPlaced(v *model.SnapshotValues) (unmarked bool) {
+	recorded := slices.ContainsFunc(v.Measurements, func(m model.SnapshotValue) bool { return m.LessCertain })
 	var lists []string
 	for list, specs := range Templates {
 		has := func(name string) bool {
@@ -77,11 +79,16 @@ func markPlaced(v *model.SnapshotValues) {
 		m := &v.Measurements[i]
 		// An earlier order doesn't say where a value came from, and one named typed could hold copied photo readings: all are marked. A mark too
 		// many does no harm, a wrong cut does.
-		if m.Source != "manual_correction" {
-			m.LessCertain = m.LessCertain || listed(list, m.Name)
+		if m.Source != "manual_correction" && listed(list, m.Name) {
+			m.LessCertain = true
+			unmarked = !recorded
 		}
 	}
+	return unmarked
 }
+
+// beforeShipping are the states of an order whose cloth may not be cut yet.
+var beforeShipping = []string{"requested", "quoted", "paid", "in_progress"}
 
 // photoRead is what a stored photo reading says. scanned is the list the photo was read against,
 // now the one its person fills: either marks it, and one that isn't known counts as both. The fit is the scanned list's own, so without that

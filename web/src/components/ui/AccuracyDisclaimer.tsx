@@ -45,12 +45,14 @@ export function LessCertainDot() {
   );
 }
 
-/** Explains the dot, once for a list; nothing when no value carries it. */
+/** Explains the dot, once for a list; nothing when no value carries it. `confirm`: the tailor must ask before cutting. */
 export function LessCertainNote({
   values,
+  confirm = false,
   className,
 }: {
   values: Iterable<{ less_certain?: boolean }>;
+  confirm?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -59,12 +61,13 @@ export function LessCertainNote({
     <p
       data-testid="less-certain-note"
       className={clsx(
-        "flex items-center gap-2 text-caption text-text-2",
+        "flex items-center gap-2 text-caption",
+        confirm ? "text-warn-text" : "text-text-2",
         className,
       )}
     >
       <span aria-hidden className="size-2 shrink-0 rounded-pill bg-warn" />
-      {t("measureLessCertain")}
+      {t(confirm ? "measureConfirmBeforeCut" : "measureLessCertain")}
     </p>
   );
 }

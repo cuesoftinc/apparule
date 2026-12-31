@@ -3251,6 +3251,7 @@
   "measureFilterAll": "الكل {count}",
   "measureFilterNeedsCheck": "يحتاج مراجعة {count}",
   "measureNeedsCheckNote": "يحتاج مراجعة. قراءة الصورة هنا أقل ثقة، لذا يعطي شريط القياس الرقم الدقيق.",
+  "measureConfirmBeforeCut": "يُرجى تأكيد هذا القياس مع عميلك قبل القص.",
   "measureLessCertain": "هذا القياس ليس مؤكدًا تمامًا. قد ترغب في التحقق منه.",
   "measureRowEdit": "تعديل",
   "measureGroupUpperBody": "الجزء العلوي",

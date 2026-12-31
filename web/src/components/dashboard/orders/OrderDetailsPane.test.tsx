@@ -100,6 +100,26 @@ describe("OrderDetailsPane", () => {
     );
   });
 
+  it("asks the tailor of an earlier order to confirm before cutting, and its buyer nothing more", () => {
+    const order = orderAt("paid");
+    order.snapshot.values = {
+      method: "mediapipe_2d_v2",
+      confirm_before_cut: true,
+      measurements: [{ name: "shoulder", value_cm: 33, less_certain: true }],
+    };
+    useOrderMock.mockReturnValue(orderApi(order));
+    const { unmount } = render(<OrderDetailsPane orderId="req-1" />);
+    expect(screen.getByTestId("less-certain-note")).toHaveTextContent(
+      "This one is less certain. You may want to confirm it.",
+    );
+    unmount();
+    viewer = "amara.designs";
+    render(<OrderDetailsPane orderId="req-1" />);
+    expect(screen.getByTestId("less-certain-note")).toHaveTextContent(
+      "Please confirm this one with your customer before you cut.",
+    );
+  });
+
   it("values show in inches and centimetres, every one of them", () => {
     show();
     const values = screen.getByTestId("snapshot-values");

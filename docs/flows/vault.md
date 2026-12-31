@@ -94,6 +94,9 @@ flowchart TD
   column in the CSV. Its confidence is served as at most 0.69, so apps that
   don't know the mark ask for a check. A typed value is never covered by such a
   reading, and a typed set's copy of one is treated the same.
+- An order placed before the mark existed gets it when it is shown. Until it is
+  shipped its designer reads `confirm_before_cut` instead of the softer line:
+  confirm with the customer before cutting. Its numbers stay as placed.
 - A reading of the first photo method is put right from the stored value and the
   height where that brings it closer (`rereadFits`), at reading time: the stored
   value never changes.

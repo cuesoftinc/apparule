@@ -81,7 +81,10 @@ func TestAnOrderAlreadyPlacedIsMarkedWhenShown(t *testing.T) {
 		{"typed", copyOf(firstMethod, nil, "manual_correction", "bust", "thigh"), ""},
 		{"erased", &model.SnapshotValues{}, ""},
 	} {
-		markPlaced(c.v)
+		unmarked := markPlaced(c.v)
+		if unmarked != (c.want != "") {
+			t.Errorf("%s: placed before the mark = %v", c.name, unmarked)
+		}
 		got := ""
 		for _, m := range c.v.Measurements {
 			if m.LessCertain {
@@ -94,5 +97,14 @@ func TestAnOrderAlreadyPlacedIsMarkedWhenShown(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: marked %q, want %q", c.name, got, c.want)
 		}
+	}
+}
+
+func TestAnOrderPlacedWithItsMarksIsNotToldAgain(t *testing.T) {
+	v := &model.SnapshotValues{Method: correctedMethod, Measurements: []model.SnapshotValue{
+		{Name: "shin", Source: "pipeline", LessCertain: true}, {Name: "waist", Source: "pipeline"},
+	}}
+	if markPlaced(v) {
+		t.Error("an order that recorded its marks counts as placed before them")
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -237,7 +238,8 @@ func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
 	}
 	o.RefundOpen = refundOpen(o)
-	markPlaced(&o.Snapshot.Values)
+	unmarked := markPlaced(&o.Snapshot.Values)
+	o.Snapshot.Values.ConfirmBeforeCut = unmarked && slices.Contains(beforeShipping, o.Status)
 	if sh := o.Shipping; sh != nil {
 		sh.LabelURL, sh.InvoiceURL = s.documentLink(ctx, sh.LabelURL), s.documentLink(ctx, sh.InvoiceURL)
 	}

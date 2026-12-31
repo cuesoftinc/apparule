@@ -3251,6 +3251,7 @@
   "measureFilterAll": "Vyote {count}",
   "measureFilterNeedsCheck": "Vinahitaji kukaguliwa {count}",
   "measureNeedsCheckNote": "Kinahitaji kukaguliwa. Usomaji wa picha hauna uhakika hapa, kwa hiyo kipimo cha utepe kinatoa kipimo kamili.",
+  "measureConfirmBeforeCut": "Tafadhali thibitisha kipimo hiki na mteja wako kabla ya kukata.",
   "measureLessCertain": "Hatuna uhakika sana na kipimo hiki. Huenda ukataka kukithibitisha.",
   "measureRowEdit": "Hariri",
   "measureGroupUpperBody": "Mwili wa juu",

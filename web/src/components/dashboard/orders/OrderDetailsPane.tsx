@@ -119,7 +119,8 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
       order.shipping?.status ?? "",
     ) &&
     ["requested", "quoted", "paid", "in_progress"].includes(order.status);
-  const { measurements, measured_at, method, missing } = order.snapshot.values;
+  const { measurements, measured_at, method, missing, confirm_before_cut } =
+    order.snapshot.values;
   // Older orders say only how the whole set was measured, not each value.
   const fromPhoto = measurements.some((m) =>
     m.source ? m.source === "pipeline" : method !== "manual",
@@ -184,7 +185,11 @@ export function OrderDetailsPane({ orderId }: { orderId: string }) {
               testId="snapshot-row"
             />
             {fromPhoto ? <PhotoEstimateNote className="px-page py-2" /> : null}
-            <LessCertainNote values={measurements} className="px-page pb-2" />
+            <LessCertainNote
+              values={measurements}
+              confirm={role === "designer" && confirm_before_cut}
+              className="px-page pb-2"
+            />
             <ul data-testid="snapshot-values">
               {measurements.map((m) => (
                 <li key={m.name}>

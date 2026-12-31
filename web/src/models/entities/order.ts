@@ -79,6 +79,8 @@ export interface MeasurementSnapshot {
     measurements: SnapshotValue[];
     /** Measures of the buyer's list the order was placed without; absent on earlier orders. */
     missing?: string[];
+    /** Placed on readings known to be too far out, before they were marked, and not shipped yet: the tailor asks before cutting. */
+    confirm_before_cut?: boolean;
   };
   created_at: string;
 }

@@ -3251,6 +3251,7 @@
   "measureFilterAll": "All {count}",
   "measureFilterNeedsCheck": "Needs Check {count}",
   "measureNeedsCheckNote": "Needs a check. The photo read is less certain here, so a tape measure gives the exact figure.",
+  "measureConfirmBeforeCut": "Please confirm this one with your customer before you cut.",
   "measureLessCertain": "This one is less certain. You may want to confirm it.",
   "measureRowEdit": "Edit",
   "measureGroupUpperBody": "Upper Body",

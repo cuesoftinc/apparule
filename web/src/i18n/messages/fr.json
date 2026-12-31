@@ -3251,6 +3251,7 @@
   "measureFilterAll": "Tout {count}",
   "measureFilterNeedsCheck": "À vérifier {count}",
   "measureNeedsCheckNote": "À vérifier. La lecture de la photo est moins sûre ici : un mètre ruban donne la valeur exacte.",
+  "measureConfirmBeforeCut": "Veuillez confirmer celle-ci avec votre client avant de couper.",
   "measureLessCertain": "Cette mesure est moins sûre. Vous pouvez la confirmer si vous le souhaitez.",
   "measureRowEdit": "Modifier",
   "measureGroupUpperBody": "Haut du corps",

@@ -567,6 +567,9 @@ type SnapshotValues struct {
 	Measurements []SnapshotValue `json:"measurements"`
 	// Missing names the measures of the buyer's list the order was placed without; absent on earlier orders.
 	Missing []string `json:"missing,omitempty"`
+	// ConfirmBeforeCut is set when the order is shown, never stored: it was placed on readings known to be too far out, before they were marked,
+	// and isn't shipped yet.
+	ConfirmBeforeCut bool `json:"confirm_before_cut,omitempty"`
 }
 
 type Snapshot struct {
