@@ -52,9 +52,16 @@ describe("order lifecycle enforcement", () => {
     );
     expect(created.snapshot.values.measurements).toContainEqual(
       expect.objectContaining({
-        name: "shoulder",
+        name: "sleeve_width",
         source: "pipeline",
         less_certain: true,
+      }),
+    );
+    // and no such reading in place of a typed value
+    expect(created.snapshot.values.measurements).toContainEqual(
+      expect.objectContaining({
+        name: "shoulder",
+        source: "manual_correction",
       }),
     );
 
@@ -355,12 +362,12 @@ describe("profile", () => {
     expect(session.measurements.map((m) => m.name)).toEqual(
       MANUAL_TEMPLATES.women.map((s) => s.name),
     );
-    // Exactly one low-confidence row keeps that UI path exercised.
-    expect(
-      session.measurements.filter(
-        (m) => m.confidence !== null && m.confidence < 0.7,
-      ),
-    ).toHaveLength(1);
+    // The less certain ones ask for a check in apps that don't know the mark.
+    const asks = session.measurements.filter(
+      (m) => m.confidence !== null && m.confidence < 0.7,
+    );
+    expect(asks).toHaveLength(12);
+    expect(asks.every((m) => m.less_certain)).toBe(true);
     // No template → no measuring (the client interposes the chooser).
     expect(() =>
       store.createCaptureSession("maisonbisi", {
