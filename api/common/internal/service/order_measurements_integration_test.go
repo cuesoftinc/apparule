@@ -259,7 +259,8 @@ func TestSetsMarkLessCertainPhotoReadings(t *testing.T) {
 	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT body FROM thread_message WHERE request_id = $1 ORDER BY created_at LIMIT 1`, order.ID).Scan(&opening)
 	})
-	if !strings.HasSuffix(opening, "are attached. My trouser length is measured to the floor, barefoot. It is not the finished length.") {
+	if !strings.HasSuffix(opening, "are attached. My trouser length is measured to the floor, barefoot. It is not the finished length. "+
+		"My shoulder was read from photos and is less certain. You may want to confirm it with me.") {
 		t.Errorf("the order opens with %q", opening)
 	}
 
