@@ -178,10 +178,13 @@ class TailorPipeline(CapturePipeline):
         return self.method if isinstance(estimator, TailorEstimator) else CapturePipeline.method
 
     def _estimator(self, views: dict[str, View], msg: dict):
-        """The first formulas stand in, under their own name, for outlines like no body the fits know: no photo is refused for that."""
+        """The first formulas stand in, under their own name, for outlines like no body the fits know or that can't be read: no photo is lost for that."""
         first = super()._estimator(views, msg)
         corrected = TailorEstimator(first.front, first.side, first.height_cm, first.cal, first.qc, first.weight_kg, first.template)
-        if corrected.shares is not None:
-            return corrected
-        log.warning("outline outside the corrected formulas", extra={"step": "estimate", "method": CapturePipeline.method})
+        try:
+            if corrected.shares is not None:
+                return corrected
+            log.warning("outline outside the corrected formulas", extra={"step": "estimate", "method": CapturePipeline.method})
+        except Exception as e:  # the type only: a message could hold values
+            log.warning("outline could not be read", extra={"step": "estimate", "method": CapturePipeline.method, "error": type(e).__name__})
         return first

@@ -49,3 +49,13 @@ async def test_a_capture_is_filed_under_the_corrected_method(store, contract):
 async def test_an_outline_like_no_body_is_read_as_before_and_filed_so(store):
     result = await TailorPipeline(store, FakeAnalyzer(person("front"), person("side"))).run(_ready(store))
     assert result["status"] == "measured" and result["method"] == "mediapipe_2d_v2"
+
+
+async def test_a_reading_that_crashes_costs_no_photo(store, monkeypatch, caplog):
+    def crash(*_):
+        raise IndexError("index 91.4 is out of bounds")
+
+    monkeypatch.setattr("measurement.outline.readings", crash)
+    result = await TailorPipeline(store, FakeAnalyzer(*body("women-usual")[:2])).run(_ready(store))
+    assert result["status"] == "measured" and result["method"] == "mediapipe_2d_v2"
+    assert "91.4" not in caplog.text
