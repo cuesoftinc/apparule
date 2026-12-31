@@ -83,7 +83,7 @@ type ManualInput struct {
 	ToFloor bool `json:"to_floor"`
 }
 
-// floorLengths are the lengths the form asks for to the floor.
+// floorLengths are the lengths the form asks for, and the corrected photo formulas read, to the floor; the first formulas stopped at the ankle.
 var floorLengths = []string{"trouser_length", "skirt_length", "gown_length"}
 
 func (s *Services) requireConsent(ctx context.Context, tx pgx.Tx, p *Principal) error {

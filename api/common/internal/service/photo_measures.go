@@ -42,9 +42,6 @@ var rereadFits = map[string]map[string][3]float64{
 	},
 }
 
-// floorLengths are the lengths the corrected formulas read down to the floor, barefoot. The first formulas stopped at the ankle.
-var floorLengths = []string{"trouser_length", "skirt_length", "gown_length"}
-
 // photoValue is a photo's value of a measure as it is shown and sent.
 type photoValue struct {
 	cm                   float64
