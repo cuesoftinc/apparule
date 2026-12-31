@@ -40,7 +40,7 @@ import { CaptureFlow, type CaptureStage } from "../../vault/CaptureFlow";
 import { CaptureOptionsDialog } from "../../vault/CaptureOptionsDialog";
 import { ManualEntryDialog } from "../../vault/ManualEntryDialog";
 
-import { swavesPasteText } from "../../vault/swaves-paste";
+import { notForSwaves, swavesPasteText } from "../../vault/swaves-paste";
 import { typedValues, valueText } from "../../vault/vault-data";
 import { measureDraftScope, writeMeasureDraft } from "@/lib/measure-draft";
 import { useAuth } from "@/auth/AuthContext";
@@ -417,7 +417,7 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
       detail?.sessions.find((x) => x.id === m.session_id)?.method !== "manual",
   );
   const swavesText = swavesPasteText([...values.values()], unit, template);
-  const notForSwaves = [...values.values()].filter((m) => m.to_floor);
+  const leftOut = [...values.values()].filter(notForSwaves);
   const back = {
     label: N_("Back"),
     onBack: () => router.push("/dashboard/studio/clients"),
@@ -911,13 +911,13 @@ export function ClientDetailView({ clientId }: { clientId: string }) {
                   </Button>
                 </div>
               ) : null}
-              {swavesText && notForSwaves.length > 0 ? (
+              {swavesText && leftOut.length > 0 ? (
                 <p
                   data-testid="client-swaves-left-out"
                   className="text-caption text-text-2"
                 >
                   {t("Left out: {names}", {
-                    names: notForSwaves.map(measureLabel).join(" · "),
+                    names: leftOut.map(measureLabel).join(" · "),
                   })}
                 </p>
               ) : null}

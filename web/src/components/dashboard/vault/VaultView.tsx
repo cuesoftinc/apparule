@@ -148,6 +148,7 @@ export function VaultView({
     [...values.values()],
     units.system === "metric" ? "cm" : "in",
     template,
+    true,
   );
 
   const confidence =
