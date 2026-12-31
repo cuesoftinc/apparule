@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/cuesoftinc/apparule/api/common/internal/model"
@@ -106,5 +107,31 @@ func TestAnOrderPlacedWithItsMarksIsNotToldAgain(t *testing.T) {
 	}}
 	if markPlaced(v) {
 		t.Error("an order that recorded its marks counts as placed before them")
+	}
+}
+
+func TestTheFirstMessageNamesTheLessCertainMeasures(t *testing.T) {
+	shoulder := model.SnapshotValue{Name: "shoulder", ValueCM: 43.1, LessCertain: true}
+	thigh := model.SnapshotValue{Name: "thigh", ValueCM: 58.2, LessCertain: true}
+	trousers := model.SnapshotValue{Name: "trouser_length", ValueCM: 101.6, LessCertain: true, ToFloor: true}
+	hip := model.SnapshotValue{Name: "hip", ValueCM: 98.4}
+	for _, c := range []struct {
+		name string
+		ms   []model.SnapshotValue
+		want string
+	}{
+		{"none", []model.SnapshotValue{hip}, ""},
+		{"one", []model.SnapshotValue{shoulder, hip}, " My shoulder was read from photos and is less certain. You may want to confirm it with me."},
+		{"several", []model.SnapshotValue{shoulder, hip, thigh}, " My shoulder and thigh were read from photos and are less certain. You may want to confirm them with me."},
+		{"marked and to the floor", []model.SnapshotValue{shoulder, trousers}, " My trouser length is measured to the floor, barefoot. It is not the finished length." +
+			" My shoulder and trouser length were read from photos and are less certain. You may want to confirm them with me."},
+	} {
+		got := openingMessage(&repository.OrderRow{}, model.SnapshotValues{Measurements: c.ms})
+		if _, said, _ := strings.Cut(got, "are attached."); said != c.want {
+			t.Errorf("%s: the message says %q, want %q", c.name, said, c.want)
+		}
+		if strings.Contains(got, "43.1") || strings.Contains(got, "101.6") {
+			t.Errorf("%s: the message gives a value: %q", c.name, got)
+		}
 	}
 }
