@@ -15,7 +15,10 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { measureLabel } from "@/components/ui/ManualMeasureRow";
-import { LessCertainDot } from "@/components/ui/AccuracyDisclaimer";
+import {
+  LessCertainDot,
+  LessCertainNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { UnitField } from "@/components/ui/FormFields";
@@ -98,6 +101,7 @@ export function HistoryValues({
   const [editing, setEditing] = useState<string | null>(null);
   // A scan is corrected with a tape; a tape entry is entered again instead.
   const canCorrect = session.method !== "manual";
+  const reads = sessionReads(session);
   return (
     <section
       aria-label={t("Values")}
@@ -107,8 +111,12 @@ export function HistoryValues({
       <h3 className="px-2 pb-1 text-body font-semibold text-text">
         {t("Values")}
       </h3>
+      <LessCertainNote
+        values={reads.map((r) => r.current)}
+        className="px-2 pb-1"
+      />
       <ul className="flex flex-col">
-        {sessionReads(session).map((read) => (
+        {reads.map((read) => (
           <li key={read.name} className="border-b border-border">
             <ValueRow
               // a new session starts every row closed
@@ -175,8 +183,7 @@ function ValueRow({
     setFailed(false);
     try {
       // Saved as it stood, a value keeps what was known of it.
-      const untouched =
-        !unread && isUntouched(text, read.current.value_cm, system);
+      const untouched = isUntouched(text, read.current.value_cm, system);
       const toFloor = untouched
         ? read.current.to_floor
         : isFloorLength(read.name);
