@@ -35,6 +35,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/feed/data/media_picker_service.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/orders/data/order_repository.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/domain/shipping.dart';
@@ -883,13 +884,22 @@ class _SnapshotCard extends StatelessWidget {
               const PhotoEstimateNote(),
               const SizedBox(height: AppSpaceTokens.s8),
             ],
+            if (order.snapshot.hasLessCertain) ...<Widget>[
+              LessCertainNote(confirm: order.mustConfirmBeforeCut),
+              const SizedBox(height: AppSpaceTokens.s8),
+            ],
             for (final measurement in order.snapshot.measurements)
               Padding(
                 padding: const EdgeInsets.only(bottom: AppLayoutTokens.itemGap),
                 child: AppValueLine(
-                  label: humanizeMeasureName(measurement.name, context.l10n),
+                  label: measureLabel(
+                    measurement.name,
+                    l10n,
+                    toFloor: measurement.toFloor,
+                  ),
                   value: <String>[
-                    formatCm(measurement.valueCm),
+                    formatCm(measurement.valueCm) +
+                        (measurement.lessCertain ? kLessCertainMark : ''),
                     if (fromPhoto && measurement.source == 'manual_correction')
                       l10n.measureSourceManual,
                   ].join(' · '),

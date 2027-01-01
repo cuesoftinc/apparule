@@ -76,7 +76,7 @@ describe("MeasurementsPanel", () => {
       "High Confidence",
     );
     expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
-      "Check these with a tape for best accuracy.",
+      "These are less certain. You may want to confirm them.",
     );
   });
 

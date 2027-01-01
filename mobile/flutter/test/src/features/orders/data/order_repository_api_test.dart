@@ -40,8 +40,11 @@ Map<String, dynamic> _order({
           'name': 'Bust',
           'value_cm': 90.5,
           'source': 'manual_correction',
+          'less_certain': true,
+          'to_floor': true,
         },
       ],
+      'confirm_before_cut': true,
     },
   },
   'events': [
@@ -165,6 +168,9 @@ void main() {
     expect(first.status, OrderStatus.requested);
     expect(first.snapshot.measurements.single.valueCm, 90.5);
     expect(first.snapshot.measurements.single.source, 'manual_correction');
+    expect(first.snapshot.measurements.single.lessCertain, isTrue);
+    expect(first.snapshot.measurements.single.toFloor, isTrue);
+    expect(first.snapshot.confirmBeforeCut, isTrue);
     expect(first.payment?.state, PaymentState.held);
     expect(first.delivery?.city, 'Lagos');
   });

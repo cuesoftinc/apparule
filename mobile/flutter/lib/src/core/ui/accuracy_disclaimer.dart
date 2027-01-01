@@ -20,6 +20,29 @@ class AccuracyDisclaimer extends StatelessWidget {
   }
 }
 
+/// Explains the mark on a value a photo reads less well, once for a list; web
+/// sibling `LessCertainNote`. [confirm]: the tailor must ask before cutting.
+class LessCertainNote extends StatelessWidget {
+  const LessCertainNote({this.confirm = false, super.key});
+
+  final bool confirm;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.extension<AppColors>()!;
+    final typography = theme.extension<AppTypography>()!;
+    final line = confirm
+        ? l10n.measureConfirmBeforeCut
+        : l10n.measureLessCertain;
+    return Text(
+      '* $line',
+      style: typography.caption.copyWith(color: colors.textPrimary),
+    );
+  }
+}
+
 /// Stands above values read from photos (capture results, the vault, an order
 /// snapshot), so nobody cuts cloth on them unchecked; web sibling
 /// `PhotoEstimateNote`.

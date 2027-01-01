@@ -23,7 +23,7 @@ void main() {
       );
 
       expect(find.text('Enter manually'), findsOneWidget);
-      expect(find.text('Tape-measure your key metrics'), findsOneWidget);
+      expect(find.text('Type the measurements you know'), findsOneWidget);
 
       await tester.tap(find.byType(CaptureOptionCard));
       await tester.pump();

@@ -147,7 +147,7 @@ export function MeasurementsPanel({
             </span>
             {confidence.lowCount === 0 ? (
               <span className="text-caption text-text-2">
-                {t("Check these with a tape for best accuracy.")}
+                {t("These are less certain. You may want to confirm them.")}
               </span>
             ) : (
               <LessCertainNote values={[{ less_certain: true }]} />

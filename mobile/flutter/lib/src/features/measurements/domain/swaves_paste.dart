@@ -1,5 +1,7 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 
 /// Swaves' own measure labels per template, in its field order
@@ -49,20 +51,30 @@ const Map<MeasurementTemplate, List<(String, String)>> _swavesFields =
 /// Swaves has a field for, to one decimal. A measure with no unit would be
 /// read as inches, so every line carries its own. Empty when none match.
 ///
+/// Swaves cuts to what it is given, so a length to the floor and a value a
+/// photo reads less well carry a label or mark its reader does not take: a
+/// person reads them and Swaves leaves those fields empty.
+///
 /// [template] null reads as the template holding the most of [latest];
 /// a template that matches none of them falls to the other.
 String swavesPasteText(
   Iterable<Measurement> latest, {
   required MeasureUnit unit,
+  required AppLocalizations l10n,
   MeasurementTemplate? template,
 }) {
   final byName = <String, Measurement>{
     for (final measurement in latest) measurement.name: measurement,
   };
+  String line(String label, Measurement m) {
+    final name = m.toFloor ? l10n.measureHowToFloor(label) : label;
+    final mark = m.lessCertain ? kLessCertainMark : '';
+    return '$name: ${formatCm(m.valueCm, unit)}$mark';
+  }
+
   List<String> linesFor(MeasurementTemplate which) => <String>[
     for (final (key, label) in _swavesFields[which]!)
-      if (byName[key] case final measurement?)
-        '$label: ${formatCm(measurement.valueCm, unit)}',
+      if (byName[key] case final measurement?) line(label, measurement),
   ];
 
   final women = linesFor(MeasurementTemplate.women);
@@ -82,5 +94,11 @@ String swavesPasteText(
   }
   if (picked.isEmpty) return '';
   final name = pickedTemplate == MeasurementTemplate.men ? 'Men' : 'Women';
-  return <String>['Template: $name', ...picked].join('\n');
+  return <String>[
+    'Template: $name',
+    ...picked,
+    ...lessCertainLine(<Measurement>[
+      for (final (key, _) in _swavesFields[pickedTemplate]!) ?byName[key],
+    ], l10n),
+  ].join('\n');
 }
