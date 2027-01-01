@@ -409,7 +409,7 @@ func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 	}
 }
 
-// A tailor cuts from the PDF or CSV of a set: it holds each measure once, and what the person typed wherever an order would take that, for the
+// A tailor cuts from the PDF or CSV of a set: it holds each measure once, and what the person typed in place of a less certain reading, for the
 // person's own set and a client's. Nobody else's typed value gets in, and a reading nobody typed over keeps its mark.
 func TestASetsFileHoldsWhatThePersonTyped(t *testing.T) {
 	e := setup(t)
@@ -435,7 +435,7 @@ func TestASetsFileHoldsWhatThePersonTyped(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")])
-		for name, want := range map[string]string{"shoulder": "41,manual_correction,,", "trouser_length": "104.5,manual_correction,,", "bust": "90,manual_correction,,", "knee": "40,manual_correction,,", "thigh": "58.2,pipeline,0.69,"} {
+		for name, want := range map[string]string{"shoulder": "41,manual_correction,,", "trouser_length": "104.5,manual_correction,,", "bust": "87.2,pipeline,", "knee": "40,manual_correction,,", "thigh": "58.2,pipeline,0.69,"} {
 			if strings.Count(got, "\n"+name+",") != 1 || !strings.Contains(got, "\n"+name+","+want) {
 				t.Errorf("%s of a set of %s: want %s once in\n%s", name, vault, want, got)
 			}

@@ -76,3 +76,34 @@ func TestExportPDFIsBrandedAndEmbedsTheBrandFonts(t *testing.T) {
 		t.Fatal("the PDF must use the brand fonts and carry the header image")
 	}
 }
+
+// A tailor cuts from this file: what the person typed stands in it once, for a value corrected in the set and for one typed in another.
+func TestTheFileHoldsWhatThePersonTyped(t *testing.T) {
+	women, h := "women", 164.3
+	conf := 0.9
+	set := func(method string, ms ...model.Measurement) *repository.SessionRow {
+		return &repository.SessionRow{Template: &women, ListNow: &women, Session: model.Session{Method: method, Status: "complete", InputHeightCM: &h, Measurements: ms}}
+	}
+	photos := set("mediapipe_2d_v3",
+		model.Measurement{Name: "shoulder", ValueCM: 38.5, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "trouser_length", ValueCM: 105.7, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "thigh", ValueCM: 58.2, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "bust", ValueCM: 87.2, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "trouser_length", ValueCM: 104.5, Source: "manual_correction", ToFloor: true})
+	newer := set("manual", model.Measurement{Name: "shoulder", ValueCM: 41, Source: "pipeline"})
+	older := set("manual", model.Measurement{Name: "shoulder", ValueCM: 40, Source: "pipeline"}, model.Measurement{Name: "bust", ValueCM: 90, Source: "pipeline"})
+	unsaved := set("manual", model.Measurement{Name: "thigh", ValueCM: 50, Source: "pipeline"})
+	unsaved.Status = "pending_save"
+	file, _, err := renderExport(photos, fileValues(photos, []*repository.SessionRow{unsaved, newer, photos, older}), "csv", "Kiki", unitCM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "name,value_cm,source,confidence,measured_to,less_certain\n" +
+		"shoulder,41,manual_correction,,,\n" +
+		"trouser_length,104.5,manual_correction,,floor,\n" +
+		"thigh,58.2,pipeline,0.69,,yes\n" +
+		"bust,87.2,pipeline,0.9,,\n"
+	if string(file) != want {
+		t.Fatalf("got\n%s\nwant\n%s", file, want)
+	}
+}
