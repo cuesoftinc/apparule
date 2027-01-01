@@ -284,11 +284,18 @@ func ClaimPendingPaymentAttempt(ctx context.Context, tx pgx.Tx, reference string
 // SettlePayment moves a pending payment to held under the reference that
 // settled. It reports false when the payment was not pending, so a second
 // charge never books escrow twice.
-func SettlePayment(ctx context.Context, tx pgx.Tx, requestID string, reference *string, fee *int64, providerRef *string) (bool, error) {
+func SettlePayment(ctx context.Context, tx pgx.Tx, requestID string, reference *string, fee *int64, providerRef *string, paidAt *time.Time) (bool, error) {
 	tag, err := tx.Exec(ctx, `UPDATE payment SET state = 'held', reference = coalesce($2, reference),
-		platform_fee_cents = coalesce($3, platform_fee_cents), provider_ref = coalesce($4, provider_ref), updated_at = now()
-		WHERE request_id = $1 AND state = 'pending'`, requestID, reference, fee, providerRef)
+		platform_fee_cents = coalesce($3, platform_fee_cents), provider_ref = coalesce($4, provider_ref), paid_at = $5, updated_at = now()
+		WHERE request_id = $1 AND state = 'pending'`, requestID, reference, fee, providerRef, paidAt)
 	return tag.RowsAffected() > 0, err
+}
+
+// PaidAndBookedAt is when the provider says an order was paid (nil where commerce sent no time) and when its charge was first booked.
+func PaidAndBookedAt(ctx context.Context, tx pgx.Tx, requestID string) (paidAt, bookedAt *time.Time, err error) {
+	err = tx.QueryRow(ctx, `SELECT (SELECT paid_at FROM payment WHERE request_id = $1),
+		(SELECT min(created_at) FROM payment_outcome WHERE request_id = $1 AND kind = 'charge_settled' AND attention IS NULL)`, requestID).Scan(&paidAt, &bookedAt)
+	return paidAt, bookedAt, err
 }
 
 // SetPaymentState moves a payment, optionally recording the fee and the
