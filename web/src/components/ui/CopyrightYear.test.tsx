@@ -8,6 +8,9 @@ import { LandingFooter } from "@/components/landing/LandingFooter";
 import { MarketingFooter } from "./MarketingFooter";
 
 vi.mock("@/components/landing/LandingNav", () => ({ LandingNav: () => null }));
+vi.mock("@/components/landing/PublicTheme", () => ({
+  PublicTheme: () => null,
+}));
 vi.mock("@/components/landing/landing-fonts", () => ({
   landingBody: { variable: "" },
   landingDisplay: { variable: "" },
