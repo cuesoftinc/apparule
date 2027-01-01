@@ -2497,7 +2497,6 @@
   "payBoxQuoteHeadline": "Nukuu · {price}",
   "payBoxQuotedFeeBody": "Inajumuisha ada ya jukwaa ya 10% · {fee}",
   "payBoxPaystackFeeNote": "Ada ya usindikaji ya Paystack huongezwa wakati wa malipo na hairejeshwi.",
-  "payBoxPaystackFeeAdded": "Ada ya usindikaji ya Paystack huongezwa wakati wa malipo.",
   "payBoxPay": "Lipa {price}",
   "payBoxQuoteSentHeadline": "Nukuu imetumwa · {price}",
   "payBoxQuoteSentBody": "Utapokea {net} baada ya ada ya jukwaa ya 10%",
@@ -3252,8 +3251,6 @@
   "measureFilterAll": "Vyote {count}",
   "measureFilterNeedsCheck": "Vinahitaji kukaguliwa {count}",
   "measureNeedsCheckNote": "Kinahitaji kukaguliwa. Usomaji wa picha hauna uhakika hapa, kwa hiyo kipimo cha utepe kinatoa kipimo kamili.",
-  "measureConfirmBeforeCut": "Tafadhali thibitisha kipimo hiki na mteja wako kabla ya kukata.",
-  "measureLessCertain": "Hatuna uhakika sana na kipimo hiki. Huenda ukataka kukithibitisha.",
   "measureRowEdit": "Hariri",
   "measureGroupUpperBody": "Mwili wa juu",
   "measureGroupTorso": "Kiwiliwili",
@@ -5762,5 +5759,14 @@
   "webPayoutAskPending": "Apparule imejaribu kulipa hivi punde na bado haina jibu. Jaribu tena baadaye.",
   "webText1753": "Andika vipimo vyako badala yake",
   "webText1754": "Andika vipimo vyao badala yake",
-  "webText1755": "Vilivyoachwa: {names}"
+  "webText1755": "Vilivyoachwa: {names}",
+  "payBoxPaystackFeeAdded": "Ada ya usindikaji ya Paystack huongezwa wakati wa malipo.",
+  "termsNoticeFirst": "Tutasasisha masharti ya matumizi ya Apparule tarehe 25 Januari 2027.",
+  "termsNoticeBody": "Tunapotatua mzozo, pesa zinazorejeshwa zinaweza kuwa bei yote au sehemu ya bei. Tukirejesha pesa za oda iliyolipiwa kabla ya siku hiyo, tunarejesha pesa zote. Pesa za oda iliyoghairiwa baada ya kulipiwa hurejeshwa zote kila wakati. Kwa oda zitakazolipiwa kuanzia siku hiyo, kurejeshewa pesa zote hakujumuishi ada ya usindikaji ya Paystack, ambayo huongezwa wakati wa malipo. Hii ni tafsiri. Ikiwa inatofautiana na masharti ya Kiingereza, masharti ya Kiingereza ndiyo yanayotumika.",
+  "termsNoticeLink": "Soma masharti",
+  "termsNoticeLabel": "Taarifa",
+  "disputeFullRefundOnly": "Oda hii ililipwa kabla ya tarehe 25 Januari 2027. Rudisha pesa zote au achilia malipo.",
+  "disputePaidTimeUnknown": "Hatujui oda hii ililipwa lini. Rudisha pesa zote au achilia malipo.",
+  "measureConfirmBeforeCut": "Tafadhali thibitisha kipimo hiki na mteja wako kabla ya kukata.",
+  "measureLessCertain": "Hatuna uhakika sana na kipimo hiki. Huenda ukataka kukithibitisha."
 }

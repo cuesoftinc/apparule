@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { LandingFooter } from "./LandingFooter";
 import { LandingNav } from "./LandingNav";
 import { PublicLanguage } from "./PublicLanguage";
+import { TermsNotice } from "./TermsNotice";
 import { LandingMotion } from "./motion/LandingMotion";
 import { landingBody, landingDisplay, landingMono } from "./landing-fonts";
 
@@ -20,6 +21,7 @@ export function PublicPage({ children }: { children: ReactNode }) {
       )}
     >
       <LandingNav homeHref="/" solid />
+      <TermsNotice />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         {children}
       </main>

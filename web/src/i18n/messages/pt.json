@@ -2497,7 +2497,6 @@
   "payBoxQuoteHeadline": "Orçamento · {price}",
   "payBoxQuotedFeeBody": "Inclui 10% de taxa da plataforma · {fee}",
   "payBoxPaystackFeeNote": "A taxa de processamento da Paystack é adicionada no pagamento e não é reembolsável.",
-  "payBoxPaystackFeeAdded": "A taxa de processamento da Paystack é adicionada no pagamento.",
   "payBoxPay": "Pagar {price}",
   "payBoxQuoteSentHeadline": "Orçamento enviado · {price}",
   "payBoxQuoteSentBody": "Você recebe {net} após a taxa de 10% da plataforma",
@@ -3252,8 +3251,6 @@
   "measureFilterAll": "Todas {count}",
   "measureFilterNeedsCheck": "Verificar {count}",
   "measureNeedsCheckNote": "Precisa de verificação. A leitura da foto é menos segura aqui, por isso uma fita métrica dá a medida exata.",
-  "measureConfirmBeforeCut": "Confirma esta medida com o teu cliente antes de cortar, por favor.",
-  "measureLessCertain": "Temos menos certeza desta medida. Talvez seja bom confirmá-la.",
   "measureRowEdit": "Editar",
   "measureGroupUpperBody": "Parte superior",
   "measureGroupTorso": "Tronco",
@@ -5762,5 +5759,14 @@
   "webPayoutAskPending": "A Apparule acabou de tentar este pagamento e ainda não tem resposta. Tente mais tarde.",
   "webText1753": "Escreve antes as tuas medidas",
   "webText1754": "Escreve antes as medidas desta pessoa",
-  "webText1755": "Fora da cópia: {names}"
+  "webText1755": "Fora da cópia: {names}",
+  "payBoxPaystackFeeAdded": "A taxa de processamento da Paystack é adicionada no pagamento.",
+  "termsNoticeFirst": "Vamos atualizar os termos de serviço da Apparule a 25 de janeiro de 2027.",
+  "termsNoticeBody": "Quando resolvemos uma disputa, o reembolso pode ser da totalidade ou de parte do preço. Se reembolsarmos uma encomenda paga antes desse dia, reembolsamo-la na totalidade. Uma encomenda cancelada depois do pagamento é sempre reembolsada na totalidade. Nas encomendas pagas a partir desse dia, um reembolso total não inclui a taxa de processamento da Paystack, que é adicionada no pagamento. Isto é uma tradução. Se for diferente dos termos em inglês, valem os termos em inglês.",
+  "termsNoticeLink": "Ler os termos",
+  "termsNoticeLabel": "Aviso",
+  "disputeFullRefundOnly": "Este pedido foi pago antes de 25 de janeiro de 2027. Reembolse-o na totalidade ou liberte o pagamento.",
+  "disputePaidTimeUnknown": "Não sabemos quando este pedido foi pago. Reembolse-o na totalidade ou liberte o pagamento.",
+  "measureConfirmBeforeCut": "Confirma esta medida com o teu cliente antes de cortar, por favor.",
+  "measureLessCertain": "Temos menos certeza desta medida. Talvez seja bom confirmá-la."
 }

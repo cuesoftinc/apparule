@@ -2497,7 +2497,6 @@
   "payBoxQuoteHeadline": "Devis · {price}",
   "payBoxQuotedFeeBody": "Comprend 10 % de frais de plateforme · {fee}",
   "payBoxPaystackFeeNote": "Les frais de traitement de Paystack sont ajoutés au paiement et ne sont pas remboursables.",
-  "payBoxPaystackFeeAdded": "Les frais de traitement de Paystack sont ajoutés au paiement.",
   "payBoxPay": "Payer {price}",
   "payBoxQuoteSentHeadline": "Devis envoyé · {price}",
   "payBoxQuoteSentBody": "Vous recevez {net} après les 10 % de frais de plateforme",
@@ -3252,8 +3251,6 @@
   "measureFilterAll": "Tout {count}",
   "measureFilterNeedsCheck": "À vérifier {count}",
   "measureNeedsCheckNote": "À vérifier. La lecture de la photo est moins sûre ici : un mètre ruban donne la valeur exacte.",
-  "measureConfirmBeforeCut": "Veuillez confirmer cette mesure avec votre client avant de couper.",
-  "measureLessCertain": "Cette mesure est moins sûre. Vous pouvez la confirmer si vous le souhaitez.",
   "measureRowEdit": "Modifier",
   "measureGroupUpperBody": "Haut du corps",
   "measureGroupTorso": "Buste",
@@ -5762,5 +5759,14 @@
   "webPayoutAskPending": "Apparule vient de tenter ce paiement et n’a pas encore de réponse. Réessayez plus tard.",
   "webText1753": "Saisir plutôt vos mesures",
   "webText1754": "Saisir plutôt leurs mesures",
-  "webText1755": "Non inclus : {names}"
+  "webText1755": "Non inclus : {names}",
+  "payBoxPaystackFeeAdded": "Les frais de traitement de Paystack sont ajoutés au paiement.",
+  "termsNoticeFirst": "Nous mettons à jour les conditions d’utilisation d’Apparule le 25 janvier 2027.",
+  "termsNoticeBody": "Lorsque nous réglons un litige, le remboursement peut porter sur la totalité ou une partie du prix. Si nous remboursons une commande payée avant cette date, nous la remboursons intégralement. Une commande annulée après le paiement est toujours remboursée intégralement. Pour les commandes payées à partir de cette date, un remboursement intégral ne comprend pas les frais de traitement de Paystack, qui sont ajoutés au paiement. Ceci est une traduction. Si elle diffère des conditions en anglais, ce sont les conditions en anglais qui font foi.",
+  "termsNoticeLink": "Lire les conditions",
+  "termsNoticeLabel": "Avis",
+  "disputeFullRefundOnly": "Cette commande a été payée avant le 25 janvier 2027. Remboursez-la en totalité ou versez le paiement.",
+  "disputePaidTimeUnknown": "Nous ne savons pas quand cette commande a été payée. Remboursez-la en totalité ou versez le paiement.",
+  "measureConfirmBeforeCut": "Veuillez confirmer cette mesure avec votre client avant de couper.",
+  "measureLessCertain": "Cette mesure est moins sûre. Vous pouvez la confirmer si vous le souhaitez."
 }

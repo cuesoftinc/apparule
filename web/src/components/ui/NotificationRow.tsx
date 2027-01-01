@@ -164,6 +164,14 @@ function RowBody({
               )
             : notification.text}
         </span>
+        {notification.kind === "terms_update" && notification.params?.body ? (
+          <span className="block text-caption text-text-2">
+            {notification.params.body}{" "}
+            <span className="font-semibold text-link">
+              {notification.params.link}
+            </span>
+          </span>
+        ) : null}
         <time
           dateTime={notification.created_at}
           className="text-micro text-text-2"

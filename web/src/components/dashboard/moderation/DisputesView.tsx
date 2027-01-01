@@ -26,6 +26,7 @@ import { Bone } from "@/components/ui/Skeleton";
 import { useToasts } from "../toast-context";
 import { DISPUTE_REASONS } from "../orders/OrderDialogs";
 import { useT } from "@/i18n/I18nProvider";
+import { ApiError } from "@/lib/api";
 import { N_ } from "@/i18n/marker";
 import { tNow } from "@/i18n/marker";
 import { PillBadge } from "@/components/ui/StatusPill";
@@ -314,6 +315,16 @@ function DisputesSkeleton() {
   );
 }
 
+/** Why the server refuses a refund in part. */
+const SETTLE_REFUSED: Record<string, string> = {
+  full_refund_only: N_(
+    "This order was paid before 25 January 2027. Refund it in full or release it.",
+  ),
+  paid_time_unknown: N_(
+    "We can't tell when this order was paid. Refund it in full or release it.",
+  ),
+};
+
 export function DisputesView() {
   const t = useT();
   const { disputes, loading, error, forbidden, reload, settle, more } =
@@ -337,8 +348,12 @@ export function DisputesView() {
           orderNumber: dispute.order_number,
         }),
       });
-    } catch {
-      showToast({ kind: "error", message: N_("Couldn't settle — try again.") });
+    } catch (error) {
+      const code = error instanceof ApiError ? error.code : "";
+      showToast({
+        kind: "error",
+        message: SETTLE_REFUSED[code] ?? N_("Couldn't settle — try again."),
+      });
     }
   };
 

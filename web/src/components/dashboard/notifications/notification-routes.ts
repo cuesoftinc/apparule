@@ -34,6 +34,7 @@ export function postOf(n: Notification): string | null {
     case "sample_request":
     case "sample_decision":
     case "try_on_ready":
+    case "terms_update":
       return null;
   }
 }
@@ -72,6 +73,8 @@ export function routeOf(n: Notification): string {
     case "sample_request":
     case "sample_decision":
       return `/dashboard/wholesale/samples/${encodeURIComponent(n.payload_ref)}`;
+    case "terms_update":
+      return "https://terms.cuesoft.io/apparule/";
     case "try_on_ready":
       // Try On for the post where the web has it, else the post itself.
       return WEB_TRY_ON_ROUTE
