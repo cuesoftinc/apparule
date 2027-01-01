@@ -5,7 +5,6 @@ import clsx from "clsx";
 import { X } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { useT } from "@/i18n/I18nProvider";
-import { N_ } from "@/i18n/marker";
 import { Container } from "./parts";
 
 const TERMS_URL = "https://terms.cuesoft.io/apparule/";
@@ -52,7 +51,7 @@ export function TermsNotice({ underNav = false }: { underNav?: boolean }) {
     <>
       <script dangerouslySetInnerHTML={{ __html: hideScript }} />
       <aside
-        aria-label={N_("Notice")}
+        aria-label={t("Notice")}
         data-testid="terms-notice"
         className={clsx(
           "border-b border-solid border-ln-line bg-ln-raised text-ln-text [[data-terms-notice=off]_&]:hidden",

@@ -123,13 +123,14 @@ describe("LandingPage", () => {
     // device carries a recording, whose control is the device's own; the
     // nav's Menu is the nav's own; each show's picture thumbnails in Fashion
     // Weeks and Runways open its pictures full screen; the footer's theme
-    // switch is the page's own setting.
+    // switch is the page's own setting; the terms notice has its Close.
     const buttons = [...container.querySelectorAll("button")].filter(
       (b) =>
         !b.hasAttribute("data-device-control") &&
         !b.closest("[data-picture-strip]") &&
         !b.closest("nav") &&
-        !b.closest("[data-testid=public-theme]"),
+        !b.closest("[data-testid=public-theme]") &&
+        !b.closest("[data-testid=terms-notice]"),
     );
     expect(buttons.map((b) => b.dataset.testid)).toEqual(["runway-play"]);
   });
