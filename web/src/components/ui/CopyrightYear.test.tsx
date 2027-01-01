@@ -38,8 +38,14 @@ describe("the year of the legal line", () => {
 
     vi.setSystemTime(new Date("2031-06-01T12:00:00Z"));
     document.body.append(host);
-    const root = await act(async () => hydrateRoot(host, page()));
+    const errors: unknown[] = [];
+    const root = await act(async () =>
+      hydrateRoot(host, page(), {
+        onRecoverableError: (error) => errors.push(error),
+      }),
+    );
     expect(host).toHaveTextContent(line(2031));
+    expect(errors).toEqual([]);
     await act(async () => root.unmount());
     host.remove();
   });
