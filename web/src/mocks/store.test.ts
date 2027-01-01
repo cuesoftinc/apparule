@@ -42,7 +42,7 @@ describe("order lifecycle enforcement", () => {
       },
     });
     expect(created.status).toBe("requested");
-    // the chosen session's values, but no photo reading of a measure it reads too far out
+    // the chosen session's values, marked where a photo reads them less well
     expect(created.snapshot.values.measurements).toContainEqual(
       expect.objectContaining({
         name: "bust",
@@ -50,8 +50,19 @@ describe("order lifecycle enforcement", () => {
         source: "pipeline",
       }),
     );
-    expect(created.snapshot.values.measurements).not.toContainEqual(
-      expect.objectContaining({ name: "shoulder", source: "pipeline" }),
+    expect(created.snapshot.values.measurements).toContainEqual(
+      expect.objectContaining({
+        name: "sleeve_width",
+        source: "pipeline",
+        less_certain: true,
+      }),
+    );
+    // and no such reading in place of a typed value
+    expect(created.snapshot.values.measurements).toContainEqual(
+      expect.objectContaining({
+        name: "shoulder",
+        source: "manual_correction",
+      }),
     );
 
     const quoted = store.quote(
@@ -351,12 +362,12 @@ describe("profile", () => {
     expect(session.measurements.map((m) => m.name)).toEqual(
       MANUAL_TEMPLATES.women.map((s) => s.name),
     );
-    // Exactly one low-confidence row keeps that UI path exercised.
-    expect(
-      session.measurements.filter(
-        (m) => m.confidence !== null && m.confidence < 0.7,
-      ),
-    ).toHaveLength(1);
+    // The less certain ones ask for a check in apps that don't know the mark.
+    const asks = session.measurements.filter(
+      (m) => m.confidence !== null && m.confidence < 0.7,
+    );
+    expect(asks).toHaveLength(12);
+    expect(asks.every((m) => m.less_certain)).toBe(true);
     // No template → no measuring (the client interposes the chooser).
     expect(() =>
       store.createCaptureSession("maisonbisi", {

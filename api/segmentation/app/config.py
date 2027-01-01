@@ -29,8 +29,8 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("SEGMENTATION_MODEL_PATH"),
     )
 
-    # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
-    measure_method: str = Field(default="mediapipe_2d_v2", validation_alias=AliasChoices("MEASURE_METHOD"))
+    # The estimator behind capture.ready (estimators.METHODS): mediapipe_2d_v2, mediapipe_2d_v3 (the corrected formulas), or anny_fit_v1 (needs the ML image and ANNY_FIT_MODELS).
+    measure_method: str = Field(default="mediapipe_2d_v3", validation_alias=AliasChoices("MEASURE_METHOD"))
     # The check that refuses a loose hem or loose trouser legs (capture-qc.md §2); false turns only that check off.
     loose_clothes_check: bool = Field(default=True, validation_alias=AliasChoices("LOOSE_CLOTHES_CHECK"))
     # torch threads for the Anny fit: the vCPUs the service has (Cloud Run's quota is not what torch counts). 0 leaves torch's default.

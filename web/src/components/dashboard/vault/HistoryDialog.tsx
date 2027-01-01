@@ -29,7 +29,10 @@ export function sessionSummary(
     session.method === "manual" ? "Manual" : "Scan",
     `${reads.length} measurements`,
   ];
-  const shoulder = value("shoulder");
+  // One line has no room for the mark: a less certain shoulder is read in the set itself.
+  const shoulder = reads.some((m) => m.name === "shoulder" && m.less_certain)
+    ? undefined
+    : value("shoulder");
   if (shoulder !== undefined)
     parts.push(`shoulder ${valueText(shoulder, system)}`);
   if (bust !== undefined) parts.push(`bust ${valueText(bust, system)}`);

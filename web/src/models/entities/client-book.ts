@@ -127,7 +127,12 @@ export interface ClientCopy {
   designer: { username: string; display_name: string };
   expires_at: string;
   measured_at: string | null;
-  measurements: { name: string; value_cm: number }[];
+  measurements: {
+    name: string;
+    value_cm: number;
+    to_floor?: boolean;
+    less_certain?: boolean;
+  }[];
 }
 
 /** POST /designer/clients/{id}/consent: where the link went and until when it works. */

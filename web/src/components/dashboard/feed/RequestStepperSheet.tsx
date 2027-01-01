@@ -55,7 +55,11 @@ import { parseYmd, ymd } from "@/components/ads/calendar-days";
 import { DateInput } from "@/components/ui/DateInput";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { NoticeRow } from "@/components/ui/NoticeRow";
-import { PhotoEstimateNote } from "@/components/ui/AccuracyDisclaimer";
+import {
+  LessCertainDot,
+  LessCertainNote,
+  PhotoEstimateNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { useUnits } from "@/controllers/use-units";
 import { Sheet } from "@/components/ui/Sheet";
 import { Bone } from "@/components/ui/Skeleton";
@@ -389,6 +393,7 @@ export function RequestStepperSheet({
               ) : (
                 <>
                   {fromPhoto ? <PhotoEstimateNote className="pb-1" /> : null}
+                  <LessCertainNote values={measures} className="pb-1" />
                   <ul data-testid="stepper-measures">
                     {offered.map((m, i) => (
                       <MeasureLine
@@ -555,7 +560,10 @@ function MeasureLine({
   return (
     <li className="flex flex-col gap-2 border-b border-border py-2 last:border-0">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-body text-text">{name}</span>
+        <span className="flex items-center gap-2 text-body text-text">
+          {name}
+          {sent.less_certain ? <LessCertainDot /> : null}
+        </span>
         <span className="text-end">
           <span className="tnum block text-body text-text">
             {formatCm(sent.value_cm, unit)}

@@ -35,7 +35,7 @@ func view(s *repository.SessionRow) model.Session {
 	if len(out.PipelineMeta) == 0 {
 		out.PipelineMeta = json.RawMessage(`{}`)
 	}
-	out.Measurements = tailorMarked(s)
+	out.Measurements = readMeasurements(s)
 	out.WeightMissing = weightMissing(s)
 	if s.Status == "failed_qc" && s.QCCode != nil && s.QCPose != nil {
 		copyText := qcCopy(*s.QCCode, *s.QCPose)
@@ -83,7 +83,7 @@ type ManualInput struct {
 	ToFloor bool `json:"to_floor"`
 }
 
-// floorLengths are the lengths the form asks for to the floor.
+// floorLengths are the lengths the form asks for, and the corrected photo formulas read, to the floor; the first formulas stopped at the ankle.
 var floorLengths = []string{"trouser_length", "skirt_length", "gown_length"}
 
 func (s *Services) requireConsent(ctx context.Context, tx pgx.Tx, p *Principal) error {
@@ -739,8 +739,8 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 func renderExport(row *repository.SessionRow, format, name, unit string) ([]byte, string, error) {
 	if format == "csv" {
 		var b strings.Builder
-		b.WriteString("name,value_cm,source,confidence,measured_to\n")
-		for _, m := range forTailor(row) {
+		b.WriteString("name,value_cm,source,confidence,measured_to,less_certain\n")
+		for _, m := range readMeasurements(row) {
 			conf := ""
 			if m.Confidence != nil {
 				conf = trimFloat(*m.Confidence)
@@ -749,7 +749,11 @@ func renderExport(row *repository.SessionRow, format, name, unit string) ([]byte
 			if m.ToFloor {
 				to = "floor"
 			}
-			fmt.Fprintf(&b, "%s,%s,%s,%s,%s\n", m.Name, trimFloat(m.ValueCM), m.Source, conf, to)
+			less := ""
+			if m.LessCertain {
+				less = "yes"
+			}
+			fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s\n", m.Name, trimFloat(m.ValueCM), m.Source, conf, to, less)
 		}
 		return []byte(b.String()), "text/csv", nil
 	}

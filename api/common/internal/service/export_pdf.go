@@ -49,6 +49,8 @@ type exportDoc struct {
 	Height   string
 	Unit     string
 	Rows     []email.Row
+	// LessCertain says a row carries mail.LessCertainMark: its line goes under the list.
+	LessCertain bool
 }
 
 func buildExportDoc(row *repository.SessionRow, name, unit string) exportDoc {
@@ -56,8 +58,13 @@ func buildExportDoc(row *repository.SessionRow, name, unit string) exportDoc {
 	if row.InputHeightCM != nil {
 		d.Height = formatLength(*row.InputHeightCM, unit)
 	}
-	for _, m := range forTailor(row) {
-		d.Rows = append(d.Rows, email.Row{Label: mail.MeasureLabel(m.Name, m.ToFloor), Value: formatLength(m.ValueCM, unit)})
+	for _, m := range readMeasurements(row) {
+		value := formatLength(m.ValueCM, unit)
+		if m.LessCertain {
+			value += mail.LessCertainMark
+			d.LessCertain = true
+		}
+		d.Rows = append(d.Rows, email.Row{Label: mail.MeasureLabel(m.Name, m.ToFloor), Value: value})
 	}
 	return d
 }
@@ -199,6 +206,12 @@ func drawExportPDF(d exportDoc, created time.Time) ([]byte, error) {
 	pdf.CellFormat(0, 8, "Measurements", "", 1, "L", false, 0, "")
 	pdf.Ln(2)
 	rows(d.Rows)
+	if d.LessCertain {
+		pdf.Ln(3)
+		pdf.SetFont("jakarta", "", 9)
+		text(pal.Muted)
+		pdf.MultiCell(pdfPageW-2*pdfMargin, 5, mail.LessCertainNote(lang), "", "L", false)
+	}
 
 	var out bytes.Buffer
 	if err := pdf.Output(&out); err != nil {

@@ -125,6 +125,30 @@ const SWAVES_LINE =
 const SWAVES_HEADER = /^\s*(template|fit|unit)s?\s*[:=]\s*(.+?)\s*$/i;
 
 describe("the text against Swaves' reader patterns", () => {
+  const some = [
+    { ...m("shoulder", 43.1), less_certain: true },
+    m("bust", 92),
+    { ...m("trouser_length", 101.6), less_certain: true, to_floor: true },
+  ];
+
+  it("a less certain value never reaches Swaves", () => {
+    expect(swavesPasteText(some, "cm", "women")).toBe(
+      ["Template: Women", "Bust: 92.0 cm"].join("\n"),
+    );
+  });
+
+  it("people read every value, and Swaves' reader takes only the plain ones", () => {
+    const lines = swavesPasteText(some, "cm", "women", true).split("\n");
+    expect(lines).toHaveLength(5);
+    expect(lines).toContain("Shoulder: 43.1 cm *");
+    expect(lines.filter((line) => SWAVES_LINE.test(line))).toEqual([
+      "Bust: 92.0 cm",
+    ]);
+    expect(lines.filter((line) => SWAVES_HEADER.test(line))).toEqual([
+      "Template: Women",
+    ]);
+  });
+
   it.each(["cm", "in"] as const)(
     "every %s line is read as a labelled value with its own unit",
     (unit) => {
