@@ -339,7 +339,7 @@ func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 	copied := r.add(mine, "manual", "complete", 2, map[string]float64{"waist": 82.1})
 
 	// check reads the waist everywhere it is shown: marked on its sets and in the file, and as the order takes it.
-	check := func(when string, marked bool, sent float64, sentMarked bool) {
+	check := func(when string, marked bool, sent float64, sentMarked, typed bool) {
 		t.Helper()
 		for _, id := range []string{scan, copied} {
 			set, err := e.s.Session(ctx, r.customer, id)
@@ -372,20 +372,23 @@ func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 		if marked {
 			row = "waist,82,pipeline,0.69,,yes\n"
 		}
+		if typed {
+			row = "waist,90,manual_correction,,,\n"
+		}
 		if got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]); !strings.Contains(got, row) {
 			t.Errorf("%s: the export says %q, want %q", when, got, row)
 		}
 	}
 	fills(mine, "men")
-	check("on the men's list", false, 82, false)
+	check("on the men's list", false, 82, false, false)
 	fills(mine, "women")
-	check("changed to the women's list", true, 82, true)
+	check("changed to the women's list", true, 82, true, false)
 	fills(mine, "men")
 	change(`UPDATE measurement_session SET template = 'women' WHERE id = $1`, scan)
-	check("scanned on the women's list, now on the men's", true, 82, true)
+	check("scanned on the women's list, now on the men's", true, 82, true, false)
 	r.add(mine, "manual", "complete", 3, map[string]float64{"waist": 90})
 	fills(mine, "women")
-	check("typed", true, 90, false)
+	check("typed", true, 90, false, true)
 
 	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
 	if err != nil {

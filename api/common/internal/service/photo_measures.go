@@ -105,6 +105,31 @@ func photoRead(method string, scanned, now *string, name string, heightCM *float
 	return photoValue{cm: value, toFloor: corrected && slices.Contains(floorLengths, name), lessCertain: listed(scanned, name) || listed(now, name)}
 }
 
+// fileValues is what a set's PDF and CSV hold: each measure once, a correction in place of the reading it corrects, and in place of a less
+// certain reading the newest value typed for that measure in any of the person's saved sets, as an order takes it. The file is handed to
+// tailors, so it never holds a reading beside or instead of what the person typed.
+func fileValues(row *repository.SessionRow, saved []*repository.SessionRow) []model.Measurement {
+	typed := map[string]model.Measurement{}
+	for _, s := range saved { // newest first
+		if s.Status != "complete" {
+			continue
+		}
+		for _, m := range effectiveMeasurements(readMeasurements(s)) {
+			if _, newer := typed[m.Name]; !newer && !m.LessCertain && (s.Method == "manual" || m.Source == "manual_correction") {
+				m.Source, m.Confidence = "manual_correction", nil
+				typed[m.Name] = m
+			}
+		}
+	}
+	out := effectiveMeasurements(readMeasurements(row))
+	for i, m := range out {
+		if own, ok := typed[m.Name]; ok && m.LessCertain {
+			out[i] = own
+		}
+	}
+	return out
+}
+
 // photoOrigin takes copyOfSQL's "method/list/height" apart; an empty part is one the photo set doesn't have.
 func photoOrigin(s string) (method string, list *string, heightCM *float64) {
 	method, rest, _ := strings.Cut(s, "/")
