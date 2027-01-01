@@ -25,11 +25,11 @@ func exportRow() *repository.SessionRow {
 }
 
 func TestExportDocFollowsTheUnitPicked(t *testing.T) {
-	in := buildExportDoc(exportRow(), "Kiki Adeyemi", unitIN)
+	in := buildExportDoc(exportRow(), fileValues(exportRow(), nil), "Kiki Adeyemi", unitIN)
 	if in.Height != "68.0 in" || in.Rows[0].Value != "16.7 in" || in.Rows[1].Value != "29.9 in" || in.Rows[0].Label != "Shoulder width" {
 		t.Fatalf("inches: %+v", in)
 	}
-	cm := buildExportDoc(exportRow(), "Kiki Adeyemi", unitCM)
+	cm := buildExportDoc(exportRow(), fileValues(exportRow(), nil), "Kiki Adeyemi", unitCM)
 	if cm.Height != "172.7 cm" || cm.Rows[0].Value != "42.5 cm" || cm.Rows[1].Value != "76.0 cm" {
 		t.Fatalf("centimetres: %+v", cm)
 	}
@@ -53,7 +53,7 @@ func TestExportDocFollowsTheUnitPicked(t *testing.T) {
 }
 
 func TestExportDocCarriesNoTechnicalFields(t *testing.T) {
-	raw, err := json.Marshal(buildExportDoc(exportRow(), "Kiki Adeyemi", unitCM))
+	raw, err := json.Marshal(buildExportDoc(exportRow(), fileValues(exportRow(), nil), "Kiki Adeyemi", unitCM))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestExportDocCarriesNoTechnicalFields(t *testing.T) {
 }
 
 func TestExportPDFIsBrandedAndEmbedsTheBrandFonts(t *testing.T) {
-	data, ctype, err := renderExport(exportRow(), "pdf", "Kiki Adeyemi", unitIN)
+	data, ctype, err := renderExport(exportRow(), fileValues(exportRow(), nil), "pdf", "Kiki Adeyemi", unitIN)
 	if err != nil || ctype != "application/pdf" || !bytes.HasPrefix(data, []byte("%PDF-")) {
 		t.Fatalf("pdf: %v %s", err, ctype)
 	}
@@ -74,5 +74,40 @@ func TestExportPDFIsBrandedAndEmbedsTheBrandFonts(t *testing.T) {
 	}
 	if bytes.Contains(data, []byte("Helvetica")) || !bytes.Contains(data, []byte("/Subtype /Image")) {
 		t.Fatal("the PDF must use the brand fonts and carry the header image")
+	}
+}
+
+// A tailor cuts from this file: what the person typed stands in it once, for a value corrected in the set and for one typed in another.
+func TestTheFileHoldsWhatThePersonTyped(t *testing.T) {
+	women, h := "women", 164.3
+	conf := 0.9
+	set := func(method string, ms ...model.Measurement) *repository.SessionRow {
+		return &repository.SessionRow{Template: &women, ListNow: &women, Session: model.Session{Method: method, Status: "complete", InputHeightCM: &h, Measurements: ms}}
+	}
+	photos := set("mediapipe_2d_v3",
+		model.Measurement{Name: "shoulder", ValueCM: 38.5, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "trouser_length", ValueCM: 105.7, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "thigh", ValueCM: 58.2, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "bust", ValueCM: 87.2, Source: "pipeline", Confidence: &conf},
+		model.Measurement{Name: "trouser_length", ValueCM: 104.5, Source: "manual_correction", ToFloor: true})
+	newer := set("manual", model.Measurement{Name: "shoulder", ValueCM: 41, Source: "pipeline"})
+	older := set("manual", model.Measurement{Name: "shoulder", ValueCM: 40, Source: "pipeline"}, model.Measurement{Name: "bust", ValueCM: 90, Source: "pipeline"})
+	unsaved := set("manual", model.Measurement{Name: "thigh", ValueCM: 50, Source: "pipeline"})
+	unsaved.Status = "pending_save"
+	file, _, err := renderExport(photos, fileValues(photos, []*repository.SessionRow{unsaved, newer, photos, older}), "csv", "Kiki", unitCM)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "name,value_cm,source,confidence,measured_to,less_certain\n" +
+		"shoulder,41,manual_correction,,,\n" +
+		"trouser_length,104.5,manual_correction,,floor,\n" +
+		"thigh,58.2,pipeline,0.69,,yes\n" +
+		"bust,87.2,pipeline,0.9,,\n"
+	if string(file) != want {
+		t.Fatalf("got\n%s\nwant\n%s", file, want)
+	}
+	// An older typed set is its own record: a newer typed value doesn't rewrite it.
+	if got := fileValues(older, []*repository.SessionRow{newer, photos, older}); got[0].ValueCM != 40 || got[1].ValueCM != 90 {
+		t.Fatalf("the older typed set's file holds %+v", got)
 	}
 }

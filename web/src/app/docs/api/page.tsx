@@ -11,6 +11,7 @@ import {
 } from "@/components/landing/landing-fonts";
 import { PageViewTracker } from "@/components/home/PageViewTracker";
 import { ScalarApiReferenceLazy } from "@/components/docs/ScalarApiReferenceLazy";
+import { CopyrightYear } from "@/components/ui/CopyrightYear";
 import { pageMetadata } from "@/data/seo";
 
 const DESCRIPTION =
@@ -57,7 +58,7 @@ export default function ApiReferencePage() {
             >
               Cuesoft Inc.
             </a>{" "}
-            2026. Apparule™ is a Product of{" "}
+            <CopyrightYear />. Apparule™ is a Product of{" "}
             <a
               href="https://cuesoft.io"
               target="_blank"

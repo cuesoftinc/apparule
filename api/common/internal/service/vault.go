@@ -687,6 +687,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		return nil, err
 	}
 	var row *repository.SessionRow
+	var saved []*repository.SessionRow
 	var name string
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
@@ -694,6 +695,9 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 			return err
 		}
 		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
+			return err
+		}
+		if saved, err = repository.ListSessions(ctx, tx, row.CustomerID, 0, 200); err != nil {
 			return err
 		}
 		name, _ = repository.CustomerName(ctx, tx, row.CustomerID)
@@ -712,7 +716,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		return nil, conflict("invalid_transition", "Only measured sessions can be exported")
 	}
 	unit, _ = normalizeUnit(unit)
-	data, contentType, err := renderExport(row, format, name, unit)
+	data, contentType, err := renderExport(row, fileValues(row, saved), format, name, unit)
 	if err != nil {
 		return nil, err
 	}
@@ -736,11 +740,11 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 	return &model.Export{URL: url, Format: format}, nil
 }
 
-func renderExport(row *repository.SessionRow, format, name, unit string) ([]byte, string, error) {
+func renderExport(row *repository.SessionRow, values []model.Measurement, format, name, unit string) ([]byte, string, error) {
 	if format == "csv" {
 		var b strings.Builder
 		b.WriteString("name,value_cm,source,confidence,measured_to,less_certain\n")
-		for _, m := range readMeasurements(row) {
+		for _, m := range values {
 			conf := ""
 			if m.Confidence != nil {
 				conf = trimFloat(*m.Confidence)
@@ -757,7 +761,7 @@ func renderExport(row *repository.SessionRow, format, name, unit string) ([]byte
 		}
 		return []byte(b.String()), "text/csv", nil
 	}
-	pdf, err := drawExportPDF(buildExportDoc(row, name, unit), row.CreatedAt)
+	pdf, err := drawExportPDF(buildExportDoc(row, values, name, unit), row.CreatedAt)
 	return pdf, "application/pdf", err
 }
 

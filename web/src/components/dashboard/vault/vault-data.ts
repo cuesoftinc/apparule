@@ -156,3 +156,23 @@ export function heightSuspect(session: MeasurementSession): boolean {
   }
   return meta?.height_suspect === true;
 }
+
+/** The values a copied text holds: where a reading is less certain, what the person typed for that measure in any saved set stands instead. */
+export function withTyped(
+  values: Iterable<Measurement>,
+  sessions: readonly MeasurementSession[],
+): Measurement[] {
+  const typed = typedValues(sessions);
+  return [...values].map((m) =>
+    m.less_certain && typed.cm[m.name] !== undefined
+      ? {
+          ...m,
+          value_cm: typed.cm[m.name],
+          source: "manual_correction",
+          confidence: null,
+          less_certain: undefined,
+          to_floor: typed.toFloor.includes(m.name) || undefined,
+        }
+      : m,
+  );
+}

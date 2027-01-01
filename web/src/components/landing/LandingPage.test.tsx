@@ -105,7 +105,7 @@ describe("LandingPage", () => {
       );
     }
     expect(footer).toHaveTextContent(
-      "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.",
+      `© Cuesoft Inc. ${new Date().getFullYear()}. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.`,
     );
   });
 
