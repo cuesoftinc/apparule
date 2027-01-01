@@ -189,7 +189,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byType(AppMeasurementRow).first);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Needs a check.'), findsOneWidget);
+      expect(find.text('This one is less certain. You may want to confirm it.'), findsOneWidget);
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Edit '), findsWidgets);
