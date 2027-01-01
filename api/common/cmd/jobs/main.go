@@ -2,6 +2,7 @@
 //
 //	jobs captures | orders | payments | retention | reconcile | migrate
 //	jobs staff grant|revoke <email>
+//	jobs terms-notice rows <skip> | mail <skip> <n> (the notice that the terms change)
 //	jobs held             (list the dead-letter hold: IDs, types, why; never bodies)
 //	jobs replay <held_id> (send one held message again, then remove it from the hold; never a money event)
 //	jobs resolve <held_id> (remove a held money event once commerce's fresh decision is applied)
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -66,6 +68,9 @@ func run(args []string) error {
 	if len(args) > 0 && args[0] == "staff" {
 		return runStaff(ctx, a.Services, args[1:])
 	}
+	if len(args) > 0 && args[0] == "terms-notice" {
+		return runTermsNotice(ctx, a.Services, args[1:])
+	}
 
 	jobs := a.Jobs(true, nil)
 
@@ -96,6 +101,34 @@ func runStaff(ctx context.Context, s *service.Services, args []string) error {
 		return err
 	}
 	slog.Info("staff "+args[0], "account", id, "changed", changed)
+	return nil
+}
+
+// runTermsNotice is `jobs terms-notice rows <skip>`, which gives every account
+// the activity row once, and `jobs terms-notice mail <skip> <n>`, which mails
+// up to n designers who have the row and no mail. skip is a pattern of the test
+// addresses to leave out. It prints counts only.
+func runTermsNotice(ctx context.Context, s *service.Services, args []string) error {
+	switch {
+	case len(args) == 2 && args[0] == "rows":
+		n, err := s.SendTermsNotice(ctx, args[1])
+		if err != nil {
+			return err
+		}
+		slog.Info("terms notice rows written", "count", n)
+	case len(args) == 3 && args[0] == "mail":
+		limit, err := strconv.Atoi(args[2])
+		if err != nil {
+			return fmt.Errorf("terms-notice mail: %q is no number", args[2])
+		}
+		n, err := s.MailTermsNotice(ctx, args[1], limit)
+		if err != nil {
+			return err
+		}
+		slog.Info("terms notice mails queued", "count", n)
+	default:
+		return fmt.Errorf("usage: jobs terms-notice rows <skip> | jobs terms-notice mail <skip> <n>")
+	}
 	return nil
 }
 

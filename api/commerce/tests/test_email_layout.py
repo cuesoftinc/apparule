@@ -141,3 +141,11 @@ def test_money_formats_every_case_of_the_shared_golden_table():
     assert len(golden) > 300
     for case in golden:
         assert money.format(case["minor"], case["currency"], case["disambiguate"]) == case["want"], case
+
+
+def test_the_terms_notice_is_mailed_in_its_own_words_only():
+    for lang in ("en", "fr", "pt", "sw", "ar"):
+        slots = COMPOSER.slots({"kind": "terms_update", "text": "First sentence.", "recipient": {"display_name": "Ada", "language": lang}})
+        assert len(slots["paragraphs"]) == 1 and "Ada" not in slots["paragraphs"][0] and "mail." not in slots["paragraphs"][0]
+        assert slots["title"] == slots["title"].rstrip(".") and "2027" in slots["title"]
+        assert slots["button"]["href"] == "https://terms.cuesoft.io/apparule/"

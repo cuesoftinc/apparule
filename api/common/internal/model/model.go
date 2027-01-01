@@ -663,11 +663,11 @@ type Order struct {
 	AutoReleaseAt *time.Time `json:"auto_release_at"`
 	// RefundOpen is true once a paid or in-progress order is 14 days past its due_at: the shopper may
 	// ask for a refund with one tap (a dispute of reason overdue).
-	RefundOpen bool      `json:"refund_open"`
+	RefundOpen bool `json:"refund_open"`
 	// FeeRefunded is on a quoted order paid now: a full refund would give Paystack's processing fee back too (the terms of before
 	// Config.RefundTermsFrom), so the checkout doesn't say the fee is kept.
-	FeeRefunded bool `json:"fee_refunded,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
+	FeeRefunded bool      `json:"fee_refunded,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
 	// Set by POST /requests/{id}/pay while the charge is pending.
 	Checkout *Checkout `json:"checkout,omitempty"`
 }
