@@ -452,7 +452,11 @@ func TestASetsFileHoldsWhatThePersonTyped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.RequestShare(ctx, r.designer, linked.ID, r.customer.Username); err != nil {
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '18_plus' WHERE id = $1`, r.customer.AccountID)
+		return err
+	})
+	if _, err := e.s.RequestShare(ctx, r.designer, linked.ID, e.refresh(t, r.customer).Username); err != nil {
 		t.Fatal(err)
 	}
 	file, err := e.s.ExportSession(ctx, r.designer, r.add(linked.ID, "mediapipe_2d_v3", "complete", 5, map[string]float64{"shoulder": 38.5}), "csv", "cm")
