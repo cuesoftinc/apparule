@@ -263,10 +263,10 @@ test(`${view.name}: the hero has the same height before and after hydration`, as
   });
   const serverPage = await off.newPage();
   await serverPage.goto("/", { waitUntil: "load" });
-  // Without scripts the terms notice shows; the suite starts with it closed, so the page read without scripts hides it too.
-  await serverPage.addStyleTag({
-    content: "[data-testid=terms-notice]{display:none !important}",
-  });
+  // Without scripts the terms notice shows; the suite starts with it closed, so the page read without scripts loses it too.
+  await serverPage.evaluate(() =>
+    document.querySelector("[data-testid=terms-notice]")?.remove(),
+  );
   await serverPage.evaluate(() => document.fonts.ready);
   await serverPage.waitForTimeout(500);
   const server = await serverPage.evaluate(heroBox);

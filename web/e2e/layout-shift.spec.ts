@@ -7,8 +7,6 @@ import { DESKTOP, noWebGL, viewOptions } from "./slideshow-helpers";
 
 const view = DESKTOP;
 const HIDE_BADGE = "nextjs-portal{display:none !important}";
-// Without scripts the terms notice shows; the suite starts with it closed, so the page read without scripts hides it too.
-const HIDE_NOTICE = "[data-testid=terms-notice]{display:none !important}";
 
 // Top and height of every block of the page's main column and of the blocks inside each.
 const SNAPSHOT = `() => [...document.querySelectorAll('main > *, main > * > *')].map((el) => { const r = el.getBoundingClientRect(); return [el.tagName + '#' + (el.id || '') + '.' + String(el.className).slice(0, 28), r.top + scrollY, r.height]; })`;
@@ -26,7 +24,10 @@ test.describe(view.name, () => {
     const serverPage = await off.newPage();
     // no script runs here, so no dev badge is added either
     await serverPage.goto("/", { waitUntil: "load" });
-    await serverPage.addStyleTag({ content: HIDE_NOTICE });
+    // Without scripts the terms notice shows; the suite starts with it closed, so the page read without scripts loses it too.
+    await serverPage.evaluate(() =>
+      document.querySelector("[data-testid=terms-notice]")?.remove(),
+    );
     await serverPage.evaluate(() => document.fonts.ready);
     await serverPage.waitForTimeout(500);
     const server = (await serverPage.evaluate(`(${SNAPSHOT})()`)) as [

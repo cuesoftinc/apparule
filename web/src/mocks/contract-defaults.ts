@@ -12,6 +12,10 @@ export function withPaymentContract(payment: Payment): Payment {
   };
 }
 
+// As the API: set on a quoted order until the terms of 25 January 2027 begin, and left out otherwise.
+export const feeRefunded = (status: string): true | undefined =>
+  (status === "quoted" && Date.now() < Date.UTC(2027, 0, 24, 23)) || undefined;
+
 export function withOrderContract(order: CommissionRequest): CommissionRequest {
   return {
     ...order,
@@ -21,10 +25,7 @@ export function withOrderContract(order: CommissionRequest): CommissionRequest {
     reviewed: order.reviewed ?? false,
     auto_release_at: order.auto_release_at ?? null,
     refund_open: order.refund_open ?? false,
-    // As the API: on a quoted order, until the terms of 25 January 2027 begin.
-    ...(order.status === "quoted" && Date.now() < Date.UTC(2027, 0, 24, 23)
-      ? { fee_refunded: true }
-      : {}),
+    fee_refunded: feeRefunded(order.status),
     payment: order.payment ? withPaymentContract(order.payment) : null,
   };
 }
