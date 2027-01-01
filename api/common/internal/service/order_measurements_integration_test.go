@@ -447,4 +447,23 @@ func TestASetsFileHoldsWhatThePersonTyped(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A client who has an account and never agreed to share: the designer's file holds the designer's own readings only, and the client's set is not theirs to export.
+	linked, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Chi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.RequestShare(ctx, r.designer, linked.ID, r.customer.Username); err != nil {
+		t.Fatal(err)
+	}
+	file, err := e.s.ExportSession(ctx, r.designer, r.add(linked.ID, "mediapipe_2d_v3", "complete", 5, map[string]float64{"shoulder": 38.5}), "csv", "cm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]); !strings.Contains(got, "\nshoulder,38.5,pipeline,0.69,,yes\n") || strings.Contains(got, "41") {
+		t.Errorf("an unshared typed value reached the designer's file:\n%s", got)
+	}
+	theirs := r.add(r.customer.SelfCustomerID, "manual", "complete", 6, map[string]float64{"shoulder": 41})
+	if _, err := e.s.ExportSession(ctx, r.designer, theirs, "csv", "cm"); err == nil {
+		t.Error("a designer exported a set its owner never shared")
+	}
 }

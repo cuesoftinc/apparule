@@ -687,7 +687,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		return nil, err
 	}
 	var row *repository.SessionRow
-	var saved []repository.OrderValue
+	var values []repository.OrderValue
 	var name string
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
@@ -697,7 +697,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
 			return err
 		}
-		if saved, _, err = repository.OrderValues(ctx, tx, row.CustomerID); err != nil {
+		if values, _, err = repository.OrderValues(ctx, tx, row.CustomerID); err != nil {
 			return err
 		}
 		name, _ = repository.CustomerName(ctx, tx, row.CustomerID)
@@ -716,7 +716,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		return nil, conflict("invalid_transition", "Only measured sessions can be exported")
 	}
 	unit, _ = normalizeUnit(unit)
-	data, contentType, err := renderExport(row, fileValues(row, saved), format, name, unit)
+	data, contentType, err := renderExport(row, fileValues(row, values), format, name, unit)
 	if err != nil {
 		return nil, err
 	}
