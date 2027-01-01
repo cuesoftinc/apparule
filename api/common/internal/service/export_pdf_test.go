@@ -106,4 +106,8 @@ func TestTheFileHoldsWhatThePersonTyped(t *testing.T) {
 	if string(file) != want {
 		t.Fatalf("got\n%s\nwant\n%s", file, want)
 	}
+	// An older typed set is its own record: a newer typed value doesn't rewrite it.
+	if got := fileValues(older, []*repository.SessionRow{newer, photos, older}); got[0].ValueCM != 40 || got[1].ValueCM != 90 {
+		t.Fatalf("the older typed set's file holds %+v", got)
+	}
 }
