@@ -58,7 +58,7 @@ import { ClientBook } from "./client-book";
 import { MoneyOutcomes } from "./money-outcomes";
 import { CloudRequests } from "./cloud-requests";
 import { MockApiError } from "./http";
-import { noteScan, photoUnsafe, tailorMarked } from "./photo-measures";
+import { lessCertain, noteScan, readMeasurements } from "./photo-measures";
 import { inCategory, type PostCategory } from "./post-category";
 import { modelTagsFor } from "./model-tags";
 import { withOrderContract, withPaymentContract } from "./contract-defaults";
@@ -583,7 +583,7 @@ function sessionOut(
   return deepClone({
     input_weight_kg: null,
     weight_missing: false,
-    ...tailorMarked(s, list),
+    ...readMeasurements(s, list),
   });
 }
 
@@ -2151,8 +2151,6 @@ export class MockStore {
     const typed = new Map<string, SnapshotValue>();
     const photo = new Map<string, SnapshotValue>();
     const all = new Set<string>();
-    const unsafe = (set: MeasurementSession, name: string) =>
-      photoUnsafe(set.id, account.measurement_template, name);
     const complete = this.sessions
       .filter((s) => s.customer_id === account.id && s.status === "complete")
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -2161,29 +2159,36 @@ export class MockStore {
         const isTyped =
           session.method === "manual" || m.source === "manual_correction";
         all.add(m.name);
-        if (!isTyped && unsafe(session, m.name)) continue;
         (isTyped ? typed : photo).set(m.name, {
           name: m.name,
           value_cm: m.value_cm,
           source: isTyped ? "manual_correction" : "pipeline",
           measured_at: session.created_at,
           ...(m.to_floor ? { to_floor: true } : {}),
+          ...(!isTyped &&
+          lessCertain(session.id, account.measurement_template, m.name)
+            ? { less_certain: true }
+            : {}),
         });
       }
     }
     const named = [...all].sort();
-    // The picked set's own values stand, a photo reading too far out apart.
+    // The picked set's own values stand.
     for (const m of picked?.measurements ?? []) {
       const isTyped =
         picked?.method === "manual" || m.source === "manual_correction";
-      if (picked && !isTyped && unsafe(picked, m.name)) continue;
-      if (!isTyped) typed.delete(m.name);
+      const less =
+        picked !== undefined &&
+        !isTyped &&
+        lessCertain(picked.id, account.measurement_template, m.name);
+      if (!isTyped && !less) typed.delete(m.name);
       (isTyped ? typed : photo).set(m.name, {
         name: m.name,
         value_cm: m.value_cm,
         source: isTyped ? "manual_correction" : "pipeline",
         measured_at: picked?.created_at,
         ...(m.to_floor ? { to_floor: true } : {}),
+        ...(less ? { less_certain: true } : {}),
       });
     }
     const rank = (name: string) =>
@@ -2201,7 +2206,9 @@ export class MockStore {
         const read = photo.get(name);
         if (!own) return read ? [read] : [];
         return [
-          read && (read.measured_at ?? "") > (own.measured_at ?? "")
+          read &&
+          !read.less_certain &&
+          (read.measured_at ?? "") > (own.measured_at ?? "")
             ? { ...own, photo: read }
             : own,
         ];
@@ -2422,7 +2429,7 @@ export class MockStore {
     unit: "cm" | "in" = "in",
   ): { url: string; format: string } {
     const session = this.session(sessionId, username);
-    const measurements = session.measurements.filter((m) => !m.not_for_tailor);
+    const { measurements } = session;
     if (format === "pdf") {
       const inches = unit === "in";
       const length = (cm: number) =>

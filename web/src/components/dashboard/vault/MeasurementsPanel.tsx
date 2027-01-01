@@ -26,6 +26,8 @@ import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
 import {
   AccuracyDisclaimer,
+  LessCertainDot,
+  LessCertainNote,
   PhotoEstimateNote,
 } from "@/components/ui/AccuracyDisclaimer";
 import { PillBadge } from "@/components/ui/StatusPill";
@@ -70,6 +72,10 @@ export interface MeasurementsPanelProps {
   saving: boolean;
   onSave: () => void;
 }
+
+const isLow = (m: Measurement) =>
+  m.less_certain === true ||
+  (m.confidence !== null && m.confidence < LOW_CONFIDENCE);
 
 export function MeasurementsPanel({
   template,
@@ -139,9 +145,13 @@ export function MeasurementsPanel({
                       lowCount: confidence.lowCount,
                     })}
             </span>
-            <span className="text-caption text-text-2">
-              {t("Check these with a tape for best accuracy.")}
-            </span>
+            {confidence.lowCount === 0 ? (
+              <span className="text-caption text-text-2">
+                {t("Check these with a tape for best accuracy.")}
+              </span>
+            ) : (
+              <LessCertainNote values={[{ less_certain: true }]} />
+            )}
           </div>
         </div>
       ) : null}
@@ -203,6 +213,12 @@ export function MeasurementsPanel({
         </div>
       </div>
 
+      {confidence && confidence.lowCount > 0 ? null : (
+        <LessCertainNote
+          values={[...values.values()].map((m) => ({ less_certain: isLow(m) }))}
+          className="px-1 md:px-0"
+        />
+      )}
       <ul
         data-testid="vault-grid"
         // every row in the page's own scroll: no inner scroll box that hides
@@ -211,10 +227,7 @@ export function MeasurementsPanel({
       >
         {metrics.map((metric) => {
           const m = values.get(metric.name);
-          const low =
-            m?.confidence !== null &&
-            m?.confidence !== undefined &&
-            m.confidence < LOW_CONFIDENCE;
+          const low = m !== undefined && isLow(m);
           const corrected = m !== undefined && isCorrection(m);
           const name = measureLabel(m ?? metric);
           const text = m
@@ -230,7 +243,7 @@ export function MeasurementsPanel({
                   m
                     ? t(
                         low
-                          ? "{name} {text}, verify with a tape, view history"
+                          ? "{name} {text}, less certain, view history"
                           : corrected
                             ? "{name} {text}, corrected, view history"
                             : "{name} {text}, view history",
@@ -248,13 +261,7 @@ export function MeasurementsPanel({
                     {t("Corrected")}
                   </PillBadge>
                 ) : null}
-                {low ? (
-                  <span
-                    aria-hidden
-                    data-testid="low-confidence"
-                    className="size-2 rounded-pill bg-warn"
-                  />
-                ) : null}
+                {low ? <LessCertainDot /> : null}
                 <span className="grow" />
                 <span className="text-body tabular-nums text-text-2">
                   {text}

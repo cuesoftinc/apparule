@@ -260,6 +260,15 @@ Each definition is a choice a tailor could make differently (a shoulder tip is n
 is a convention, the model's own waist ring is not a tailor's), so a bias on a measure is first a question of which
 definition the estimator and the tailor share. Joint heights are the skeleton's, not the photo model's.
 
+### The corrected formulas `mediapipe_2d_v3`
+
+`measurement/tailor.py` reads the same photos, pose and outlines as `mediapipe_2d_v2` and answers again for the measures that method
+read far out: ten of the women's list and seven of the men's. Each is one small formula from the body's outline and height, fitted on
+made-up bodies only (`measurement/outline_models.json`); the other measures keep their first formula. Trouser, skirt and gown lengths
+then run to the floor, barefoot, and say so (`to_floor`). An outline outside the range the formulas were fitted on is read with the first
+formulas and filed under `mediapipe_2d_v2`: no photo is refused for it. `MEASURE_METHOD=mediapipe_2d_v2` goes back without a release.
+Every corrected measure stays marked as less certain (flows/vault.md §2) until it passes on people measured by hand.
+
 ### The Anny fit `anny_fit_v1` (apparule#410)
 
 `api/segmentation/anny_fit/` is a second estimator beside `mediapipe_2d_v2`, selected by name
@@ -268,7 +277,7 @@ result are unchanged and only the object that answers for the measures differs (
 fits the person's 3D body, for placing clothes. Anny is the body model (ruling C5: code Apache 2.0, assets CC0, default
 topology; SMPL and SMPL-X are never loaded). The contract's `method` enum lists `anny_fit_v1`.
 
-The service runs it when `MEASURE_METHOD=anny_fit_v1` (default `mediapipe_2d_v2`): `make up-measure` builds the image with torch and
+The service runs it when `MEASURE_METHOD=anny_fit_v1` (default `mediapipe_2d_v3`): `make up-measure` builds the image with torch and
 Anny (`SEGMENTATION_WITH_ANNY=true`, `requirements-anny.txt`) and mounts the weights from `ANNY_FIT_MODELS_DIR`; the service loads the
 body at start and stops there when the weights are missing. An image built with `WITH_ANNY=true` (the release image) carries the weights
 pinned by SHA-256 in `anny_fit/weights.py`, fetched at build into `ANNY_FIT_MODELS` and refused on any other hash, and Anny's model cache

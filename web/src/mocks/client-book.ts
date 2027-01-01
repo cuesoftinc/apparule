@@ -23,7 +23,7 @@ import type {
 import type { Account, CommissionRequest, Notification } from "@/models";
 import { uuid } from "@/lib/uuid";
 import { MockApiError } from "./http";
-import { tailorMarked } from "./photo-measures";
+import { readMeasurements } from "./photo-measures";
 import { daysAgo } from "./seed";
 
 interface MockClient {
@@ -99,8 +99,8 @@ function effective(
   list: MeasurementTemplate | null,
 ) {
   const out = new Map<string, MeasurementSession["measurements"][number]>();
-  for (const m of tailorMarked(session, list).measurements)
-    if (!m.not_for_tailor) out.set(m.name, m);
+  for (const m of readMeasurements(session, list).measurements)
+    out.set(m.name, m);
   return [...out.values()];
 }
 
@@ -417,10 +417,13 @@ export class ClientBook {
     this.requireDesigner(designer);
     const c = this.mine(designer, clientId);
     const sessions = this.sessionsOf(c);
-    const seen = new Set<string>();
-    const latest = sessions
-      .flatMap((s) => s.measurements)
-      .filter((m) => !seen.has(m.name) && seen.add(m.name));
+    const newest = new Map<string, ClientDetail["latest"][number]>();
+    for (const m of sessions.flatMap((s) => s.measurements)) {
+      const newer = newest.get(m.name);
+      if (!newer || (newer.less_certain && !m.less_certain))
+        newest.set(m.name, m);
+    }
+    const latest = [...newest.values()];
     return {
       ...this.view(designer, c),
       latest,

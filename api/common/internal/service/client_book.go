@@ -108,12 +108,16 @@ func effectiveMeasurements(ms []model.Measurement) []model.Measurement {
 // latestOf is the newest value of each measure across sessions, newest first.
 func latestOf(sessions []model.ClientSession) []model.Measurement {
 	out := []model.Measurement{}
-	seen := map[string]bool{}
+	at := map[string]int{}
 	for _, s := range sessions {
 		for _, m := range s.Measurements {
-			if !seen[m.Name] {
-				seen[m.Name] = true
+			i, seen := at[m.Name]
+			switch {
+			case !seen:
+				at[m.Name] = len(out)
 				out = append(out, m)
+			case out[i].LessCertain && !m.LessCertain:
+				out[i] = m
 			}
 		}
 	}
@@ -122,7 +126,7 @@ func latestOf(sessions []model.ClientSession) []model.Measurement {
 
 func clientSession(r *repository.SessionRow, source string) model.ClientSession {
 	out := model.ClientSession{ID: r.ID, Source: source, Method: r.Method, Status: r.Status, InputHeightCM: r.InputHeightCM,
-		Measurements: effectiveMeasurements(forTailor(r)), CreatedAt: r.CreatedAt}
+		Measurements: effectiveMeasurements(readMeasurements(r)), CreatedAt: r.CreatedAt}
 	out.InputWeightKG = r.InputWeightKG
 	out.WeightMissing = weightMissing(r)
 	return out

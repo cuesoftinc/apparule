@@ -107,6 +107,22 @@ def person(pose: str = "front", *, size: tuple[int, int] = (W, H), **moves: tupl
     return Detection(w, h, 1, landmarks, mask)
 
 
+BODIES = Path(__file__).parent / "fixtures" / "bodies"
+
+
+def body(name: str) -> tuple[Detection, Detection, float, dict[str, float]]:
+    """A made-up body no fit has seen: what the models found in its front and side photo, its height, and its tape by the tailor's definitions."""
+    z = np.load(BODIES / f"{name}.npz")
+    views = []
+    for pose in ("front", "side"):
+        h, w = z[f"{pose}_size"]
+        landmarks = [Landmark(float(x) / w, float(y) / h, 0.0, 0.95) for x, y in z[f"{pose}_points"]]
+        if pose == "side":
+            landmarks[11] = Landmark(landmarks[11].x, landmarks[11].y, -0.2, 0.95)
+        views.append(Detection(int(w), int(h), 1, landmarks, np.unpackbits(z[pose])[: h * w].reshape(h, w).astype(bool)))
+    return views[0], views[1], float(z["height_cm"]), json.loads(str(z["tape"]))
+
+
 class FakeAnalyzer:
     """Returns the queued detections in order, one per analyzed image."""
 

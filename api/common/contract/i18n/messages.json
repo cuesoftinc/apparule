@@ -503,6 +503,13 @@
     "sw": "Msimbo wako wa kuingia",
     "ar": "رمز تسجيل الدخول"
   },
+  "measure.less_certain": {
+    "en": "This one is less certain. You may want to confirm it.",
+    "fr": "Cette mesure est moins sûre. Vous pouvez la confirmer si vous le souhaitez.",
+    "pt": "Temos menos certeza desta medida. Talvez seja bom confirmá-la.",
+    "sw": "Hatuna uhakika sana na kipimo hiki. Huenda ukataka kukithibitisha.",
+    "ar": "هذا القياس ليس مؤكدًا تمامًا. قد ترغب في التحقق منه."
+  },
   "month.short.1": {
     "en": "Jan",
     "fr": "janv.",

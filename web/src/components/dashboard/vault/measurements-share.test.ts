@@ -28,6 +28,23 @@ describe("measurementsShareText (A-11)", () => {
     );
   });
 
+  it("marks a less certain value and says once what the mark means", () => {
+    expect(
+      measurementsShareText(
+        [{ ...m("shoulder", 43.1), less_certain: true }, m("hip", 98)],
+        "cm",
+      ),
+    ).toBe(
+      [
+        "My measurements (Apparule)",
+        "Shoulder: 43.1 cm *",
+        "Hip: 98.0 cm",
+        "* This one is less certain. You may want to confirm it.",
+        APPARULE_LINK,
+      ].join("\n"),
+    );
+  });
+
   it("speaks cm when the display unit is cm", () => {
     expect(measurementsShareText([m("waist", 78.5)], "cm")).toContain(
       "Waist: 78.5 cm",

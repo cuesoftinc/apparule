@@ -25,7 +25,13 @@ function copy(state: ClientCopy["state"]): ClientCopy {
     designer: { username: "amara", display_name: "Amara Atelier" },
     expires_at: "2026-12-25T10:00:00Z",
     measured_at: "2026-12-11T10:00:00Z",
-    measurements: state === "open" ? [{ name: "waist", value_cm: 72.4 }] : [],
+    measurements:
+      state === "open"
+        ? [
+            { name: "waist", value_cm: 72.4, less_certain: true },
+            { name: "hip", value_cm: 98 },
+          ]
+        : [],
   };
 }
 
@@ -51,6 +57,8 @@ describe("ClientCopyView", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("72.4 cm")).toBeInTheDocument();
+    expect(screen.getAllByTestId("less-certain")).toHaveLength(1);
+    expect(screen.getByTestId("less-certain-note")).toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole("button", { name: "Stop Receiving Copies" }),

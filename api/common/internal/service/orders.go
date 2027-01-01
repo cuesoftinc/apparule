@@ -399,8 +399,8 @@ func measureList(template *string) []string {
 const typedFormRounding = 0.1
 
 // orderMeasurements is what an order takes for each measure: the value of the set the buyer picked, if their app asks for one, else the newest
-// value they typed, else the newest read from photos. A photo reading too far out for a tailor (photoUnsafe) is never taken. A measure
-// outside the buyer's list is left out unless the picked set holds it: a list changed since would send another body's measures.
+// value they typed, else the newest read from photos. A photo reading comes as photoRead gives it, marked where it is
+// less certain, and such a reading never takes the place of a typed value. A measure outside the buyer's list is left out unless the picked set holds it: a list changed since would send another body's measures.
 func orderMeasurements(values []repository.OrderValue, template *string, pickedID string) []model.OrderMeasurement {
 	list := measureList(template)
 	rank := func(name string) int {
@@ -409,7 +409,7 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 		}
 		return len(list)
 	}
-	readings := map[string][]repository.OrderValue{} // every photo reading so far, the unsafe ones too
+	readings := map[string][]repository.OrderValue{} // every photo reading so far, as stored
 	typed, photo, picked := map[string]model.SnapshotValue{}, map[string]model.SnapshotValue{}, map[string]model.SnapshotValue{}
 	inPicked := map[string]bool{}
 	for _, v := range values {
@@ -427,10 +427,9 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 		into := typed
 		if !v.Typed {
 			readings[v.Name] = append(readings[v.Name], v)
-			if photoUnsafe(v.Template, template, v.Name) {
-				continue
-			}
-			out.Source, into = "pipeline", photo
+			r := photoRead(v.Method, v.Template, template, v.Name, v.HeightCM, v.ValueCM)
+			out.ValueCM, out.ToFloor, out.LessCertain = r.cm, out.ToFloor || r.toFloor, r.lessCertain
+			out.Source, out.Method, into = "pipeline", v.Method, photo
 		}
 		if old, ok := into[v.Name]; !ok || !v.MeasuredAt.Before(old.MeasuredAt) {
 			into[v.Name] = out
@@ -445,11 +444,12 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 			continue
 		}
 		read, hasRead := photo[name]
-		if v, ok := picked[name]; ok {
+		own, hasOwn := typed[name]
+		if v, ok := picked[name]; ok && !(v.LessCertain && hasOwn) {
 			out = append(out, model.OrderMeasurement{SnapshotValue: v})
-		} else if v, ok := typed[name]; ok {
-			m := model.OrderMeasurement{SnapshotValue: v}
-			if hasRead && read.MeasuredAt.After(v.MeasuredAt) {
+		} else if hasOwn {
+			m := model.OrderMeasurement{SnapshotValue: own}
+			if hasRead && !read.LessCertain && read.MeasuredAt.After(own.MeasuredAt) {
 				m.Photo = &read
 			}
 			out = append(out, m)
@@ -464,16 +464,17 @@ func orderMeasurements(values []repository.OrderValue, template *string, pickedI
 }
 
 // frozen is the copy an order keeps: each value with its own source and date, and the photo reading where the buyer picked it. One value read
-// from photos names the whole copy a scan, which is what shows the estimate line on orders whose values carry no source.
+// from photos names the whole copy by the method that read it (the newest one's), which is what shows the estimate line on orders whose values carry no source.
 func frozen(ms []model.OrderMeasurement, photo []string) model.SnapshotValues {
 	out := model.SnapshotValues{Method: "manual", Measurements: []model.SnapshotValue{}}
+	var newestPhoto time.Time
 	for _, m := range ms {
 		v := m.SnapshotValue
 		if m.Photo != nil && slices.Contains(photo, m.Name) {
 			v = *m.Photo
 		}
-		if v.Source == "pipeline" {
-			out.Method = "mediapipe_2d_v2"
+		if v.Source == "pipeline" && !v.MeasuredAt.Before(newestPhoto) {
+			out.Method, newestPhoto = v.Method, v.MeasuredAt
 		}
 		if v.MeasuredAt.After(out.MeasuredAt) {
 			out.MeasuredAt = v.MeasuredAt

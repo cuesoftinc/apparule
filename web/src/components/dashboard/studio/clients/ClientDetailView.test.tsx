@@ -1,6 +1,6 @@
 // The client page: a client the API cannot find says so and leads back to the book.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const push = vi.fn();
@@ -212,7 +212,7 @@ describe("ClientDetailView", () => {
     expect(screen.queryByTestId("howto-trouser_length")).toBeNull();
   });
 
-  it("the review after a scan names a reading too far out as not measured", () => {
+  it("the review after a scan marks a reading that is less certain", () => {
     const d = measured("mediapipe_2d_v2");
     const [first] = d.sessions[0]!.measurements;
     capture.pending = {
@@ -223,7 +223,7 @@ describe("ClientDetailView", () => {
           id: "s",
           name: "shoulder",
           value_cm: 35,
-          not_for_tailor: true,
+          less_certain: true,
         },
         { ...first!, id: "h", name: "hip", value_cm: 99 },
       ],
@@ -232,9 +232,12 @@ describe("ClientDetailView", () => {
     render(<ClientDetailView clientId="c1" />);
     const review = screen.getByTestId("client-capture-review");
     capture.pending = null;
-    expect(review).toHaveTextContent("ShoulderNot measured yet");
+    expect(within(review).getAllByTestId("less-certain")).toHaveLength(1);
+    expect(within(review).getByTestId("less-certain-note")).toHaveTextContent(
+      "This one is less certain. You may want to confirm it.",
+    );
+    expect(review).toHaveTextContent("35.0 cm");
     expect(review).toHaveTextContent("Hip99.0 cm");
-    expect(review).not.toHaveTextContent("35.0");
   });
 
   it("deleting a client removes what was typed for them on this device", async () => {

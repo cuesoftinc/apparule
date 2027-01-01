@@ -79,10 +79,10 @@ func QueueListSessions(b *pgx.Batch, out *[]*SessionRow, customerID string, offs
 // with the newest values, photo readings included, and saved them all as typed. It leaves room for pages opened before the fix.
 var TypedFormFixed = time.Date(2027, 1, 8, 0, 0, 0, 0, time.UTC)
 
-// copyOfSQL is the measure list of the newest earlier photo reading that value m of typed session s only repeats, in the rounding of that
+// copyOfSQL is the method and the measure list and the height ("method/list/height") of the newest earlier photo reading that value m of typed session s only repeats, in the rounding of that
 // form (inches with one decimal, then centimetres with one decimal); null when it repeats none.
 const copyOfSQL = `CASE WHEN s.method = 'manual' AND m.source = 'pipeline' AND m.created_at < '2027-01-08T00:00:00Z' THEN
-			(SELECT COALESCE(ps.template, '') FROM measurement pm JOIN measurement_session ps ON ps.id = pm.session_id
+			(SELECT ps.method || '/' || COALESCE(ps.template, '') || '/' || COALESCE(ps.input_height_cm::text, '') FROM measurement pm JOIN measurement_session ps ON ps.id = pm.session_id
 			WHERE ps.customer_id = s.customer_id AND ps.status = 'complete' AND ps.method <> 'manual' AND pm.source = 'pipeline'
 				AND pm.name = m.name AND abs(pm.value_cm - m.value_cm) <= 0.1 AND pm.created_at < m.created_at
 			ORDER BY pm.created_at DESC LIMIT 1) END`

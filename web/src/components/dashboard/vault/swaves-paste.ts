@@ -2,6 +2,8 @@
 // fills its measurement fields from, R9.
 import type { Measurement } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
+import { measureLabel } from "@/components/ui/ManualMeasureRow";
+import { LESS_CERTAIN_MARK, lessCertainLine } from "./measurements-share";
 
 type SwavesField = readonly [key: string, label: string];
 
@@ -50,26 +52,34 @@ const SWAVES_FIELDS: Record<MeasurementTemplate, readonly SwavesField[]> = {
 
 const CM_PER_IN = 2.54;
 
+/** Swaves cuts to what it is given: it can't be told that a length goes to the floor or that a value is less certain. */
+export const notForSwaves = (m: Measurement): boolean =>
+  m.to_floor === true || m.less_certain === true;
+
 /**
  * A `Template:` line, then one `Label: value unit` line per latest measure
  * Swaves has a field for, to one decimal. A measure with no unit would be
  * read as inches, so every line carries its own. Empty when none match.
  * `template` undefined reads as the template holding the most measures; a
  * template that matches none of them falls to the other.
+ * What is notForSwaves is left out, unless the text goes to people too (`forPeople`): then its line carries the label or the mark that
+ * Swaves' reader does not take, so a person reads it and Swaves leaves the field empty.
  */
 export function swavesPasteText(
   latest: readonly Measurement[],
   unit: "cm" | "in",
   template?: MeasurementTemplate,
+  forPeople = false,
 ): string {
   const byName = new Map(latest.map((m) => [m.name, m]));
   const linesFor = (which: MeasurementTemplate): string[] =>
     SWAVES_FIELDS[which].flatMap(([key, label]) => {
       const m = byName.get(key);
-      // Swaves cuts to the length it is given and has no way to be told "to the floor".
-      if (!m || m.to_floor) return [];
+      if (!m || (notForSwaves(m) && !forPeople)) return [];
       const value = unit === "in" ? m.value_cm / CM_PER_IN : m.value_cm;
-      return [`${label}: ${value.toFixed(1)} ${unit}`];
+      return [
+        `${m.to_floor ? measureLabel(m) : label}: ${value.toFixed(1)} ${unit}${m.less_certain ? LESS_CERTAIN_MARK : ""}`,
+      ];
     });
 
   const lines = { women: linesFor("women"), men: linesFor("men") };
@@ -81,5 +91,11 @@ export function swavesPasteText(
   return [
     `Template: ${picked === "men" ? "Men" : "Women"}`,
     ...lines[picked],
+    ...lessCertainLine(
+      SWAVES_FIELDS[picked].flatMap(([key]) => {
+        const m = byName.get(key);
+        return m && forPeople ? [m] : [];
+      }),
+    ),
   ].join("\n");
 }

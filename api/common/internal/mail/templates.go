@@ -94,14 +94,29 @@ type ClientCopyMeasure struct {
 	Name    string
 	ValueCM float64
 	ToFloor bool
+	// LessCertain puts LessCertainMark behind the value and its line under the list.
+	LessCertain bool
 }
+
+// LessCertainMark stands behind a value a photo reads less well, wherever a list is printed.
+const LessCertainMark = " *"
+
+// LessCertainNote is the line under a list that explains LessCertainMark.
+func LessCertainNote(lang string) string { return "* " + i18n.T(lang, "measure.less_certain") }
 
 // ClientCopySlots is the email that sends a client their measurements: the values, the link that shows them without
 // an account, and the line that says how to stop copies like it.
 func ClientCopySlots(lang, designer, link string, measures []ClientCopyMeasure) email.Slots {
 	rows := make([]email.Row, len(measures))
+	notes := []string{i18n.T(lang, "mail.client_copy.note")}
 	for i, m := range measures {
 		rows[i] = email.Row{Label: MeasureLabel(m.Name, m.ToFloor), Value: fmt.Sprintf("%.1f cm / %.1f in", m.ValueCM, m.ValueCM/2.54)}
+		if m.LessCertain {
+			rows[i].Value += LessCertainMark
+			if len(notes) == 1 {
+				notes = append([]string{LessCertainNote(lang)}, notes...)
+			}
+		}
 	}
 	return chrome(lang, email.Slots{
 		Title:      i18n.T(lang, "mail.client_copy.headline", "designer", designer),
@@ -111,7 +126,7 @@ func ClientCopySlots(lang, designer, link string, measures []ClientCopyMeasure) 
 		Paragraphs: []string{i18n.T(lang, "mail.client_copy.body", "designer", designer)},
 		Rows:       rows,
 		Button:     &email.Button{Label: i18n.T(lang, "mail.client_copy.button"), Href: link},
-		Notes:      []string{i18n.T(lang, "mail.client_copy.note")},
+		Notes:      notes,
 		Reason:     i18n.T(lang, "mail.client_copy.reason", "designer", designer),
 	})
 }

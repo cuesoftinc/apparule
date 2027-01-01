@@ -33,8 +33,8 @@ func TestExportDocFollowsTheUnitPicked(t *testing.T) {
 	if cm.Height != "172.7 cm" || cm.Rows[0].Value != "42.5 cm" || cm.Rows[1].Value != "76.0 cm" {
 		t.Fatalf("centimetres: %+v", cm)
 	}
-	// A photo reads the thigh too far out for a tailor; a length taken to the floor says so.
-	if len(cm.Rows) != 3 || cm.Rows[2].Label != "Trouser length, to the floor" {
+	// A length taken to the floor says so; a photo reads the thigh less well, so it carries the mark and the list its line.
+	if len(cm.Rows) != 4 || cm.Rows[2].Label != "Trouser length, to the floor" || cm.Rows[3].Value != "44.0 cm *" || !cm.LessCertain {
 		t.Fatalf("rows: %+v", cm.Rows)
 	}
 	for _, r := range append(cm.Rows, in.Rows...) {

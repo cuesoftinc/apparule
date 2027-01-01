@@ -182,11 +182,11 @@ func (s *Services) SendClientCopy(ctx context.Context, p *Principal, clientID st
 		}
 		job = &copyJob{customer: clientID, hash: hash, kind: kind, to: to, designer: display, expires: now.Add(clientCopyTTL).Truncate(time.Second)}
 		for _, m := range latest {
-			job.measures = append(job.measures, mail.ClientCopyMeasure{Name: m.Name, ValueCM: m.ValueCM, ToFloor: m.ToFloor})
+			job.measures = append(job.measures, mail.ClientCopyMeasure{Name: m.Name, ValueCM: m.ValueCM, ToFloor: m.ToFloor, LessCertain: m.LessCertain})
 		}
 		snapshot := make([]model.Measurement, len(latest))
 		for i, m := range latest {
-			snapshot[i] = model.Measurement{Name: m.Name, ValueCM: m.ValueCM, ToFloor: m.ToFloor}
+			snapshot[i] = model.Measurement{Name: m.Name, ValueCM: m.ValueCM, ToFloor: m.ToFloor, LessCertain: m.LessCertain}
 		}
 		raw, err := json.Marshal(snapshot)
 		if err != nil {

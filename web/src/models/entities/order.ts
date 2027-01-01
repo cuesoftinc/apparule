@@ -79,6 +79,8 @@ export interface MeasurementSnapshot {
     measurements: SnapshotValue[];
     /** Measures of the buyer's list the order was placed without; absent on earlier orders. */
     missing?: string[];
+    /** Placed on readings known to be too far out, before they were marked, and not shipped yet: the tailor asks before cutting. */
+    confirm_before_cut?: boolean;
   };
   created_at: string;
 }
@@ -92,6 +94,8 @@ export interface SnapshotValue {
   measured_at?: string;
   /** A length typed "to the floor, barefoot", not a finished one. */
   to_floor?: boolean;
+  /** A photo reading the tailor may want to confirm; absent on earlier orders. */
+  less_certain?: boolean;
 }
 
 /** The value an order takes for one measure, and the newer photo reading its buyer can pick over an older typed one. */

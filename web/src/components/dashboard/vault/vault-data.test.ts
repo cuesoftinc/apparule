@@ -94,11 +94,11 @@ describe("latestByName", () => {
   });
 });
 
-describe("photo readings too far out for a tailor", () => {
+describe("less certain photo readings", () => {
   const scan = session("scan", "2026-12-05T10:00:00Z", [
-    { ...row("a", "shoulder", 35), not_for_tailor: true },
+    { ...row("a", "shoulder", 35), less_certain: true },
     row("b", "bust", 92),
-    { ...row("c", "waist", 78), not_for_tailor: true },
+    { ...row("c", "waist", 78), less_certain: true },
     row("d", "waist", 83, "manual_correction"),
   ]);
   const typed = {
@@ -110,11 +110,11 @@ describe("photo readings too far out for a tailor", () => {
     method: "manual" as const,
   };
 
-  it("leave the older typed value, or none, on show", () => {
+  it("leave an older typed value on show, and stand where there is none", () => {
     const values = latestByName([scan, typed]);
     expect(values.get("shoulder")?.value_cm).toBe(44);
     expect(values.get("waist")?.value_cm).toBe(83);
-    expect(latestByName([scan]).has("shoulder")).toBe(false);
+    expect(latestByName([scan]).get("shoulder")?.value_cm).toBe(35);
   });
 
   it("the form opens with every typed value, also one a later photo reads", () => {
@@ -122,6 +122,24 @@ describe("photo readings too far out for a tailor", () => {
       cm: { waist: 83, shoulder: 44, bust: 90, trouser_length: 104 },
       toFloor: ["trouser_length"],
       at: "2026-11-01T10:00:00Z",
+    });
+  });
+
+  it("leaves out a photo reading a typed set only repeats, and finds the older typed value under it", () => {
+    const set = (created_at: string, measurements: Measurement[]) => ({
+      method: "manual",
+      created_at,
+      measurements,
+    });
+    const repeated = set("2026-12-20T10:00:00Z", [
+      { ...row("a", "shoulder", 43.1), less_certain: true },
+      row("b", "hip", 98),
+    ]);
+    const older = set("2026-12-01T10:00:00Z", [row("c", "shoulder", 41)]);
+    expect(typedValues([repeated]).cm).toEqual({ hip: 98 });
+    expect(typedValues([repeated, older]).cm).toEqual({
+      hip: 98,
+      shoulder: 41,
     });
   });
 });

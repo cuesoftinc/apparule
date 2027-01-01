@@ -15,6 +15,10 @@ import {
   type MeasurementTemplate,
 } from "@/models/entities/measurement";
 import { measureLabel } from "@/components/ui/ManualMeasureRow";
+import {
+  LessCertainDot,
+  LessCertainNote,
+} from "@/components/ui/AccuracyDisclaimer";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { UnitField } from "@/components/ui/FormFields";
@@ -97,6 +101,7 @@ export function HistoryValues({
   const [editing, setEditing] = useState<string | null>(null);
   // A scan is corrected with a tape; a tape entry is entered again instead.
   const canCorrect = session.method !== "manual";
+  const reads = sessionReads(session);
   return (
     <section
       aria-label={t("Values")}
@@ -106,8 +111,12 @@ export function HistoryValues({
       <h3 className="px-2 pb-1 text-body font-semibold text-text">
         {t("Values")}
       </h3>
+      <LessCertainNote
+        values={reads.map((r) => r.current)}
+        className="px-2 pb-1"
+      />
       <ul className="flex flex-col">
-        {sessionReads(session).map((read) => (
+        {reads.map((read) => (
           <li key={read.name} className="border-b border-border">
             <ValueRow
               // a new session starts every row closed
@@ -153,7 +162,6 @@ function ValueRow({
   const [failed, setFailed] = useState(false);
   const name = measureLabel(read.current);
   const corrected = isCorrection(read.current);
-  const unread = read.current.not_for_tailor === true;
   const cm = textToCm(text, system);
   const range = advisoryRange(read.name, template);
   const blocking = text.trim() === "" ? undefined : correctionError(cm, system);
@@ -164,7 +172,7 @@ function ValueRow({
   const canSave = cm !== null && !blocking && !busy;
 
   const open = () => {
-    setText(unread ? "" : cmToText(read.current.value_cm, system));
+    setText(cmToText(read.current.value_cm, system));
     setFailed(false);
     onEdit(true);
   };
@@ -175,8 +183,7 @@ function ValueRow({
     setFailed(false);
     try {
       // Saved as it stood, a value keeps what was known of it.
-      const untouched =
-        !unread && isUntouched(text, read.current.value_cm, system);
+      const untouched = isUntouched(text, read.current.value_cm, system);
       const toFloor = untouched
         ? read.current.to_floor
         : isFloorLength(read.name);
@@ -266,8 +273,9 @@ function ValueRow({
               {t("Corrected")}
             </PillBadge>
           ) : null}
+          {read.current.less_certain ? <LessCertainDot /> : null}
         </span>
-        {read.original && !read.original.not_for_tailor ? (
+        {read.original ? (
           <span
             data-testid={`original-${read.name}`}
             className="text-caption text-text-2"
@@ -279,9 +287,7 @@ function ValueRow({
         ) : null}
       </span>
       <span className="text-body tabular-nums text-text-2">
-        {unread
-          ? t("Not measured yet")
-          : valueText(read.current.value_cm, system)}
+        {valueText(read.current.value_cm, system)}
       </span>
       {canCorrect ? (
         <Button
