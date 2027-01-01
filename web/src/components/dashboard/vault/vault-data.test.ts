@@ -6,6 +6,7 @@ import {
   latestByName,
   typedValues,
   sessionReads,
+  withTyped,
 } from "./vault-data";
 
 const row = (
@@ -141,5 +142,20 @@ describe("less certain photo readings", () => {
       hip: 98,
       shoulder: 41,
     });
+  });
+});
+
+describe("withTyped", () => {
+  it("puts the typed value in place of a less certain reading, and keeps one nobody typed over", () => {
+    const shoulder = { ...row("a", "shoulder", 38.5), less_certain: true };
+    const thigh = { ...row("b", "thigh", 58.2), less_certain: true };
+    const typed = {
+      ...session("t", "2026-12-20T10:00:00Z", [row("c", "shoulder", 41)]),
+      method: "manual" as const,
+    };
+    const [first, second] = withTyped([shoulder, thigh], [typed]);
+    expect(first.value_cm).toBe(41);
+    expect(first.less_certain).toBeUndefined();
+    expect(second).toBe(thigh);
   });
 });

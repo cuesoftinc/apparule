@@ -105,26 +105,21 @@ func photoRead(method string, scanned, now *string, name string, heightCM *float
 	return photoValue{cm: value, toFloor: corrected && slices.Contains(floorLengths, name), lessCertain: listed(scanned, name) || listed(now, name)}
 }
 
-// fileValues is what a set's PDF and CSV hold: each measure once, a correction in place of the reading it corrects, and in place of a less
-// certain reading the newest value typed for that measure in any of the person's saved sets, as an order takes it. The file is handed to
-// tailors, so it never holds a reading beside or instead of what the person typed.
-func fileValues(row *repository.SessionRow, saved []*repository.SessionRow) []model.Measurement {
-	typed := map[string]model.Measurement{}
-	for _, s := range saved { // newest first
-		if s.Status != "complete" {
-			continue
-		}
-		for _, m := range effectiveMeasurements(readMeasurements(s)) {
-			if _, newer := typed[m.Name]; !newer && !m.LessCertain && (s.Method == "manual" || m.Source == "manual_correction") {
-				m.Source, m.Confidence = "manual_correction", nil
-				typed[m.Name] = m
-			}
+// fileValues is what a set's PDF and CSV hold: each of its measures once, with the value the person typed wherever an order placed now takes
+// the typed one (orderMeasurements), else the set's own, a correction in place of the reading it corrects. Tailors cut from the file, so it
+// never holds a reading beside or instead of what the person typed. values are every value in the person's saved sets.
+func fileValues(row *repository.SessionRow, values []repository.OrderValue) []model.Measurement {
+	typed := map[string]model.OrderMeasurement{}
+	for _, m := range orderMeasurements(values, nil, "") { // no list: a measure outside the one they fill now is in this file too
+		if m.Source == "manual_correction" {
+			typed[m.Name] = m
 		}
 	}
 	out := effectiveMeasurements(readMeasurements(row))
-	for i, m := range out {
-		if own, ok := typed[m.Name]; ok && m.LessCertain {
-			out[i] = own
+	for i := range out {
+		if own, ok := typed[out[i].Name]; ok {
+			out[i].ValueCM, out[i].ToFloor, out[i].LessCertain = own.ValueCM, own.ToFloor, false
+			out[i].Source, out[i].Confidence = own.Source, nil
 		}
 	}
 	return out

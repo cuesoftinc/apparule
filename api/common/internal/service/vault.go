@@ -687,7 +687,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		return nil, err
 	}
 	var row *repository.SessionRow
-	var saved []*repository.SessionRow
+	var saved []repository.OrderValue
 	var name string
 	if err := s.as(ctx, p, func(tx pgx.Tx) error {
 		var err error
@@ -697,7 +697,7 @@ func (s *Services) ExportSession(ctx context.Context, p *Principal, id, format, 
 		if err := s.holdClientSession(ctx, tx, p, row.CustomerID); err != nil {
 			return err
 		}
-		if saved, err = repository.ListSessions(ctx, tx, row.CustomerID, 0, 200); err != nil {
+		if saved, _, err = repository.OrderValues(ctx, tx, row.CustomerID); err != nil {
 			return err
 		}
 		name, _ = repository.CustomerName(ctx, tx, row.CustomerID)
