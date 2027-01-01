@@ -238,6 +238,7 @@ func (s *Services) orderOut(ctx context.Context, o *repository.OrderRow) *model.
 		o.Post.ThumbURL = s.mediaURL(ctx)(o.PostThumbKey)
 	}
 	o.RefundOpen = refundOpen(o)
+	o.FeeRefunded = o.Status == "quoted" && s.now().Before(s.Config.RefundTermsFrom)
 	unmarked := markPlaced(&o.Snapshot.Values)
 	o.Snapshot.Values.ConfirmBeforeCut = unmarked && slices.Contains(beforeShipping, o.Status)
 	if sh := o.Shipping; sh != nil {

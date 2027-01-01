@@ -2497,6 +2497,7 @@
   "payBoxQuoteHeadline": "Quote · {price}",
   "payBoxQuotedFeeBody": "Includes 10% platform fee · {fee}",
   "payBoxPaystackFeeNote": "Paystack's processing fee is added at checkout and isn't refundable.",
+  "payBoxPaystackFeeAdded": "Paystack's processing fee is added at checkout.",
   "payBoxPay": "Pay {price}",
   "payBoxQuoteSentHeadline": "Quote sent · {price}",
   "payBoxQuoteSentBody": "You receive {net} after the 10% platform fee",

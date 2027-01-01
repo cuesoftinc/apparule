@@ -13,4 +13,11 @@ describe("PaystackFeeNote", () => {
     rerender(<PaystackFeeNote currency="EUR" />);
     expect(screen.queryByTestId("paystack-fee-note")).toBeNull();
   });
+
+  it("does not say the fee is kept while a refund gives it back", () => {
+    render(<PaystackFeeNote currency="NGN" feeRefunded />);
+    expect(screen.getByTestId("paystack-fee-note").textContent).toBe(
+      "Paystack's processing fee is added at checkout.",
+    );
+  });
 });
