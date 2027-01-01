@@ -60,7 +60,7 @@ test.describe("Landing — structure", () => {
       ).toBeAttached();
     }
     await expect(page.locator("footer")).toContainText(
-      "© Cuesoft Inc. 2026. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.",
+      `© Cuesoft Inc. ${new Date().getFullYear()}. Apparule™ is a Product of Cuesoft Inc. All Rights Reserved.`,
     );
     // prices carry the currency symbol (C60), never a code
     const body = await page.locator("main").innerText();

@@ -8,6 +8,7 @@ import { ShieldCheck } from "@/components/icons";
 import { TRY_CLOUD_HREF } from "@/lib/cloud";
 import { PRIVACY_NOTICE_URL, TERMS_URL } from "@/lib/support";
 import { BrandWordmark } from "./BrandWordmark";
+import { CopyrightYear } from "./CopyrightYear";
 import { LanguageSelect } from "./LanguageSelect";
 import { useT } from "@/i18n/I18nProvider";
 import { N_ } from "@/i18n/marker";
@@ -114,7 +115,7 @@ export function MarketingFooter({
           (Security affordance 328:8010 sits with the language selector).
           flex-wrap keeps the cluster flowing under the © line at 390. */}
       <div className="mx-auto mt-10 flex max-w-[1080px] flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border pt-6 text-caption text-text-2">
-        {/* Verbatim legal line (ruling C39): © Cuesoft Inc. 2026. Apparule™ is
+        {/* Verbatim legal line (ruling C39): © Cuesoft Inc. YEAR. Apparule™ is
             a Product of Cuesoft Inc. All Rights Reserved. */}
         <span>
           ©{" "}
@@ -126,7 +127,8 @@ export function MarketingFooter({
           >
             {t("Cuesoft Inc.")}
           </a>{" "}
-          {t("2026. Apparule™ is a Product of")}{" "}
+          <CopyrightYear />
+          {t(". Apparule™ is a Product of")}{" "}
           <a
             href="https://cuesoft.io"
             target="_blank"

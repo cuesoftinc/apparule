@@ -3,6 +3,7 @@ import { N_ } from "@/i18n/marker";
 import type { CSSProperties } from "react";
 import clsx from "clsx";
 import { BrandWordmark } from "@/components/ui/BrandWordmark";
+import { CopyrightYear } from "@/components/ui/CopyrightYear";
 import { isOpenSourceEdition } from "@/lib/edition";
 import { FOOTER } from "./landing-content";
 import { SIGN_IN_PATH } from "@/lib/support";
@@ -99,7 +100,8 @@ export function LandingFooter({
         >
           <p className="m-0 text-pretty">
             {legal.before}
-            <span className="whitespace-nowrap">{legal.company}</span>
+            <span className="whitespace-nowrap">{legal.company}</span>{" "}
+            <CopyrightYear />
             {legal.middle}
             <a
               href={legal.href}
