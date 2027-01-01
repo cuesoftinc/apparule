@@ -12,6 +12,7 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/contract/email"
 	"github.com/cuesoftinc/apparule/api/common/internal/i18n"
 	"github.com/cuesoftinc/apparule/api/common/internal/mail"
+	"github.com/cuesoftinc/apparule/api/common/internal/model"
 	"github.com/cuesoftinc/apparule/api/common/internal/repository"
 )
 
@@ -53,12 +54,12 @@ type exportDoc struct {
 	LessCertain bool
 }
 
-func buildExportDoc(row *repository.SessionRow, name, unit string) exportDoc {
+func buildExportDoc(row *repository.SessionRow, values []model.Measurement, name, unit string) exportDoc {
 	d := exportDoc{Name: name, Captured: row.CreatedAt.UTC().Format("2 Jan 2006"), Unit: unit}
 	if row.InputHeightCM != nil {
 		d.Height = formatLength(*row.InputHeightCM, unit)
 	}
-	for _, m := range readMeasurements(row) {
+	for _, m := range values {
 		value := formatLength(m.ValueCM, unit)
 		if m.LessCertain {
 			value += mail.LessCertainMark

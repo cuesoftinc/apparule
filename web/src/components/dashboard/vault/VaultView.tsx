@@ -50,6 +50,7 @@ import {
   measuredPhrase,
   typedValues,
   weightMissing,
+  withTyped,
 } from "./vault-data";
 import { slowDownMessage } from "@/lib/slow-down";
 import { useT } from "@/i18n/I18nProvider";
@@ -145,7 +146,7 @@ export function VaultView({
   const knownHeight = units.heightCm ?? lastSessionHeight;
 
   const swavesText = swavesPasteText(
-    [...values.values()],
+    withTyped(values.values(), complete),
     units.system === "metric" ? "cm" : "in",
     template,
     true,

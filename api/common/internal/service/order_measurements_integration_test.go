@@ -339,7 +339,7 @@ func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 	copied := r.add(mine, "manual", "complete", 2, map[string]float64{"waist": 82.1})
 
 	// check reads the waist everywhere it is shown: marked on its sets and in the file, and as the order takes it.
-	check := func(when string, marked bool, sent float64, sentMarked bool) {
+	check := func(when string, marked bool, sent float64, sentMarked, typed bool) {
 		t.Helper()
 		for _, id := range []string{scan, copied} {
 			set, err := e.s.Session(ctx, r.customer, id)
@@ -372,20 +372,23 @@ func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 		if marked {
 			row = "waist,82,pipeline,0.69,,yes\n"
 		}
+		if typed {
+			row = "waist,90,manual_correction,,,\n"
+		}
 		if got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]); !strings.Contains(got, row) {
 			t.Errorf("%s: the export says %q, want %q", when, got, row)
 		}
 	}
 	fills(mine, "men")
-	check("on the men's list", false, 82, false)
+	check("on the men's list", false, 82, false, false)
 	fills(mine, "women")
-	check("changed to the women's list", true, 82, true)
+	check("changed to the women's list", true, 82, true, false)
 	fills(mine, "men")
 	change(`UPDATE measurement_session SET template = 'women' WHERE id = $1`, scan)
-	check("scanned on the women's list, now on the men's", true, 82, true)
+	check("scanned on the women's list, now on the men's", true, 82, true, false)
 	r.add(mine, "manual", "complete", 3, map[string]float64{"waist": 90})
 	fills(mine, "women")
-	check("typed", true, 90, false)
+	check("typed", true, 90, false, true)
 
 	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
 	if err != nil {
@@ -403,5 +406,68 @@ func TestAPhotoReadingIsMarkedByTheListOfTodayToo(t *testing.T) {
 				t.Errorf("the book of a client on the %s's list holds %+v", list, book.Latest)
 			}
 		}
+	}
+}
+
+// A tailor cuts from the PDF or CSV of a set: it holds each measure once, and what the person typed in place of a less certain reading, for the
+// person's own set and a client's. Nobody else's typed value gets in, and a reading nobody typed over keeps its mark.
+func TestASetsFileHoldsWhatThePersonTyped(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	r := newVaultRig(t, e, "filed")
+	client, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Bisi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.add(other.ID, "manual", "complete", 4, map[string]float64{"shoulder": 50, "thigh": 51})
+	for who, vault := range map[*service.Principal]string{r.customer: r.customer.SelfCustomerID, r.designer: client.ID} {
+		photos := r.add(vault, "mediapipe_2d_v3", "complete", 1, map[string]float64{"shoulder": 38.5, "trouser_length": 105.7, "thigh": 58.2, "bust": 87.2, "knee": 39})
+		r.add(vault, "manual", "complete", 2, map[string]float64{"shoulder": 41, "trouser_length": 104.5, "bust": 90})
+		if _, err := e.s.AppendCorrections(ctx, who, photos, []service.ManualInput{{Name: "knee", ValueCM: 40}}); err != nil {
+			t.Fatal(err)
+		}
+		file, err := e.s.ExportSession(ctx, who, photos, "csv", "cm")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")])
+		for name, want := range map[string]string{"shoulder": "41,manual_correction,,", "trouser_length": "104.5,manual_correction,,", "bust": "87.2,pipeline,", "knee": "40,manual_correction,,", "thigh": "58.2,pipeline,0.69,"} {
+			if strings.Count(got, "\n"+name+",") != 1 || !strings.Contains(got, "\n"+name+","+want) {
+				t.Errorf("%s of a set of %s: want %s once in\n%s", name, vault, want, got)
+			}
+			if typed := name != "thigh"; typed == strings.Contains(strings.Split(strings.Split(got, "\n"+name+",")[1], "\n")[0], "yes") {
+				t.Errorf("%s: marked wrongly in\n%s", name, got)
+			}
+		}
+		if _, err := e.s.ExportSession(ctx, who, photos, "pdf", "cm"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A client who has an account and never agreed to share: the designer's file holds the designer's own readings only, and the client's set is not theirs to export.
+	linked, err := e.s.CreateClient(ctx, r.designer, service.ClientInput{Name: "Chi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE account SET age_band = '18_plus' WHERE id = $1`, r.customer.AccountID)
+		return err
+	})
+	if _, err := e.s.RequestShare(ctx, r.designer, linked.ID, e.refresh(t, r.customer).Username); err != nil {
+		t.Fatal(err)
+	}
+	file, err := e.s.ExportSession(ctx, r.designer, r.add(linked.ID, "mediapipe_2d_v3", "complete", 5, map[string]float64{"shoulder": 38.5}), "csv", "cm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(e.store.objects[strings.TrimPrefix(file.URL, "https://signed.test/")]); !strings.Contains(got, "\nshoulder,38.5,pipeline,0.69,,yes\n") || strings.Contains(got, "41") {
+		t.Errorf("an unshared typed value reached the designer's file:\n%s", got)
+	}
+	theirs := r.add(r.customer.SelfCustomerID, "manual", "complete", 6, map[string]float64{"shoulder": 41})
+	if _, err := e.s.ExportSession(ctx, r.designer, theirs, "csv", "cm"); err == nil {
+		t.Error("a designer exported a set its owner never shared")
 	}
 }
