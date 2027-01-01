@@ -300,8 +300,10 @@ func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
 		parts = append(parts, "Needed by "+*o.TargetDate+".")
 	}
 	parts = append(parts, fmt.Sprintf("My measurements (%d, taken %s) are attached.", len(v.Measurements), v.MeasuredAt.UTC().Format("2006-01-02")))
-	if line := toFloorLine(v.Measurements); line != "" {
-		parts = append(parts, line)
+	for _, line := range []string{toFloorLine(v.Measurements), lessCertainLine(v.Measurements)} {
+		if line != "" {
+			parts = append(parts, line)
+		}
 	}
 	return strings.Join(parts, " ")
 }
@@ -309,20 +311,44 @@ func openingMessage(o *repository.OrderRow, v model.SnapshotValues) string {
 // toFloorLine names the lengths taken to the floor. The apps in the stores show a length's bare name: said here, no tailor cuts it as the
 // finished one.
 func toFloorLine(ms []model.SnapshotValue) string {
-	var names []string
+	names, several := measureNames(ms, func(m model.SnapshotValue) bool { return m.ToFloor })
+	switch {
+	case names == "":
+		return ""
+	case several:
+		return "My " + names + " are measured to the floor, barefoot. They are not the finished lengths."
+	default:
+		return "My " + names + " is measured to the floor, barefoot. It is not the finished length."
+	}
+}
+
+// lessCertainLine names the measures a photo reads less well, never their values. The apps in the stores show an order's measures without the
+// mark: said here, their tailor knows which ones to ask about.
+func lessCertainLine(ms []model.SnapshotValue) string {
+	names, several := measureNames(ms, func(m model.SnapshotValue) bool { return m.LessCertain })
+	switch {
+	case names == "":
+		return ""
+	case several:
+		return "My " + names + " were read from photos and are less certain. You may want to confirm them with me."
+	default:
+		return "My " + names + " was read from photos and is less certain. You may want to confirm it with me."
+	}
+}
+
+// measureNames joins the names of the measures that are of the kind asked for, and says whether there are several.
+func measureNames(ms []model.SnapshotValue, is func(model.SnapshotValue) bool) (names string, several bool) {
+	var out []string
 	for _, m := range ms {
-		if m.ToFloor {
-			names = append(names, strings.ToLower(mail.MeasureLabel(m.Name, false)))
+		if is(m) {
+			out = append(out, strings.ToLower(mail.MeasureLabel(m.Name, false)))
 		}
 	}
-	switch n := len(names); n {
-	case 0:
-		return ""
-	case 1:
-		return "My " + names[0] + " is measured to the floor, barefoot. It is not the finished length."
-	default:
-		return "My " + strings.Join(names[:n-1], ", ") + " and " + names[n-1] + " are measured to the floor, barefoot. They are not the finished lengths."
+	n := len(out)
+	if n < 2 {
+		return strings.Join(out, ""), false
 	}
+	return strings.Join(out[:n-1], ", ") + " and " + out[n-1], true
 }
 
 // errOrderCurrency refuses a request when neither the post nor its designer

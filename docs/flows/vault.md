@@ -91,8 +91,10 @@ flowchart TD
 - Every measure a photo reads is shown. One it reads less well (`lessCertain`,
   flows/request.md §2) carries `less_certain`: a dot and one line on the
   website, a star and one line in a client's copy and the PDF, a `less_certain`
-  column in the CSV. Its confidence is served as at most 0.69, so apps that
-  don't know the mark ask for a check. A typed value is never covered by such a
+  column in the CSV. A new order's first message names these measures too, never
+  their values, for the tailors whose app shows no mark.
+  A marked value's confidence is served as at most 0.69, so apps that don't know
+  the mark ask for a check. A typed value is never covered by such a
   reading, and a typed set's copy of one is treated the same.
 - An order placed before the mark existed gets it when it is shown. Until it is
   shipped its designer reads `confirm_before_cut` instead of the softer line:
