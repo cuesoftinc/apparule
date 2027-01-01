@@ -46,12 +46,14 @@ func TestTheDayAnOrderWasPaidDecidesItsRefund(t *testing.T) {
 				t.Fatalf("settled in part: %v, want %q", err, c.refused)
 			}
 			refund := map[string]any{"kind": "refund_issued", "provider_ref": "re_1", "reference": "apr_" + tag, "amount": money(30_000), "partial": true}
+			cents := 30_000
 			if c.refused != "" {
 				if _, err := r.e.s.ResolveDispute(ctx, r.staff, r.id, "refunded"); err != nil {
 					t.Fatalf("a full refund is always possible: %v", err)
 				}
-				refund["amount"], refund["partial"] = money(100_000), false
+				cents, refund["amount"], refund["partial"] = 100_000, money(100_000), false
 			}
+			refund["ledger"] = []map[string]any{{"account": "escrow", "amount": -cents}, {"account": "refund", "amount": cents}}
 			r.outcome(t, refund)
 			var note string
 			r.e.system(t, func(ctx context.Context, tx pgx.Tx) error {
