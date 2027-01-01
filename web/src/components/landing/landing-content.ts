@@ -376,7 +376,7 @@ export const FOOTER = {
   ],
   legal: {
     before: N_("© "),
-    middle: N_(" 2026. Apparule™ is a Product of "),
+    middle: N_(". Apparule™ is a Product of "),
     after: N_(" All Rights Reserved."),
     company: "Cuesoft Inc.",
     href: "https://cuesoft.io",
