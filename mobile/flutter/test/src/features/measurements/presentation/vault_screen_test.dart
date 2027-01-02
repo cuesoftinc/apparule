@@ -82,7 +82,7 @@ void main() {
     expect(find.text('Your Measurements'), findsOneWidget);
     expect(find.text('1 Field to Verify'), findsOneWidget);
     expect(
-      find.text('Check these with a tape for best accuracy.'),
+      find.text('These are less certain. You may want to confirm them.'),
       findsOneWidget,
     );
     expect(find.text('Up to Date'), findsNothing);

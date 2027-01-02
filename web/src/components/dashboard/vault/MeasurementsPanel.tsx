@@ -20,7 +20,7 @@ import {
 } from "@/models/entities/measurement";
 import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
-import { isCorrection, LOW_CONFIDENCE, valueText } from "./vault-data";
+import { isCorrection, isLow, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
@@ -72,10 +72,6 @@ export interface MeasurementsPanelProps {
   saving: boolean;
   onSave: () => void;
 }
-
-const isLow = (m: Measurement) =>
-  m.less_certain === true ||
-  (m.confidence !== null && m.confidence < LOW_CONFIDENCE);
 
 export function MeasurementsPanel({
   template,
@@ -145,13 +141,9 @@ export function MeasurementsPanel({
                       lowCount: confidence.lowCount,
                     })}
             </span>
-            {confidence.lowCount === 0 ? (
-              <span className="text-caption text-text-2">
-                {t("Check these with a tape for best accuracy.")}
-              </span>
-            ) : (
+            {confidence.lowCount > 0 ? (
               <LessCertainNote values={[{ less_certain: true }]} />
-            )}
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -215,7 +207,11 @@ export function MeasurementsPanel({
 
       {confidence && confidence.lowCount > 0 ? null : (
         <LessCertainNote
-          values={[...values.values()].map((m) => ({ less_certain: isLow(m) }))}
+          // the rows on the page only, like the banner: a set can hold measures this list leaves out
+          values={metrics.map(({ name }) => {
+            const m = values.get(name);
+            return { less_certain: m !== undefined && isLow(m) };
+          })}
           className="px-1 md:px-0"
         />
       )}

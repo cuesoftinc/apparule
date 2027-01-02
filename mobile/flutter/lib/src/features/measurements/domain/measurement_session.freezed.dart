@@ -21,7 +21,10 @@ mixin _$Measurement {
  double? get confidence;/// Wire provenance (`pipeline` / `manual_correction`, api.md §2) —
 /// read through [measurementSource], so a typed value never says it
 /// came from photos.
- String get source;
+ String get source;/// A photo reads this measure less well (`less_certain`, api.md §2): the
+/// lists mark it and a value the person typed stands in for it.
+ bool get lessCertain;/// The length was taken to the floor (`to_floor`): its label says so.
+ bool get toFloor;
 /// Create a copy of Measurement
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -32,16 +35,16 @@ $MeasurementCopyWith<Measurement> get copyWith => _$MeasurementCopyWithImpl<Meas
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Measurement&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.source, source) || other.source == source));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Measurement&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.source, source) || other.source == source)&&(identical(other.lessCertain, lessCertain) || other.lessCertain == lessCertain)&&(identical(other.toFloor, toFloor) || other.toFloor == toFloor));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,valueCm,confidence,source);
+int get hashCode => Object.hash(runtimeType,id,name,valueCm,confidence,source,lessCertain,toFloor);
 
 @override
 String toString() {
-  return 'Measurement(id: $id, name: $name, valueCm: $valueCm, confidence: $confidence, source: $source)';
+  return 'Measurement(id: $id, name: $name, valueCm: $valueCm, confidence: $confidence, source: $source, lessCertain: $lessCertain, toFloor: $toFloor)';
 }
 
 
@@ -52,7 +55,7 @@ abstract mixin class $MeasurementCopyWith<$Res>  {
   factory $MeasurementCopyWith(Measurement value, $Res Function(Measurement) _then) = _$MeasurementCopyWithImpl;
 @useResult
 $Res call({
- String id, String name, double valueCm, double? confidence, String source
+ String id, String name, double valueCm, double? confidence, String source, bool lessCertain, bool toFloor
 });
 
 
@@ -69,14 +72,16 @@ class _$MeasurementCopyWithImpl<$Res>
 
 /// Create a copy of Measurement
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? valueCm = null,Object? confidence = freezed,Object? source = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? valueCm = null,Object? confidence = freezed,Object? source = null,Object? lessCertain = null,Object? toFloor = null,}) {
   return _then(Measurement(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,valueCm: null == valueCm ? _self.valueCm : valueCm // ignore: cast_nullable_to_non_nullable
 as double,confidence: freezed == confidence ? _self.confidence : confidence // ignore: cast_nullable_to_non_nullable
 as double?,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
-as String,
+as String,lessCertain: null == lessCertain ? _self.lessCertain : lessCertain // ignore: cast_nullable_to_non_nullable
+as bool,toFloor: null == toFloor ? _self.toFloor : toFloor // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -161,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  double valueCm,  double? confidence,  String source)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String name,  double valueCm,  double? confidence,  String source,  bool lessCertain,  bool toFloor)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Measurement() when $default != null:
-return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source);case _:
+return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source,_that.lessCertain,_that.toFloor);case _:
   return orElse();
 
 }
@@ -182,10 +187,10 @@ return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source)
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  double valueCm,  double? confidence,  String source)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String name,  double valueCm,  double? confidence,  String source,  bool lessCertain,  bool toFloor)  $default,) {final _that = this;
 switch (_that) {
 case _Measurement():
-return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source);case _:
+return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source,_that.lessCertain,_that.toFloor);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +207,10 @@ return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source)
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  double valueCm,  double? confidence,  String source)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String name,  double valueCm,  double? confidence,  String source,  bool lessCertain,  bool toFloor)?  $default,) {final _that = this;
 switch (_that) {
 case _Measurement() when $default != null:
-return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source);case _:
+return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source,_that.lessCertain,_that.toFloor);case _:
   return null;
 
 }
@@ -217,7 +222,7 @@ return $default(_that.id,_that.name,_that.valueCm,_that.confidence,_that.source)
 
 
 class _Measurement implements Measurement {
-  const _Measurement({required this.id, required this.name, required this.valueCm, this.confidence, this.source = 'pipeline'});
+  const _Measurement({required this.id, required this.name, required this.valueCm, this.confidence, this.source = 'pipeline', this.lessCertain = false, this.toFloor = false});
   
 
 @override final  String id;
@@ -231,6 +236,11 @@ class _Measurement implements Measurement {
 /// read through [measurementSource], so a typed value never says it
 /// came from photos.
 @override@JsonKey() final  String source;
+/// A photo reads this measure less well (`less_certain`, api.md §2): the
+/// lists mark it and a value the person typed stands in for it.
+@override@JsonKey() final  bool lessCertain;
+/// The length was taken to the floor (`to_floor`): its label says so.
+@override@JsonKey() final  bool toFloor;
 
 /// Create a copy of Measurement
 /// with the given fields replaced by the non-null parameter values.
@@ -242,16 +252,16 @@ _$MeasurementCopyWith<_Measurement> get copyWith => __$MeasurementCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Measurement&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.source, source) || other.source == source));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Measurement&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.valueCm, valueCm) || other.valueCm == valueCm)&&(identical(other.confidence, confidence) || other.confidence == confidence)&&(identical(other.source, source) || other.source == source)&&(identical(other.lessCertain, lessCertain) || other.lessCertain == lessCertain)&&(identical(other.toFloor, toFloor) || other.toFloor == toFloor));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,name,valueCm,confidence,source);
+int get hashCode => Object.hash(runtimeType,id,name,valueCm,confidence,source,lessCertain,toFloor);
 
 @override
 String toString() {
-  return 'Measurement(id: $id, name: $name, valueCm: $valueCm, confidence: $confidence, source: $source)';
+  return 'Measurement(id: $id, name: $name, valueCm: $valueCm, confidence: $confidence, source: $source, lessCertain: $lessCertain, toFloor: $toFloor)';
 }
 
 
@@ -262,7 +272,7 @@ abstract mixin class _$MeasurementCopyWith<$Res> implements $MeasurementCopyWith
   factory _$MeasurementCopyWith(_Measurement value, $Res Function(_Measurement) _then) = __$MeasurementCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String name, double valueCm, double? confidence, String source
+ String id, String name, double valueCm, double? confidence, String source, bool lessCertain, bool toFloor
 });
 
 
@@ -279,14 +289,16 @@ class __$MeasurementCopyWithImpl<$Res>
 
 /// Create a copy of Measurement
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? valueCm = null,Object? confidence = freezed,Object? source = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? valueCm = null,Object? confidence = freezed,Object? source = null,Object? lessCertain = null,Object? toFloor = null,}) {
   return _then(_Measurement(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,valueCm: null == valueCm ? _self.valueCm : valueCm // ignore: cast_nullable_to_non_nullable
 as double,confidence: freezed == confidence ? _self.confidence : confidence // ignore: cast_nullable_to_non_nullable
 as double?,source: null == source ? _self.source : source // ignore: cast_nullable_to_non_nullable
-as String,
+as String,lessCertain: null == lessCertain ? _self.lessCertain : lessCertain // ignore: cast_nullable_to_non_nullable
+as bool,toFloor: null == toFloor ? _self.toFloor : toFloor // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

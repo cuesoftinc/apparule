@@ -79,7 +79,7 @@ describe("OrderDetailsPane", () => {
     useOrderMock.mockReturnValue(orderApi(order));
     const { rerender } = render(<OrderDetailsPane orderId="req-1" />);
     expect(screen.getByTestId("photo-estimate")).toHaveTextContent(
-      "Estimated from a photo. Confirm with a tape.",
+      "Estimated from a photo.",
     );
     const [shoulder, waist] = screen
       .getByTestId("snapshot-values")

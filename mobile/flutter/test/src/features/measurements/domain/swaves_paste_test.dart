@@ -1,8 +1,10 @@
+import 'package:apparule/src/core/l10n/l10n.dart';
 import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 import 'package:apparule/src/features/measurements/domain/swaves_paste.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 List<Measurement> _measures(Map<String, double> valuesCm) => <Measurement>[
   for (final entry in valuesCm.entries)
@@ -10,6 +12,8 @@ List<Measurement> _measures(Map<String, double> valuesCm) => <Measurement>[
 ];
 
 void main() {
+  final l10n = lookupAppLocalizations(const Locale('en'));
+
   // R9. The four texts below are the ones Swaves' own reader
   // (swaves-website src/lib/measurement-paste.ts) filled every field of the
   // template from, in centimetres, in the web round trip recorded in
@@ -39,6 +43,7 @@ void main() {
           'sleeve_width': 30.0,
         }),
         unit: MeasureUnit.cm,
+        l10n: l10n,
         template: MeasurementTemplate.women,
       );
       expect(
@@ -90,6 +95,7 @@ void main() {
         'sleeve_width': 30.0,
       }),
       unit: MeasureUnit.inch,
+      l10n: l10n,
       template: MeasurementTemplate.women,
     );
     expect(
@@ -136,6 +142,7 @@ void main() {
         'neck': 40.5,
       }),
       unit: MeasureUnit.cm,
+      l10n: l10n,
       template: MeasurementTemplate.men,
     );
     expect(
@@ -179,6 +186,7 @@ void main() {
         'neck': 40.5,
       }),
       unit: MeasureUnit.inch,
+      l10n: l10n,
       template: MeasurementTemplate.men,
     );
     expect(
@@ -212,6 +220,7 @@ void main() {
           'posture_score': 3,
         }),
         unit: MeasureUnit.cm,
+        l10n: l10n,
         template: MeasurementTemplate.women,
       ),
       'Template: Women\nBust: 92.0 cm',
@@ -223,6 +232,7 @@ void main() {
       swavesPasteText(
         _measures(const <String, double>{'chest': 100}),
         unit: MeasureUnit.cm,
+        l10n: l10n,
         template: MeasurementTemplate.women,
       ),
       'Template: Men\nChest: 100.0 cm',
@@ -234,6 +244,7 @@ void main() {
       swavesPasteText(
         _measures(const <String, double>{'bust': 92}),
         unit: MeasureUnit.inch,
+        l10n: l10n,
       ),
       startsWith('Template: Women'),
     );
@@ -241,6 +252,7 @@ void main() {
       swavesPasteText(
         _measures(const <String, double>{'chest': 100, 'neck': 40}),
         unit: MeasureUnit.inch,
+        l10n: l10n,
       ),
       startsWith('Template: Men'),
     );
@@ -251,12 +263,17 @@ void main() {
       swavesPasteText(
         _measures(const <String, double>{'posture_score': 3}),
         unit: MeasureUnit.cm,
+        l10n: l10n,
         template: MeasurementTemplate.women,
       ),
       isEmpty,
     );
     expect(
-      swavesPasteText(const <Measurement>[], unit: MeasureUnit.inch),
+      swavesPasteText(
+        const <Measurement>[],
+        unit: MeasureUnit.inch,
+        l10n: l10n,
+      ),
       isEmpty,
     );
   });
@@ -265,6 +282,7 @@ void main() {
     final text = swavesPasteText(
       _measures(const <String, double>{'shoulder': 42.5, 'waist': 78.5}),
       unit: MeasureUnit.inch,
+      l10n: l10n,
     );
     expect(
       text.split('\n').skip(1),
@@ -272,4 +290,38 @@ void main() {
     );
     expect(text, 'Template: Women\nShoulder: 16.7 in\nWaist: 30.9 in');
   });
+
+  test(
+    'a length to the floor and a less certain value read only to people',
+    () {
+      final text = swavesPasteText(
+        const <Measurement>[
+          Measurement(id: 'a', name: 'shoulder', valueCm: 41),
+          Measurement(
+            id: 'b',
+            name: 'thigh',
+            valueCm: 58.2,
+            lessCertain: true,
+          ),
+          Measurement(
+            id: 'c',
+            name: 'trouser_length',
+            valueCm: 104.5,
+            toFloor: true,
+          ),
+        ],
+        unit: MeasureUnit.cm,
+        l10n: l10n,
+        template: MeasurementTemplate.women,
+      );
+      expect(
+        text,
+        'Template: Women\n'
+        'Shoulder: 41.0 cm\n'
+        'Trouser Length, to the floor: 104.5 cm\n'
+        'Thigh: 58.2 cm *\n'
+        '* This one is less certain. You may want to confirm it.',
+      );
+    },
+  );
 }

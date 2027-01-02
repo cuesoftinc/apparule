@@ -86,7 +86,7 @@ export const FAQ = {
       id: "faq-1",
       question: N_("How accurate are camera measurements?"),
       answer: N_(
-        "Measurements from photos are estimates. Check them with a tape before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
+        "Measurements from photos are estimates. Please confirm the less certain ones before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
       ),
     },
     {

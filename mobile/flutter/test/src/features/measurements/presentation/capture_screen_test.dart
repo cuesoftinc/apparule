@@ -172,6 +172,30 @@ void main() {
       expect(find.text('16.8 in'), findsOneWidget);
     });
 
+    testWidgets('with nothing left to verify the results read High '
+        'Confidence and call nothing less certain', (tester) async {
+      const lessCertain =
+          'These are less certain. You may want to confirm them.';
+      await bootToCapture(tester);
+      await shootBothPosesThroughProcessing(tester);
+      expect(find.text(lessCertain), findsOneWidget);
+
+      // The waist is the one value to verify: typing it settles the set.
+      tester
+          .widget<MeasurementsView>(find.byType(MeasurementsView))
+          .entries
+          .singleWhere((entry) => entry.verify)
+          .onTap!();
+      await tester.pumpAndSettle();
+      await tester.enterText(find.bySemanticsLabel('Waist value'), '31');
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('High Confidence'), findsOneWidget);
+      expect(find.text(lessCertain), findsNothing);
+    });
+
     testWidgets('the Women and Men switch reads the photos again with the '
         "men's field set", (tester) async {
       await bootToCapture(tester);

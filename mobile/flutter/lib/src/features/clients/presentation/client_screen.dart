@@ -321,7 +321,12 @@ class _ClientBody extends ConsumerWidget {
     final entries = <MeasurementEntry>[
       for (final spec in kManualTemplates[template]!)
         if (byName[spec.name] case final m?)
-          (name: m.name, valueCm: m.valueCm, verify: false, onTap: null),
+          (
+            name: m.name,
+            valueCm: m.valueCm,
+            verify: m.lessCertain,
+            onTap: null,
+          ),
     ];
     final latestValues = <Measurement>[...byName.values];
 
@@ -340,7 +345,7 @@ class _ClientBody extends ConsumerWidget {
       final copied = l10n.vaultShareCopied;
       final text = swaves.isNotEmpty
           ? swaves
-          : measurementsShareText(latestValues);
+          : measurementsShareText(latestValues, l10n);
       try {
         await SharePlus.instance.share(
           ShareParams(text: text, sharePositionOrigin: origin),
@@ -429,6 +434,7 @@ class _ClientBody extends ConsumerWidget {
               final swaves = swavesPasteText(
                 latestValues,
                 unit: unit,
+                l10n: l10n,
                 template: template,
               );
               return Column(

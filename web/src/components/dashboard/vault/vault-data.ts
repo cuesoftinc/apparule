@@ -5,7 +5,12 @@ import type { UnitSystem } from "@/lib/height";
 import type { Measurement, MeasurementSession } from "@/models";
 import { tNow } from "@/i18n/marker";
 
-export const LOW_CONFIDENCE = 0.7;
+const LOW_CONFIDENCE = 0.7;
+
+/** A value the page marks as less certain: the one rule for a row's dot and for the banner above the rows. */
+export const isLow = (m: Measurement): boolean =>
+  m.less_certain === true ||
+  (m.confidence !== null && m.confidence < LOW_CONFIDENCE);
 
 /** Newest first, complete sessions only. */
 export function completeSessions(

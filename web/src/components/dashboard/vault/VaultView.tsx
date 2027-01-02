@@ -17,7 +17,7 @@ import { useVault } from "@/controllers/use-vault";
 import { measureDraftScope } from "@/lib/measure-draft";
 import { accountRepo } from "@/models/repositories/account-repo";
 import type { MeasurementSession } from "@/models";
-import { freshnessOf } from "@/models";
+import { freshnessOf, MANUAL_TEMPLATES } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import { MoreMenu } from "@/components/ui/MoreMenu";
@@ -43,10 +43,9 @@ import { MeasurementsPanel, VaultHelpLink } from "./MeasurementsPanel";
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
-  currentMeasurements,
   latestByName,
   heightSuspect,
-  LOW_CONFIDENCE,
+  isLow,
   measuredPhrase,
   typedValues,
   weightMissing,
@@ -152,14 +151,14 @@ export function VaultView({
     true,
   );
 
+  // The measured rows of the list on show: the banner and the figures under the body read these, never a measure the list leaves out.
+  const shown = MANUAL_TEMPLATES[template].flatMap(
+    ({ name }) => values.get(name) ?? [],
+  );
+  const shownLow = shown.filter(isLow).map((m) => m.name);
+
   const confidence =
-    onShow && onShow.method !== "manual"
-      ? {
-          lowCount: currentMeasurements(onShow).filter(
-            (m) => m.confidence !== null && m.confidence < LOW_CONFIDENCE,
-          ).length,
-        }
-      : null;
+    onShow && onShow.method !== "manual" ? { lowCount: shownLow.length } : null;
 
   // Saves of the measurement set run one after another, so the last choice is the one that stays; `list` is the last one saved here.
   const listSaves = useRef<{
@@ -401,20 +400,16 @@ export function VaultView({
               bodySession
                 ? {
                     valuesCm: Object.fromEntries(
-                      currentMeasurements(bodySession).map((m) => [
-                        m.name,
-                        m.value_cm,
-                      ]),
+                      shown.map((m) => [m.name, m.value_cm]),
                     ),
-                    lessCertain: currentMeasurements(bodySession)
-                      .filter((m) => m.less_certain)
-                      .map((m) => m.name),
+                    lessCertain: shownLow,
                     heightCm: knownHeight,
                     photoCount: bodySession.method === "manual" ? null : 2,
                     fromTape: bodySession.method === "manual",
                   }
                 : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
             }
+            template={template}
             system={units.system}
             onRetake={() => void retake()}
             onEditHeight={() => setCard("edit-height")}

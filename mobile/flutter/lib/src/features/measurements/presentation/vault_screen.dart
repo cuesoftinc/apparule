@@ -312,6 +312,7 @@ List<MetricEntry> metricsOf(List<MeasurementSession> sessions) {
   final names = <String>[];
   final latest = <String, (Measurement, MeasurementSession)>{};
   final history = <String, List<double>>{};
+  final sets = setsOf(sessions);
   for (final session in sessions) {
     for (final measurement in session.measurements) {
       if (!latest.containsKey(measurement.name)) {
@@ -325,7 +326,7 @@ List<MetricEntry> metricsOf(List<MeasurementSession> sessions) {
     for (final name in names)
       (
         name: name,
-        latest: latest[name]!.$1,
+        latest: typedStandsIn(latest[name]!.$1, sets),
         latestSession: latest[name]!.$2,
         history: history[name]!.reversed.toList(),
       ),
@@ -475,6 +476,7 @@ class _VaultBody extends ConsumerWidget {
         final swavesText = swavesPasteText(
           latestValues,
           unit: unit,
+          l10n: l10n,
           template: profileTemplate,
         );
         return Column(
@@ -571,7 +573,7 @@ Future<void> shareMeasurements(
     case _ShareFormat.text:
       final text = swavesText.isNotEmpty
           ? swavesText
-          : measurementsShareText(latestValues);
+          : measurementsShareText(latestValues, l10n);
       try {
         await SharePlus.instance.share(
           ShareParams(text: text, sharePositionOrigin: origin),
@@ -604,7 +606,7 @@ Future<void> shareMeasurements(
       } on Object {
         final text = swavesText.isNotEmpty
             ? swavesText
-            : measurementsShareText(latestValues);
+            : measurementsShareText(latestValues, l10n);
         await Clipboard.setData(ClipboardData(text: text));
         if (context.mounted) {
           showAppToastOn(messenger, copied, kind: ToastKind.success);

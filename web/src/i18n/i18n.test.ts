@@ -58,16 +58,26 @@ describe("catalogs", () => {
     });
   }
 
-  it("is the app's ARB files, plus the web-only strings", () => {
+  it("is the app's ARB files plus the web-only strings, and nothing else", () => {
     const dir = resolve(process.cwd(), "../mobile/flutter/lib/l10n");
     if (!existsSync(dir)) return;
+    const webOnly: Record<string, Record<string, string>> = JSON.parse(
+      readFileSync(resolve(process.cwd(), "src/i18n/web-only.json"), "utf8"),
+    );
     for (const code of LOCALES) {
-      const arb = JSON.parse(
+      const arb: Record<string, string> = JSON.parse(
         readFileSync(resolve(dir, `app_${code}.arb`), "utf8"),
       );
-      for (const [key, value] of Object.entries(arb)) {
-        if (!key.startsWith("@")) expect(CATALOGS[code][key]).toBe(value);
-      }
+      const sources = {
+        ...Object.fromEntries(
+          Object.entries(arb).filter(([key]) => !key.startsWith("@")),
+        ),
+        ...Object.fromEntries(
+          Object.entries(webOnly).map(([key, by]) => [key, by[code]]),
+        ),
+      };
+      // A text that stands only in the built file is lost with the next sync-i18n.
+      expect(CATALOGS[code]).toEqual(sources);
     }
   });
 });
