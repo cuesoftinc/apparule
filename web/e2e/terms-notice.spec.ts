@@ -24,6 +24,17 @@ for (const width of [390, 1440])
       page.getByRole("navigation").first().boundingBox(),
     ]);
     expect(text!.y).toBeGreaterThanOrEqual(nav!.y + nav!.height);
+    // The hero starts right under the notice: a second gap for the nav pushes its picture off a phone's first screen.
+    if (width === 390)
+      await expect
+        .poll(async () => {
+          const [line, band] = await Promise.all([
+            page.getByText("The Fashion Social App").first().boundingBox(),
+            notice.boundingBox(),
+          ]);
+          return line!.y - (band!.y + band!.height);
+        })
+        .toBeLessThan(40);
     await notice.getByRole("button", { name: "Close" }).click();
     await expect(notice).toBeHidden();
     await page.reload();

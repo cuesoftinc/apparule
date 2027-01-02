@@ -22,7 +22,8 @@ const hideScript = [
 // The notice that the Apparule terms change, on the public pages until the
 // day. Wide screens show all of it; a phone shows the first sentence and opens
 // the rest, with the browser's own control so it opens without JavaScript.
-// `underNav` leaves room for the home page's fixed nav.
+// `underNav` leaves room for the home page's fixed nav, and lies over the room
+// the hero leaves for it, so there is one gap and not two.
 export function TermsNotice({ underNav = false }: { underNav?: boolean }) {
   const t = useT();
   const [closed, setClosed] = useState(false);
@@ -55,7 +56,8 @@ export function TermsNotice({ underNav = false }: { underNav?: boolean }) {
         data-testid="terms-notice"
         className={clsx(
           "border-b border-solid border-ln-line bg-ln-raised text-ln-text [[data-terms-notice=off]_&]:hidden",
-          underNav && "pt-(--landing-nav-h)",
+          underNav &&
+            "relative z-[1] -mb-(--landing-nav-h) pt-(--landing-nav-h)",
         )}
       >
         <Container className="flex items-start gap-3 py-3 text-caption">
