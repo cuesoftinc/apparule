@@ -199,6 +199,18 @@ void main() {
     expect(order.currency, isEmpty);
   });
 
+  test("a quoted order carries the server's word on Paystack's fee", () {
+    final json = _order(status: 'quoted');
+    expect(orderFromJson(json, OrderRole.customer).feeRefunded, isFalse);
+    expect(
+      orderFromJson(
+        <String, dynamic>{...json, 'fee_refunded': true},
+        OrderRole.customer,
+      ).feeRefunded,
+      isTrue,
+    );
+  });
+
   test(
     'the refund opens on a paid or in-progress order with the sweep event',
     () {
