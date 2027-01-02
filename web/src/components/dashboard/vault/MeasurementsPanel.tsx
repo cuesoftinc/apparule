@@ -207,7 +207,11 @@ export function MeasurementsPanel({
 
       {confidence && confidence.lowCount > 0 ? null : (
         <LessCertainNote
-          values={[...values.values()].map((m) => ({ less_certain: isLow(m) }))}
+          // the rows on the page only, like the banner: a set can hold measures this list leaves out
+          values={metrics.map(({ name }) => {
+            const m = values.get(name);
+            return { less_certain: m !== undefined && isLow(m) };
+          })}
           className="px-1 md:px-0"
         />
       )}

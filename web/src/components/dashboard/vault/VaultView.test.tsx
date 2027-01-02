@@ -449,8 +449,11 @@ describe("VaultView corrections (F2-5)", () => {
     expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
       "14.9 in",
     );
-    const rows = within(screen.getByTestId("vault-grid"));
-    expect(rows.queryByTestId("less-certain")).toBeNull();
+    // one value and no mark, nowhere on the page: the figures under the body follow the list
+    expect(screen.queryByTestId("less-certain")).toBeNull();
+    expect(screen.queryByTestId("less-certain-note")).toBeNull();
+    expect(screen.getByTestId("body-stats")).toHaveTextContent("14.9 in");
+    expect(document.body).not.toHaveTextContent("15.0 in");
     expect(screen.getByTestId("confidence-summary").textContent).toBe(
       "High Confidence",
     );

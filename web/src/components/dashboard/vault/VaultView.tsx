@@ -43,7 +43,6 @@ import { MeasurementsPanel, VaultHelpLink } from "./MeasurementsPanel";
 import { VaultSkeleton } from "./VaultSkeleton";
 import {
   completeSessions,
-  currentMeasurements,
   latestByName,
   heightSuspect,
   isLow,
@@ -403,13 +402,11 @@ export function VaultView({
               bodySession
                 ? {
                     valuesCm: Object.fromEntries(
-                      currentMeasurements(bodySession).map((m) => [
-                        m.name,
-                        m.value_cm,
-                      ]),
+                      // the numbers of the list beside it, never a reading the person typed over
+                      [...values.values()].map((m) => [m.name, m.value_cm]),
                     ),
-                    lessCertain: currentMeasurements(bodySession)
-                      .filter((m) => m.less_certain)
+                    lessCertain: [...values.values()]
+                      .filter(isLow)
                       .map((m) => m.name),
                     heightCm: knownHeight,
                     photoCount: bodySession.method === "manual" ? null : 2,
