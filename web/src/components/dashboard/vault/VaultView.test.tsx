@@ -455,6 +455,24 @@ describe("VaultView corrections (F2-5)", () => {
     );
   });
 
+  it("a marked row an older photo supplies is counted, with the newest set clean", () => {
+    const clean = { ...scan, measurements: [row("scan", "bust", 92.7, 0.9)] };
+    const older = {
+      ...scan,
+      id: "older",
+      measurements: [
+        { ...row("older", "thigh", 58.2, 0.69), less_certain: true },
+      ],
+      created_at: daysAgo(40),
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [clean, older] }));
+    renderView();
+    expect(screen.getAllByTestId("less-certain")).toHaveLength(1);
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "1 Field to Verify",
+    );
+  });
+
   it("History offers Correct, saves through the vault and tells the person", async () => {
     const state = vaultState();
     useVaultMock.mockReturnValue(state);
