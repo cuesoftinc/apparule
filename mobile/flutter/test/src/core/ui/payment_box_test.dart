@@ -10,6 +10,7 @@ void main() {
     Widget box({
       required PaymentBoxState state,
       required PaymentRole role,
+      bool feeRefunded = false,
       bool showEscrowExplainer = false,
       VoidCallback? onPay,
       ValueChanged<String>? onAction,
@@ -22,6 +23,7 @@ void main() {
             state: state,
             role: role,
             quoteCents: 4500000,
+            feeRefunded: feeRefunded,
             showEscrowExplainer: showEscrowExplainer,
             onPay: onPay,
             onAction: onAction,
@@ -63,6 +65,25 @@ void main() {
       await tester.tap(find.text('Pay ₦45,000'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(pays, 1);
+    });
+
+    testWidgets('an order whose fee comes back with a refund is never told '
+        'the fee is kept', (tester) async {
+      await tester.pumpApp(
+        box(
+          state: PaymentBoxState.quoted,
+          role: PaymentRole.customer,
+          feeRefunded: true,
+        ),
+      );
+
+      expect(
+        find.text(
+          'Includes 10% platform fee · ₦4,500\n'
+          "Paystack's processing fee is added at checkout.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('quoted × designer shows the net line and edit CTA', (

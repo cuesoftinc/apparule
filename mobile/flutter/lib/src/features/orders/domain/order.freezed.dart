@@ -2185,7 +2185,9 @@ mixin _$Order {
 /// pages.md B3 "reason enum + optional note").
  String? get declineNote; OrderDispute? get dispute; DeliveryAddress? get delivery; OrderPayment? get payment;/// Set once shipping was quoted for the order (R48).
  OrderShipping? get shipping;/// When a shipped order confirms itself and the held payment releases.
- DateTime? get autoReleaseAt;/// The shopper has reviewed this order (R48).
+ DateTime? get autoReleaseAt;/// Paid now, a full refund gives Paystack's fee back too
+/// (`fee_refunded`): the line under the price doesn't say it is kept.
+ bool get feeRefunded;/// The shopper has reviewed this order (R48).
  bool get reviewed;/// The review itself, on the one-order read.
  Review? get review;
 /// Create a copy of Order
@@ -2198,16 +2200,16 @@ $OrderCopyWith<Order> get copyWith => _$OrderCopyWithImpl<Order>(this as Order, 
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other.events, events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment)&&(identical(other.shipping, shipping) || other.shipping == shipping)&&(identical(other.autoReleaseAt, autoReleaseAt) || other.autoReleaseAt == autoReleaseAt)&&(identical(other.reviewed, reviewed) || other.reviewed == reviewed)&&(identical(other.review, review) || other.review == review));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other.events, events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment)&&(identical(other.shipping, shipping) || other.shipping == shipping)&&(identical(other.autoReleaseAt, autoReleaseAt) || other.autoReleaseAt == autoReleaseAt)&&(identical(other.feeRefunded, feeRefunded) || other.feeRefunded == feeRefunded)&&(identical(other.reviewed, reviewed) || other.reviewed == reviewed)&&(identical(other.review, review) || other.review == review));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment,shipping,autoReleaseAt,reviewed,review]);
+int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment,shipping,autoReleaseAt,feeRefunded,reviewed,review]);
 
 @override
 String toString() {
-  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment, shipping: $shipping, autoReleaseAt: $autoReleaseAt, reviewed: $reviewed, review: $review)';
+  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment, shipping: $shipping, autoReleaseAt: $autoReleaseAt, feeRefunded: $feeRefunded, reviewed: $reviewed, review: $review)';
 }
 
 
@@ -2218,7 +2220,7 @@ abstract mixin class $OrderCopyWith<$Res>  {
   factory $OrderCopyWith(Order value, $Res Function(Order) _then) = _$OrderCopyWithImpl;
 @useResult
 $Res call({
- String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment, OrderShipping? shipping, DateTime? autoReleaseAt, bool reviewed, Review? review
+ String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment, OrderShipping? shipping, DateTime? autoReleaseAt, bool feeRefunded, bool reviewed, Review? review
 });
 
 
@@ -2235,7 +2237,7 @@ class _$OrderCopyWithImpl<$Res>
 
 /// Create a copy of Order
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,Object? shipping = freezed,Object? autoReleaseAt = freezed,Object? reviewed = null,Object? review = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,Object? shipping = freezed,Object? autoReleaseAt = freezed,Object? feeRefunded = null,Object? reviewed = null,Object? review = freezed,}) {
   return _then(Order(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderNumber: null == orderNumber ? _self.orderNumber : orderNumber // ignore: cast_nullable_to_non_nullable
@@ -2263,7 +2265,8 @@ as OrderDispute?,delivery: freezed == delivery ? _self.delivery : delivery // ig
 as DeliveryAddress?,payment: freezed == payment ? _self.payment : payment // ignore: cast_nullable_to_non_nullable
 as OrderPayment?,shipping: freezed == shipping ? _self.shipping : shipping // ignore: cast_nullable_to_non_nullable
 as OrderShipping?,autoReleaseAt: freezed == autoReleaseAt ? _self.autoReleaseAt : autoReleaseAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,reviewed: null == reviewed ? _self.reviewed : reviewed // ignore: cast_nullable_to_non_nullable
+as DateTime?,feeRefunded: null == feeRefunded ? _self.feeRefunded : feeRefunded // ignore: cast_nullable_to_non_nullable
+as bool,reviewed: null == reviewed ? _self.reviewed : reviewed // ignore: cast_nullable_to_non_nullable
 as bool,review: freezed == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
 as Review?,
   ));
@@ -2434,10 +2437,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping,  DateTime? autoReleaseAt,  bool reviewed,  Review? review)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping,  DateTime? autoReleaseAt,  bool feeRefunded, bool reviewed,  Review? review)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Order() when $default != null:
-return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping,_that.autoReleaseAt,_that.reviewed,_that.review);case _:
+return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping,_that.autoReleaseAt,_that.feeRefunded,_that.reviewed,_that.review);case _:
   return orElse();
 
 }
@@ -2455,10 +2458,10 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping,  DateTime? autoReleaseAt,  bool reviewed,  Review? review)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping,  DateTime? autoReleaseAt,  bool feeRefunded, bool reviewed,  Review? review)  $default,) {final _that = this;
 switch (_that) {
 case _Order():
-return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping,_that.autoReleaseAt,_that.reviewed,_that.review);case _:
+return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping,_that.autoReleaseAt,_that.feeRefunded,_that.reviewed,_that.review);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -2475,10 +2478,10 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping,  DateTime? autoReleaseAt,  bool reviewed,  Review? review)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String orderNumber,  OrderPostSummary post,  OrderParty customer,  OrderParty designer,  OrderStatus status,  OrderSnapshot snapshot,  List<OrderEvent> events,  DateTime createdAt,  OrderRole viewerRole,  String currency,  String notes,  String fabric,  String colour,  DateTime? targetDate,  int? budgetCents,  int? quoteCents,  DateTime? dueAt,  String? tracking,  DeclineReason? declineReason,  String? declineNote,  OrderDispute? dispute,  DeliveryAddress? delivery,  OrderPayment? payment,  OrderShipping? shipping,  DateTime? autoReleaseAt,  bool feeRefunded, bool reviewed,  Review? review)?  $default,) {final _that = this;
 switch (_that) {
 case _Order() when $default != null:
-return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping,_that.autoReleaseAt,_that.reviewed,_that.review);case _:
+return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.designer,_that.status,_that.snapshot,_that.events,_that.createdAt,_that.viewerRole,_that.currency,_that.notes,_that.fabric,_that.colour,_that.targetDate,_that.budgetCents,_that.quoteCents,_that.dueAt,_that.tracking,_that.declineReason,_that.declineNote,_that.dispute,_that.delivery,_that.payment,_that.shipping,_that.autoReleaseAt,_that.feeRefunded,_that.reviewed,_that.review);case _:
   return null;
 
 }
@@ -2490,7 +2493,7 @@ return $default(_that.id,_that.orderNumber,_that.post,_that.customer,_that.desig
 
 
 class _Order extends Order {
-  const _Order({required this.id, required this.orderNumber, required this.post, required this.customer, required this.designer, required this.status, required this.snapshot, required  List<OrderEvent> events, required this.createdAt, required this.viewerRole, required this.currency, this.notes = '', this.fabric = '', this.colour = '', this.targetDate, this.budgetCents, this.quoteCents, this.dueAt, this.tracking, this.declineReason, this.declineNote, this.dispute, this.delivery, this.payment, this.shipping, this.autoReleaseAt, this.reviewed = false, this.review}): _events = events,super._();
+  const _Order({required this.id, required this.orderNumber, required this.post, required this.customer, required this.designer, required this.status, required this.snapshot, required  List<OrderEvent> events, required this.createdAt, required this.viewerRole, required this.currency, this.notes = '', this.fabric = '', this.colour = '', this.targetDate, this.budgetCents, this.quoteCents, this.dueAt, this.tracking, this.declineReason, this.declineNote, this.dispute, this.delivery, this.payment, this.shipping, this.autoReleaseAt, this.feeRefunded = false, this.reviewed = false, this.review}): _events = events,super._();
   
 
 @override final  String id;
@@ -2531,6 +2534,9 @@ class _Order extends Order {
 @override final  OrderShipping? shipping;
 /// When a shipped order confirms itself and the held payment releases.
 @override final  DateTime? autoReleaseAt;
+/// Paid now, a full refund gives Paystack's fee back too
+/// (`fee_refunded`): the line under the price doesn't say it is kept.
+@override@JsonKey() final  bool feeRefunded;
 /// The shopper has reviewed this order (R48).
 @override@JsonKey() final  bool reviewed;
 /// The review itself, on the one-order read.
@@ -2546,16 +2552,16 @@ _$OrderCopyWith<_Order> get copyWith => __$OrderCopyWithImpl<_Order>(this, _$ide
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other._events, _events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment)&&(identical(other.shipping, shipping) || other.shipping == shipping)&&(identical(other.autoReleaseAt, autoReleaseAt) || other.autoReleaseAt == autoReleaseAt)&&(identical(other.reviewed, reviewed) || other.reviewed == reviewed)&&(identical(other.review, review) || other.review == review));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Order&&(identical(other.id, id) || other.id == id)&&(identical(other.orderNumber, orderNumber) || other.orderNumber == orderNumber)&&(identical(other.post, post) || other.post == post)&&(identical(other.customer, customer) || other.customer == customer)&&(identical(other.designer, designer) || other.designer == designer)&&(identical(other.status, status) || other.status == status)&&(identical(other.snapshot, snapshot) || other.snapshot == snapshot)&&const DeepCollectionEquality().equals(other._events, _events)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.viewerRole, viewerRole) || other.viewerRole == viewerRole)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.notes, notes) || other.notes == notes)&&(identical(other.fabric, fabric) || other.fabric == fabric)&&(identical(other.colour, colour) || other.colour == colour)&&(identical(other.targetDate, targetDate) || other.targetDate == targetDate)&&(identical(other.budgetCents, budgetCents) || other.budgetCents == budgetCents)&&(identical(other.quoteCents, quoteCents) || other.quoteCents == quoteCents)&&(identical(other.dueAt, dueAt) || other.dueAt == dueAt)&&(identical(other.tracking, tracking) || other.tracking == tracking)&&(identical(other.declineReason, declineReason) || other.declineReason == declineReason)&&(identical(other.declineNote, declineNote) || other.declineNote == declineNote)&&(identical(other.dispute, dispute) || other.dispute == dispute)&&(identical(other.delivery, delivery) || other.delivery == delivery)&&(identical(other.payment, payment) || other.payment == payment)&&(identical(other.shipping, shipping) || other.shipping == shipping)&&(identical(other.autoReleaseAt, autoReleaseAt) || other.autoReleaseAt == autoReleaseAt)&&(identical(other.feeRefunded, feeRefunded) || other.feeRefunded == feeRefunded)&&(identical(other.reviewed, reviewed) || other.reviewed == reviewed)&&(identical(other.review, review) || other.review == review));
 }
 
 
 @override
-int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(_events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment,shipping,autoReleaseAt,reviewed,review]);
+int get hashCode => Object.hashAll([runtimeType,id,orderNumber,post,customer,designer,status,snapshot,const DeepCollectionEquality().hash(_events),createdAt,viewerRole,currency,notes,fabric,colour,targetDate,budgetCents,quoteCents,dueAt,tracking,declineReason,declineNote,dispute,delivery,payment,shipping,autoReleaseAt,feeRefunded,reviewed,review]);
 
 @override
 String toString() {
-  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment, shipping: $shipping, autoReleaseAt: $autoReleaseAt, reviewed: $reviewed, review: $review)';
+  return 'Order(id: $id, orderNumber: $orderNumber, post: $post, customer: $customer, designer: $designer, status: $status, snapshot: $snapshot, events: $events, createdAt: $createdAt, viewerRole: $viewerRole, currency: $currency, notes: $notes, fabric: $fabric, colour: $colour, targetDate: $targetDate, budgetCents: $budgetCents, quoteCents: $quoteCents, dueAt: $dueAt, tracking: $tracking, declineReason: $declineReason, declineNote: $declineNote, dispute: $dispute, delivery: $delivery, payment: $payment, shipping: $shipping, autoReleaseAt: $autoReleaseAt, feeRefunded: $feeRefunded, reviewed: $reviewed, review: $review)';
 }
 
 
@@ -2566,7 +2572,7 @@ abstract mixin class _$OrderCopyWith<$Res> implements $OrderCopyWith<$Res> {
   factory _$OrderCopyWith(_Order value, $Res Function(_Order) _then) = __$OrderCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment, OrderShipping? shipping, DateTime? autoReleaseAt, bool reviewed, Review? review
+ String id, String orderNumber, OrderPostSummary post, OrderParty customer, OrderParty designer, OrderStatus status, OrderSnapshot snapshot, List<OrderEvent> events, DateTime createdAt, OrderRole viewerRole, String currency, String notes, String fabric, String colour, DateTime? targetDate, int? budgetCents, int? quoteCents, DateTime? dueAt, String? tracking, DeclineReason? declineReason, String? declineNote, OrderDispute? dispute, DeliveryAddress? delivery, OrderPayment? payment, OrderShipping? shipping, DateTime? autoReleaseAt, bool feeRefunded, bool reviewed, Review? review
 });
 
 
@@ -2583,7 +2589,7 @@ class __$OrderCopyWithImpl<$Res>
 
 /// Create a copy of Order
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,Object? shipping = freezed,Object? autoReleaseAt = freezed,Object? reviewed = null,Object? review = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? orderNumber = null,Object? post = null,Object? customer = null,Object? designer = null,Object? status = null,Object? snapshot = null,Object? events = null,Object? createdAt = null,Object? viewerRole = null,Object? currency = null,Object? notes = null,Object? fabric = null,Object? colour = null,Object? targetDate = freezed,Object? budgetCents = freezed,Object? quoteCents = freezed,Object? dueAt = freezed,Object? tracking = freezed,Object? declineReason = freezed,Object? declineNote = freezed,Object? dispute = freezed,Object? delivery = freezed,Object? payment = freezed,Object? shipping = freezed,Object? autoReleaseAt = freezed,Object? feeRefunded = null,Object? reviewed = null,Object? review = freezed,}) {
   return _then(_Order(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,orderNumber: null == orderNumber ? _self.orderNumber : orderNumber // ignore: cast_nullable_to_non_nullable
@@ -2611,7 +2617,8 @@ as OrderDispute?,delivery: freezed == delivery ? _self.delivery : delivery // ig
 as DeliveryAddress?,payment: freezed == payment ? _self.payment : payment // ignore: cast_nullable_to_non_nullable
 as OrderPayment?,shipping: freezed == shipping ? _self.shipping : shipping // ignore: cast_nullable_to_non_nullable
 as OrderShipping?,autoReleaseAt: freezed == autoReleaseAt ? _self.autoReleaseAt : autoReleaseAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,reviewed: null == reviewed ? _self.reviewed : reviewed // ignore: cast_nullable_to_non_nullable
+as DateTime?,feeRefunded: null == feeRefunded ? _self.feeRefunded : feeRefunded // ignore: cast_nullable_to_non_nullable
+as bool,reviewed: null == reviewed ? _self.reviewed : reviewed // ignore: cast_nullable_to_non_nullable
 as bool,review: freezed == review ? _self.review : review // ignore: cast_nullable_to_non_nullable
 as Review?,
   ));

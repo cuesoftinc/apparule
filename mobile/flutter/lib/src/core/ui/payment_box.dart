@@ -35,6 +35,7 @@ class PaymentBox extends StatelessWidget {
     required this.role,
     required this.quoteCents,
     required this.currency,
+    this.feeRefunded = false,
     this.showEscrowExplainer = false,
     this.releaseWhen,
     this.onPay,
@@ -50,6 +51,10 @@ class PaymentBox extends StatelessWidget {
 
   /// ISO 4217 code of [quoteCents]; displayed as its symbol.
   final String currency;
+
+  /// An order paid now gets Paystack's fee back with a full refund (the
+  /// server's word): its line only says that the fee is added.
+  final bool feeRefunded;
 
   /// MI-15: the escrow explainer expands beneath on first payment.
   final bool showEscrowExplainer;
@@ -232,7 +237,7 @@ class PaymentBox extends StatelessWidget {
                 headline: l10n.payBoxQuoteHeadline(price),
                 body: paystackTakes(currency)
                     ? '${l10n.payBoxQuotedFeeBody(fee)}\n'
-                          '${l10n.payBoxPaystackFeeNote}'
+                          '${feeRefunded ? l10n.payBoxPaystackFeeAdded : l10n.payBoxPaystackFeeNote}'
                     : l10n.payBoxQuotedFeeBody(fee),
                 cta: _PaymentCta(l10n.payBoxPay(price), ButtonKind.primary),
               )

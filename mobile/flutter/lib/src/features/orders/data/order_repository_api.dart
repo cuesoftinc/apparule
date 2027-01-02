@@ -783,6 +783,7 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
       final String at => DateTime.parse(at),
       _ => null,
     },
+    feeRefunded: json['fee_refunded'] as bool? ?? false,
     reviewed: json['reviewed'] as bool? ?? false,
     review: json['review'] is Map<String, dynamic>
         ? Review.fromJson(json['review'] as Map<String, dynamic>)
