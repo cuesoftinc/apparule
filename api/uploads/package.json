@@ -21,16 +21,16 @@
     "check:observability": "bash ../../scripts/check-observability-node.sh ."
   },
   "dependencies": {
-    "@cuesoftinc/observability-core": "2.25.2",
-    "@cuesoftinc/observability-node": "2.25.2",
+    "@cuesoftinc/observability-core": "2.25.3",
+    "@cuesoftinc/observability-node": "2.25.3",
     "@google-cloud/pubsub": "^6.5.2",
     "@google-cloud/storage": "^9.1.0",
-    "@nestjs/common": "^11.2.14",
-    "@nestjs/core": "^11.2.14",
-    "@nestjs/platform-express": "^11.2.14",
-    "ajv": "^8.20.0",
+    "@nestjs/common": "^11.2.15",
+    "@nestjs/core": "^11.2.15",
+    "@nestjs/platform-express": "^11.2.15",
+    "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
-    "dd-trace": "^6.31.0",
+    "dd-trace": "^6.32.0",
     "kafkajs": "^2.2.4",
     "minio": "^8.0.7",
     "multer": "^2.5.0",
@@ -40,7 +40,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10",
-    "@nestjs/testing": "^11.2.14",
+    "@nestjs/testing": "^11.2.15",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/multer": "^2.3.0",
@@ -50,9 +50,9 @@
     "jest": "^30.5.2",
     "prettier": "^3.10.3",
     "supertest": "^7.3.2",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "jest": {
     "testEnvironment": "node",
