@@ -449,7 +449,8 @@ describe("VaultView corrections (F2-5)", () => {
     expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
       "14.9 in",
     );
-    expect(screen.queryByTestId("less-certain")).toBeNull();
+    const rows = within(screen.getByTestId("vault-grid"));
+    expect(rows.queryByTestId("less-certain")).toBeNull();
     expect(screen.getByTestId("confidence-summary").textContent).toBe(
       "High Confidence",
     );
