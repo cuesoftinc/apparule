@@ -67,16 +67,19 @@ void main() {
       expect(pays, 1);
     });
 
-    testWidgets('an order whose fee comes back with a refund is never told '
-        'the fee is kept', (tester) async {
-      await tester.pumpApp(
-        box(
-          state: PaymentBoxState.quoted,
-          role: PaymentRole.customer,
-          feeRefunded: true,
-        ),
+    testWidgets("the server's word decides whether the fee is said to be "
+        'kept', (tester) async {
+      Widget quoted({required bool feeRefunded}) => box(
+        state: PaymentBoxState.quoted,
+        role: PaymentRole.customer,
+        feeRefunded: feeRefunded,
       );
 
+      await tester.pumpApp(quoted(feeRefunded: false));
+      expect(find.textContaining("isn't refundable"), findsOneWidget);
+
+      await tester.pumpApp(quoted(feeRefunded: true));
+      expect(find.textContaining('refundable'), findsNothing);
       expect(
         find.text(
           'Includes 10% platform fee · ₦4,500\n'
