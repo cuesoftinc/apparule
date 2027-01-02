@@ -230,14 +230,16 @@ class PaymentBox extends StatelessWidget {
     required String net,
   }) {
     final customer = role == PaymentRole.customer;
+    final feeNote = feeRefunded
+        ? l10n.payBoxPaystackFeeAdded
+        : l10n.payBoxPaystackFeeNote;
     switch (state) {
       case PaymentBoxState.quoted:
         return customer
             ? _PaymentShape(
                 headline: l10n.payBoxQuoteHeadline(price),
                 body: paystackTakes(currency)
-                    ? '${l10n.payBoxQuotedFeeBody(fee)}\n'
-                          '${feeRefunded ? l10n.payBoxPaystackFeeAdded : l10n.payBoxPaystackFeeNote}'
+                    ? '${l10n.payBoxQuotedFeeBody(fee)}\n$feeNote'
                     : l10n.payBoxQuotedFeeBody(fee),
                 cta: _PaymentCta(l10n.payBoxPay(price), ButtonKind.primary),
               )
