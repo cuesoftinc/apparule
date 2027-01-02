@@ -2498,6 +2498,7 @@
   "payBoxQuoteHeadline": "Orçamento · {price}",
   "payBoxQuotedFeeBody": "Inclui 10% de taxa da plataforma · {fee}",
   "payBoxPaystackFeeNote": "A taxa de processamento da Paystack é adicionada no pagamento e não é reembolsável.",
+  "payBoxPaystackFeeAdded": "A taxa de processamento da Paystack é adicionada no pagamento.",
   "payBoxPay": "Pagar {price}",
   "payBoxQuoteSentHeadline": "Orçamento enviado · {price}",
   "payBoxQuoteSentBody": "Você recebe {net} após a taxa de 10% da plataforma",

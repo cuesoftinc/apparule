@@ -5710,6 +5710,7 @@
     }
   },
   "payBoxPaystackFeeNote": "Paystack's processing fee is added at checkout and isn't refundable.",
+  "payBoxPaystackFeeAdded": "Paystack's processing fee is added at checkout.",
   "payBoxPay": "Pay {price}",
   "@payBoxPay": {
     "placeholders": {

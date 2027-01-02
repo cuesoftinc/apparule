@@ -315,6 +315,10 @@ abstract class Order with _$Order {
     /// When a shipped order confirms itself and the held payment releases.
     DateTime? autoReleaseAt,
 
+    /// Paid now, a full refund gives Paystack's fee back too
+    /// (`fee_refunded`): the line under the price doesn't say it is kept.
+    @Default(false) bool feeRefunded,
+
     /// The shopper has reviewed this order (R48).
     @Default(false) bool reviewed,
 

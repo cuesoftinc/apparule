@@ -17233,13 +17233,6 @@
     "sw": "Vilivyoachwa: {names}",
     "ar": "لم يُدرج: {names}"
   },
-  "payBoxPaystackFeeAdded": {
-    "en": "Paystack's processing fee is added at checkout.",
-    "fr": "Les frais de traitement de Paystack sont ajoutés au paiement.",
-    "pt": "A taxa de processamento da Paystack é adicionada no pagamento.",
-    "sw": "Ada ya usindikaji ya Paystack huongezwa wakati wa malipo.",
-    "ar": "تُضاف رسوم المعالجة الخاصة بـ Paystack عند الدفع."
-  },
   "termsNoticeFirst": {
     "en": "We're updating the Apparule terms on 25 January 2027.",
     "fr": "Nous mettons à jour les conditions d’utilisation d’Apparule le 25 janvier 2027.",

@@ -554,6 +554,7 @@ class _OrderDetailBodyState extends ConsumerState<_OrderDetailBody> {
                     ? (order.shipping?.selected?.totalCents ?? 0)
                     : 0),
             currency: order.currency,
+            feeRefunded: order.feeRefunded,
             // MI-15 (D64): the explainer expands on the just-paid
             // moment only — never on every re-entry to a paid order.
             showEscrowExplainer:
