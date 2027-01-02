@@ -3,7 +3,7 @@ import { onRouterTransitionStart } from '@datadog/browser-rum-nextjs';
 
 import { datadogBrowserEnv as dd } from '@/config/observability';
 
-// A recording keeps the page's whole address, and these pages carry their link's secret in it: they are never recorded.
+// Pages opened from a personal link are never recorded.
 const opensByLink = /^\/(client-copy|client-consent|parent-consent)(\/|$)/.test(
   window.location.pathname,
 );
