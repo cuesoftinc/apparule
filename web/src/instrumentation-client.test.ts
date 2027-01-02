@@ -1,6 +1,6 @@
 // What the browser would send to monitoring from the pages a client or a parent opens by link: never the link's secret, and no
 // names or values read off the page.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/config/observability", () => ({
   datadogBrowserEnv: {
@@ -22,31 +22,28 @@ type Options = {
 
 const SECRET = "eyJhbGciOi.made-up_secret.Zm9v";
 
-async function started(path: string) {
-  vi.resetModules();
-  window.history.replaceState(null, "", path);
-  // The library puts the two started SDKs on the window; the test reads what it starts them with.
+let rum: Options;
+let logs: Options;
+
+// The library starts each SDK once and puts it on the window; the test reads what it starts them with.
+beforeAll(async () => {
   await import("@cuesoftinc/observability-react/nextjs");
   const sdk = window as unknown as Record<
     "DD_RUM" | "DD_LOGS",
     { init: (o: object) => void }
   >;
-  const rum = vi.spyOn(sdk.DD_RUM, "init").mockImplementation(() => {});
-  const logs = vi.spyOn(sdk.DD_LOGS, "init").mockImplementation(() => {});
+  const startRum = vi.spyOn(sdk.DD_RUM, "init").mockImplementation(() => {});
+  const startLogs = vi.spyOn(sdk.DD_LOGS, "init").mockImplementation(() => {});
   await import("./instrumentation-client");
-  return {
-    rum: rum.mock.lastCall![0] as unknown as Options,
-    logs: logs.mock.lastCall![0] as unknown as Options,
-  };
-}
+  rum = startRum.mock.lastCall![0] as Options;
+  logs = startLogs.mock.lastCall![0] as Options;
+});
 
 describe("monitoring on the pages opened by link", () => {
-  beforeEach(() => vi.restoreAllMocks());
-
   it.each(["/client-copy", "/client-consent", "/parent-consent"])(
     "%s sends its path without the secret",
-    async (path) => {
-      const { rum, logs } = await started(`${path}#${SECRET}`);
+    (path) => {
+      window.history.replaceState(null, "", `${path}#${SECRET}`);
       expect(rum.defaultPrivacyLevel).toBe("mask");
       expect(rum.enablePrivacyForActionName).toBe(true);
 
