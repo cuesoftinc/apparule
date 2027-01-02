@@ -25,7 +25,7 @@ dependencies:
   crypto: ^3.0.8
   # iOS 26 Liquid Glass surface under the floating tab bar (C62): the native
   # glass behind Apparule's own tab items, the technique cueprise-mobile uses.
-  cupertino_native_better: 2.24.2
+  cupertino_native_better: 2.26.1
   # Datadog RUM, crash reports and APM tracing of the API calls (pinned exactly):
   # the seam is lib/src/core/telemetry, off until DD_CLIENT_TOKEN and DD_APPLICATION_ID are defined.
   datadog_dio: 2.3.0
@@ -49,7 +49,7 @@ dependencies:
   # Pin-ledger addition (live): the host's phone publishes camera and
   # microphone over RTMP behind the `BroadcastService` seam (SwiftPM on iOS,
   # Android API 24+); dev/CI ride `BroadcastServiceFake`.
-  haishin_kit: ^0.20.0
+  haishin_kit: ^0.21.0
   # Pin-ledger addition (C15 composer wave) — FLAGGED: not yet in the
   # ratified standards-research ledger. The first-party media picker
   # (Android Photo Picker / iOS PHPicker) behind the abstract
@@ -120,7 +120,7 @@ dev_dependencies:
   riverpod_generator: ^4.0.4
   share_plus_platform_interface: any
   very_good_analysis: ^10.3.0
-  vm_service: ^15.2.0
+  vm_service: ^15.4.0
 
 # riverpod_lint 3.x is a NATIVE analyzer plugin (analysis_server_plugin) —
 # it is installed via the top-level `plugins:` section of
