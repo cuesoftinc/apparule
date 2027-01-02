@@ -19,6 +19,9 @@ BUTTONS = {
 OWN_WORDS = {"quote", "status_change", "payout", "payout_ready", "ad_ended"}
 
 
+TERMS_URL = "https://terms.cuesoft.io/apparule/"
+
+
 class Composer:
     """Turns a notifications.created message into the subject, the HTML part and the plain-text part of its email."""
 
@@ -53,6 +56,9 @@ class Composer:
             "headline": text,
             "paragraphs": [t(lang, "mail.hi", name=name, lede=lede) if name else lede[0].upper() + lede[1:]],
         }
+        if kind == "terms_update":  # a legal notice: its own words only, no greeting
+            out["paragraphs"] = [t(lang, "mail.terms_update_body")]
+            out["button"] = {"label": t(lang, "n.terms_update_link"), "href": TERMS_URL}
         if msg.get("money"):
             out["rows"] = [{"label": t(lang, "mail.amount"), "value": self._money.format(msg["money"]["amount"], msg["money"]["currency"])}]
         ref = msg.get("ref") or {}

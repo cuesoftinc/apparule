@@ -23,7 +23,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { useMeasurePortrait } from "@/controllers/use-measure-portrait";
 import type { UnitSystem } from "@/lib/height";
 import { formatHeight } from "@/lib/height";
-import type { Freshness } from "@/models";
+import type { Freshness, MeasurementTemplate } from "@/models";
 import { Avatar, freshnessRing } from "@/components/ui/Avatar";
 import { LessCertainDot } from "@/components/ui/AccuracyDisclaimer";
 import { valueText } from "./vault-data";
@@ -53,7 +53,7 @@ export const PORTRAIT_COPY: PhotoCopy = {
 };
 
 export interface BodyFigures {
-  /** name to cm, from the session the preview was built from. */
+  /** name to cm, the values of the list beside the panel; the body itself can come from another set. */
   valuesCm: Record<string, number>;
   /** The names among them that are less certain; the list beside the panel says what the dot means. */
   lessCertain?: string[];
@@ -69,6 +69,8 @@ export interface BodyPanelProps {
   freshness: Freshness | null;
   measuredLabel: string;
   built: BodyFigures | null;
+  /** The list beside the panel: it names the first figure Bust or Chest. */
+  template: MeasurementTemplate;
   system: UnitSystem;
   onRetake: () => void;
   onEditHeight: () => void;
@@ -152,6 +154,7 @@ export function BodyPanel({
   freshness,
   measuredLabel,
   built,
+  template,
   system,
   onRetake,
   onEditHeight,
@@ -195,20 +198,19 @@ export function BodyPanel({
     />
   );
   const values = built?.valuesCm ?? {};
-  const bustName = values.bust !== undefined ? "bust" : "chest";
+  const bustName = template === "men" ? "chest" : "bust";
   const callouts = [
     {
       label: bustName === "bust" ? tNow("Bust") : tNow("Chest"),
-      cm: values[bustName],
+      name: bustName,
       top: CALLOUT_TOPS[0],
     },
     {
       label: N_("Waist"),
-      cm: values.waist,
+      name: "waist",
       top: CALLOUT_TOPS[1],
-      low: built?.lessCertain?.includes("waist"),
     },
-    { label: N_("Hips"), cm: values.hip, top: CALLOUT_TOPS[2] },
+    { label: N_("Hips"), name: "hip", top: CALLOUT_TOPS[2] },
   ];
 
   return (
@@ -338,8 +340,10 @@ export function BodyPanel({
                   >
                     <span className="text-micro text-text-2">{c.label}</span>
                     <span className="flex gap-2 text-title font-bold leading-6 text-text">
-                      {valueText(c.cm, system)}
-                      {c.low ? <LessCertainDot /> : null}
+                      {valueText(values[c.name], system)}
+                      {built?.lessCertain?.includes(c.name) ? (
+                        <LessCertainDot />
+                      ) : null}
                     </span>
                   </div>
                 ))}

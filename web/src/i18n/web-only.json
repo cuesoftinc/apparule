@@ -5747,11 +5747,11 @@
     "ar": "يبدأ التشغيل بعد فترة هدوء وقد يستغرق ذلك حتى أربع دقائق. نعيد إرسال صور {who} فور استجابته."
   },
   "webText0820": {
-    "en": "{name} {text}, verify with a tape, view history",
-    "fr": "{name} {text}, à vérifier au mètre ruban, voir l’historique",
-    "pt": "{name} {text}, confirmar com fita métrica, ver histórico",
-    "sw": "{name} {text}, thibitisha kwa kipimo cha utepe, tazama historia",
-    "ar": "{name} {text}، تحقق بشريط القياس، عرض السجل"
+    "en": "{name} {text}, less certain, view history",
+    "fr": "{name} {text}, mesure moins sûre, voir l’historique",
+    "pt": "{name} {text}, com menos certeza, ver histórico",
+    "sw": "{name} {text}, hatuna uhakika sana, tazama historia",
+    "ar": "{name} {text}، قياس غير مؤكد تمامًا، عرض السجل"
   },
   "webText0821": {
     "en": "{name} {text}, view history",
@@ -7406,11 +7406,11 @@
     "ar": "صورة من الأمام وأخرى من الجانب، يتم فحصهما قبل القياس"
   },
   "webText1049": {
-    "en": "Type your measurements with a tape measure",
-    "fr": "Saisissez vos mensurations prises au mètre ruban",
-    "pt": "Introduz as tuas medidas com uma fita métrica",
-    "sw": "Andika vipimo vyako kwa kutumia utepe wa kupimia",
-    "ar": "اكتب قياساتك باستخدام شريط القياس"
+    "en": "Type the measurements you know",
+    "fr": "Saisissez les mesures que vous connaissez",
+    "pt": "Introduz as medidas que conheces",
+    "sw": "Weka vipimo unavyovijua",
+    "ar": "أدخل المقاسات التي تعرفها"
   },
   "webText1050": {
     "en": "We waited for it, and nothing was stored. Try again in a few minutes, or enter their measurements by hand.",
@@ -7658,11 +7658,11 @@
     "ar": "إدخال يدوي"
   },
   "webText1085": {
-    "en": "Tape-measure your key metrics",
-    "fr": "Prenez vos mesures clés au mètre ruban",
-    "pt": "Mede as tuas medidas principais com fita métrica",
-    "sw": "Pima vipimo vyako muhimu kwa utepe",
-    "ar": "قِس مقاساتك الرئيسية بشريط القياس"
+    "en": "Type the measurements you know",
+    "fr": "Saisissez les mesures que vous connaissez",
+    "pt": "Introduz as medidas que conheces",
+    "sw": "Weka vipimo unavyovijua",
+    "ar": "أدخل المقاسات التي تعرفها"
   },
   "webText1086": {
     "en": "Instant setup",
@@ -14232,17 +14232,17 @@
   },
   "webCopyEmailBody": {
     "en": "We email {name} their newest measurements at {contact}, with a link that opens without an account for 14 days.",
-    "fr": "Nous envoyons à {name} ses mesures les plus récentes à {contact}, avec un lien qui s’ouvre sans compte pendant 14 jours.",
-    "pt": "Enviamos a {name} as medidas mais recentes para {contact}, com uma ligação que abre sem conta durante 14 dias.",
-    "sw": "Tunamtumia {name} vipimo vyake vya karibuni kwa {contact}, pamoja na kiungo kinachofunguka bila akaunti kwa siku 14.",
-    "ar": "نرسل إلى {name} أحدث قياساته عبر {contact}، مع رابط يُفتح دون حساب لمدة 14 يومًا."
+    "fr": "Nous envoyons à {name} par e-mail, à {contact}, ses mesures les plus récentes, avec un lien qui s’ouvre sans compte pendant 14 jours.",
+    "pt": "Enviamos a {name} por e-mail, para {contact}, as medidas mais recentes, com uma ligação que abre sem conta durante 14 dias.",
+    "sw": "Tunamtumia {name} kwa barua pepe {contact} vipimo vyake vya karibuni, pamoja na kiungo kinachofunguka bila akaunti kwa siku 14.",
+    "ar": "نرسل إلى {name} بالبريد الإلكتروني على {contact} أحدث المقاسات، مع رابط يُفتح دون حساب لمدة 14 يومًا."
   },
   "webCopyTextBody": {
     "en": "We text {name} a link to their newest measurements at {contact}. It opens without an account for 14 days.",
-    "fr": "Nous envoyons à {name} par SMS un lien vers ses mesures les plus récentes à {contact}. Il s’ouvre sans compte pendant 14 jours.",
-    "pt": "Enviamos a {name} por SMS uma ligação para as medidas mais recentes em {contact}. Abre sem conta durante 14 dias.",
-    "sw": "Tunamtumia {name} ujumbe wenye kiungo cha vipimo vyake vya karibuni kwa {contact}. Kinafunguka bila akaunti kwa siku 14.",
-    "ar": "نرسل إلى {name} رسالة نصية برابط لأحدث قياساته على {contact}. يُفتح الرابط دون حساب لمدة 14 يومًا."
+    "fr": "Nous envoyons à {name} par SMS, au {contact}, un lien vers ses mesures les plus récentes. Il s’ouvre sans compte pendant 14 jours.",
+    "pt": "Enviamos a {name} por SMS, para {contact}, uma ligação para as medidas mais recentes. Abre sem conta durante 14 dias.",
+    "sw": "Tunamtumia {name} ujumbe mfupi kwa {contact} wenye kiungo cha vipimo vyake vya karibuni. Kinafunguka bila akaunti kwa siku 14.",
+    "ar": "نرسل إلى {name} على {contact} رسالة نصية فيها رابط لأحدث المقاسات. يُفتح الرابط دون حساب لمدة 14 يومًا."
   },
   "webCopyNoContact": {
     "en": "Edit this client to save an email address or a phone number with its country code first.",
@@ -16030,11 +16030,11 @@
     "ar": "ما مدى دقة المقاسات المأخوذة بالكاميرا؟"
   },
   "lnMeasurementsAreEstimates": {
-    "en": "Measurements from photos are estimates. Check them with a tape before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
-    "fr": "Les mesures prises sur photo sont des estimations. Vérifiez-les au mètre ruban avant la coupe. Une bonne lumière et un cadre en pied aident, et vous pouvez corriger chaque valeur vous-même.",
-    "pt": "As medidas tiradas de fotos são estimativas. Confirma-as com uma fita métrica antes do corte. Uma boa iluminação e o corpo inteiro no enquadramento ajudam, e podes corrigir qualquer valor.",
-    "sw": "Vipimo kutoka kwenye picha ni makadirio. Vikague kwa utepe wa kupimia kabla ya kukata. Mwanga mzuri na picha ya mwili mzima husaidia, na unaweza kurekebisha kipimo chochote mwenyewe.",
-    "ar": "القياسات المأخوذة من الصور تقديرية. تحقق منها بشريط القياس قبل القص. تساعد الإضاءة الجيدة وظهور الجسم كاملًا، ويمكنك تصحيح أي قيمة بنفسك."
+    "en": "Measurements from photos are estimates. Please confirm the less certain ones before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
+    "fr": "Les mesures prises sur photo sont des estimations. Veuillez confirmer les moins sûres avant la coupe. Une bonne lumière et une photo en pied aident, et vous pouvez corriger chaque valeur vous-même.",
+    "pt": "As medidas tiradas de fotos são estimativas. Confirma as menos certas antes do corte, por favor. Uma boa iluminação e o corpo inteiro no enquadramento ajudam, e podes corrigir qualquer valor.",
+    "sw": "Vipimo kutoka kwenye picha ni makadirio. Tafadhali thibitisha vile visivyo na uhakika sana kabla ya kukata. Mwanga mzuri na picha ya mwili mzima husaidia, na unaweza kurekebisha kipimo chochote mwenyewe.",
+    "ar": "المقاسات المأخوذة من الصور تقديرية. يُرجى تأكيد المقاسات الأقل تأكيدًا قبل القص. تساعد الإضاءة الجيدة وظهور الجسم كاملًا، ويمكنك تصحيح أي قيمة بنفسك."
   },
   "lnWhatHappensToMyPhotos": {
     "en": "What happens to my photos?",
@@ -17232,5 +17232,68 @@
     "pt": "Fora da cópia: {names}",
     "sw": "Vilivyoachwa: {names}",
     "ar": "لم يُدرج: {names}"
+  },
+  "payBoxPaystackFeeAdded": {
+    "en": "Paystack's processing fee is added at checkout.",
+    "fr": "Les frais de traitement de Paystack sont ajoutés au paiement.",
+    "pt": "A taxa de processamento da Paystack é adicionada no pagamento.",
+    "sw": "Ada ya usindikaji ya Paystack huongezwa wakati wa malipo.",
+    "ar": "تُضاف رسوم المعالجة الخاصة بـ Paystack عند الدفع."
+  },
+  "termsNoticeFirst": {
+    "en": "We're updating the Apparule terms on 25 January 2027.",
+    "fr": "Nous mettons à jour les conditions d’utilisation d’Apparule le 25 janvier 2027.",
+    "pt": "Vamos atualizar os termos de serviço da Apparule a 25 de janeiro de 2027.",
+    "sw": "Tutasasisha masharti ya matumizi ya Apparule tarehe 25 Januari 2027.",
+    "ar": "سنحدّث شروط خدمة Apparule في 25 يناير 2027."
+  },
+  "termsNoticeBody": {
+    "en": "When we settle a dispute, the refund may be all or part of the price. If we refund an order paid before that day, we refund it in full. An order cancelled after payment is always refunded in full. For orders paid from that day on, a full refund doesn't include Paystack's processing fee, which is added at checkout.",
+    "fr": "Lorsque nous réglons un litige, le remboursement peut porter sur la totalité ou une partie du prix. Si nous remboursons une commande payée avant cette date, nous la remboursons intégralement. Une commande annulée après le paiement est toujours remboursée intégralement. Pour les commandes payées à partir de cette date, un remboursement intégral ne comprend pas les frais de traitement de Paystack, qui sont ajoutés au paiement. Ceci est une traduction. Si elle diffère des conditions en anglais, ce sont les conditions en anglais qui font foi.",
+    "pt": "Quando resolvemos uma disputa, o reembolso pode ser da totalidade ou de parte do preço. Se reembolsarmos uma encomenda paga antes desse dia, reembolsamo-la na totalidade. Uma encomenda cancelada depois do pagamento é sempre reembolsada na totalidade. Nas encomendas pagas a partir desse dia, um reembolso total não inclui a taxa de processamento da Paystack, que é adicionada no pagamento. Isto é uma tradução. Se for diferente dos termos em inglês, valem os termos em inglês.",
+    "sw": "Tunapotatua mzozo, pesa zinazorejeshwa zinaweza kuwa bei yote au sehemu ya bei. Tukirejesha pesa za oda iliyolipiwa kabla ya siku hiyo, tunarejesha pesa zote. Pesa za oda iliyoghairiwa baada ya kulipiwa hurejeshwa zote kila wakati. Kwa oda zitakazolipiwa kuanzia siku hiyo, kurejeshewa pesa zote hakujumuishi ada ya usindikaji ya Paystack, ambayo huongezwa wakati wa malipo. Hii ni tafsiri. Ikiwa inatofautiana na masharti ya Kiingereza, masharti ya Kiingereza ndiyo yanayotumika.",
+    "ar": "عندما نسوّي نزاعًا، قد يشمل الاسترداد السعر كاملًا أو جزءًا منه. إذا رددنا المال عن طلب دُفع قبل ذلك اليوم، نردّ المبلغ المدفوع كاملًا. عند إلغاء طلب بعد دفعه، يكون الاسترداد كاملًا دائمًا. في الطلبات التي تُدفع اعتبارًا من ذلك اليوم، لا يشمل الاسترداد الكامل رسوم المعالجة الخاصة بـ Paystack التي تُضاف عند الدفع. هذه ترجمة. إذا اختلفت عن الشروط باللغة الإنجليزية، فالشروط باللغة الإنجليزية هي المعتمدة."
+  },
+  "termsNoticeLink": {
+    "en": "Read the terms",
+    "fr": "Lire les conditions",
+    "pt": "Ler os termos",
+    "sw": "Soma masharti",
+    "ar": "اقرأ الشروط"
+  },
+  "termsNoticeLabel": {
+    "en": "Notice",
+    "fr": "Avis",
+    "pt": "Aviso",
+    "sw": "Taarifa",
+    "ar": "إشعار"
+  },
+  "disputeFullRefundOnly": {
+    "en": "This order was paid before 25 January 2027. Refund it in full or release it.",
+    "fr": "Cette commande a été payée avant le 25 janvier 2027. Remboursez-la en totalité ou versez le paiement.",
+    "pt": "Este pedido foi pago antes de 25 de janeiro de 2027. Reembolse-o na totalidade ou liberte o pagamento.",
+    "sw": "Oda hii ililipwa kabla ya tarehe 25 Januari 2027. Rudisha pesa zote au achilia malipo.",
+    "ar": "دُفع هذا الطلب قبل 25 يناير 2027. ردّ المبلغ كاملًا أو حرّر الدفعة."
+  },
+  "disputePaidTimeUnknown": {
+    "en": "We can't tell when this order was paid. Refund it in full or release it.",
+    "fr": "Nous ne savons pas quand cette commande a été payée. Remboursez-la en totalité ou versez le paiement.",
+    "pt": "Não sabemos quando este pedido foi pago. Reembolse-o na totalidade ou liberte o pagamento.",
+    "sw": "Hatujui oda hii ililipwa lini. Rudisha pesa zote au achilia malipo.",
+    "ar": "لا نعرف متى دُفع هذا الطلب. ردّ المبلغ كاملًا أو حرّر الدفعة."
+  },
+  "measureConfirmBeforeCut": {
+    "en": "Please confirm this one with your customer before you cut.",
+    "fr": "Veuillez confirmer cette mesure avec votre client avant de couper.",
+    "pt": "Confirma esta medida com o teu cliente antes de cortar, por favor.",
+    "sw": "Tafadhali thibitisha kipimo hiki na mteja wako kabla ya kukata.",
+    "ar": "يُرجى تأكيد هذا القياس مع عميلك قبل القص."
+  },
+  "measureLessCertain": {
+    "en": "This one is less certain. You may want to confirm it.",
+    "fr": "Cette mesure est moins sûre. Vous pouvez la confirmer si vous le souhaitez.",
+    "pt": "Temos menos certeza desta medida. Talvez seja bom confirmá-la.",
+    "sw": "Hatuna uhakika sana na kipimo hiki. Huenda ukataka kukithibitisha.",
+    "ar": "هذا القياس ليس مؤكدًا تمامًا. قد ترغب في التحقق منه."
   }
 }

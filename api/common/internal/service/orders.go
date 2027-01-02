@@ -1019,6 +1019,14 @@ func (s *Services) ResolveDisputeWith(ctx context.Context, p *Principal, id, out
 			if refundCents < 0 || refundCents >= o.Payment.AmountCents {
 				return invalid("refund_cents must be more than 0 and less than the payment; refund the whole payment with refunded")
 			}
+			switch terms, err := s.refundTerms(ctx, tx, o.ID); {
+			case err != nil:
+				return err
+			case terms == RefundTermsBefore:
+				return conflict("full_refund_only", "This order was paid before the terms changed: it is refunded in full or released")
+			case terms == RefundTermsUnknown:
+				return conflict("paid_time_unknown", "We don't know when this order was paid, so it can't be refunded in part")
+			}
 			to, change.RefundCents = "delivered", &refundCents
 			o.RefundCents = refundCents
 		}
@@ -1574,6 +1582,8 @@ type outcomeMsg struct {
 	Partial bool `json:"partial"`
 	// AdVat is the VAT inside an ad charge or refund (C67), apart from AdAmount.
 	AdVat *money `json:"ad_vat"`
+	// PaidAt is on charge_settled: when the provider says it was paid. Kept as text, so one that can't be read never holds up the payment.
+	PaidAt *string `json:"paid_at"`
 }
 
 // OnPaymentOutcome stores a money decision as made (S-6), once.
@@ -1756,14 +1766,22 @@ func (s *Services) OnPaymentOutcome(ctx context.Context, raw json.RawMessage) er
 				if err := repository.AddPaymentRefund(ctx, tx, o.ID, m.Amount.Amount); err != nil {
 					return err
 				}
+				msg, err := s.refundNote(ctx, tx, o, say("n.order_part_refunded", "order", o.OrderNumber))
+				if err != nil {
+					return err
+				}
 				return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-					Msg: withFeeNote(say("n.order_part_refunded", "order", o.OrderNumber), paidProvider(o)), Money: m.Amount, Email: true})
+					Msg: msg, Money: m.Amount, Email: true})
 			}
 			if err := repository.SetPaymentState(ctx, tx, o.ID, "refunded", nil, nil); err != nil {
 				return err
 			}
+			msg, err := s.refundNote(ctx, tx, o, say("n.order_refunded", "order", o.OrderNumber))
+			if err != nil {
+				return err
+			}
 			return notify(ctx, tx, note{To: o.CustomerAccountID, Kind: "status_change", PayloadRef: o.ID, RefKind: "request",
-				Msg: withFeeNote(say("n.order_refunded", "order", o.OrderNumber), paidProvider(o)), Money: m.Amount, Email: true})
+				Msg: msg, Money: m.Amount, Email: true})
 		}
 		return nil
 	})
@@ -1793,7 +1811,7 @@ func (s *Services) settleCharge(ctx context.Context, tx pgx.Tx, o *repository.Or
 	if m.Fee != nil {
 		fee = &m.Fee.Amount
 	}
-	settled, err := repository.SettlePayment(ctx, tx, o.ID, m.Reference, fee, m.ProviderRef)
+	settled, err := repository.SettlePayment(ctx, tx, o.ID, m.Reference, fee, m.ProviderRef, providerPaidAt(ctx, m.PaidAt, s.now()))
 	if err != nil {
 		return err
 	}

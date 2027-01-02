@@ -81,15 +81,17 @@ class AppFitReadout extends StatelessWidget {
                       color: tight ? colors.stateTight : colors.stateFits,
                     ),
                   ),
-                  const SizedBox(height: AppSpaceTokens.s2),
-                  Text(
-                    detail,
-                    maxLines: wrap ? null : 1,
-                    overflow: wrap ? null : TextOverflow.ellipsis,
-                    style: typography.caption.copyWith(
-                      color: colors.textSecondary,
+                  if (detail.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpaceTokens.s2),
+                    Text(
+                      detail,
+                      maxLines: wrap ? null : 1,
+                      overflow: wrap ? null : TextOverflow.ellipsis,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

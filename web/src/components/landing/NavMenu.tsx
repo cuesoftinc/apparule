@@ -58,7 +58,7 @@ export function hiddenWhenWide(openSource: boolean, always = false) {
 }
 
 /** The Close glyph: file A's Icon master Name=x (238:706), a 12 px cross at 6, 6 in its 24 px box. */
-function CloseGlyph() {
+export function CloseGlyph() {
   return (
     <svg
       viewBox="0 0 24 24"

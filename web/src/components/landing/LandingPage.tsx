@@ -12,6 +12,7 @@ import { Marketplace } from "./Marketplace";
 import { PublicLanguage } from "./PublicLanguage";
 import { RunwayEvents } from "./RunwayEvents";
 import { ScrollScenes } from "./ScrollScenes";
+import { TermsNotice } from "./TermsNotice";
 import { Trust } from "./Trust";
 import { LandingMotion } from "./motion/LandingMotion";
 import { landingBody, landingDisplay, landingMono } from "./landing-fonts";
@@ -33,6 +34,7 @@ export function LandingPage({ children }: { children?: ReactNode }) {
       )}
     >
       <LandingNav />
+      <TermsNotice underNav />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         <Hero />
         <Marketplace />

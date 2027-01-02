@@ -61,7 +61,11 @@ import { MockApiError } from "./http";
 import { lessCertain, noteScan, readMeasurements } from "./photo-measures";
 import { inCategory, type PostCategory } from "./post-category";
 import { modelTagsFor } from "./model-tags";
-import { withOrderContract, withPaymentContract } from "./contract-defaults";
+import {
+  feeRefunded,
+  withOrderContract,
+  withPaymentContract,
+} from "./contract-defaults";
 import {
   addressError,
   defaultCustoms,
@@ -2954,6 +2958,7 @@ export class MockStore {
       );
     }
     order.status = to;
+    order.fee_refunded = feeRefunded(to);
     // The refund opens only while the order is unshipped.
     order.refund_open = false;
     order.events.push({

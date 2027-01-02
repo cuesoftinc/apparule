@@ -55,6 +55,10 @@
     },
     "amount": { "$ref": "defs.schema.json#/$defs/money" },
     "fee": { "$ref": "defs.schema.json#/$defs/money" },
+    "paid_at": {
+      "type": ["string", "null"],
+      "description": "On charge_settled: when the provider says the order was paid (Paystack paid_at, Stripe created), RFC 3339 in UTC. No format here on purpose: common books the payment and leaves the time empty when it is missing, null, can't be read or lies in the future."
+    },
     "ledger": {
       "type": "array",
       "items": { "$ref": "defs.schema.json#/$defs/ledger_line" }

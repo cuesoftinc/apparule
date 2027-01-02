@@ -24,6 +24,7 @@ import 'package:apparule/src/core/utils/formats.dart';
 import 'package:apparule/src/core/utils/money.dart';
 import 'package:apparule/src/core/utils/seed_media.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/orders/domain/order.dart';
 import 'package:apparule/src/features/orders/presentation/order_action_sheets.dart';
 import 'package:apparule/src/features/orders/presentation/order_clock_copy.dart';
@@ -1134,13 +1135,16 @@ class _Details extends StatelessWidget {
           measuredOn,
         ),
         if (snapshot.fromPhoto) const PhotoEstimateNote(),
+        if (snapshot.hasLessCertain)
+          LessCertainNote(confirm: order.mustConfirmBeforeCut),
         for (final measurement in snapshot.measurements)
           row(
             AppIcons.ruler,
-            humanizeMeasureName(measurement.name, context.l10n),
+            measureLabel(measurement.name, l10n, toFloor: measurement.toFloor),
             <String>[
               formatCm(measurement.valueCm),
-              formatCm(measurement.valueCm, MeasureUnit.cm),
+              formatCm(measurement.valueCm, MeasureUnit.cm) +
+                  (measurement.lessCertain ? kLessCertainMark : ''),
               if (snapshot.fromPhoto &&
                   measurement.source == 'manual_correction')
                 l10n.measureSourceManual,

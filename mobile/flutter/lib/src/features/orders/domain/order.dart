@@ -161,6 +161,12 @@ abstract class SnapshotMeasurement with _$SnapshotMeasurement {
     /// `pipeline` (read from photos) or `manual_correction` (typed); empty on
     /// orders placed before the source was recorded.
     @Default('') String source,
+
+    /// A photo reads this measure less well (`less_certain`).
+    @Default(false) bool lessCertain,
+
+    /// The length was taken to the floor (`to_floor`).
+    @Default(false) bool toFloor,
   }) = _SnapshotMeasurement;
 }
 
@@ -173,10 +179,17 @@ abstract class OrderSnapshot with _$OrderSnapshot {
     required String method,
     required List<SnapshotMeasurement> measurements,
     DateTime? measuredAt,
+
+    /// The tailor must ask the customer about the marked values before cutting
+    /// (`confirm_before_cut`): the order is not shipped yet.
+    @Default(false) bool confirmBeforeCut,
   }) = _OrderSnapshot;
 }
 
 extension OrderSnapshotSource on OrderSnapshot {
+  /// A photo read one of the values less well.
+  bool get hasLessCertain => measurements.any((m) => m.lessCertain);
+
   /// Any value was read from photos. Older orders did not record it for each
   /// value, so the whole set's method decides.
   bool get fromPhoto => measurements.any(
@@ -310,6 +323,10 @@ abstract class Order with _$Order {
   }) = _Order;
 
   const Order._();
+
+  /// The designer asks the customer about the marked values before cutting.
+  bool get mustConfirmBeforeCut =>
+      viewerRole == OrderRole.designer && snapshot.confirmBeforeCut;
 
   /// A paid or in-progress order 14 days past its due date: the sweep has
   /// recorded `refund_open` and the shopper may ask for a refund (API

@@ -19,6 +19,16 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
+    // The terms notice (until 25 January 2027) starts closed: the specs measure the pages without it, and terms-notice.spec.ts opens it.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://127.0.0.1:${PORT}`,
+          localStorage: [{ name: "apparule.terms-2027-01-25", value: "1" }],
+        },
+      ],
+    },
     trace: "on-first-retry",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

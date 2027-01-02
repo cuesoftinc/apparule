@@ -1678,5 +1678,40 @@
     "pt": "O teu provador 3D está pronto. Toca para veres o look em ti.",
     "sw": "Kujaribu kwako kwa 3D kuko tayari. Gusa uone mtindo ukiwa umeuvaa.",
     "ar": "تجربتك ثلاثية الأبعاد جاهزة. اضغط لترى الإطلالة عليك."
+  },
+  "n.terms_update": {
+    "en": "We're updating the Apparule terms on 25 January 2027.",
+    "fr": "Nous mettons à jour les conditions d’utilisation d’Apparule le 25 janvier 2027.",
+    "pt": "Vamos atualizar os termos de serviço da Apparule a 25 de janeiro de 2027.",
+    "sw": "Tutasasisha masharti ya matumizi ya Apparule tarehe 25 Januari 2027.",
+    "ar": "سنحدّث شروط خدمة Apparule في 25 يناير 2027."
+  },
+  "n.terms_update_body": {
+    "en": "When we settle a dispute, the refund may be all or part of the price. If we refund an order paid before that day, we refund it in full. An order cancelled after payment is always refunded in full. For orders paid from that day on, a full refund doesn't include Paystack's processing fee, which is added at checkout.",
+    "fr": "Lorsque nous réglons un litige, le remboursement peut porter sur la totalité ou une partie du prix. Si nous remboursons une commande payée avant cette date, nous la remboursons intégralement. Une commande annulée après le paiement est toujours remboursée intégralement. Pour les commandes payées à partir de cette date, un remboursement intégral ne comprend pas les frais de traitement de Paystack, qui sont ajoutés au paiement. Ceci est une traduction. Si elle diffère des conditions en anglais, ce sont les conditions en anglais qui font foi.",
+    "pt": "Quando resolvemos uma disputa, o reembolso pode ser da totalidade ou de parte do preço. Se reembolsarmos uma encomenda paga antes desse dia, reembolsamo-la na totalidade. Uma encomenda cancelada depois do pagamento é sempre reembolsada na totalidade. Nas encomendas pagas a partir desse dia, um reembolso total não inclui a taxa de processamento da Paystack, que é adicionada no pagamento. Isto é uma tradução. Se for diferente dos termos em inglês, valem os termos em inglês.",
+    "sw": "Tunapotatua mzozo, pesa zinazorejeshwa zinaweza kuwa bei yote au sehemu ya bei. Tukirejesha pesa za oda iliyolipiwa kabla ya siku hiyo, tunarejesha pesa zote. Pesa za oda iliyoghairiwa baada ya kulipiwa hurejeshwa zote kila wakati. Kwa oda zitakazolipiwa kuanzia siku hiyo, kurejeshewa pesa zote hakujumuishi ada ya usindikaji ya Paystack, ambayo huongezwa wakati wa malipo. Hii ni tafsiri. Ikiwa inatofautiana na masharti ya Kiingereza, masharti ya Kiingereza ndiyo yanayotumika.",
+    "ar": "عندما نسوّي نزاعًا، قد يشمل الاسترداد السعر كاملًا أو جزءًا منه. إذا رددنا المال عن طلب دُفع قبل ذلك اليوم، نردّ المبلغ المدفوع كاملًا. عند إلغاء طلب بعد دفعه، يكون الاسترداد كاملًا دائمًا. في الطلبات التي تُدفع اعتبارًا من ذلك اليوم، لا يشمل الاسترداد الكامل رسوم المعالجة الخاصة بـ Paystack التي تُضاف عند الدفع. هذه ترجمة. إذا اختلفت عن الشروط باللغة الإنجليزية، فالشروط باللغة الإنجليزية هي المعتمدة."
+  },
+  "n.terms_update_link": {
+    "en": "Read the terms",
+    "fr": "Lire les conditions",
+    "pt": "Ler os termos",
+    "sw": "Soma masharti",
+    "ar": "اقرأ الشروط"
+  },
+  "mail.terms_update_body": {
+    "en": "When we settle a dispute, the refund may be all or part of the price. If we refund an order paid before that day, we refund it in full. An order cancelled after payment is always refunded in full. For orders paid from that day on, a full refund doesn't include Paystack's processing fee, which is added at checkout. If you don't agree, you can close your account before that day.",
+    "fr": "Lorsque nous réglons un litige, le remboursement peut porter sur la totalité ou une partie du prix. Si nous remboursons une commande payée avant cette date, nous la remboursons intégralement. Une commande annulée après le paiement est toujours remboursée intégralement. Pour les commandes payées à partir de cette date, un remboursement intégral ne comprend pas les frais de traitement de Paystack, qui sont ajoutés au paiement. Si vous n’êtes pas d’accord, vous pouvez supprimer votre compte avant cette date. Ceci est une traduction. Si elle diffère des conditions en anglais, ce sont les conditions en anglais qui font foi.",
+    "pt": "Quando resolvemos uma disputa, o reembolso pode ser da totalidade ou de parte do preço. Se reembolsarmos uma encomenda paga antes desse dia, reembolsamo-la na totalidade. Uma encomenda cancelada depois do pagamento é sempre reembolsada na totalidade. Nas encomendas pagas a partir desse dia, um reembolso total não inclui a taxa de processamento da Paystack, que é adicionada no pagamento. Se não concordares, podes eliminar a tua conta antes desse dia. Isto é uma tradução. Se for diferente dos termos em inglês, valem os termos em inglês.",
+    "sw": "Tunapotatua mzozo, pesa zinazorejeshwa zinaweza kuwa bei yote au sehemu ya bei. Tukirejesha pesa za oda iliyolipiwa kabla ya siku hiyo, tunarejesha pesa zote. Pesa za oda iliyoghairiwa baada ya kulipiwa hurejeshwa zote kila wakati. Kwa oda zitakazolipiwa kuanzia siku hiyo, kurejeshewa pesa zote hakujumuishi ada ya usindikaji ya Paystack, ambayo huongezwa wakati wa malipo. Ikiwa hukubaliani, unaweza kufuta akaunti yako kabla ya siku hiyo. Hii ni tafsiri. Ikiwa inatofautiana na masharti ya Kiingereza, masharti ya Kiingereza ndiyo yanayotumika.",
+    "ar": "عندما نسوّي نزاعًا، قد يشمل الاسترداد السعر كاملًا أو جزءًا منه. إذا رددنا المال عن طلب دُفع قبل ذلك اليوم، نردّ المبلغ المدفوع كاملًا. عند إلغاء طلب بعد دفعه، يكون الاسترداد كاملًا دائمًا. في الطلبات التي تُدفع اعتبارًا من ذلك اليوم، لا يشمل الاسترداد الكامل رسوم المعالجة الخاصة بـ Paystack التي تُضاف عند الدفع. إذا كنت لا توافق، يمكنك حذف حسابك قبل ذلك اليوم. هذه ترجمة. إذا اختلفت عن الشروط باللغة الإنجليزية، فالشروط باللغة الإنجليزية هي المعتمدة."
+  },
+  "push.title.terms_update": {
+    "en": "We're updating the Apparule terms on 25 January 2027",
+    "fr": "Nous mettons à jour les conditions d’utilisation d’Apparule le 25 janvier 2027",
+    "pt": "Vamos atualizar os termos de serviço da Apparule a 25 de janeiro de 2027",
+    "sw": "Tutasasisha masharti ya matumizi ya Apparule tarehe 25 Januari 2027",
+    "ar": "سنحدّث شروط خدمة Apparule في 25 يناير 2027"
   }
 }

@@ -26,8 +26,8 @@ log = logging.getLogger(__name__)
 SOCIAL = {"like", "follow", "comment"}
 SILENT = {"capture_result"}
 # The kinds with a push title of their own in the catalog (push.title.<kind>); any other kind is just "Apparule".
-TITLED = {"quote", "status_change", "payout", "payout_ready", "like", "follow", "comment"}
-EMAILED = {"payout_ready"}  # emailed without an amount, besides every money event
+TITLED = {"quote", "status_change", "payout", "payout_ready", "like", "follow", "comment", "terms_update"}
+EMAILED = {"payout_ready", "terms_update"}  # emailed without an amount, besides every money event
 
 # A redelivered message (a crash before the offset commit, or the outbox
 # sending a row twice) must not push or email twice: delivered ids are kept

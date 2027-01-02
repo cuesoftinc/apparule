@@ -188,6 +188,10 @@ Connection settings for every service: `KAFKA_BROKERS` (`host:port`),
 the provider's CA certificate (`-----BEGIN CERTIFICATE-----…`). The clients use
 SASL/SCRAM-SHA-256 over TLS.
 
+`REFUND_TERMS_FROM` (`common`, optional): the moment from which a paid order can
+be refunded in part and Paystack's processing fee is kept, `2027-01-24T23:00:00Z`
+when unset (decisions.md, Customer bears Paystack fees).
+
 ### 3.3 Redis
 
 The shared managed Valkey your Valkey instance, user `apparule`, whose ACL allows

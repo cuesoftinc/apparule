@@ -44,7 +44,7 @@ func TestARejectedPayoutAccountLapsesKYCAndTheQueuedPayoutGoesAfterVerifyingAgai
 	if got := r.kycState(t); got != "lapsed" {
 		t.Fatalf("the rejected account lapses: %s", got)
 	}
-	notes, err := r.e.s.Notifications(ctx, r.designer, service.Paging{Limit: 10}, "")
+	notes, err := r.e.s.Notifications(ctx, r.designer, service.Paging{Limit: 10}, "", "")
 	if err != nil || !strings.Contains(toJSON(notes), "Your payout account was rejected") {
 		t.Fatalf("the designer is told: %v %s", err, toJSON(notes))
 	}
@@ -54,7 +54,7 @@ func TestARejectedPayoutAccountLapsesKYCAndTheQueuedPayoutGoesAfterVerifyingAgai
 
 	// A redelivered or second rejection tells nobody twice.
 	r.outcome(t, map[string]any{"kind": "payout_failed", "reason": "account_invalid"})
-	again, _ := r.e.s.Notifications(ctx, r.designer, service.Paging{Limit: 10}, "")
+	again, _ := r.e.s.Notifications(ctx, r.designer, service.Paging{Limit: 10}, "", "")
 	if strings.Count(toJSON(again), "Your payout account was rejected") != 1 {
 		t.Fatalf("one notice: %s", toJSON(again))
 	}

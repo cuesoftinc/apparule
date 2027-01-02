@@ -738,7 +738,8 @@ func (h *Handlers) SubmitPayoutAccount(w http.ResponseWriter, r *http.Request) {
 // X-Apparule-Store reads the list without a prompt to pay for promotion.
 func (h *Handlers) Notifications(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Vary", capability.StoreHeader)
-	out, err := h.S.Notifications(r.Context(), principal(r), paging(r), r.Header.Get(capability.StoreHeader))
+	w.Header().Add("Vary", capability.HandlesHeader)
+	out, err := h.S.Notifications(r.Context(), principal(r), paging(r), r.Header.Get(capability.StoreHeader), r.Header.Get(capability.HandlesHeader))
 	h.respond(w, r, http.StatusOK, out, err)
 }
 

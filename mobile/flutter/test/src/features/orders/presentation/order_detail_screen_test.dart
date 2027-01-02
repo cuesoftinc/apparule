@@ -47,6 +47,37 @@ class _MixedSnapshotOrders extends OrderRepositoryFake {
   );
 }
 
+/// A less certain photo value and a length to the floor, before the cut, seen
+/// by [role].
+class _MarkedSnapshotOrders extends OrderRepositoryFake {
+  _MarkedSnapshotOrders(this.role);
+
+  final OrderRole role;
+
+  @override
+  Future<Order> order(String id) async => (await super.order(id)).copyWith(
+    viewerRole: role,
+    snapshot: const OrderSnapshot(
+      method: 'mediapipe_2d_v3',
+      confirmBeforeCut: true,
+      measurements: [
+        SnapshotMeasurement(
+          name: 'thigh',
+          valueCm: 58.2,
+          source: 'pipeline',
+          lessCertain: true,
+        ),
+        SnapshotMeasurement(
+          name: 'trouser_length',
+          valueCm: 104.5,
+          source: 'manual_correction',
+          toFloor: true,
+        ),
+      ],
+    ),
+  );
+}
+
 /// C8 detail over the seeded fake: MI-14 TimelineConnector timeline,
 /// frozen snapshot, MI-15 payment box (paying state, just-paid escrow
 /// explainer), danger-ladder actions (armed sheets born DISARMED —
@@ -117,7 +148,7 @@ void main() {
       expect(find.textContaining('Fabric cut today'), findsOneWidget);
     });
 
-    testWidgets('photo values ask for a tape, typed ones say Manual', (
+    testWidgets('photo values say so, typed ones say Manual', (
       tester,
     ) async {
       await bootToOrder(
@@ -131,6 +162,39 @@ void main() {
           .map((line) => line.value);
       expect(values, containsAll(<String>['13.0 in', '31.5 in · Manual']));
     });
+
+    for (final (role, line) in <(OrderRole, String)>[
+      (
+        OrderRole.designer,
+        '* Please confirm this one with your customer before you cut.',
+      ),
+      (
+        OrderRole.customer,
+        '* This one is less certain. You may want to confirm it.',
+      ),
+    ]) {
+      testWidgets('a less certain value is marked for the ${role.name}', (
+        tester,
+      ) async {
+        await bootToOrder(
+          tester,
+          'req-apr-1042',
+          repository: _MarkedSnapshotOrders(role),
+        );
+        expect(find.text(line), findsOneWidget);
+        expect(find.byType(LessCertainNote), findsOneWidget);
+        final lines = tester
+            .widgetList<AppValueLine>(find.byType(AppValueLine))
+            .map((line) => '${line.label}: ${line.value}');
+        expect(
+          lines,
+          containsAll(<String>[
+            'Thigh: 22.9 in *',
+            'Trouser length, to the floor: 41.1 in · Manual',
+          ]),
+        );
+      });
+    }
 
     testWidgets('an erased measurement copy shows the empty snapshot', (
       tester,

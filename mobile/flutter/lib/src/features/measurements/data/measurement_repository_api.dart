@@ -212,6 +212,8 @@ class MeasurementRepositoryApi implements MeasurementRepository {
             ? null
             : (row['confidence'] as num?)?.toDouble(),
         source: source,
+        lessCertain: row['less_certain'] == true,
+        toFloor: row['to_floor'] == true,
       );
     }
     return MeasurementSession(

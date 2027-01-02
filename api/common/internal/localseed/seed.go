@@ -1068,7 +1068,7 @@ func (r *run) pay(tx pgx.Tx, id string, plan orderPlan, p *SpecPost, age float64
 		return err
 	}
 	f, pref := fee(*plan.QuoteMinor), "seed_tx_"+ref[5:]
-	if _, err := repository.SettlePayment(r.ctx, tx, id, &ref, &f, &pref); err != nil {
+	if _, err := repository.SettlePayment(r.ctx, tx, id, &ref, &f, &pref, nil); err != nil {
 		return err
 	}
 	// Paystack for what it supports, Stripe for the rest (C37).

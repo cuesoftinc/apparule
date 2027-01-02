@@ -46,7 +46,7 @@
   "onboardingFeedBody": "Scroll looks from designers, see how each one fits you and order it made to measure.",
   "onboardingBodyEyebrow": "How It Works",
   "onboardingBodyTitle": "From Two Photos to Made to Measure",
-  "onboardingBodyBody": "No guessing a size. Your phone estimates your measurements, you confirm them with a tape, and each designer cuts to your numbers.",
+  "onboardingBodyBody": "No guessing a size. Your phone reads your measurements, and each designer cuts to your numbers.",
   "onboardingGarmentTitle": "Sketch to 3D Garment",
   "onboardingGarmentBody": "A flat designer sketch lifts off the page and becomes a draped 3D garment in the colour and fabric you pick.",
   "onboardingDesignersEyebrow": "For Designers",
@@ -63,6 +63,7 @@
   "chatActionCopy": "Copy",
   "chatCopied": "Copied",
   "chatStatusMembers": "{count} members",
+  "padDisputeDetails": "Details",
   "reportNounComment": "comment",
   "reportNounEvent": "event",
   "fashionWeekPictureRunway": "The Runway",
@@ -312,7 +313,7 @@
   "lnReadTheSelfHostGuide": "Read the Self-Host Guide →",
   "lnFrequentlyAsked": "Frequently Asked",
   "lnHowAccurateAreCameraMeasurements": "How accurate are camera measurements?",
-  "lnMeasurementsAreEstimates": "Measurements from photos are estimates. Check them with a tape before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
+  "lnMeasurementsAreEstimates": "Measurements from photos are estimates. Please confirm the less certain ones before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
   "lnWhatHappensToMyPhotos": "What happens to my photos?",
   "lnCapturePhotosAreUsedTo": "Capture photos are used to compute your measurements, then auto-deleted within 30 days. The measurements live in your private vault — visible to no one, and shared only as a frozen snapshot inside a commission request you choose to send.",
   "lnHowDoPaymentsAndEscrow": "How do payments and escrow work?",
@@ -330,5 +331,9 @@
   "lnComingSoon": "Coming soon",
   "lnStoreComingSoon": "{store}, coming soon",
   "webLandingTryLooksOn": "Try Looks On",
-  "webText1742": "Open Apparule"
+  "webText1742": "Open Apparule",
+  "termsNoticeFirst": "We're updating the Apparule terms on 25 January 2027.",
+  "termsNoticeBody": "When we settle a dispute, the refund may be all or part of the price. If we refund an order paid before that day, we refund it in full. An order cancelled after payment is always refunded in full. For orders paid from that day on, a full refund doesn't include Paystack's processing fee, which is added at checkout.",
+  "termsNoticeLink": "Read the terms",
+  "termsNoticeLabel": "Notice"
 }

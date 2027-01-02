@@ -44,7 +44,7 @@ export const SECTION_COPY = {
     eyebrow: N_("How It Works"),
     title: N_("From Two Photos to Made to Measure"),
     subtitle: N_(
-      "No guessing a size. Your phone estimates your measurements, you confirm them with a tape, and each designer cuts to your numbers.",
+      "No guessing a size. Your phone reads your measurements, and each designer cuts to your numbers.",
     ),
   },
   scenes: {

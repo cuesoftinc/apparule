@@ -70,13 +70,26 @@ describe("MeasurementsPanel", () => {
     );
   });
 
-  it("the confidence banner reads High Confidence and still asks for a tape", () => {
+  it("a marked measure the list on show leaves out brings no note", () => {
+    setup({
+      values: new Map([
+        ["shoulder", m("shoulder", 38.1, 0.9)],
+        ["neck", m("neck", 36.2, 0.5)],
+      ]),
+    });
+    expect(
+      screen.getByRole("button", { name: "Shoulder 15.0 in, view history" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^measure-row-/)).toHaveLength(18);
+    expect(screen.queryByTestId("measure-row-neck")).toBeNull();
+    expect(screen.queryByTestId("less-certain")).toBeNull();
+    expect(screen.queryByTestId("less-certain-note")).toBeNull();
+  });
+
+  it("a banner with nothing to verify reads High Confidence and says nothing is less certain", () => {
     setup();
-    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+    expect(screen.getByTestId("confidence-summary").textContent).toBe(
       "High Confidence",
-    );
-    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
-      "Check these with a tape for best accuracy.",
     );
   });
 

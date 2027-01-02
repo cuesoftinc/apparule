@@ -169,7 +169,7 @@ describe("ClientDetailView", () => {
       const { container, unmount } = render(<ClientDetailView clientId="c1" />);
       const text = container.textContent ?? "";
       unmount();
-      return text.includes("Estimated from a photo. Confirm with a tape.");
+      return text.includes("Estimated from a photo.");
     };
     expect(marked("mediapipe_2d_v2")).toBe(true);
     expect(marked("manual")).toBe(false);

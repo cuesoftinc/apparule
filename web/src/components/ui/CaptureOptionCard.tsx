@@ -34,7 +34,7 @@ const OPTION_COPY: Record<CaptureOptionMode, { title: string; body: string }> =
     },
     "manual-entry": {
       title: N_("Enter manually"),
-      body: N_("Tape-measure your key metrics"),
+      body: N_("Type the measurements you know"),
     },
   };
 

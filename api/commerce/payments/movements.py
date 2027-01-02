@@ -1,8 +1,8 @@
 """apparule.orders.transition -> payouts and refunds (§6.3).
 
 `delivered` releases the payout (quote - fee) to the designer's transfer
-recipient; `refunded` refunds the whole charge (the platform absorbs the
-fee). A dispute that staff settle in part arrives as `delivered` with a
+recipient; `refunded` refunds the requested amount (the customer's Paystack
+processing fee isn't part of it). A dispute that staff settle in part arrives as `delivered` with a
 `refund`: the shopper is refunded that part first, then the rest less the
 fee on the rest is paid out. Other transitions need no money. Every provider
 call carries a key derived from the order, and before a refund or a Stripe
