@@ -77,6 +77,11 @@ describe("MeasurementsPanel", () => {
         ["neck", m("neck", 36.2, 0.5)],
       ]),
     });
+    expect(
+      screen.getByRole("button", { name: "Shoulder 15.0 in, view history" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^measure-row-/)).toHaveLength(18);
+    expect(screen.queryByTestId("measure-row-neck")).toBeNull();
     expect(screen.queryByTestId("less-certain")).toBeNull();
     expect(screen.queryByTestId("less-certain-note")).toBeNull();
   });
