@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { X } from "@/components/icons";
 import { IconButton } from "@/components/ui/IconButton";
 import { useT } from "@/i18n/I18nProvider";
+import { CloseGlyph } from "./NavMenu";
 import { Container } from "./parts";
 
 const TERMS_URL = "https://terms.cuesoft.io/apparule/";
@@ -74,7 +74,7 @@ export function TermsNotice({ underNav = false }: { underNav?: boolean }) {
             </details>
           </div>
           <IconButton size="sm" aria-label={t("Close")} onClick={close}>
-            <X size={20} aria-hidden />
+            <CloseGlyph />
           </IconButton>
         </Container>
       </aside>
