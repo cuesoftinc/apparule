@@ -29,13 +29,20 @@ describe("TermsNotice", () => {
 
   // A visitor who comes from another page of the site: the script in it doesn't run there.
   it("stays away without its script, once closed and from the day on", () => {
-    localStorage.setItem("apparule.terms-2027-01-25", "1");
-    const { unmount } = render(<TermsNotice />);
-    expect(screen.queryByTestId("terms-notice")).toBeNull();
-    unmount();
-    localStorage.clear();
-    vi.setSystemTime(Date.UTC(2027, 0, 24, 23));
-    render(<TermsNotice />);
-    expect(screen.queryByTestId("terms-notice")).toBeNull();
+    const shown = (now: number, closed: boolean) => {
+      localStorage.clear();
+      if (closed) localStorage.setItem("apparule.terms-2027-01-25", "1");
+      vi.setSystemTime(now);
+      const { unmount } = render(<TermsNotice />);
+      const found = screen.queryByTestId("terms-notice") !== null;
+      unmount();
+      return found;
+    };
+    const day = Date.UTC(2027, 0, 24, 23);
+    expect([
+      shown(day - 1, false),
+      shown(day - 1, true),
+      shown(day, false),
+    ]).toEqual([true, false, false]);
   });
 });
