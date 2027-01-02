@@ -70,13 +70,10 @@ describe("MeasurementsPanel", () => {
     );
   });
 
-  it("the confidence banner reads High Confidence and still asks for a tape", () => {
+  it("a banner with nothing to verify reads High Confidence and says nothing is less certain", () => {
     setup();
-    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+    expect(screen.getByTestId("confidence-summary").textContent).toBe(
       "High Confidence",
-    );
-    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
-      "These are less certain. You may want to confirm them.",
     );
   });
 
