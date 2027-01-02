@@ -7406,11 +7406,11 @@
     "ar": "صورة من الأمام وأخرى من الجانب، يتم فحصهما قبل القياس"
   },
   "webText1049": {
-    "en": "Type your measurements with a tape measure",
-    "fr": "Saisissez vos mensurations prises au mètre ruban",
-    "pt": "Introduz as tuas medidas com uma fita métrica",
-    "sw": "Andika vipimo vyako kwa kutumia utepe wa kupimia",
-    "ar": "اكتب قياساتك باستخدام شريط القياس"
+    "en": "Type the measurements you know",
+    "fr": "Saisissez les mesures que vous connaissez",
+    "pt": "Introduz as medidas que conheces",
+    "sw": "Weka vipimo unavyovijua",
+    "ar": "أدخل المقاسات التي تعرفها"
   },
   "webText1050": {
     "en": "We waited for it, and nothing was stored. Try again in a few minutes, or enter their measurements by hand.",
@@ -7658,11 +7658,11 @@
     "ar": "إدخال يدوي"
   },
   "webText1085": {
-    "en": "Tape-measure your key metrics",
-    "fr": "Prenez vos mesures clés au mètre ruban",
-    "pt": "Mede as tuas medidas principais com fita métrica",
-    "sw": "Pima vipimo vyako muhimu kwa utepe",
-    "ar": "قِس مقاساتك الرئيسية بشريط القياس"
+    "en": "Type the measurements you know",
+    "fr": "Saisissez les mesures que vous connaissez",
+    "pt": "Introduz as medidas que conheces",
+    "sw": "Weka vipimo unavyovijua",
+    "ar": "أدخل المقاسات التي تعرفها"
   },
   "webText1086": {
     "en": "Instant setup",
@@ -14232,17 +14232,17 @@
   },
   "webCopyEmailBody": {
     "en": "We email {name} their newest measurements at {contact}, with a link that opens without an account for 14 days.",
-    "fr": "Nous envoyons à {name} ses mesures les plus récentes à {contact}, avec un lien qui s’ouvre sans compte pendant 14 jours.",
-    "pt": "Enviamos a {name} as medidas mais recentes para {contact}, com uma ligação que abre sem conta durante 14 dias.",
-    "sw": "Tunamtumia {name} vipimo vyake vya karibuni kwa {contact}, pamoja na kiungo kinachofunguka bila akaunti kwa siku 14.",
-    "ar": "نرسل إلى {name} أحدث قياساته عبر {contact}، مع رابط يُفتح دون حساب لمدة 14 يومًا."
+    "fr": "Nous envoyons à {name} par e-mail, à {contact}, ses mesures les plus récentes, avec un lien qui s’ouvre sans compte pendant 14 jours.",
+    "pt": "Enviamos a {name} por e-mail, para {contact}, as medidas mais recentes, com uma ligação que abre sem conta durante 14 dias.",
+    "sw": "Tunamtumia {name} kwa barua pepe {contact} vipimo vyake vya karibuni, pamoja na kiungo kinachofunguka bila akaunti kwa siku 14.",
+    "ar": "نرسل إلى {name} بالبريد الإلكتروني على {contact} أحدث المقاسات، مع رابط يُفتح دون حساب لمدة 14 يومًا."
   },
   "webCopyTextBody": {
     "en": "We text {name} a link to their newest measurements at {contact}. It opens without an account for 14 days.",
-    "fr": "Nous envoyons à {name} par SMS un lien vers ses mesures les plus récentes à {contact}. Il s’ouvre sans compte pendant 14 jours.",
-    "pt": "Enviamos a {name} por SMS uma ligação para as medidas mais recentes em {contact}. Abre sem conta durante 14 dias.",
-    "sw": "Tunamtumia {name} ujumbe wenye kiungo cha vipimo vyake vya karibuni kwa {contact}. Kinafunguka bila akaunti kwa siku 14.",
-    "ar": "نرسل إلى {name} رسالة نصية برابط لأحدث قياساته على {contact}. يُفتح الرابط دون حساب لمدة 14 يومًا."
+    "fr": "Nous envoyons à {name} par SMS, au {contact}, un lien vers ses mesures les plus récentes. Il s’ouvre sans compte pendant 14 jours.",
+    "pt": "Enviamos a {name} por SMS, para {contact}, uma ligação para as medidas mais recentes. Abre sem conta durante 14 dias.",
+    "sw": "Tunamtumia {name} ujumbe mfupi kwa {contact} wenye kiungo cha vipimo vyake vya karibuni. Kinafunguka bila akaunti kwa siku 14.",
+    "ar": "نرسل إلى {name} على {contact} رسالة نصية فيها رابط لأحدث المقاسات. يُفتح الرابط دون حساب لمدة 14 يومًا."
   },
   "webCopyNoContact": {
     "en": "Edit this client to save an email address or a phone number with its country code first.",
@@ -16030,11 +16030,11 @@
     "ar": "ما مدى دقة المقاسات المأخوذة بالكاميرا؟"
   },
   "lnMeasurementsAreEstimates": {
-    "en": "Measurements from photos are estimates. Check them with a tape before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
-    "fr": "Les mesures prises sur photo sont des estimations. Vérifiez-les au mètre ruban avant la coupe. Une bonne lumière et un cadre en pied aident, et vous pouvez corriger chaque valeur vous-même.",
-    "pt": "As medidas tiradas de fotos são estimativas. Confirma-as com uma fita métrica antes do corte. Uma boa iluminação e o corpo inteiro no enquadramento ajudam, e podes corrigir qualquer valor.",
-    "sw": "Vipimo kutoka kwenye picha ni makadirio. Vikague kwa utepe wa kupimia kabla ya kukata. Mwanga mzuri na picha ya mwili mzima husaidia, na unaweza kurekebisha kipimo chochote mwenyewe.",
-    "ar": "القياسات المأخوذة من الصور تقديرية. تحقق منها بشريط القياس قبل القص. تساعد الإضاءة الجيدة وظهور الجسم كاملًا، ويمكنك تصحيح أي قيمة بنفسك."
+    "en": "Measurements from photos are estimates. Please confirm the less certain ones before cutting. Good lighting and a full-body frame help, and you can correct any value yourself.",
+    "fr": "Les mesures prises sur photo sont des estimations. Veuillez confirmer les moins sûres avant la coupe. Une bonne lumière et une photo en pied aident, et vous pouvez corriger chaque valeur vous-même.",
+    "pt": "As medidas tiradas de fotos são estimativas. Confirma as menos certas antes do corte, por favor. Uma boa iluminação e o corpo inteiro no enquadramento ajudam, e podes corrigir qualquer valor.",
+    "sw": "Vipimo kutoka kwenye picha ni makadirio. Tafadhali thibitisha vile visivyo na uhakika sana kabla ya kukata. Mwanga mzuri na picha ya mwili mzima husaidia, na unaweza kurekebisha kipimo chochote mwenyewe.",
+    "ar": "المقاسات المأخوذة من الصور تقديرية. يُرجى تأكيد المقاسات الأقل تأكيدًا قبل القص. تساعد الإضاءة الجيدة وظهور الجسم كاملًا، ويمكنك تصحيح أي قيمة بنفسك."
   },
   "lnWhatHappensToMyPhotos": {
     "en": "What happens to my photos?",

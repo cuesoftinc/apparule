@@ -147,7 +147,8 @@ Future<void> _shareWithMeasurements(
   WidgetRef ref,
   String link,
 ) async {
-  final copied = context.l10n.feedShareCopiedWithMeasurements;
+  final l10n = context.l10n;
+  final copied = l10n.feedShareCopiedWithMeasurements;
   var text = link;
   try {
     final sessions = await ref
@@ -155,7 +156,7 @@ Future<void> _shareWithMeasurements(
         .vaultSessions();
     final latest = latestMeasurements(sessions);
     if (latest.isNotEmpty) {
-      text = '$text\n\n${measurementsShareText(latest)}';
+      text = '$text\n\n${measurementsShareText(latest, l10n)}';
     }
   } on Object {
     // vault unavailable — share the link alone

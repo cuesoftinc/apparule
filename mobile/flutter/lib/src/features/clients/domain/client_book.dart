@@ -1,4 +1,5 @@
 import 'package:apparule/src/features/measurements/domain/measurement_session.dart';
+import 'package:apparule/src/features/measurements/domain/measurement_share.dart';
 import 'package:apparule/src/features/measurements/domain/measurement_template.dart';
 
 /// The tailor's client book (R21): a designer's clients, their measurements
@@ -226,12 +227,16 @@ class MeasurementShare {
   String get title => displayName.trim().isEmpty ? '@$username' : displayName;
 }
 
-/// The newest value of each measure across [sessions], newest session first.
+/// The newest value of each measure across [sessions], newest session first; a
+/// typed value stands in for a less certain photo reading.
 List<Measurement> latestOfSessions(List<ClientSession> sessions) {
+  final sets = <MeasurementSet>[
+    for (final s in sessions) (method: s.method, measurements: s.measurements),
+  ];
   final seen = <String>{};
   return <Measurement>[
     for (final session in sessions)
       for (final m in session.measurements)
-        if (seen.add(m.name)) m,
+        if (seen.add(m.name)) typedStandsIn(m, sets),
   ];
 }

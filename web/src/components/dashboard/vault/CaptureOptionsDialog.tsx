@@ -34,7 +34,7 @@ const OPTIONS: {
   {
     mode: "manual-entry",
     title: N_("Enter Manually"),
-    detail: N_("Type your measurements with a tape measure"),
+    detail: N_("Type the measurements you know"),
     icon: Ruler,
   },
 ];

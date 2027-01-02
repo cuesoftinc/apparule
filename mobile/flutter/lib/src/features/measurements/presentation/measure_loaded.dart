@@ -198,7 +198,12 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
         ref,
         newest: widget.sessions.first,
         latestValues: latest,
-        swavesText: swavesPasteText(latest, unit: unit, template: template),
+        swavesText: swavesPasteText(
+          latest,
+          unit: unit,
+          l10n: context.l10n,
+          template: template,
+        ),
         unit: unit,
       ),
     );
@@ -208,7 +213,12 @@ class _MeasureLoadedState extends ConsumerState<MeasureLoaded> {
     final l10n = context.l10n;
     final latest = <Measurement>[for (final m in metrics) m.latest];
     final template = ref.read(manualTemplateProvider).value;
-    final swaves = swavesPasteText(latest, unit: unit, template: template);
+    final swaves = swavesPasteText(
+      latest,
+      unit: unit,
+      l10n: l10n,
+      template: template,
+    );
     unawaited(
       Sheet.show<void>(
         context,

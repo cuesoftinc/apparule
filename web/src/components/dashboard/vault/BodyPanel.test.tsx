@@ -30,6 +30,7 @@ function setup(over: Partial<BodyPanelProps> = {}) {
     freshness: "fresh",
     measuredLabel: "Measured 12 days ago",
     built,
+    template: "women",
     system: "imperial",
     onRetake: vi.fn(),
     onEditHeight: vi.fn(),
@@ -59,11 +60,13 @@ describe("BodyPanel", () => {
   });
 
   it("marks only the figures that are less certain", () => {
-    setup({ built: { ...built, lessCertain: ["waist", "shoulder"] } });
+    setup({
+      built: { ...built, lessCertain: ["bust", "waist", "hip", "shoulder"] },
+    });
     const marked = screen
       .getAllByTestId("less-certain")
       .map((dot) => dot.parentElement?.parentElement?.firstChild?.textContent);
-    expect(marked.sort()).toEqual(["15.0 in", "29.0 in"]);
+    expect(marked.sort()).toEqual(["15.0 in", "29.0 in", "36.5 in", "41.0 in"]);
   });
 
   it("follows the unit choice: centimetres everywhere", () => {
@@ -91,6 +94,7 @@ describe("BodyPanel", () => {
 
   it("men's values read as Chest; missing figures read as a dash", () => {
     setup({
+      template: "men",
       built: { valuesCm: { chest: 100 }, heightCm: null, photoCount: 2 },
     });
     expect(screen.getByText("Chest")).toBeInTheDocument();

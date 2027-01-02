@@ -727,8 +727,11 @@ Order orderFromJson(Map<String, dynamic> json, OrderRole role) {
             name: item['name'] as String,
             valueCm: (item['value_cm'] as num).toDouble(),
             source: item['source'] as String? ?? '',
+            lessCertain: item['less_certain'] == true,
+            toFloor: item['to_floor'] == true,
           ),
       ],
+      confirmBeforeCut: values['confirm_before_cut'] == true,
     ),
     events: <OrderEvent>[
       for (final event

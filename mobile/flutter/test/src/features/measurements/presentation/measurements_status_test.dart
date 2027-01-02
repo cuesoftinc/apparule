@@ -61,7 +61,10 @@ void main() {
       _m('waist', 0.68),
     ]);
     expect(readout.title, '1 Field to Verify');
-    expect(readout.detail, 'Check these with a tape for best accuracy.');
+    expect(
+      readout.detail,
+      'These are less certain. You may want to confirm them.',
+    );
     expect(readout.fit, AppFit.tight);
   });
 

@@ -37,6 +37,13 @@ abstract class Measurement with _$Measurement {
     /// read through [measurementSource], so a typed value never says it
     /// came from photos.
     @Default('pipeline') String source,
+
+    /// A photo reads this measure less well (`less_certain`, api.md §2): the
+    /// lists mark it and a value the person typed stands in for it.
+    @Default(false) bool lessCertain,
+
+    /// The length was taken to the floor (`to_floor`): its label says so.
+    @Default(false) bool toFloor,
   }) = _Measurement;
 }
 
@@ -102,12 +109,13 @@ String measurementSource(String method, Object? wire) => isManualMethod(method)
     : wire as String? ?? 'pipeline';
 
 /// Under this a scan's per-measurement confidence asks for the value to be
-/// checked with a tape (capture-qc.md §4; web `LOW_CONFIDENCE`).
+/// checked (capture-qc.md §4; web `LOW_CONFIDENCE`).
 const double kLowConfidence = 0.7;
 
-/// Whether [measurement] is a scan read to verify with a tape; manual values
-/// carry no confidence and never are.
+/// Whether [measurement] is marked for a check: the server says a photo reads
+/// it less well, or its confidence is low. A typed value carries neither.
 bool needsVerify(Measurement measurement) {
   final confidence = measurement.confidence;
-  return confidence != null && confidence < kLowConfidence;
+  return measurement.lessCertain ||
+      (confidence != null && confidence < kLowConfidence);
 }

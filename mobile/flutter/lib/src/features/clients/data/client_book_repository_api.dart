@@ -249,6 +249,8 @@ Measurement _measurement(Map<String, dynamic> row, String method) =>
       valueCm: (row['value_cm'] as num).toDouble(),
       confidence: (row['confidence'] as num?)?.toDouble(),
       source: measurementSource(method, row['source']),
+      lessCertain: row['less_certain'] == true,
+      toFloor: row['to_floor'] == true,
     );
 
 /// A client with their measurements as `GET /designer/clients/{id}` writes it.
