@@ -459,6 +459,30 @@ describe("VaultView corrections (F2-5)", () => {
     );
   });
 
+  it("the figures follow the list on show: an older bust never stands for the Men list's chest", () => {
+    const men = {
+      ...scan,
+      measurements: [
+        { ...row("scan", "chest", 101.6, 0.69), less_certain: true },
+      ],
+    };
+    const women = {
+      ...scan,
+      id: "women",
+      measurements: [row("women", "bust", 92.7, 0.9)],
+      created_at: daysAgo(40),
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [men, women] }));
+    renderView();
+    fireEvent.click(screen.getByRole("button", { name: "Men" }));
+    const body = within(screen.getByTestId("body-panel"));
+    expect(body.getByText("Chest")).toBeInTheDocument();
+    expect(body.getByText("40.0 in")).toBeInTheDocument();
+    expect(body.getAllByTestId("less-certain")).toHaveLength(1);
+    expect(body.queryByText("Bust")).toBeNull();
+    expect(body.queryByText("36.5 in")).toBeNull();
+  });
+
   it("a marked row an older photo supplies is counted, with the newest set clean", () => {
     const clean = { ...scan, measurements: [row("scan", "bust", 92.7, 0.9)] };
     const older = {

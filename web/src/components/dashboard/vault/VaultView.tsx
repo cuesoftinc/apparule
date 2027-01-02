@@ -151,16 +151,14 @@ export function VaultView({
     true,
   );
 
+  // The measured rows of the list on show: the banner and the figures under the body read these, never a measure the list leaves out.
+  const shown = MANUAL_TEMPLATES[template].flatMap(
+    ({ name }) => values.get(name) ?? [],
+  );
+  const shownLow = shown.filter(isLow).map((m) => m.name);
+
   const confidence =
-    onShow && onShow.method !== "manual"
-      ? {
-          // the rows that carry the dot, no more: a set can hold measures the list on show leaves out
-          lowCount: MANUAL_TEMPLATES[template].filter(({ name }) => {
-            const m = values.get(name);
-            return m !== undefined && isLow(m);
-          }).length,
-        }
-      : null;
+    onShow && onShow.method !== "manual" ? { lowCount: shownLow.length } : null;
 
   // Saves of the measurement set run one after another, so the last choice is the one that stays; `list` is the last one saved here.
   const listSaves = useRef<{
@@ -402,18 +400,16 @@ export function VaultView({
               bodySession
                 ? {
                     valuesCm: Object.fromEntries(
-                      // the numbers of the list beside it, never a reading the person typed over
-                      [...values.values()].map((m) => [m.name, m.value_cm]),
+                      shown.map((m) => [m.name, m.value_cm]),
                     ),
-                    lessCertain: [...values.values()]
-                      .filter(isLow)
-                      .map((m) => m.name),
+                    lessCertain: shownLow,
                     heightCm: knownHeight,
                     photoCount: bodySession.method === "manual" ? null : 2,
                     fromTape: bodySession.method === "manual",
                   }
                 : { valuesCm: {}, heightCm: knownHeight, photoCount: null }
             }
+            template={template}
             system={units.system}
             onRetake={() => void retake()}
             onEditHeight={() => setCard("edit-height")}

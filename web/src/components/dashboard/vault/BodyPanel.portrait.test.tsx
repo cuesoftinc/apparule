@@ -38,6 +38,7 @@ function setup(over: Partial<BodyPanelProps> = {}) {
     freshness: "fresh",
     measuredLabel: "Measured 12 days ago",
     built: { valuesCm: { waist: 73.7 }, heightCm: 172.7, photoCount: 2 },
+    template: "women",
     system: "imperial",
     onRetake: vi.fn(),
     onEditHeight: vi.fn(),
