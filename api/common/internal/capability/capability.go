@@ -45,6 +45,11 @@ const HandlesHeader = "X-Apparule-Handles"
 // which body to show when a portrait answers 409 body_choice_required.
 const AnswerBodyChoiceRequired = "body_choice_required"
 
+// AnswerTermsUpdate is the HandlesHeader entry of a client that lists the
+// terms_update notice and opens its full text; any other client gets the row
+// as a kind it knows.
+const AnswerTermsUpdate = "terms_update"
+
 // Handles reports whether a HandlesHeader value lists answer.
 func Handles(header, answer string) bool {
 	for _, part := range strings.Split(header, ",") {

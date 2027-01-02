@@ -18,6 +18,7 @@ const root = path.join(
 );
 const ENTRIES = [
   "app/layout.tsx",
+  "app/page.tsx",
   "app/error.tsx",
   "app/global-error.tsx",
   "app/not-found.tsx",
@@ -77,5 +78,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  "check-first-load: the root layout and error pages reach no icon barrel",
+  "check-first-load: the root layout, home page and error pages reach no icon barrel",
 );

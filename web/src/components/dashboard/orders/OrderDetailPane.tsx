@@ -218,7 +218,10 @@ export function OrderDetailPane({ orderId }: { orderId: string }) {
         actions.length > 0 ? (
           <>
             {role === "customer" && order.status === "quoted" ? (
-              <PaystackFeeNote currency={order.currency} />
+              <PaystackFeeNote
+                currency={order.currency}
+                feeRefunded={order.fee_refunded}
+              />
             ) : null}
             {actions.map((action) => (
               <Button

@@ -24,6 +24,10 @@ test.describe(view.name, () => {
     const serverPage = await off.newPage();
     // no script runs here, so no dev badge is added either
     await serverPage.goto("/", { waitUntil: "load" });
+    // Without scripts the terms notice shows; the suite starts with it closed, so the page read without scripts loses it too.
+    await serverPage.evaluate(() =>
+      document.querySelector("[data-testid=terms-notice]")?.remove(),
+    );
     await serverPage.evaluate(() => document.fonts.ready);
     await serverPage.waitForTimeout(500);
     const server = (await serverPage.evaluate(`(${SNAPSHOT})()`)) as [

@@ -16,9 +16,21 @@ const DESIGNER_TOKEN = process.env.DESIGNER_TOKEN ?? "";
 const MOCK_CUSTOMER = "kiki.adeyemi";
 const MOCK_DESIGNER = "amara.designs";
 
-/** The shape differences the mock still has against the stack, by step. A step not listed must agree exactly; none are left (N143), and mocks/contract-parity.test.ts holds the mock to the Go structs without a stack. */
+/** The shape differences the mock still has against the stack, by step. A step not listed must agree exactly; one is left, and mocks/contract-parity.test.ts holds the mock to the Go structs without a stack. */
 const KNOWN_DIVERGENCES: Record<string, { reason: string; diff: string[] }> =
-  {};
+  // Only a quoted order carries fee_refunded, and only until the terms of 25 January 2027 begin.
+  Date.now() < Date.UTC(2027, 0, 24, 23)
+    ? Object.fromEntries(
+        ["pay", "request-detail"].map((step) => [
+          step,
+          {
+            reason:
+              "the mock is paid at once, the stack's order stays quoted until the provider settles it",
+            diff: ["$.fee_refunded: only on the stack"],
+          },
+        ]),
+      )
+    : {};
 
 type Side = "mock" | "stack";
 interface Reply {

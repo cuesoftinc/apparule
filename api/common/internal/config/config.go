@@ -22,7 +22,14 @@ import (
 	"github.com/cuesoftinc/apparule/api/common/internal/sms"
 )
 
+// defaultRefundTermsFrom is midnight in Lagos on 25 January 2027, the day the Apparule terms change.
+const defaultRefundTermsFrom = "2027-01-24T23:00:00Z"
+
 type Config struct {
+	// RefundTermsFrom (REFUND_TERMS_FROM) is the moment the terms on part refunds and Paystack's fee begin; an order paid before it keeps the
+	// earlier ones. The zero time means they always apply.
+	RefundTermsFrom time.Time
+
 	Port        string
 	CORSOrigins []string
 	DatabaseURL string
@@ -504,7 +511,14 @@ func Load() (*Config, error) {
 		missing = append(missing, "PAYMENT_VERIFICATION_BATCH_SIZE (integer from 3 to 500)")
 	}
 
+	refundTermsFrom, err := time.Parse(time.RFC3339, or(strings.TrimSpace(os.Getenv("REFUND_TERMS_FROM")), defaultRefundTermsFrom))
+	if err != nil {
+		missing = append(missing, "REFUND_TERMS_FROM (a time like "+defaultRefundTermsFrom+")")
+	}
+
 	cfg := &Config{
+		RefundTermsFrom: refundTermsFrom,
+
 		Port:        or(os.Getenv("PORT"), "8080"),
 		CORSOrigins: split(or(os.Getenv("CORS_ORIGINS"), "http://localhost:3000")),
 		DatabaseURL: need("DATABASE_URL"),

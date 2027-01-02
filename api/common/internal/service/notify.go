@@ -137,11 +137,11 @@ func notify(ctx context.Context, tx pgx.Tx, n note) error {
 }
 
 // Notifications is the activity sheet (C10/B-activity) as the client asking
-// reads it: store is its capability.StoreHeader, and a client that may not buy
+// reads it: handles is its capability.HandlesHeader, store its capability.StoreHeader, and a client that may not buy
 // promotion is never told to pay for it or shown an ad amount. A held account
 // (13 to 17, no parent's approval) lists only its parent approval notices,
 // which its Parent Approval screen shows.
-func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, store string) (any, error) {
+func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, store, handles string) (any, error) {
 	kinds := repository.VisibleKinds
 	if p != nil && p.AwaitingParent() {
 		kinds = repository.ParentConsentKinds
@@ -152,6 +152,9 @@ func (s *Services) Notifications(ctx context.Context, p *Principal, pg Paging, s
 		list, err = repository.ListNotifications(ctx, tx, p.AccountID, kinds, pg.Offset, pg.Limit+1, pg.Anchor, stripLinks)
 		return err
 	})
+	if !capability.Handles(handles, capability.AnswerTermsUpdate) {
+		forOlderClients(list)
+	}
 	buy := s.CapabilityReportFor(store).Has(capability.BuyPromotion)
 	for i := range list {
 		list[i].ThumbURL = s.thumb(ctx, list[i].ThumbKey)

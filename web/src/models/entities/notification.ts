@@ -30,7 +30,9 @@ export type NotificationKind =
   | "sample_request"
   | "sample_decision"
   // A 3D try-on the account left while it was made is ready (payload the post id).
-  | "try_on_ready";
+  | "try_on_ready"
+  // The Apparule terms change: text is the first sentence, params.body the rest.
+  | "terms_update";
 
 /** The parent approval notices: they open Parent Approval and read the account again. */
 export const PARENT_CONSENT_NOTICES: readonly NotificationKind[] = [
@@ -47,6 +49,8 @@ export interface Notification {
   payload_ref: string;
   /** Display line, e.g. "amara.designs quoted your request". */
   text: string;
+  /** What a kind carries beside its line (terms_update: body, link, url). */
+  params?: Record<string, string>;
   actor: {
     username: string;
     /** The sender's name; absent when the account has only its handle. */
