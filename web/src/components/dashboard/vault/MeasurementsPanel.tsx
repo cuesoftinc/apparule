@@ -20,7 +20,7 @@ import {
 } from "@/models/entities/measurement";
 import { measureLabel } from "@/components/ui/ManualMeasureRow";
 import { Button } from "@/components/ui/Button";
-import { isCorrection, LOW_CONFIDENCE, valueText } from "./vault-data";
+import { isCorrection, isLow, valueText } from "./vault-data";
 import { SUPPORT_PATH } from "@/lib/support";
 import { CAPTURE_PHOTOS_NOTE } from "@/lib/account-deletion";
 import { useT } from "@/i18n/I18nProvider";
@@ -72,10 +72,6 @@ export interface MeasurementsPanelProps {
   saving: boolean;
   onSave: () => void;
 }
-
-const isLow = (m: Measurement) =>
-  m.less_certain === true ||
-  (m.confidence !== null && m.confidence < LOW_CONFIDENCE);
 
 export function MeasurementsPanel({
   template,

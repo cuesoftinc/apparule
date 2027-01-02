@@ -402,6 +402,59 @@ describe("VaultView corrections (F2-5)", () => {
     );
   });
 
+  it("a marked measure counts in the banner whatever its number, until it is typed", () => {
+    const marked = {
+      ...scan,
+      measurements: [
+        row("scan", "bust", 92.7, 0.9),
+        { ...row("scan", "waist", 73.7, 0.9), less_certain: true },
+      ],
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [marked] }));
+    const { unmount } = renderView();
+    expect(screen.getByTestId("confidence-summary")).toHaveTextContent(
+      "1 Field to Verify",
+    );
+    expect(screen.queryByText("High Confidence")).toBeNull();
+    unmount();
+
+    const typed = {
+      ...marked,
+      measurements: [
+        ...marked.measurements,
+        {
+          ...row("scan", "waist", 75, null),
+          id: "scan-waist-typed",
+          source: "manual_correction" as const,
+        },
+      ],
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [typed] }));
+    renderView();
+    expect(screen.getByTestId("confidence-summary").textContent).toBe(
+      "High Confidence",
+    );
+  });
+
+  it("an older typed value stands over a newer marked reading: no marked row, nothing to verify", () => {
+    const marked = {
+      ...scan,
+      measurements: [
+        row("scan", "bust", 92.7, 0.9),
+        { ...row("scan", "shoulder", 38.1, 0.69), less_certain: true },
+      ],
+    };
+    useVaultMock.mockReturnValue(vaultState({ sessions: [marked, old] }));
+    renderView();
+    expect(screen.getByTestId("measure-row-shoulder")).toHaveTextContent(
+      "14.9 in",
+    );
+    expect(screen.queryByTestId("less-certain")).toBeNull();
+    expect(screen.getByTestId("confidence-summary").textContent).toBe(
+      "High Confidence",
+    );
+  });
+
   it("History offers Correct, saves through the vault and tells the person", async () => {
     const state = vaultState();
     useVaultMock.mockReturnValue(state);

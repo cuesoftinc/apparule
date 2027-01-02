@@ -17,7 +17,7 @@ import { useVault } from "@/controllers/use-vault";
 import { measureDraftScope } from "@/lib/measure-draft";
 import { accountRepo } from "@/models/repositories/account-repo";
 import type { MeasurementSession } from "@/models";
-import { freshnessOf } from "@/models";
+import { freshnessOf, MANUAL_TEMPLATES } from "@/models";
 import type { MeasurementTemplate } from "@/models/entities/measurement";
 import { Body3D } from "@/components/body-viewer/Body3D";
 import { MoreMenu } from "@/components/ui/MoreMenu";
@@ -46,7 +46,7 @@ import {
   currentMeasurements,
   latestByName,
   heightSuspect,
-  LOW_CONFIDENCE,
+  isLow,
   measuredPhrase,
   typedValues,
   weightMissing,
@@ -155,9 +155,11 @@ export function VaultView({
   const confidence =
     onShow && onShow.method !== "manual"
       ? {
-          lowCount: currentMeasurements(onShow).filter(
-            (m) => m.confidence !== null && m.confidence < LOW_CONFIDENCE,
-          ).length,
+          // the rows that carry the dot, no more: a set can hold measures the list on show leaves out
+          lowCount: MANUAL_TEMPLATES[template].filter(({ name }) => {
+            const m = values.get(name);
+            return m !== undefined && isLow(m);
+          }).length,
         }
       : null;
 
