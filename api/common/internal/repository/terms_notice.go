@@ -17,11 +17,11 @@ type TermsNotice struct {
 	Params                    map[string]string
 }
 
-// InsertTermsNotices writes the row once per account.
+// InsertTermsNotices writes the row once per account, also to one without an email address (0009).
 func InsertTermsNotices(ctx context.Context, tx pgx.Tx, n TermsNotice) (int64, error) {
 	tag, err := tx.Exec(ctx, `INSERT INTO notification (account_id, kind, payload_ref, text, params)
 		SELECT a.id, $1, $2, $3, $4 FROM account a
-		WHERE (a.language = $5 OR ($6 AND a.language IS NULL)) AND a.deletion_state = 'active' AND a.email !~* $7
+		WHERE (a.language = $5 OR ($6 AND a.language IS NULL)) AND a.deletion_state = 'active' AND coalesce(a.email, '') !~* $7
 			AND NOT EXISTS (SELECT 1 FROM notification x WHERE x.account_id = a.id AND x.kind = $1 AND x.payload_ref = $2)`,
 		TermsUpdateKind, n.Ref, n.Text, mustJSON(n.Params), n.Language, n.Default, n.Skip)
 	return tag.RowsAffected(), err

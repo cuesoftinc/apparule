@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
 import { IconButton } from "@/components/ui/IconButton";
 import { useT } from "@/i18n/I18nProvider";
@@ -19,6 +19,17 @@ const hideScript = [
   `localStorage.getItem("${CLOSED_KEY}"))document.documentElement.setAttribute("data-terms-notice","off");}catch(e){}})();`,
 ].join("||");
 
+// The same two facts for a visitor who comes from another page of the site:
+// React puts the script in there without running it.
+const never = () => () => {};
+function isOver() {
+  try {
+    return Date.now() >= ENDS || localStorage.getItem(CLOSED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 // The notice that the Apparule terms change, on the public pages until the
 // day. Wide screens show all of it; a phone shows the first sentence and opens
 // the rest, with the browser's own control so it opens without JavaScript.
@@ -27,6 +38,7 @@ const hideScript = [
 export function TermsNotice({ underNav = false }: { underNav?: boolean }) {
   const t = useT();
   const [closed, setClosed] = useState(false);
+  const over = useSyncExternalStore(never, isOver, () => false);
   const close = () => {
     setClosed(true);
     try {
@@ -35,7 +47,7 @@ export function TermsNotice({ underNav = false }: { underNav?: boolean }) {
       // No storage: it stays closed on this page only.
     }
   };
-  if (closed) return null;
+  if (closed || over) return null;
   const first = t("We're updating the Apparule terms on 25 January 2027.");
   const body = t(
     "When we settle a dispute, the refund may be all or part of the price. If we refund an order paid before that day, we refund it in full. An order cancelled after payment is always refunded in full. For orders paid from that day on, a full refund doesn't include Paystack's processing fee, which is added at checkout.",

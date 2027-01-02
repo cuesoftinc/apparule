@@ -4004,7 +4004,7 @@ components:
             chargeback: { enum: [open, won, lost], description: "absent when none" }
         shipping: { type: object, description: "Set once a shipping quote was asked for: ship_from, ship_to, parcel, customs, international, currency, rates, selected, duties_payer (none, buyer_at_delivery or included), duties_note, carrier (the courier), tracking_number, tracking_url (the carrier's public tracking page, both sides), label_url, invoice_url and label_format (PDF, PNG or ZPL), designer only and signed links, contents_type, incoterm, status, events. A rate id starts with the adapter that quoted it and a tilde (terminal~terminal:SH-1:RT-1)." }
         refund_cents: { type: integer, description: "the part of the payment a dispute settlement gave back to the shopper" }
-        fee_refunded: { type: boolean, description: "on a quoted order, and left out when false: paid now, a full refund gives Paystack's processing fee back too (REFUND_TERMS_FROM), so the checkout doesn't say the fee is kept" }
+        fee_refunded: { type: boolean, description: "on a quoted order, and left out when false: paid now, a full refund covers Paystack's processing fee too, which a person gives back by hand (REFUND_TERMS_FROM), so the checkout doesn't say the fee is kept" }
         reviewed: { type: boolean }
         review: { type: object, description: "The shopper's review; on the one-order read only." }
         auto_release_at: { type: [string, "null"], format: date-time, description: "set while shipped: when the order confirms itself and the payment is released" }

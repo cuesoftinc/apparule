@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/mail"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -45,23 +46,24 @@ func (s *Services) SendTermsNotice(ctx context.Context, skip string) (int64, err
 	return n, err
 }
 
-// MailTermsNotice queues the mail of up to limit designers who have the row and no mail yet, and returns how many. Each is marked in the
+// MailTermsNotice queues the mail of up to limit designers who have the row and no mail yet, and returns how many, and how many more
+// have an address no mail can reach (unreadable, or the placeholder of 0009): they are marked too and get none. Each is marked in the
 // transaction that queues it, so a run that is repeated mails nobody twice.
-func (s *Services) MailTermsNotice(ctx context.Context, skip string, limit int) (int, error) {
+func (s *Services) MailTermsNotice(ctx context.Context, skip string, limit int) (queued, unreachable int, err error) {
 	if err := checkSkip(skip); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	if limit < 1 || limit > mailBatchLimit {
-		return 0, errors.New("a run mails 1 to 100 designers")
+		return 0, 0, errors.New("a run mails 1 to 100 designers")
 	}
-	n := 0
-	err := s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
+	err = s.DB.AsSystem(ctx, func(tx pgx.Tx) error {
 		due, err := repository.TakeTermsMails(ctx, tx, termsNoticeRef, skip, limit)
 		if err != nil {
 			return err
 		}
 		for _, d := range due {
-			if _, err := mail.ParseAddress(d.Email); err != nil {
+			if _, err := mail.ParseAddress(d.Email); err != nil || strings.HasSuffix(strings.ToLower(d.Email), "@invalid") {
+				unreachable++
 				continue
 			}
 			if err := repository.Enqueue(ctx, tx, kafka.EventNotificationsCreated, d.AccountID, map[string]any{
@@ -70,11 +72,11 @@ func (s *Services) MailTermsNotice(ctx context.Context, skip string, limit int) 
 			}); err != nil {
 				return err
 			}
-			n++
+			queued++
 		}
 		return nil
 	})
-	return n, err
+	return queued, unreachable, err
 }
 
 func checkSkip(skip string) error {

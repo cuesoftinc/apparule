@@ -71,13 +71,13 @@ func TestAChargeKeepsTheProvidersPaidTime(t *testing.T) {
 	r := heldOrder(t, "paidat", "shipped")
 	sent := time.Now().Add(-time.Hour).UTC().Truncate(time.Second)
 	for ref, c := range map[string]struct {
-		paidAt any
+		paidAt any // "" leaves the field out; nil sends null
 		want   *time.Time
-	}{"apr_pa_given": {sent.Format(time.RFC3339), &sent}, "apr_pa_none": {nil, nil}, "apr_pa_bad": {"soon", nil}} {
+	}{"apr_pa_given": {sent.Format(time.RFC3339), &sent}, "apr_pa_none": {"", nil}, "apr_pa_null": {nil, nil}, "apr_pa_bad": {"soon", nil}} {
 		id := insertPaymentOrder(t, r.e, r.customer, r.designer, ref, "pending", "quoted")
 		m := map[string]any{"outcome_id": uuid.NewString(), "kind": "charge_settled", "request_id": id, "reference": ref, "provider_ref": "tx_" + ref,
 			"amount": money(1000), "fee": money(100), "ledger": []map[string]any{{"account": "escrow", "amount": 1000}, {"account": "customer_funds", "amount": -1000}}}
-		if c.paidAt != nil {
+		if c.paidAt != "" {
 			m["paid_at"] = c.paidAt
 		}
 		r.e.deliverAs(t, kafka.EventPaymentsOutcome, "pay-"+ref, m, r.e.s.OnPaymentOutcome)

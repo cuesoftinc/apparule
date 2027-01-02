@@ -121,11 +121,11 @@ func runTermsNotice(ctx context.Context, s *service.Services, args []string) err
 		if err != nil {
 			return fmt.Errorf("terms-notice mail: %q is no number", args[2])
 		}
-		n, err := s.MailTermsNotice(ctx, args[1], limit)
+		n, unreachable, err := s.MailTermsNotice(ctx, args[1], limit)
 		if err != nil {
 			return err
 		}
-		slog.Info("terms notice mails queued", "count", n)
+		slog.Info("terms notice mails queued", "count", n, "unreachable_addresses", unreachable)
 	default:
 		return fmt.Errorf("usage: jobs terms-notice rows <skip> | jobs terms-notice mail <skip> <n>")
 	}

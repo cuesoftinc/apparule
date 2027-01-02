@@ -355,7 +355,7 @@ export interface CommissionRequest {
   auto_release_at?: string | null;
   /** A paid or in-progress order 14 days past its due date: the shopper may ask for a refund. */
   refund_open?: boolean;
-  /** On a quoted order: paid now, a full refund gives Paystack's fee back too. */
+  /** On a quoted order: paid now, a full refund covers Paystack's fee too, given back by hand. */
   fee_refunded?: boolean;
   /** The shopper has reviewed the order; `review` is it, on the one-order read. */
   reviewed?: boolean;

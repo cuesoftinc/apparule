@@ -32,6 +32,18 @@ func TestTheTermsNoticeReachesEveryoneOnce(t *testing.T) {
 		_, err := tx.Exec(ctx, `UPDATE account SET language = 'sw' WHERE id = $1`, shopper.AccountID)
 		return err
 	})
+	noEmail := e.signIn(t, "uid-terms-no-email", "terms-no-email@example.com")
+	placeholder := e.signIn(t, "uid-terms-placeholder", "terms-placeholder@example.com")
+	if _, err := enableAdultDesigner(e.s, ctx, placeholder, "Placeholder", ""); err != nil {
+		t.Fatal(err)
+	}
+	e.system(t, func(ctx context.Context, tx pgx.Tx) error { // as 0009 left some accounts
+		if _, err := tx.Exec(ctx, `UPDATE account SET email = NULL WHERE id = $1`, noEmail.AccountID); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE account SET email = 'deleted+' || id || '@invalid' WHERE id = $1`, placeholder.AccountID)
+		return err
+	})
 	if _, err := e.s.SendTermsNotice(ctx, ""); err == nil {
 		t.Fatal("a run that names no test accounts must be refused")
 	}
@@ -76,17 +88,26 @@ func TestTheTermsNoticeReachesEveryoneOnce(t *testing.T) {
 	if got := rows(tester, "terms_update"); len(got) != 0 {
 		t.Fatalf("a test account gets nothing: %+v", got)
 	}
+	if got := rows(noEmail, "terms_update"); len(got) != 1 {
+		t.Fatalf("an account without an email address gets the row too: %+v", got)
+	}
+	unreachable := 0
 	for range 2 {
-		if _, err := e.s.MailTermsNotice(ctx, skip, 100); err != nil {
+		_, n, err := e.s.MailTermsNotice(ctx, skip, 100)
+		if err != nil {
 			t.Fatal(err)
 		}
+		unreachable += n
+	}
+	if unreachable != 1 {
+		t.Fatalf("the placeholder address is counted once: %d", unreachable)
 	}
 	mailed := map[string]int{}
 	for _, m := range e.outbox(t, kafka.EventNotificationsCreated) {
 		to := m["recipient"].(map[string]any)
 		mailed[to["email"].(string)]++
-		if m["kind"] != "terms_update" || len(to["push_tokens"].([]any)) != 0 || strings.Contains(to["email"].(string), "qa+") {
-			t.Fatalf("a mail only, never to a test account: %+v", m)
+		if m["kind"] != "terms_update" || len(to["push_tokens"].([]any)) != 0 || strings.Contains(to["email"].(string), "qa+") || strings.HasSuffix(to["email"].(string), "@invalid") {
+			t.Fatalf("a mail only, never to a test account or a placeholder: %+v", m)
 		}
 	}
 	if mailed["terms-designer@example.com"] != 1 || mailed["terms-shopper@example.com"] != 0 {
